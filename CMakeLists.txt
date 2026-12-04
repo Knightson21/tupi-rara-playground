@@ -1,0 +1,118 @@
+cmake_minimum_required(VERSION 3.16)
+project(TupiRaraPlayground VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Export compile commands for IDE support
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Fetch Raylib 5.5 automatically via CMake FetchContent
+include(FetchContent)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    raylib
+    URL https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(raylib)
+
+# Source files
+set(SOURCES
+    src/main.cpp
+    src/core/InputManager.cpp
+    src/core/SceneManager.cpp
+    src/core/ParticleSystem.cpp
+    src/graphics/CharacterRenderer.cpp
+    src/graphics/UIHelper.cpp
+    src/games/adusapi/AduSapiLogic.cpp
+    src/games/benteng/BentengLogic.cpp
+    src/games/labirin/LabirinLogic.cpp
+    src/scenes/HubScene.cpp
+    src/scenes/AduSapiScene.cpp
+    src/scenes/BentengScene.cpp
+    src/scenes/LabirinScene.cpp
+)
+
+add_executable(${PROJECT_NAME} ${SOURCES})
+
+target_include_directories(${PROJECT_NAME} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_link_libraries(${PROJECT_NAME} PRIVATE raylib)
+
+# Platform-specific settings for native Windows (.exe) and Linux builds
+if(WIN32)
+    target_link_libraries(${PROJECT_NAME} PRIVATE winmm gdi32 opengl32)
+    if(MINGW)
+        # Static link C/C++ runtime so the resulting .exe is standalone on Windows
+        target_link_options(${PROJECT_NAME} PRIVATE -static -static-libgcc -static-libstdc++)
+    elseif(MSVC)
+        target_compile_options(${PROJECT_NAME} PRIVATE /W4 /utf-8)
+    endif()
+    # Hide console window on Release builds for native Windows experience
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        if(MINGW)
+            target_link_options(${PROJECT_NAME} PRIVATE -mwindows)
+        elseif(MSVC)
+            set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+            target_link_options(${PROJECT_NAME} PRIVATE /ENTRY:mainCRTStartup)
+        endif()
+    endif()
+else()
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Output binary name
+set_target_properties(${PROJECT_NAME} PROPERTIES
+    OUTPUT_NAME "TupiRaraPlayground"
+)
+
+# Unit tests for core mini-game logic (built on host targets)
+if(NOT CMAKE_CROSSCOMPILING)
+    enable_testing()
+
+    add_executable(test_adu_sapi
+        tests/test_adu_sapi.cpp
+        src/games/adusapi/AduSapiLogic.cpp
+    )
+    target_include_directories(test_adu_sapi PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_adu_sapi PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME AduSapiPhysicsTests COMMAND test_adu_sapi)
+
+    add_executable(test_benteng
+        tests/test_benteng.cpp
+        src/games/benteng/BentengLogic.cpp
+    )
+    target_include_directories(test_benteng PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_benteng PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME BentengCoopTests COMMAND test_benteng)
+
+    add_executable(test_labirin
+        tests/test_labirin.cpp
+        src/games/labirin/LabirinLogic.cpp
+    )
+    target_include_directories(test_labirin PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_labirin PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME LabirinPuzzleTests COMMAND test_labirin)
+endif()

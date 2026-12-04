@@ -1,0 +1,8 @@
+build/
+build-win64/
+cmake-build-*/
+.vs/
+out/
+*.user
+*.suo
+*.log
