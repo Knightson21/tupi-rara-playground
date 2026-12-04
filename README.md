@@ -2,6 +2,10 @@
 
 Game lokal 2-pemain (*local couch co-op & versus*) native Windows berbahasa **C++17** menggunakan **Raylib 5.5** dan **CMake** dengan grafik 2D prosedural penuh warna (tanpa aset gambar eksternal). Mendukung **2 joystick/gamepad sekaligus** beserta **fallback keyboard simultan**.
 
+## Download Langsung (Windows x64)
+- **[Unduh TupiRaraPlayground.exe (2.2 MB, Standalone — tanpa perlu DLL tambahan)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)**
+- Tinggal klik dua kali di Windows 10/11 (sambungkan 1–2 gamepad atau langsung main dengan keyboard).
+
 ---
 
 ## Fitur Lengkap
