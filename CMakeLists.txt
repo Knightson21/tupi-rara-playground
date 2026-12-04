@@ -52,17 +52,14 @@ if(WIN32)
     if(MINGW)
         # Static link C/C++ runtime so the resulting .exe is standalone on Windows
         target_link_options(${PROJECT_NAME} PRIVATE -static -static-libgcc -static-libstdc++)
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
+            target_link_options(${PROJECT_NAME} PRIVATE -mwindows)
+        endif()
     elseif(MSVC)
         target_compile_options(${PROJECT_NAME} PRIVATE /W4 /utf-8)
-    endif()
-    # Hide console window on Release builds for native Windows experience
-    if(CMAKE_BUILD_TYPE STREQUAL "Release")
-        if(MINGW)
-            target_link_options(${PROJECT_NAME} PRIVATE -mwindows)
-        elseif(MSVC)
-            set_target_properties(${PROJECT_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
-            target_link_options(${PROJECT_NAME} PRIVATE /ENTRY:mainCRTStartup)
-        endif()
+        target_link_options(${PROJECT_NAME} PRIVATE
+            $<$<CONFIG:Release>:/SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup>
+        )
     endif()
 else()
     target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
