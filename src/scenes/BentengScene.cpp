@@ -314,21 +314,22 @@ void BentengScene::DrawFortress() const {
     float r = FORTRESS_RADIUS;
     float hpRatio = sim_.GetFortressHp() / sim_.GetFortressMaxHp();
 
-    // Ground shadow
-    DrawCircleV({c.x + 4.0f, c.y + 8.0f}, r + 4.0f, ColorAlpha(BLACK, 0.30f));
+    // Chunky cartoon ground shadow
+    DrawCircleV({c.x + 5.0f, c.y + 9.0f}, r + 6.0f, ColorAlpha(Palette::INK, 0.32f));
 
     Color stoneBase = (sim_.GetFortressHurtFlash() > 0.05f)
-        ? ColorLerp({134, 148, 172, 255}, Palette::UI_RED, sim_.GetFortressHurtFlash() * 0.75f)
-        : Color{134, 148, 172, 255};
-    Color stoneDark = {74, 88, 112, 255};
-    Color roofBlue  = {58, 134, 214, 255};
+        ? ColorLerp({152, 170, 198, 255}, Palette::UI_RED, sim_.GetFortressHurtFlash() * 0.75f)
+        : Color{152, 170, 198, 255};
+    Color stoneInner = {118, 136, 166, 255};
+    Color roofBlue   = {58, 152, 242, 255};
 
-    // Main circular citadel wall
+    // Main circular citadel wall with thick comic ink outline!
+    DrawCircleV(c, r + 3.5f, Palette::INK);
     DrawCircleV(c, r, stoneBase);
-    DrawCircleLinesV(c, r, stoneDark);
-    DrawCircleV(c, r - 9.0f, {104, 118, 142, 255});
+    DrawCircleV(c, r - 9.0f, stoneInner);
+    DrawCircleLinesV(c, r - 9.0f, ColorAlpha(Palette::INK, 0.55f));
 
-    // 4 Corner stone turrets
+    // 4 Chunky Corner Stone Turrets with glossy cartoon roofs
     float off = r * 0.68f;
     Vector2 turrets[4] = {
         {c.x - off, c.y - off},
@@ -337,57 +338,68 @@ void BentengScene::DrawFortress() const {
         {c.x + off, c.y + off}
     };
     for (const auto& t : turrets) {
+        DrawCircleV(t, 19.0f, Palette::INK);
         DrawCircleV(t, 16.0f, stoneBase);
-        DrawCircleLinesV(t, 16.0f, stoneDark);
+        DrawCircleV(t, 11.5f, Palette::INK);
         DrawCircleV(t, 9.5f, roofBlue);
+        DrawCircleV({t.x - 3.0f, t.y - 3.0f}, 3.2f, ColorAlpha(WHITE, 0.55f));
     }
 
-    // Inner keep roof
-    Rectangle keep{c.x - 24.0f, c.y - 24.0f, 48.0f, 48.0f};
-    DrawRectangleRounded(keep, 0.25f, 6, roofBlue);
-    DrawRectangleRoundedLinesEx(keep, 0.25f, 6, 2.5f, WHITE);
+    // Storybook Inner Keep Roof with candy highlight
+    Rectangle keep{c.x - 25.0f, c.y - 25.0f, 50.0f, 50.0f};
+    DrawRectangleRounded(keep, 0.30f, 6, roofBlue);
+    DrawRectangleRounded({keep.x + 6.0f, keep.y + 5.0f, keep.width - 12.0f, 12.0f}, 0.6f, 6, ColorAlpha(WHITE, 0.25f));
+    DrawRectangleRoundedLinesEx(keep, 0.30f, 6, 3.2f, Palette::INK);
+    DrawRectangleRoundedLinesEx({keep.x + 3.0f, keep.y + 3.0f, keep.width - 6.0f, keep.height - 6.0f},
+                                0.26f, 6, 1.8f, ColorAlpha(WHITE, 0.65f));
 
-    // Damage cracks when Fortress HP < 65%
+    // Cartoon jagged cracks when Fortress HP drops
     if (hpRatio < 0.65f) {
-        DrawLineEx({c.x - 28.0f, c.y - 10.0f}, {c.x - 14.0f, c.y + 4.0f}, 2.5f, {42, 46, 56, 220});
-        DrawLineEx({c.x - 14.0f, c.y + 4.0f}, {c.x - 22.0f, c.y + 18.0f}, 2.0f, {42, 46, 56, 220});
+        DrawLineEx({c.x - 30.0f, c.y - 10.0f}, {c.x - 14.0f, c.y + 4.0f}, 3.2f, Palette::INK);
+        DrawLineEx({c.x - 14.0f, c.y + 4.0f}, {c.x - 22.0f, c.y + 18.0f}, 2.6f, Palette::INK);
     }
     if (hpRatio < 0.35f) {
-        DrawLineEx({c.x + 26.0f, c.y - 16.0f}, {c.x + 12.0f, c.y - 2.0f}, 2.5f, {42, 46, 56, 235});
-        DrawLineEx({c.x + 12.0f, c.y - 2.0f}, {c.x + 24.0f, c.y + 14.0f}, 2.0f, {42, 46, 56, 235});
+        DrawLineEx({c.x + 28.0f, c.y - 16.0f}, {c.x + 12.0f, c.y - 2.0f}, 3.2f, Palette::INK);
+        DrawLineEx({c.x + 12.0f, c.y - 2.0f}, {c.x + 24.0f, c.y + 14.0f}, 2.6f, Palette::INK);
     }
 
-    // Fluttering flag at center keep
-    float wave = std::sin(visualTime_ * 6.0f) * 3.0f;
-    DrawLineEx({c.x, c.y + 4.0f}, {c.x, c.y - 26.0f}, 3.0f, WHITE);
-    DrawTriangle({c.x, c.y - 26.0f}, {c.x, c.y - 12.0f}, {c.x + 19.0f, c.y - 19.0f + wave}, Palette::UI_GOLD);
+    // Fluttering cartoon gold pennant flag at center keep
+    float wave = std::sin(visualTime_ * 7.0f) * 3.5f;
+    DrawLineEx({c.x, c.y + 5.0f}, {c.x, c.y - 29.0f}, 4.5f, Palette::INK);
+    DrawLineEx({c.x, c.y + 4.0f}, {c.x, c.y - 28.0f}, 2.4f, WHITE);
+    DrawTriangle({c.x, c.y - 29.0f}, {c.x, c.y - 11.0f}, {c.x + 24.0f, c.y - 20.0f + wave}, Palette::INK);
+    DrawTriangle({c.x + 1.5f, c.y - 26.5f}, {c.x + 1.5f, c.y - 13.5f}, {c.x + 20.0f, c.y - 20.0f + wave}, Palette::UI_GOLD);
 
     // Fortress HP bar right underneath
-    Rectangle hpRect{c.x - 66.0f, c.y + r + 10.0f, 132.0f, 18.0f};
+    Rectangle hpRect{c.x - 68.0f, c.y + r + 10.0f, 136.0f, 20.0f};
     Color hpCol = (hpRatio > 0.5f) ? Palette::UI_GREEN : (hpRatio > 0.25f ? Palette::UI_AMBER : Palette::UI_RED);
     char hpBuf[32];
     std::snprintf(hpBuf, sizeof(hpBuf), "BENTENG %d", static_cast<int>(std::ceil(sim_.GetFortressHp())));
-    UIHelper::DrawProgressBar(hpRect, hpRatio, hpCol, ColorAlpha(Palette::UI_PANEL, 0.85f), WHITE, hpBuf);
+    UIHelper::DrawProgressBar(hpRect, hpRatio, hpCol, ColorAlpha(Palette::UI_PANEL, 0.90f), WHITE, hpBuf);
 }
 
 void BentengScene::DrawExpGems() const {
     for (const auto& gem : sim_.GetExpGems()) {
-        float bob = std::sin(visualTime_ * 6.0f + gem.pos.x * 0.1f) * 2.5f;
+        float bob = std::sin(visualTime_ * 6.5f + gem.pos.x * 0.1f) * 3.0f;
         Vector2 p{gem.pos.x, gem.pos.y + bob};
-        float r = (gem.value >= 4) ? 9.5f : (gem.value >= 2 ? 7.5f : 6.0f);
-        Color col = (gem.value >= 4) ? Color{196, 126, 255, 255}
-                  : (gem.value >= 2 ? Color{86, 232, 198, 255}
-                                    : Color{88, 212, 255, 255});
+        float r = (gem.value >= 4) ? 10.5f : (gem.value >= 2 ? 8.5f : 6.8f);
+        Color col = (gem.value >= 4) ? Color{206, 132, 255, 255}
+                  : (gem.value >= 2 ? Color{86, 240, 204, 255}
+                                    : Color{92, 218, 255, 255});
 
-        DrawCircleV(p, r * 1.45f, ColorAlpha(col, 0.25f));
-        // Diamond polygon
+        DrawCircleV(p, r * 1.5f, ColorAlpha(col, 0.28f));
+        // Thick ink diamond silhouette + candy gem fill
+        float ro = r + 2.2f;
+        DrawTriangle({p.x, p.y - ro}, {p.x - ro * 0.80f, p.y}, {p.x + ro * 0.80f, p.y}, Palette::INK);
+        DrawTriangle({p.x, p.y + ro}, {p.x + ro * 0.80f, p.y}, {p.x - ro * 0.80f, p.y}, Palette::INK);
+
         Vector2 top{p.x, p.y - r};
         Vector2 right{p.x + r * 0.78f, p.y};
         Vector2 bottom{p.x, p.y + r};
         Vector2 left{p.x - r * 0.78f, p.y};
         DrawTriangle(top, left, right, col);
-        DrawTriangle(bottom, right, left, ColorBrightness(col, -0.15f));
-        DrawCircleV({p.x - r * 0.2f, p.y - r * 0.25f}, r * 0.24f, WHITE);
+        DrawTriangle(bottom, right, left, ColorBrightness(col, -0.18f));
+        DrawCircleV({p.x - r * 0.20f, p.y - r * 0.28f}, r * 0.28f, WHITE);
     }
 }
 
@@ -398,74 +410,122 @@ void BentengScene::DrawEnemies() const {
 }
 
 void BentengScene::DrawEnemy(const EnemyEntity& e) const {
-    float bob = std::fabs(std::sin(e.animPhase)) * 3.5f;
+    float bob = std::fabs(std::sin(e.animPhase)) * 4.5f;
+    float squash = std::sin(e.animPhase * 2.0f) * 0.09f;
+    float rx = e.radius * (1.0f + squash);
+    float ry = e.radius * (1.0f - squash * 0.7f);
     Vector2 p{e.pos.x, e.pos.y - bob};
+    float ink = (e.type == EnemyType::Brute) ? 3.2f : 2.6f;
 
-    // Shadow
+    // Ground shadow
     DrawEllipse(static_cast<int>(e.pos.x), static_cast<int>(e.pos.y + e.radius * 0.55f),
-                e.radius * 0.9f, e.radius * 0.42f, ColorAlpha(BLACK, 0.26f));
+                e.radius * 0.95f, e.radius * 0.45f, ColorAlpha(Palette::INK, 0.28f));
 
     Color bodyCol;
-    Color darkCol;
     if (e.type == EnemyType::Swarm) {
-        bodyCol = {96, 212, 92, 255};
-        darkCol = {44, 114, 48, 255};
+        bodyCol = {104, 224, 96, 255};
     } else if (e.type == EnemyType::Raider) {
-        bodyCol = {236, 76, 94, 255};
-        darkCol = {126, 32, 46, 255};
+        bodyCol = {248, 82, 102, 255};
     } else {
-        bodyCol = {124, 92, 186, 255};
-        darkCol = {58, 42, 98, 255};
+        bodyCol = {144, 102, 212, 255};
     }
 
     if (e.hitFlash > 0.1f) {
         bodyCol = ColorLerp(bodyCol, WHITE, e.hitFlash * 0.85f);
     }
 
-    // Distinct silhouette per enemy type
     if (e.type == EnemyType::Swarm) {
-        DrawCircleV(p, e.radius, bodyCol);
-        DrawCircleLinesV(p, e.radius, darkCol);
-        // Pointy goblin ears
-        DrawTriangle({p.x - e.radius - 5.0f, p.y - 4.0f}, {p.x - e.radius + 3.0f, p.y - 7.0f}, {p.x - e.radius + 3.0f, p.y + 3.0f}, bodyCol);
-        DrawTriangle({p.x + e.radius + 5.0f, p.y - 4.0f}, {p.x + e.radius - 3.0f, p.y + 3.0f}, {p.x + e.radius - 3.0f, p.y - 7.0f}, bodyCol);
-        // Angry yellow eyes
-        DrawCircleV({p.x - 5.0f, p.y - 2.0f}, 3.2f, Palette::UI_GOLD);
-        DrawCircleV({p.x + 5.0f, p.y - 2.0f}, 3.2f, Palette::UI_GOLD);
-        DrawCircleV({p.x - 5.0f, p.y - 2.0f}, 1.5f, BLACK);
-        DrawCircleV({p.x + 5.0f, p.y - 2.0f}, 1.5f, BLACK);
+        // Jiggly cartoon lime slime-goblin with thick ink outline & goofy fangs!
+        DrawTriangle({p.x - rx - 7.0f, p.y - 5.0f}, {p.x - rx + 4.0f, p.y - 9.0f}, {p.x - rx + 4.0f, p.y + 4.0f}, Palette::INK);
+        DrawTriangle({p.x + rx + 7.0f, p.y - 5.0f}, {p.x + rx - 4.0f, p.y + 4.0f}, {p.x + rx - 4.0f, p.y - 9.0f}, Palette::INK);
+        DrawTriangle({p.x - rx - 4.5f, p.y - 4.5f}, {p.x - rx + 3.0f, p.y - 7.0f}, {p.x - rx + 3.0f, p.y + 2.5f}, bodyCol);
+        DrawTriangle({p.x + rx + 4.5f, p.y - 4.5f}, {p.x + rx - 3.0f, p.y + 2.5f}, {p.x + rx - 3.0f, p.y - 7.0f}, bodyCol);
+
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx + ink, ry + ink, Palette::INK);
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx, ry, bodyCol);
+        DrawEllipse(static_cast<int>(p.x - rx * 0.28f), static_cast<int>(p.y - ry * 0.35f), rx * 0.35f, ry * 0.22f, ColorAlpha(WHITE, 0.42f));
+
+        // Big goofy cartoon eyes
+        DrawCircleV({p.x - 5.2f, p.y - 2.0f}, 4.8f, Palette::INK);
+        DrawCircleV({p.x + 5.2f, p.y - 2.0f}, 4.8f, Palette::INK);
+        DrawCircleV({p.x - 5.2f, p.y - 2.0f}, 3.6f, Palette::UI_GOLD);
+        DrawCircleV({p.x + 5.2f, p.y - 2.0f}, 3.6f, Palette::UI_GOLD);
+        DrawCircleV({p.x - 4.8f, p.y - 2.0f}, 1.9f, Palette::INK);
+        DrawCircleV({p.x + 5.6f, p.y - 2.0f}, 1.9f, Palette::INK);
+        DrawCircleV({p.x - 6.0f, p.y - 3.2f}, 1.0f, WHITE);
+        DrawCircleV({p.x + 4.4f, p.y - 3.2f}, 1.0f, WHITE);
+        // Cheeky fang smile
+        DrawLineEx({p.x - 5.0f, p.y + 5.5f}, {p.x + 5.0f, p.y + 5.5f}, 2.2f, Palette::INK);
+        DrawTriangle({p.x - 3.5f, p.y + 5.5f}, {p.x - 1.5f, p.y + 9.2f}, {p.x - 0.5f, p.y + 5.5f}, WHITE);
     } else if (e.type == EnemyType::Raider) {
-        // Sleek horned chaser
-        DrawTriangle({p.x - 10.0f, p.y - e.radius - 7.0f}, {p.x - 12.0f, p.y - 5.0f}, {p.x - 3.0f, p.y - 9.0f}, darkCol);
-        DrawTriangle({p.x + 10.0f, p.y - e.radius - 7.0f}, {p.x + 3.0f, p.y - 9.0f}, {p.x + 12.0f, p.y - 5.0f}, darkCol);
-        DrawCircleV(p, e.radius, bodyCol);
-        DrawCircleLinesV(p, e.radius, darkCol);
-        DrawCircleV({p.x - 5.5f, p.y - 2.0f}, 3.2f, WHITE);
-        DrawCircleV({p.x + 5.5f, p.y - 2.0f}, 3.2f, WHITE);
-        DrawCircleV({p.x - 5.5f, p.y - 2.0f}, 1.8f, BLACK);
-        DrawCircleV({p.x + 5.5f, p.y - 2.0f}, 1.8f, BLACK);
-        DrawLineEx({p.x - 8.5f, p.y - 7.0f}, {p.x - 2.5f, p.y - 4.5f}, 2.2f, darkCol);
-        DrawLineEx({p.x + 8.5f, p.y - 7.0f}, {p.x + 2.5f, p.y - 4.5f}, 2.2f, darkCol);
+        // Cheeky horned red cartoon devil-imp!
+        DrawTriangle({p.x - 12.0f, p.y - ry - 9.0f}, {p.x - 13.0f, p.y - 4.0f}, {p.x - 2.0f, p.y - 9.0f}, Palette::INK);
+        DrawTriangle({p.x + 12.0f, p.y - ry - 9.0f}, {p.x + 2.0f, p.y - 9.0f}, {p.x + 13.0f, p.y - 4.0f}, Palette::INK);
+        DrawTriangle({p.x - 10.0f, p.y - ry - 6.5f}, {p.x - 11.0f, p.y - 5.5f}, {p.x - 4.0f, p.y - 8.5f}, Palette::UI_GOLD);
+        DrawTriangle({p.x + 10.0f, p.y - ry - 6.5f}, {p.x + 4.0f, p.y - 8.5f}, {p.x + 11.0f, p.y - 5.5f}, Palette::UI_GOLD);
+
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx + ink, ry + ink, Palette::INK);
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx, ry, bodyCol);
+        DrawEllipse(static_cast<int>(p.x - rx * 0.25f), static_cast<int>(p.y - ry * 0.35f), rx * 0.32f, ry * 0.18f, ColorAlpha(WHITE, 0.32f));
+
+        // Fierce big white eyes + V-brow
+        DrawCircleV({p.x - 5.5f, p.y - 1.5f}, 4.8f, Palette::INK);
+        DrawCircleV({p.x + 5.5f, p.y - 1.5f}, 4.8f, Palette::INK);
+        DrawCircleV({p.x - 5.5f, p.y - 1.5f}, 3.6f, WHITE);
+        DrawCircleV({p.x + 5.5f, p.y - 1.5f}, 3.6f, WHITE);
+        DrawCircleV({p.x - 5.0f, p.y - 1.2f}, 2.0f, Palette::INK);
+        DrawCircleV({p.x + 5.0f, p.y - 1.2f}, 2.0f, Palette::INK);
+        DrawLineEx({p.x - 10.0f, p.y - 8.0f}, {p.x - 1.8f, p.y - 4.2f}, 3.0f, Palette::INK);
+        DrawLineEx({p.x + 10.0f, p.y - 8.0f}, {p.x + 1.8f, p.y - 4.2f}, 3.0f, Palette::INK);
+        // Mischievous toothy grin
+        DrawRectangleRounded({p.x - 6.0f, p.y + 5.0f, 12.0f, 4.5f}, 0.5f, 4, WHITE);
+        DrawRectangleRoundedLinesEx({p.x - 6.0f, p.y + 5.0f, 12.0f, 4.5f}, 0.5f, 4, 1.6f, Palette::INK);
     } else {
-        // Armored Siege Brute
-        DrawCircleV(p, e.radius, bodyCol);
-        DrawCircleLinesV(p, e.radius, darkCol);
-        // Armor shoulder pauldrons & steel horns
-        DrawCircleV({p.x - e.radius * 0.72f, p.y - 4.0f}, 8.5f, {92, 102, 122, 255});
-        DrawCircleV({p.x + e.radius * 0.72f, p.y - 4.0f}, 8.5f, {92, 102, 122, 255});
-        DrawTriangle({p.x - 16.0f, p.y - e.radius - 10.0f}, {p.x - 14.0f, p.y - 10.0f}, {p.x - 4.0f, p.y - 14.0f}, {220, 212, 196, 255});
-        DrawTriangle({p.x + 16.0f, p.y - e.radius - 10.0f}, {p.x + 4.0f, p.y - 14.0f}, {p.x + 14.0f, p.y - 10.0f}, {220, 212, 196, 255});
+        // Hulking purple cartoon Siege Ogre Brute with underbite tusks & shiny iron pauldrons!
+        // Curved horns
+        DrawTriangle({p.x - 18.0f, p.y - ry - 12.0f}, {p.x - 16.0f, p.y - 9.0f}, {p.x - 3.0f, p.y - 14.0f}, Palette::INK);
+        DrawTriangle({p.x + 18.0f, p.y - ry - 12.0f}, {p.x + 3.0f, p.y - 14.0f}, {p.x + 16.0f, p.y - 9.0f}, Palette::INK);
+        DrawTriangle({p.x - 15.5f, p.y - ry - 9.0f}, {p.x - 13.5f, p.y - 10.0f}, {p.x - 5.5f, p.y - 13.5f}, {244, 234, 210, 255});
+        DrawTriangle({p.x + 15.5f, p.y - ry - 9.0f}, {p.x + 5.5f, p.y - 13.5f}, {p.x + 13.5f, p.y - 10.0f}, {244, 234, 210, 255});
+
+        // Body
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx + ink, ry + ink, Palette::INK);
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), rx, ry, bodyCol);
+
+        // Shiny cartoon steel pauldrons
+        DrawCircleV({p.x - rx * 0.78f, p.y - 3.0f}, 11.0f, Palette::INK);
+        DrawCircleV({p.x + rx * 0.78f, p.y - 3.0f}, 11.0f, Palette::INK);
+        DrawCircleV({p.x - rx * 0.78f, p.y - 3.0f}, 8.5f, {118, 134, 160, 255});
+        DrawCircleV({p.x + rx * 0.78f, p.y - 3.0f}, 8.5f, {118, 134, 160, 255});
+        DrawCircleV({p.x - rx * 0.82f, p.y - 5.5f}, 2.8f, ColorAlpha(WHITE, 0.6f));
+        DrawCircleV({p.x + rx * 0.74f, p.y - 5.5f}, 2.8f, ColorAlpha(WHITE, 0.6f));
+
+        // Glowing angry eyes + thick unibrow
+        DrawCircleV({p.x - 7.5f, p.y - 3.0f}, 5.5f, Palette::INK);
+        DrawCircleV({p.x + 7.5f, p.y - 3.0f}, 5.5f, Palette::INK);
         DrawCircleV({p.x - 7.5f, p.y - 3.0f}, 4.0f, Palette::UI_RED);
         DrawCircleV({p.x + 7.5f, p.y - 3.0f}, 4.0f, Palette::UI_RED);
+        DrawCircleV({p.x - 7.5f, p.y - 3.0f}, 1.8f, Palette::UI_GOLD);
+        DrawCircleV({p.x + 7.5f, p.y - 3.0f}, 1.8f, Palette::UI_GOLD);
+        DrawLineEx({p.x - 14.0f, p.y - 10.5f}, {p.x, p.y - 6.0f}, 4.0f, Palette::INK);
+        DrawLineEx({p.x + 14.0f, p.y - 10.5f}, {p.x, p.y - 6.0f}, 4.0f, Palette::INK);
+
+        // Cartoon underbite tusks!
+        DrawLineEx({p.x - 10.0f, p.y + 9.0f}, {p.x + 10.0f, p.y + 9.0f}, 3.2f, Palette::INK);
+        DrawTriangle({p.x - 8.0f, p.y + 2.0f}, {p.x - 11.0f, p.y + 9.5f}, {p.x - 5.0f, p.y + 9.5f}, WHITE);
+        DrawTriangle({p.x + 8.0f, p.y + 2.0f}, {p.x + 5.0f, p.y + 9.5f}, {p.x + 11.0f, p.y + 9.5f}, WHITE);
     }
 
-    // Mini HP bar for Brutes or any damaged enemy
+    // Mini HP bar with comic outline for Brutes or any damaged enemy
     if (e.type == EnemyType::Brute || e.hp < e.maxHp) {
-        float w = e.radius * 2.1f;
+        float w = e.radius * 2.2f;
         float ratio = std::clamp(e.hp / e.maxHp, 0.0f, 1.0f);
-        Rectangle bg{e.pos.x - w * 0.5f, p.y - e.radius - 11.0f, w, 5.0f};
-        DrawRectangleRec(bg, ColorAlpha(BLACK, 0.65f));
-        DrawRectangleRec({bg.x, bg.y, bg.width * ratio, bg.height}, Palette::UI_RED);
+        Rectangle bg{e.pos.x - w * 0.5f, p.y - e.radius - 13.0f, w, 7.0f};
+        DrawRectangleRounded(bg, 0.5f, 4, Palette::INK);
+        if (ratio > 0.02f) {
+            DrawRectangleRounded({bg.x + 1.5f, bg.y + 1.5f, (bg.width - 3.0f) * ratio, bg.height - 3.0f},
+                                 0.5f, 4, Palette::UI_RED);
+        }
     }
 }
 

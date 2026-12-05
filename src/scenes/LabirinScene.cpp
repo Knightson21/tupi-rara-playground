@@ -219,17 +219,30 @@ void LabirinScene::DrawConduitWires() const {
 
 void LabirinScene::DrawSolids() const {
     for (const auto& s : sim_.GetSolids()) {
-        // Stone block body
-        DrawRectangleRec(s, {76, 94, 108, 255});
-        DrawRectangleLinesEx(s, 2.0f, {46, 58, 70, 255});
+        // Chunky cartoon stone block body + ink outline
+        DrawRectangleRounded(s, 0.08f, 4, {84, 106, 126, 255});
+        // Subtle lighter top-left brick highlight
+        if (s.width >= 40.0f && s.height >= 20.0f) {
+            DrawRectangle(static_cast<int>(s.x + 3), static_cast<int>(s.y + 3),
+                          static_cast<int>(s.width - 6), 5, ColorAlpha(WHITE, 0.12f));
+        }
+        DrawRectangleRoundedLinesEx(s, 0.08f, 4, 2.8f, Palette::INK);
 
-        // Subtle stone brick lines inside wide platforms
+        // Lush scalloped cartoon moss cap on walkable horizontal platforms!
         if (s.width >= 80.0f && s.height <= 60.0f) {
-            // Lush emerald moss top cap for readable walkable platforms
-            DrawRectangle(static_cast<int>(s.x), static_cast<int>(s.y),
-                          static_cast<int>(s.width), 7, {74, 176, 118, 255});
-            DrawRectangle(static_cast<int>(s.x), static_cast<int>(s.y + 7),
-                          static_cast<int>(s.width), 3, {52, 134, 88, 255});
+            Rectangle mossCap{s.x, s.y, s.width, 9.0f};
+            DrawRectangleRounded(mossCap, 0.45f, 4, {92, 206, 126, 255});
+            // Scalloped hanging cartoon moss tufts
+            for (float mx = s.x + 12.0f; mx < s.x + s.width - 10.0f; mx += 22.0f) {
+                DrawCircleV({mx, s.y + 9.0f}, 6.5f, Palette::INK);
+            }
+            for (float mx = s.x + 12.0f; mx < s.x + s.width - 10.0f; mx += 22.0f) {
+                DrawCircleV({mx, s.y + 8.5f}, 4.8f, {74, 186, 110, 255});
+            }
+            DrawRectangleRounded(mossCap, 0.45f, 4, {92, 206, 126, 255});
+            DrawRectangle(static_cast<int>(s.x + 5), static_cast<int>(s.y + 2),
+                          static_cast<int>(s.width - 10), 3, ColorAlpha(WHITE, 0.35f));
+            DrawRectangleRoundedLinesEx(mossCap, 0.45f, 4, 2.2f, Palette::INK);
         }
     }
 }
@@ -240,49 +253,52 @@ void LabirinScene::DrawMechanismsAndButtons() const {
         Color col = LabirinSimulation::GetChannelColor(m.channel);
 
         if (m.kind == MechanismKind::Gate) {
-            // Gate frame
             DrawRectangleLinesEx(m.rect, 2.0f, ColorAlpha(col, 0.35f));
             float curH = m.rect.height * (1.0f - m.openAmount);
             if (curH > 3.0f) {
                 Rectangle door{m.rect.x, m.rect.y, m.rect.width, curH};
-                DrawRectangleRec(door, ColorBrightness(col, -0.35f));
-                DrawRectangleLinesEx(door, 2.5f, col);
-                // Vertical steel bars
+                DrawRectangleRounded(door, 0.18f, 4, ColorBrightness(col, -0.25f));
+                // Vertical chunky bars
                 for (float bx = door.x + 7.0f; bx < door.x + door.width - 4.0f; bx += 7.0f) {
-                    DrawLineEx({bx, door.y + 3.0f}, {bx, door.y + door.height - 3.0f}, 2.0f, ColorAlpha(WHITE, 0.55f));
+                    DrawLineEx({bx, door.y + 3.0f}, {bx, door.y + door.height - 3.0f}, 2.4f, ColorAlpha(WHITE, 0.65f));
                 }
+                DrawRectangleRoundedLinesEx(door, 0.18f, 4, 3.0f, Palette::INK);
+                DrawRectangleRoundedLinesEx({door.x + 2.0f, door.y + 2.0f, door.width - 4.0f, std::max(1.0f, door.height - 4.0f)},
+                                            0.14f, 4, 1.5f, col);
             }
         } else {
-            // Bridge: dashed outline when off, solid glowing platform when active!
+            // Cartoon glowing energy bridge
             if (m.active) {
-                DrawRectangleRounded(m.rect, 0.25f, 6, ColorAlpha(col, 0.88f));
-                DrawRectangleRoundedLinesEx(m.rect, 0.25f, 6, 2.5f, WHITE);
-                // Glowing energy planks
-                for (float px = m.rect.x + 16.0f; px < m.rect.x + m.rect.width - 12.0f; px += 28.0f) {
-                    DrawLineEx({px, m.rect.y + 4.0f}, {px, m.rect.y + m.rect.height - 4.0f}, 2.0f, ColorAlpha(WHITE, 0.45f));
+                DrawRectangleRounded({m.rect.x, m.rect.y + 3.0f, m.rect.width, m.rect.height}, 0.35f, 6, ColorAlpha(Palette::INK, 0.4f));
+                DrawRectangleRounded(m.rect, 0.35f, 6, col);
+                DrawRectangleRounded({m.rect.x + 6.0f, m.rect.y + 3.0f, m.rect.width - 12.0f, 6.0f}, 0.6f, 4, ColorAlpha(WHITE, 0.45f));
+                for (float px = m.rect.x + 18.0f; px < m.rect.x + m.rect.width - 14.0f; px += 28.0f) {
+                    DrawLineEx({px, m.rect.y + 4.0f}, {px, m.rect.y + m.rect.height - 4.0f}, 2.4f, ColorAlpha(Palette::INK, 0.35f));
                 }
+                DrawRectangleRoundedLinesEx(m.rect, 0.35f, 6, 3.0f, Palette::INK);
             } else {
-                DrawRectangleRounded(m.rect, 0.25f, 6, ColorAlpha(col, 0.12f));
-                DrawRectangleRoundedLinesEx(m.rect, 0.25f, 6, 2.0f, ColorAlpha(col, 0.45f));
+                DrawRectangleRounded(m.rect, 0.35f, 6, ColorAlpha(col, 0.14f));
+                DrawRectangleRoundedLinesEx(m.rect, 0.35f, 6, 2.2f, ColorAlpha(col, 0.55f));
                 UIHelper::DrawCenteredText("JEMBATAN", static_cast<int>(m.rect.x + m.rect.width * 0.5f),
-                                           static_cast<int>(m.rect.y + 5.0f), 12, ColorAlpha(col, 0.65f));
+                                           static_cast<int>(m.rect.y + 5.0f), 12, ColorAlpha(col, 0.72f));
             }
         }
     }
 
-    // Floor Pressure Buttons
+    // Chunky cartoon Floor Pressure Buttons
     for (const auto& btn : sim_.GetButtons()) {
         Color col = LabirinSimulation::GetChannelColor(btn.channel);
-        // Dark metallic base
-        DrawRectangleRounded({btn.rect.x - 4.0f, btn.rect.y + 6.0f, btn.rect.width + 8.0f, 8.0f}, 0.4f, 4, {44, 52, 64, 255});
-        // Glowing spring cap (depresses down when pressed!)
-        float capH = btn.pressed ? 5.0f : 11.0f;
+        Rectangle base{btn.rect.x - 5.0f, btn.rect.y + 5.0f, btn.rect.width + 10.0f, 9.0f};
+        DrawRectangleRounded(base, 0.45f, 4, {56, 68, 86, 255});
+        DrawRectangleRoundedLinesEx(base, 0.45f, 4, 2.2f, Palette::INK);
+
+        float capH = btn.pressed ? 5.5f : 12.0f;
         float capY = btn.rect.y + (12.0f - capH);
         Rectangle cap{btn.rect.x + 2.0f, capY, btn.rect.width - 4.0f, capH};
-        DrawRectangleRounded(cap, 0.4f, 6, btn.pressed ? WHITE : col);
-        DrawRectangleRoundedLinesEx(cap, 0.4f, 6, 1.5f, col);
+        DrawRectangleRounded(cap, 0.50f, 6, btn.pressed ? WHITE : col);
+        DrawRectangleRoundedLinesEx(cap, 0.50f, 6, 2.4f, Palette::INK);
         if (btn.pressed) {
-            DrawCircleV({btn.rect.x + btn.rect.width * 0.5f, btn.rect.y + 2.0f}, 20.0f, ColorAlpha(col, 0.25f));
+            DrawCircleV({btn.rect.x + btn.rect.width * 0.5f, btn.rect.y + 2.0f}, 22.0f, ColorAlpha(col, 0.30f));
         }
     }
 }
@@ -298,89 +314,121 @@ void LabirinScene::DrawSpikes() const {
             float x1 = x0 + actualW;
             float yBot = sp.rect.y + sp.rect.height;
             float yTop = sp.rect.y;
-            DrawTriangle({xMid, yTop}, {x0, yBot}, {x1, yBot}, {214, 222, 232, 255});
-            DrawTriangle({xMid, yTop}, {xMid - actualW * 0.22f, yTop + 6.5f},
-                         {xMid + actualW * 0.22f, yTop + 6.5f}, Palette::UI_RED);
+            // Thick comic ink outline behind each spike tooth
+            DrawLineEx({xMid, yTop}, {x0, yBot}, 4.5f, Palette::INK);
+            DrawLineEx({xMid, yTop}, {x1, yBot}, 4.5f, Palette::INK);
+            DrawTriangle({xMid, yTop}, {x0, yBot}, {x1, yBot}, {228, 236, 246, 255});
+            DrawTriangle({xMid, yTop}, {xMid - actualW * 0.24f, yTop + 7.5f},
+                         {xMid + actualW * 0.24f, yTop + 7.5f}, Palette::UI_RED);
         }
     }
 }
 
 void LabirinScene::DrawCrates() const {
     for (const auto& c : sim_.GetCrates()) {
-        float jitter = (c.nudgeShake > 0.01f) ? std::sin(visualTime_ * 55.0f) * 2.0f : 0.0f;
+        float jitter = (c.nudgeShake > 0.01f) ? std::sin(visualTime_ * 55.0f) * 2.5f : 0.0f;
         Rectangle r{c.rect.x + jitter, c.rect.y, c.rect.width, c.rect.height};
 
-        DrawRectangleRounded(r, 0.14f, 6, Palette::WOOD_LIGHT);
-        DrawRectangleRoundedLinesEx(r, 0.14f, 6, 3.0f, Palette::WOOD_DARK);
+        // Ground shadow
+        DrawRectangleRounded({r.x + 3.0f, r.y + 4.0f, r.width, r.height}, 0.18f, 6, ColorAlpha(Palette::INK, 0.35f));
 
-        // Diagonal wooden cross-brace
-        DrawLineEx({r.x + 6.0f, r.y + 6.0f}, {r.x + r.width - 6.0f, r.y + r.height - 6.0f}, 4.0f, Palette::WOOD_DARK);
-        DrawLineEx({r.x + r.width - 6.0f, r.y + 6.0f}, {r.x + 6.0f, r.y + r.height - 6.0f}, 4.0f, Palette::WOOD_DARK);
+        // Storybook chunky wooden crate with bold comic ink!
+        DrawRectangleRounded(r, 0.18f, 6, Palette::WOOD_LIGHT);
+        DrawRectangleRounded({r.x + 5.0f, r.y + 4.0f, r.width - 10.0f, 8.0f}, 0.5f, 4, ColorAlpha(WHITE, 0.24f));
 
-        // Corner bolts
-        Color bolt = c.beingPushed ? Palette::UI_GOLD : Color{216, 186, 134, 255};
-        DrawCircleV({r.x + 8.0f, r.y + 8.0f}, 3.0f, bolt);
-        DrawCircleV({r.x + r.width - 8.0f, r.y + 8.0f}, 3.0f, bolt);
-        DrawCircleV({r.x + 8.0f, r.y + r.height - 8.0f}, 3.0f, bolt);
-        DrawCircleV({r.x + r.width - 8.0f, r.y + r.height - 8.0f}, 3.0f, bolt);
+        // Cross-brace planks with ink borders
+        DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
+        DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
+        DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
+        DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
 
-        // Helpful prompt when player casually bumps heavy crate without Action 2
+        DrawRectangleRoundedLinesEx(r, 0.18f, 6, 3.2f, Palette::INK);
+
+        // Shiny cartoon corner rivets
+        Color bolt = c.beingPushed ? Palette::UI_GOLD : Color{236, 206, 146, 255};
+        Vector2 bolts[4] = {
+            {r.x + 9.0f, r.y + 9.0f},
+            {r.x + r.width - 9.0f, r.y + 9.0f},
+            {r.x + 9.0f, r.y + r.height - 9.0f},
+            {r.x + r.width - 9.0f, r.y + r.height - 9.0f}
+        };
+        for (const auto& b : bolts) {
+            DrawCircleV(b, 4.5f, Palette::INK);
+            DrawCircleV(b, 3.0f, bolt);
+        }
+
         if (c.nudgeShake > 0.05f) {
-            UIHelper::DrawCenteredTextShadow("Aksi 2 / Dorong Berdua!",
-                                             static_cast<int>(r.x + r.width * 0.5f),
-                                             static_cast<int>(r.y - 22.0f), 12, Palette::UI_GOLD);
+            UIHelper::DrawCenteredOutlinedText("Aksi 2 / Dorong Berdua!",
+                                               static_cast<int>(r.x + r.width * 0.5f),
+                                               static_cast<int>(r.y - 24.0f), 12, Palette::UI_GOLD, Palette::INK, 1);
         }
     }
 }
 
 void LabirinScene::DrawKeyAndExit() const {
-    // 1. Exit Door
+    // 1. Storybook Cartoon Exit Archway
     Rectangle door = sim_.GetExitDoor();
     bool unlocked = sim_.IsKeyCollected();
 
-    // Ornate stone archway
-    Rectangle archOuter{door.x - 8.0f, door.y - 8.0f, door.width + 16.0f, door.height + 8.0f};
-    DrawRectangleRounded(archOuter, 0.35f, 8, {92, 108, 122, 255});
-    DrawRectangleRoundedLinesEx(archOuter, 0.35f, 8, 2.5f, {48, 60, 72, 255});
+    Rectangle archOuter{door.x - 9.0f, door.y - 9.0f, door.width + 18.0f, door.height + 9.0f};
+    DrawRectangleRounded(archOuter, 0.38f, 8, {118, 138, 158, 255});
+    DrawRectangleRoundedLinesEx(archOuter, 0.38f, 8, 3.2f, Palette::INK);
 
     if (unlocked) {
-        float pulse = 0.65f + 0.35f * std::sin(visualTime_ * 6.0f);
-        DrawRectangleRounded(door, 0.35f, 8, ColorAlpha(Palette::UI_GREEN, 0.78f));
-        DrawRectangleRounded({door.x + 8.0f, door.y + 8.0f, door.width - 16.0f, door.height - 12.0f},
-                             0.35f, 8, ColorAlpha(Palette::UI_GOLD, 0.45f * pulse));
-        DrawRectangleRoundedLinesEx(door, 0.35f, 8, 2.5f, Palette::UI_GOLD);
+        float pulse = 0.65f + 0.35f * std::sin(visualTime_ * 6.5f);
+        DrawRectangleRounded(door, 0.36f, 8, Palette::UI_GREEN);
+        Vector2 portalCenter{door.x + door.width * 0.5f, door.y + door.height * 0.54f};
+        UIHelper::DrawComicStarburst(portalCenter, 12.0f * pulse, 24.0f * pulse, 8, visualTime_ * 60.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.65f), ColorAlpha(WHITE, 0.5f));
+        DrawRectangleRoundedLinesEx(door, 0.36f, 8, 3.0f, Palette::INK);
+        DrawRectangleRoundedLinesEx({door.x + 2.0f, door.y + 2.0f, door.width - 4.0f, door.height - 4.0f},
+                                    0.34f, 8, 2.0f, Palette::UI_GOLD);
 
-        UIHelper::DrawCenteredTextShadow("KELUAR!", static_cast<int>(door.x + door.width * 0.5f),
-                                         static_cast<int>(door.y - 26.0f), 14, Palette::UI_GREEN);
+        UIHelper::DrawCenteredOutlinedText("KELUAR!", static_cast<int>(door.x + door.width * 0.5f),
+                                           static_cast<int>(door.y - 28.0f), 15, Palette::UI_GREEN, Palette::INK, 2);
     } else {
-        DrawRectangleRounded(door, 0.35f, 8, {68, 48, 36, 255});
-        DrawRectangleRoundedLinesEx(door, 0.35f, 8, 2.0f, Palette::WOOD_DARK);
-        // Padlock icon
+        DrawRectangleRounded(door, 0.36f, 8, {92, 62, 44, 255});
+        DrawRectangleRoundedLinesEx(door, 0.36f, 8, 3.0f, Palette::INK);
+        // Chunky cartoon golden padlock
         Vector2 lc{door.x + door.width * 0.5f, door.y + door.height * 0.52f};
-        DrawCircleLinesV({lc.x, lc.y - 7.0f}, 7.0f, Palette::UI_GOLD);
-        DrawRectangleRounded({lc.x - 10.0f, lc.y - 4.0f, 20.0f, 16.0f}, 0.25f, 4, Palette::UI_GOLD);
-        UIHelper::DrawCenteredText("TERKUNCI", static_cast<int>(door.x + door.width * 0.5f),
-                                   static_cast<int>(door.y - 24.0f), 12, Palette::UI_MUTED);
+        DrawCircleLinesV({lc.x, lc.y - 8.0f}, 9.0f, Palette::INK);
+        DrawCircleLinesV({lc.x, lc.y - 8.0f}, 7.2f, Palette::UI_GOLD);
+        Rectangle lockBody{lc.x - 11.0f, lc.y - 4.0f, 22.0f, 17.0f};
+        DrawRectangleRounded(lockBody, 0.30f, 4, Palette::UI_GOLD);
+        DrawRectangleRoundedLinesEx(lockBody, 0.30f, 4, 2.4f, Palette::INK);
+        DrawCircleV({lc.x, lc.y + 4.0f}, 2.8f, Palette::INK);
+        UIHelper::DrawCenteredOutlinedText("TERKUNCI", static_cast<int>(door.x + door.width * 0.5f),
+                                           static_cast<int>(door.y - 26.0f), 12, Palette::UI_MUTED, Palette::INK, 1);
     }
 
-    // Player ready dots above Exit Door when unlocked
+    // Player ready stickers inside Exit Door when unlocked
     if (unlocked) {
         bool p1In = sim_.GetPlayer(PlayerId::Tupi).inExitDoor;
         bool p2In = sim_.GetPlayer(PlayerId::Rara).inExitDoor;
-        DrawCircleV({door.x + 18.0f, door.y + 16.0f}, 6.0f, p1In ? Palette::TUPI_PRIMARY : ColorAlpha(BLACK, 0.45f));
-        DrawCircleV({door.x + door.width - 18.0f, door.y + 16.0f}, 6.0f, p2In ? Palette::RARA_PRIMARY : ColorAlpha(BLACK, 0.45f));
+        DrawCircleV({door.x + 18.0f, door.y + 16.0f}, 8.0f, Palette::INK);
+        DrawCircleV({door.x + 18.0f, door.y + 16.0f}, 6.0f, p1In ? Palette::TUPI_PRIMARY : Color{56, 70, 62, 255});
+        DrawCircleV({door.x + door.width - 18.0f, door.y + 16.0f}, 8.0f, Palette::INK);
+        DrawCircleV({door.x + door.width - 18.0f, door.y + 16.0f}, 6.0f, p2In ? Palette::RARA_PRIMARY : Color{56, 70, 62, 255});
     }
 
-    // 2. Golden Key (if not yet collected)
+    // 2. Gleaming Oversized Cartoon Golden Key (if not yet collected)
     if (!unlocked) {
-        float bob = std::sin(visualTime_ * 4.5f) * 5.0f;
+        float bob = std::sin(visualTime_ * 5.0f) * 5.5f;
         Vector2 k{sim_.GetKeyPos().x, sim_.GetKeyPos().y + bob};
-        DrawCircleV(k, 22.0f, ColorAlpha(Palette::UI_GOLD, 0.22f));
-        DrawCircleV({k.x - 8.0f, k.y}, 8.5f, Palette::UI_GOLD);
-        DrawCircleV({k.x - 8.0f, k.y}, 4.0f, {32, 46, 56, 255});
-        DrawLineEx({k.x, k.y}, {k.x + 16.0f, k.y}, 4.5f, Palette::UI_GOLD);
-        DrawLineEx({k.x + 9.0f, k.y}, {k.x + 9.0f, k.y + 7.5f}, 3.5f, Palette::UI_GOLD);
-        DrawLineEx({k.x + 15.0f, k.y}, {k.x + 15.0f, k.y + 6.5f}, 3.5f, Palette::UI_GOLD);
+        UIHelper::DrawComicStarburst(k, 14.0f, 24.0f, 8, visualTime_ * 45.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.28f), ColorAlpha(Palette::UI_GOLD, 0.12f));
+        // Thick ink silhouette behind key
+        DrawCircleV({k.x - 9.0f, k.y}, 11.5f, Palette::INK);
+        DrawLineEx({k.x - 1.0f, k.y}, {k.x + 19.0f, k.y}, 9.0f, Palette::INK);
+        DrawLineEx({k.x + 10.0f, k.y}, {k.x + 10.0f, k.y + 10.0f}, 7.5f, Palette::INK);
+        DrawLineEx({k.x + 16.0f, k.y}, {k.x + 16.0f, k.y + 9.0f}, 7.5f, Palette::INK);
+        // Shiny gold fill
+        DrawCircleV({k.x - 9.0f, k.y}, 8.8f, Palette::UI_GOLD);
+        DrawCircleV({k.x - 9.0f, k.y}, 3.8f, {32, 46, 56, 255});
+        DrawLineEx({k.x - 1.0f, k.y}, {k.x + 17.5f, k.y}, 5.0f, Palette::UI_GOLD);
+        DrawLineEx({k.x + 10.0f, k.y}, {k.x + 10.0f, k.y + 8.5f}, 3.8f, Palette::UI_GOLD);
+        DrawLineEx({k.x + 16.0f, k.y}, {k.x + 16.0f, k.y + 7.5f}, 3.8f, Palette::UI_GOLD);
+        DrawCircleV({k.x - 11.5f, k.y - 3.0f}, 2.2f, WHITE);
     }
 }
 

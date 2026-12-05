@@ -377,171 +377,235 @@ void AduSapiScene::DrawCow(const CowEntity& cow, bool boosted) const {
     const bool isTupi = (cow.owner == PlayerId::Tupi);
     const Color teamPrimary = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     const Color teamAccent  = isTupi ? Palette::TUPI_ACCENT : Palette::RARA_ACCENT;
-    const Color spotColor   = isTupi ? Color{122, 68, 38, 255} : Color{76, 44, 72, 255};
+    const Color spotColor   = isTupi ? Color{118, 62, 34, 255} : Color{82, 42, 76, 255};
+    const float ink = (cow.type == CowType::Large) ? 3.2f : 2.6f;
 
     float laneY = AduSapiSimulation::GetLaneCenterY(cow.lane);
-    float bodyW = cow.halfWidth * 1.78f;
-    float bodyH = (cow.type == CowType::Small) ? 26.0f : (cow.type == CowType::Medium ? 36.0f : 48.0f);
+    float squash = std::sin(cow.animPhase * 2.0f) * (cow.isClashing ? 0.04f : 0.06f);
+    float bodyW = cow.halfWidth * 1.78f * (1.0f + squash);
+    float bodyH = ((cow.type == CowType::Small) ? 28.0f : (cow.type == CowType::Medium ? 38.0f : 50.0f)) * (1.0f - squash * 0.6f);
 
-    float bob = std::fabs(std::sin(cow.animPhase)) * (cow.isClashing ? 2.5f : 4.5f);
-    float jitterX = cow.isBeingPushed ? std::sin(elapsedTime_ * 45.0f + cow.id) * 1.8f : 0.0f;
-    Vector2 c{cow.x + jitterX, laneY + 6.0f - bob};
+    float bob = std::fabs(std::sin(cow.animPhase)) * (cow.isClashing ? 3.0f : 5.5f);
+    float jitterX = cow.isBeingPushed ? std::sin(elapsedTime_ * 45.0f + cow.id) * 2.2f : 0.0f;
+    Vector2 c{cow.x + jitterX, laneY + 5.0f - bob};
 
-    // Boost golden aura behind cow
+    // Boost golden comic aura + speed streaks behind cow!
     if (boosted) {
-        float pulse = 1.0f + 0.12f * std::sin(elapsedTime_ * 18.0f + cow.id);
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y - 4.0f),
-                    cow.halfWidth * 1.18f * pulse, bodyH * 0.72f * pulse, ColorAlpha(Palette::UI_GOLD, 0.34f));
-        // Speed lines behind boosted cow
+        float pulse = 1.0f + 0.14f * std::sin(elapsedTime_ * 18.0f + cow.id);
+        UIHelper::DrawComicStarburst({c.x, c.y - 3.0f}, cow.halfWidth * 0.85f * pulse, cow.halfWidth * 1.28f * pulse,
+                                     9, elapsedTime_ * 90.0f * dir, ColorAlpha(Palette::UI_GOLD, 0.36f),
+                                     ColorAlpha(Palette::UI_GOLD, 0.15f));
         for (int s = -1; s <= 1; ++s) {
             float ly = c.y - 4.0f + s * (bodyH * 0.28f);
             DrawLineEx({c.x - dir * (cow.halfWidth + 4.0f), ly},
-                       {c.x - dir * (cow.halfWidth + 20.0f), ly}, 2.5f, ColorAlpha(Palette::UI_GOLD, 0.75f));
+                       {c.x - dir * (cow.halfWidth + 24.0f), ly}, 3.2f, Palette::UI_GOLD);
         }
     }
 
     // Ground shadow
-    DrawEllipse(static_cast<int>(cow.x), static_cast<int>(laneY + bodyH * 0.42f + 4.0f),
-                cow.halfWidth * 0.92f, 7.5f, ColorAlpha(BLACK, 0.25f));
+    DrawEllipse(static_cast<int>(cow.x), static_cast<int>(laneY + bodyH * 0.42f + 5.0f),
+                cow.halfWidth * 0.96f, 8.0f, ColorAlpha(Palette::INK, 0.26f));
 
-    // Animated legs
-    float stride = std::sin(cow.animPhase) * 6.0f;
-    float legH = (cow.type == CowType::Large) ? 14.0f : 11.0f;
-    float legW = (cow.type == CowType::Large) ? 7.0f : 5.0f;
-    Color hoofCol = {46, 38, 36, 255};
-    float legY = c.y + bodyH * 0.28f;
+    // Chunky cartoon galloping legs with ink outlines
+    float stride = std::sin(cow.animPhase) * 7.0f;
+    float legH = (cow.type == CowType::Large) ? 15.0f : 12.0f;
+    float legW = (cow.type == CowType::Large) ? 8.5f : 6.2f;
+    float legY = c.y + bodyH * 0.26f;
 
-    DrawRectangleRounded({c.x - bodyW * 0.34f + stride * 0.6f, legY, legW, legH}, 0.4f, 4, hoofCol);
-    DrawRectangleRounded({c.x - bodyW * 0.16f - stride * 0.6f, legY, legW, legH}, 0.4f, 4, hoofCol);
-    DrawRectangleRounded({c.x + bodyW * 0.12f - stride * 0.6f, legY, legW, legH}, 0.4f, 4, hoofCol);
-    DrawRectangleRounded({c.x + bodyW * 0.28f + stride * 0.6f, legY, legW, legH}, 0.4f, 4, hoofCol);
+    auto drawLeg = [&](float lx, float offset) {
+        Rectangle r{lx + offset, legY, legW, legH};
+        DrawRectangleRounded(r, 0.45f, 4, {248, 242, 232, 255});
+        DrawRectangleRounded({r.x, r.y + r.height * 0.55f, r.width, r.height * 0.45f}, 0.4f, 4, Palette::INK);
+        DrawRectangleRoundedLinesEx(r, 0.45f, 4, 2.0f, Palette::INK);
+    };
+    drawLeg(c.x - bodyW * 0.34f, +stride * 0.65f);
+    drawLeg(c.x - bodyW * 0.16f, -stride * 0.65f);
+    drawLeg(c.x + bodyW * 0.10f, -stride * 0.65f);
+    drawLeg(c.x + bodyW * 0.26f, +stride * 0.65f);
 
-    // Tail swishing at rear
+    // Expressive cartoon tail with ink outline
     float tailX = c.x - dir * (bodyW * 0.48f);
-    float tailWag = std::sin(cow.animPhase * 1.4f) * 5.0f;
-    DrawLineEx({tailX, c.y - bodyH * 0.12f}, {tailX - dir * 10.0f, c.y + 4.0f + tailWag}, 3.0f, {235, 228, 218, 255});
-    DrawCircleV({tailX - dir * 10.5f, c.y + 4.5f + tailWag}, 3.5f, spotColor);
+    float tailWag = std::sin(cow.animPhase * 1.6f) * 6.5f;
+    Vector2 tailTip{tailX - dir * 12.0f, c.y + 3.0f + tailWag};
+    DrawLineEx({tailX, c.y - bodyH * 0.12f}, tailTip, 5.5f, Palette::INK);
+    DrawLineEx({tailX, c.y - bodyH * 0.12f}, tailTip, 2.8f, {245, 238, 228, 255});
+    DrawCircleV(tailTip, 5.5f, Palette::INK);
+    DrawCircleV(tailTip, 3.8f, spotColor);
 
-    // Main cow torso
-    Color bodyBase = (cow.type == CowType::Large) ? Color{248, 240, 226, 255} : Color{252, 249, 244, 255};
+    // Main chunky cel-shaded cow torso
+    Color bodyBase = (cow.type == CowType::Large) ? Color{252, 242, 224, 255} : Color{255, 252, 246, 255};
     Rectangle torso{c.x - bodyW * 0.5f, c.y - bodyH * 0.55f, bodyW, bodyH};
-    DrawRectangleRounded(torso, 0.52f, 10, bodyBase);
+    DrawRectangleRounded(torso, 0.56f, 10, bodyBase);
+    // Cel-shaded belly shadow
+    Rectangle bellyShade{torso.x + 5.0f, torso.y + torso.height * 0.66f, torso.width - 10.0f, torso.height * 0.28f};
+    DrawRectangleRounded(bellyShade, 0.5f, 6, ColorAlpha(Palette::INK, 0.10f));
 
-    // Distinctive cow spots
-    DrawCircleV({c.x - dir * bodyW * 0.15f, c.y - bodyH * 0.14f}, bodyH * 0.24f, spotColor);
-    DrawCircleV({c.x + dir * bodyW * 0.08f, c.y + bodyH * 0.04f}, bodyH * 0.18f, spotColor);
+    // Bold cartoon cow spots
+    DrawCircleV({c.x - dir * bodyW * 0.17f, c.y - bodyH * 0.15f}, bodyH * 0.26f, spotColor);
+    DrawCircleV({c.x + dir * bodyW * 0.08f, c.y + bodyH * 0.04f}, bodyH * 0.19f, spotColor);
 
-    // Team saddle/bandana so Tupi vs Rara ownership is unmistakable at a glance!
+    // Team attire: Cape on Large Bull, Collar + Shiny Bell on Medium, Bandana on Small Calf!
     if (cow.type == CowType::Large) {
-        // Battle saddle blanket on Big Bull
-        Rectangle saddle{c.x - bodyW * 0.28f, c.y - bodyH * 0.55f, bodyW * 0.56f, bodyH * 0.55f};
+        // Fluttering superhero cape on Sapi Besar!
+        float capeWave = std::sin(elapsedTime_ * 12.0f + cow.id) * 4.0f;
+        Vector2 c1{c.x - dir * bodyW * 0.18f, c.y - bodyH * 0.54f};
+        Vector2 c2{c.x - dir * bodyW * 0.64f, c.y - bodyH * 0.24f + capeWave};
+        Vector2 c3{c.x - dir * bodyW * 0.50f, c.y + bodyH * 0.10f + capeWave * 0.6f};
+        DrawLineEx(c1, c2, 5.0f, Palette::INK);
+        DrawLineEx(c2, c3, 5.0f, Palette::INK);
+        DrawTriangle(c1, c3, c2, teamPrimary);
+        Rectangle saddle{c.x - bodyW * 0.28f, c.y - bodyH * 0.55f, bodyW * 0.56f, bodyH * 0.56f};
         DrawRectangleRounded(saddle, 0.35f, 6, teamPrimary);
-        DrawRectangleRoundedLinesEx(saddle, 0.35f, 6, 2.0f, Palette::UI_GOLD);
+        DrawRectangleRoundedLinesEx(saddle, 0.35f, 6, 2.4f, Palette::UI_GOLD);
     } else if (cow.type == CowType::Medium) {
-        // Team collar + cowbell
-        DrawRectangleRounded({c.x + dir * bodyW * 0.18f - 4.0f, c.y - bodyH * 0.52f, 8.0f, bodyH * 0.92f}, 0.5f, 4, teamPrimary);
-        DrawCircleV({c.x + dir * bodyW * 0.22f, c.y + bodyH * 0.38f}, 4.5f, Palette::UI_GOLD);
+        Rectangle collar{c.x + dir * bodyW * 0.18f - 4.5f, c.y - bodyH * 0.52f, 9.0f, bodyH * 0.92f};
+        DrawRectangleRounded(collar, 0.5f, 4, teamPrimary);
+        DrawRectangleRoundedLinesEx(collar, 0.5f, 4, 2.0f, Palette::INK);
+        Vector2 bell{c.x + dir * bodyW * 0.22f, c.y + bodyH * 0.42f};
+        DrawCircleV(bell, 6.8f, Palette::INK);
+        DrawCircleV(bell, 5.0f, Palette::UI_GOLD);
+        DrawCircleV({bell.x - 1.5f, bell.y - 1.5f}, 1.8f, WHITE);
     } else {
-        // Team scarf/bandana on Small Calf
-        DrawRectangleRounded({c.x + dir * bodyW * 0.16f - 4.0f, c.y - bodyH * 0.46f, 8.0f, bodyH * 0.82f}, 0.5f, 4, teamPrimary);
+        Rectangle scarf{c.x + dir * bodyW * 0.16f - 4.5f, c.y - bodyH * 0.46f, 9.0f, bodyH * 0.84f};
+        DrawRectangleRounded(scarf, 0.5f, 4, teamPrimary);
+        DrawRectangleRoundedLinesEx(scarf, 0.5f, 4, 2.0f, Palette::INK);
     }
 
-    DrawRectangleRoundedLinesEx(torso, 0.52f, 10, 2.0f, ColorAlpha(spotColor, 0.7f));
+    // Thick comic outline around torso
+    DrawRectangleRoundedLinesEx(torso, 0.56f, 10, ink, Palette::INK);
 
-    // Head (lowered slightly forward when clashing!)
-    float headScale = (cow.type == CowType::Small) ? 0.78f : (cow.type == CowType::Medium ? 1.0f : 1.24f);
-    float headPushY = cow.isClashing ? 4.5f : -2.0f;
+    // Oversized expressive cartoon Head!
+    float headScale = (cow.type == CowType::Small) ? 0.86f : (cow.type == CowType::Medium ? 1.04f : 1.28f);
+    float headPushY = cow.isClashing ? 4.5f : -2.5f;
     Vector2 head{c.x + dir * (bodyW * 0.44f), c.y - bodyH * 0.12f + headPushY};
 
-    // Horns (size reflects cow tier!)
-    float hornLen = (cow.type == CowType::Small) ? 7.0f : (cow.type == CowType::Medium ? 12.0f : 18.0f);
-    Color hornCol = (cow.type == CowType::Large) ? Palette::UI_GOLD : Color{226, 200, 152, 255};
-    DrawTriangle(
-        {head.x + dir * (hornLen * 0.9f), head.y - 12.0f * headScale - hornLen * 0.45f},
-        {head.x - dir * 3.0f, head.y - 9.0f * headScale},
-        {head.x + dir * 4.0f, head.y - 6.0f * headScale},
-        hornCol);
+    // Thick comic-outlined Horns!
+    float hornLen = (cow.type == CowType::Small) ? 8.5f : (cow.type == CowType::Medium ? 13.5f : 20.0f);
+    Color hornCol = (cow.type == CowType::Large) ? Palette::UI_GOLD : Color{242, 214, 152, 255};
+    Vector2 hTip{head.x + dir * (hornLen * 0.95f), head.y - 12.5f * headScale - hornLen * 0.45f};
+    Vector2 hA{head.x - dir * 3.0f, head.y - 9.0f * headScale};
+    Vector2 hB{head.x + dir * 4.5f, head.y - 6.0f * headScale};
+    DrawLineEx(hTip, hA, 5.0f, Palette::INK);
+    DrawLineEx(hTip, hB, 5.0f, Palette::INK);
+    DrawTriangle(hTip, hA, hB, hornCol);
 
-    // Head base
-    DrawCircleV(head, 12.5f * headScale, bodyBase);
-    DrawCircleLinesV(head, 12.5f * headScale, ColorAlpha(spotColor, 0.7f));
+    // Head base with bold ink outline
+    DrawCircleV(head, 13.0f * headScale + ink, Palette::INK);
+    DrawCircleV(head, 13.0f * headScale, bodyBase);
 
-    // Team ear
-    DrawEllipse(static_cast<int>(head.x - dir * 6.5f * headScale), static_cast<int>(head.y - 5.5f * headScale),
-                5.5f * headScale, 3.0f * headScale, teamAccent);
+    // Cute team ear with ink outline
+    Vector2 ear{head.x - dir * 7.0f * headScale, head.y - 5.5f * headScale};
+    DrawEllipse(static_cast<int>(ear.x), static_cast<int>(ear.y), 6.8f * headScale + 2.0f, 3.8f * headScale + 2.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(ear.x), static_cast<int>(ear.y), 6.8f * headScale, 3.8f * headScale, teamAccent);
 
-    // Pink muzzle
-    Vector2 muzzle{head.x + dir * 7.5f * headScale, head.y + 4.0f * headScale};
+    // Oversized cartoon pink snout with ink outline!
+    Vector2 muzzle{head.x + dir * 8.0f * headScale, head.y + 4.2f * headScale};
     DrawEllipse(static_cast<int>(muzzle.x), static_cast<int>(muzzle.y),
-                7.2f * headScale, 5.5f * headScale, {248, 174, 186, 255});
-    DrawCircleV({muzzle.x + dir * 2.5f * headScale, muzzle.y - 0.5f}, 1.7f * headScale, {118, 52, 68, 255});
+                8.2f * headScale + 2.2f, 6.2f * headScale + 2.2f, Palette::INK);
+    DrawEllipse(static_cast<int>(muzzle.x), static_cast<int>(muzzle.y),
+                8.2f * headScale, 6.2f * headScale, {255, 174, 192, 255});
+    DrawCircleV({muzzle.x + dir * 2.8f * headScale, muzzle.y - 0.5f}, 2.1f * headScale, Palette::INK);
 
-    // Brass nose ring on Sapi Besar!
+    // Cheeky tongue sticking out on Sapi Kecil!
+    if (cow.type == CowType::Small && !cow.isBeingPushed) {
+        DrawCircleV({muzzle.x + dir * 4.5f, muzzle.y + 5.0f}, 3.6f, Palette::INK);
+        DrawCircleV({muzzle.x + dir * 4.5f, muzzle.y + 5.0f}, 2.4f, {255, 96, 126, 255});
+    }
+
+    // Shiny brass nose ring + steaming cartoon snort puff on Sapi Besar!
     if (cow.type == CowType::Large) {
-        DrawCircleLinesV({muzzle.x + dir * 4.0f, muzzle.y + 4.5f}, 4.5f, Palette::UI_GOLD);
+        DrawCircleLinesV({muzzle.x + dir * 4.5f, muzzle.y + 5.5f}, 5.4f, Palette::INK);
+        DrawCircleLinesV({muzzle.x + dir * 4.5f, muzzle.y + 5.5f}, 4.5f, Palette::UI_GOLD);
+        float puff = std::fmod(elapsedTime_ * 2.2f + cow.id, 1.0f);
+        if (puff < 0.65f) {
+            Vector2 snort{muzzle.x + dir * (10.0f + puff * 18.0f), muzzle.y - puff * 12.0f};
+            DrawCircleV(snort, (4.5f + puff * 5.0f), ColorAlpha(WHITE, (0.65f - puff)));
+        }
     }
 
-    // Expressive eye (determined brow when clashing, wide/worried when being pushed!)
-    Vector2 eye{head.x + dir * 3.8f * headScale, head.y - 3.5f * headScale};
-    DrawCircleV(eye, 3.2f * headScale, WHITE);
-    DrawCircleV({eye.x + dir * 0.9f * headScale, eye.y}, 2.0f * headScale, {30, 26, 32, 255});
-    if (cow.isClashing && !cow.isBeingPushed) {
-        DrawLineEx({eye.x - dir * 4.0f, eye.y - 5.5f}, {eye.x + dir * 4.5f, eye.y - 2.5f}, 2.4f, spotColor);
-    } else if (cow.isBeingPushed) {
-        // Sweat drop!
-        DrawCircleV({head.x - dir * 4.0f, head.y - 12.0f * headScale}, 3.0f, {110, 210, 255, 230});
+    // Big expressive cartoon eye (goofy wide eye + fierce V-brow when charging/clashing!)
+    Vector2 eye{head.x + dir * 3.8f * headScale, head.y - 3.6f * headScale};
+    DrawCircleV(eye, 4.4f * headScale + 1.5f, Palette::INK);
+    DrawCircleV(eye, 4.4f * headScale, WHITE);
+    DrawCircleV({eye.x + dir * 1.1f * headScale, eye.y}, 2.5f * headScale, Palette::INK);
+    DrawCircleV({eye.x + dir * 0.2f * headScale, eye.y - 1.3f * headScale}, 1.2f * headScale, WHITE);
+
+    if ((cow.isClashing && !cow.isBeingPushed) || cow.type == CowType::Large) {
+        DrawLineEx({eye.x - dir * 5.0f, eye.y - 6.8f * headScale},
+                   {eye.x + dir * 5.2f, eye.y - 2.6f * headScale}, 3.0f, Palette::INK);
+    }
+    if (cow.isBeingPushed) {
+        // Cartoon anime sweat-drop flying off brow!
+        Vector2 sw{head.x - dir * 5.0f, head.y - 14.0f * headScale};
+        DrawCircleV(sw, 4.5f, Palette::INK);
+        DrawCircleV(sw, 3.2f, {104, 218, 255, 255});
+        DrawCircleV({sw.x - 0.8f, sw.y - 1.0f}, 1.1f, WHITE);
     }
 
-    // Compact Weight Badge centered on torso
+    // Chunky Weight Sticker Badge centered on torso
     char wBuf[8];
     std::snprintf(wBuf, sizeof(wBuf), "%d", cow.weight);
-    Vector2 badgePos{c.x - dir * 2.0f, c.y - bodyH * 0.20f};
+    Vector2 badgePos{c.x - dir * 2.0f, c.y - bodyH * 0.18f};
+    DrawCircleV(badgePos, 11.5f, Palette::INK);
     DrawCircleV(badgePos, 9.5f, teamPrimary);
-    DrawCircleLinesV(badgePos, 9.5f, WHITE);
-    UIHelper::DrawCenteredText(wBuf, static_cast<int>(badgePos.x), static_cast<int>(badgePos.y - 6.0f), 13, WHITE);
+    UIHelper::DrawCenteredOutlinedText(wBuf, static_cast<int>(badgePos.x), static_cast<int>(badgePos.y - 6.5f), 14, WHITE, Palette::INK, 1);
 }
 
 void AduSapiScene::DrawMiniCowIcon(Vector2 center, CowType type, PlayerId owner, float scale) const {
-    const CowSpec& spec = GetCowSpec(type);
-    CowEntity dummy;
-    dummy.owner = owner;
-    dummy.type = type;
-    dummy.lane = 0;
-    dummy.halfWidth = spec.halfWidth * scale;
-    dummy.weight = spec.weight;
-    dummy.animPhase = elapsedTime_ * 3.0f;
-
     bool isTupi = (owner == PlayerId::Tupi);
     Color teamCol = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-    Color spotCol = isTupi ? Color{122, 68, 38, 255} : Color{76, 44, 72, 255};
+    Color spotCol = isTupi ? Color{118, 62, 34, 255} : Color{82, 42, 76, 255};
     float r = (type == CowType::Small) ? 13.0f * scale : (type == CowType::Medium ? 16.5f * scale : 20.0f * scale);
 
-    // Cute front-facing cow badge icon for HUD queue
-    DrawEllipse(static_cast<int>(center.x), static_cast<int>(center.y), r * 1.15f, r * 0.9f, {252, 249, 244, 255});
-    DrawEllipseLines(static_cast<int>(center.x), static_cast<int>(center.y), r * 1.15f, r * 0.9f, teamCol);
-    // Spots
+    // Horns with comic ink
+    float hSize = (type == CowType::Large) ? 1.35f : (type == CowType::Medium ? 1.0f : 0.70f);
+    Color hornCol = (type == CowType::Large) ? Palette::UI_GOLD : Color{242, 214, 152, 255};
+    DrawTriangle({center.x - r * 1.22f * hSize, center.y - r * 1.12f * hSize},
+                 {center.x - r * 0.70f, center.y - r * 0.42f},
+                 {center.x - r * 0.32f, center.y - r * 0.68f}, Palette::INK);
+    DrawTriangle({center.x + r * 1.22f * hSize, center.y - r * 1.12f * hSize},
+                 {center.x + r * 0.32f, center.y - r * 0.68f},
+                 {center.x + r * 0.70f, center.y - r * 0.42f}, Palette::INK);
+    DrawTriangle({center.x - r * 1.08f * hSize, center.y - r * 0.98f * hSize},
+                 {center.x - r * 0.62f, center.y - r * 0.48f},
+                 {center.x - r * 0.38f, center.y - r * 0.64f}, hornCol);
+    DrawTriangle({center.x + r * 1.08f * hSize, center.y - r * 0.98f * hSize},
+                 {center.x + r * 0.38f, center.y - r * 0.64f},
+                 {center.x + r * 0.62f, center.y - r * 0.48f}, hornCol);
+
+    // Cartoon cow head with ink outline
+    DrawEllipse(static_cast<int>(center.x), static_cast<int>(center.y), r * 1.18f + 2.2f, r * 0.94f + 2.2f, Palette::INK);
+    DrawEllipse(static_cast<int>(center.x), static_cast<int>(center.y), r * 1.18f, r * 0.94f, {255, 252, 246, 255});
+    DrawEllipseLines(static_cast<int>(center.x), static_cast<int>(center.y), r * 1.08f, r * 0.84f, teamCol);
     DrawCircleV({center.x - r * 0.45f, center.y - r * 0.25f}, r * 0.30f, spotCol);
-    // Horns
-    float hSize = (type == CowType::Large) ? 1.35f : (type == CowType::Medium ? 1.0f : 0.65f);
-    Color hornCol = (type == CowType::Large) ? Palette::UI_GOLD : Color{226, 200, 152, 255};
-    DrawTriangle({center.x - r * 1.15f * hSize, center.y - r * 1.05f * hSize},
-                 {center.x - r * 0.65f, center.y - r * 0.45f},
-                 {center.x - r * 0.35f, center.y - r * 0.65f}, hornCol);
-    DrawTriangle({center.x + r * 1.15f * hSize, center.y - r * 1.05f * hSize},
-                 {center.x + r * 0.35f, center.y - r * 0.65f},
-                 {center.x + r * 0.65f, center.y - r * 0.45f}, hornCol);
-    // Muzzle
+
+    // Big eyes
+    DrawCircleV({center.x - r * 0.36f, center.y - r * 0.08f}, std::max(2.6f, r * 0.20f), Palette::INK);
+    DrawCircleV({center.x + r * 0.36f, center.y - r * 0.08f}, std::max(2.6f, r * 0.20f), Palette::INK);
+    DrawCircleV({center.x - r * 0.36f, center.y - r * 0.08f}, std::max(1.8f, r * 0.14f), WHITE);
+    DrawCircleV({center.x + r * 0.36f, center.y - r * 0.08f}, std::max(1.8f, r * 0.14f), WHITE);
+    DrawCircleV({center.x - r * 0.34f, center.y - r * 0.06f}, std::max(1.1f, r * 0.08f), Palette::INK);
+    DrawCircleV({center.x + r * 0.34f, center.y - r * 0.06f}, std::max(1.1f, r * 0.08f), Palette::INK);
+
+    // Chunky pink muzzle
     DrawEllipse(static_cast<int>(center.x), static_cast<int>(center.y + r * 0.42f),
-                r * 0.75f, r * 0.45f, {248, 174, 186, 255});
-    // Eyes
-    DrawCircleV({center.x - r * 0.35f, center.y - r * 0.08f}, std::max(1.8f, r * 0.14f), {30, 26, 32, 255});
-    DrawCircleV({center.x + r * 0.35f, center.y - r * 0.08f}, std::max(1.8f, r * 0.14f), {30, 26, 32, 255});
+                r * 0.78f + 1.8f, r * 0.48f + 1.8f, Palette::INK);
+    DrawEllipse(static_cast<int>(center.x), static_cast<int>(center.y + r * 0.42f),
+                r * 0.78f, r * 0.48f, {255, 174, 192, 255});
 }
 
 void AduSapiScene::DrawClashBadges() const {
     for (const auto& clash : sim_.GetActiveClashes()) {
-        float y = AduSapiSimulation::GetLaneCenterY(clash.lane) - 34.0f;
+        float laneY = AduSapiSimulation::GetLaneCenterY(clash.lane);
+        float y = laneY - 36.0f;
         float x = std::clamp(clash.seamX, LANE_LEFT_X + 68.0f, LANE_RIGHT_X - 68.0f);
+
+        // Comic-book spiky POW starburst pulsing right at the head-butt seam!
+        float pulse = 1.0f + 0.15f * std::sin(elapsedTime_ * 22.0f + clash.lane);
+        UIHelper::DrawComicStarburst({clash.seamX, laneY + 2.0f}, 9.0f * pulse, 18.0f * pulse, 8,
+                                     elapsedTime_ * 120.0f, Palette::UI_GOLD, Palette::INK);
+        UIHelper::DrawComicStarburst({clash.seamX, laneY + 2.0f}, 4.5f * pulse, 10.0f * pulse, 6,
+                                     -elapsedTime_ * 90.0f, WHITE, Palette::UI_GOLD);
 
         std::string leftStr = std::to_string(clash.tupiEffectiveWeight);
         std::string rightStr = std::to_string(clash.raraEffectiveWeight);
@@ -557,12 +621,12 @@ void AduSapiScene::DrawClashBadges() const {
         }
 
         int textW = MeasureText(label.c_str(), 15);
-        Rectangle pill{x - (textW + 22) * 0.5f, y - 13.0f, static_cast<float>(textW + 22), 24.0f};
+        Rectangle pill{x - (textW + 24) * 0.5f, y - 14.0f, static_cast<float>(textW + 24), 26.0f};
         Color border = (clash.pushDir > 0) ? Palette::TUPI_PRIMARY
                      : (clash.pushDir < 0) ? Palette::RARA_PRIMARY
                                            : Palette::UI_GOLD;
-        UIHelper::DrawPanel(pill, ColorAlpha(Palette::UI_PANEL, 0.90f), border, 0.5f, 2.0f);
-        UIHelper::DrawCenteredText(label.c_str(), static_cast<int>(x), static_cast<int>(y - 8.0f), 15, WHITE);
+        UIHelper::DrawPanel(pill, ColorAlpha(Palette::UI_PANEL, 0.94f), border, 0.55f, 2.5f);
+        UIHelper::DrawCenteredOutlinedText(label.c_str(), static_cast<int>(x), static_cast<int>(y - 8.5f), 15, WHITE, Palette::INK, 1);
     }
 }
 

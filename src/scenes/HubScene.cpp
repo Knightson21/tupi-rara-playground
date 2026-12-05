@@ -269,7 +269,7 @@ void HubScene::Draw(const InputManager& input) const {
 }
 
 void HubScene::DrawPlaygroundBackground() const {
-    // Base grass with soft checkered park tiles
+    // Sunny cartoon checkered meadow
     ClearBackground(Palette::GRASS_DARK);
     constexpr int tileSize = 64;
     for (int y = 0; y < SCREEN_HEIGHT; y += tileSize) {
@@ -280,50 +280,105 @@ void HubScene::DrawPlaygroundBackground() const {
         }
     }
 
-    // Warm sandy pathways connecting central plaza to all 3 zones
+    // Playful little cartoon grass tufts scattered across lawn
+    const Vector2 tufts[10] = {
+        {118, 375}, {210, 495}, {375, 560}, {465, 360}, {815, 360},
+        {905, 560}, {1070, 490}, {1162, 370}, {455, 220}, {825, 220}
+    };
+    for (const auto& t : tufts) {
+        float sway = std::sin(elapsedTime_ * 3.0f + t.x * 0.04f) * 2.0f;
+        Color blade = {78, 166, 68, 255};
+        DrawLineEx({t.x, t.y}, {t.x - 6.0f + sway, t.y - 10.0f}, 3.0f, blade);
+        DrawLineEx({t.x, t.y}, {t.x + sway, t.y - 13.0f}, 3.0f, blade);
+        DrawLineEx({t.x, t.y}, {t.x + 6.0f + sway, t.y - 10.0f}, 3.0f, blade);
+    }
+
+    // Warm sandy cartoon pathways with comic border outline
     Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 468.0f};
     for (const auto& zone : zones_) {
         Vector2 zCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + zone.bounds.height * 0.65f};
+        DrawLineEx(plazaCenter, zCenter, 62.0f, ColorAlpha(Palette::INK, 0.25f));
         DrawLineEx(plazaCenter, zCenter, 56.0f, Palette::PATH_BORDER);
-        DrawLineEx(plazaCenter, zCenter, 46.0f, Palette::PATH_BASE);
+        DrawLineEx(plazaCenter, zCenter, 44.0f, Palette::PATH_BASE);
     }
 
-    // Central plaza stone circle
-    DrawCircleV(plazaCenter, 96.0f, Palette::PATH_BORDER);
-    DrawCircleV(plazaCenter, 88.0f, Palette::PATH_BASE);
-    DrawCircleLinesV(plazaCenter, 66.0f, ColorAlpha(Palette::WOOD_LIGHT, 0.35f));
+    // Central cartoon plaza circle with compass star
+    DrawCircleV(plazaCenter, 99.0f, ColorAlpha(Palette::INK, 0.28f));
+    DrawCircleV(plazaCenter, 95.0f, Palette::PATH_BORDER);
+    DrawCircleV(plazaCenter, 86.0f, Palette::PATH_BASE);
+    UIHelper::DrawComicStarburst(plazaCenter, 42.0f, 64.0f, 8, elapsedTime_ * 6.0f,
+                                 ColorAlpha(Palette::UI_GOLD, 0.22f), ColorAlpha(Palette::WOOD_LIGHT, 0.25f));
     UIHelper::DrawCenteredText("PLAYGROUND", static_cast<int>(plazaCenter.x),
-                               static_cast<int>(plazaCenter.y - 8), 16, ColorAlpha(Palette::WOOD_DARK, 0.45f));
+                               static_cast<int>(plazaCenter.y - 8), 16, ColorAlpha(Palette::WOOD_DARK, 0.65f));
 
-    // Cheerful park flowers
+    // Cheerful comic-inked cartoon flowers
     for (const auto& f : flowers_) {
-        float sway = std::sin(elapsedTime_ * 2.5f + f.pos.x * 0.05f) * 1.5f;
+        float sway = std::sin(elapsedTime_ * 2.8f + f.pos.x * 0.05f) * 2.0f;
         Vector2 p{f.pos.x + sway, f.pos.y};
-        DrawCircleV({p.x - 4.0f, p.y}, 3.5f, f.petalColor);
-        DrawCircleV({p.x + 4.0f, p.y}, 3.5f, f.petalColor);
-        DrawCircleV({p.x, p.y - 4.0f}, 3.5f, f.petalColor);
-        DrawCircleV({p.x, p.y + 4.0f}, 3.5f, f.petalColor);
-        DrawCircleV(p, 2.8f, Palette::UI_GOLD);
+        DrawCircleV({p.x - 4.5f, p.y}, 5.2f, Palette::INK);
+        DrawCircleV({p.x + 4.5f, p.y}, 5.2f, Palette::INK);
+        DrawCircleV({p.x, p.y - 4.5f}, 5.2f, Palette::INK);
+        DrawCircleV({p.x, p.y + 4.5f}, 5.2f, Palette::INK);
+        DrawCircleV({p.x - 4.5f, p.y}, 3.8f, f.petalColor);
+        DrawCircleV({p.x + 4.5f, p.y}, 3.8f, f.petalColor);
+        DrawCircleV({p.x, p.y - 4.5f}, 3.8f, f.petalColor);
+        DrawCircleV({p.x, p.y + 4.5f}, 3.8f, f.petalColor);
+        DrawCircleV(p, 3.6f, Palette::INK);
+        DrawCircleV(p, 2.5f, Palette::UI_GOLD);
     }
 
-    // Wooden fence perimeter around playBounds_
+    // Chunky cartoon wooden fence perimeter with ink outlines
     Rectangle fenceOuter{playBounds_.x - 8.0f, playBounds_.y - 8.0f, playBounds_.width + 16.0f, playBounds_.height + 16.0f};
+    DrawRectangleRoundedLinesEx(fenceOuter, 0.04f, 10, 11.0f, Palette::INK);
     DrawRectangleRoundedLinesEx(fenceOuter, 0.04f, 10, 7.0f, Palette::WOOD_DARK);
-    DrawRectangleRoundedLinesEx(playBounds_, 0.035f, 10, 4.0f, Palette::WOOD_LIGHT);
+    DrawRectangleRoundedLinesEx(playBounds_, 0.035f, 10, 4.5f, Palette::WOOD_LIGHT);
 
     // Fence posts along top and bottom
     for (float x = playBounds_.x + 20.0f; x <= playBounds_.x + playBounds_.width - 20.0f; x += 92.0f) {
-        DrawRectangleRounded({x - 5.0f, playBounds_.y - 12.0f, 10.0f, 18.0f}, 0.3f, 4, Palette::WOOD_LIGHT);
-        DrawRectangleRounded({x - 5.0f, playBounds_.y + playBounds_.height - 6.0f, 10.0f, 18.0f}, 0.3f, 4, Palette::WOOD_LIGHT);
+        Rectangle topPost{x - 6.0f, playBounds_.y - 14.0f, 12.0f, 20.0f};
+        Rectangle botPost{x - 6.0f, playBounds_.y + playBounds_.height - 6.0f, 12.0f, 20.0f};
+        DrawRectangleRounded(topPost, 0.35f, 4, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx(topPost, 0.35f, 4, 2.0f, Palette::INK);
+        DrawRectangleRounded(botPost, 0.35f, 4, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx(botPost, 0.35f, 4, 2.0f, Palette::INK);
     }
 
-    // Swaying side trees
+    // Festive carnival bunting pennant flags strung along top fence!
+    const Color flagColors[4] = {Palette::TUPI_PRIMARY, Palette::UI_GOLD, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT};
+    int flagIdx = 0;
+    for (float x = playBounds_.x + 24.0f; x < playBounds_.x + playBounds_.width - 44.0f; x += 44.0f) {
+        float sag = std::sin((x - playBounds_.x) / 92.0f * PI) * 5.0f;
+        float sway = std::sin(elapsedTime_ * 3.5f + flagIdx * 0.5f) * 2.5f;
+        Vector2 p1{x, playBounds_.y - 7.0f + sag};
+        Vector2 p2{x + 28.0f, playBounds_.y - 7.0f + sag};
+        Vector2 tip{x + 14.0f + sway, playBounds_.y + 13.0f + sag};
+        DrawLineEx(p1, tip, 3.0f, Palette::INK);
+        DrawLineEx(p2, tip, 3.0f, Palette::INK);
+        DrawTriangle(p1, tip, p2, flagColors[flagIdx % 4]);
+        flagIdx++;
+    }
+
+    // Fluffy multi-puff cartoon side trees with bold ink outlines!
     for (const auto& tree : trees_) {
-        float sway = std::sin(elapsedTime_ * 1.8f + tree.pos.y * 0.03f) * 2.0f;
-        DrawCircleV({tree.pos.x + 4.0f, tree.pos.y + 8.0f}, tree.radius, ColorAlpha(BLACK, 0.18f));
-        DrawCircleV({tree.pos.x + sway, tree.pos.y}, tree.radius, tree.tint);
-        DrawCircleV({tree.pos.x + sway - tree.radius * 0.25f, tree.pos.y - tree.radius * 0.2f},
-                    tree.radius * 0.65f, ColorBrightness(tree.tint, 0.18f));
+        float sway = std::sin(elapsedTime_ * 2.0f + tree.pos.y * 0.03f) * 2.5f;
+        Vector2 c{tree.pos.x + sway, tree.pos.y};
+        float r = tree.radius;
+        // Shadow
+        DrawCircleV({tree.pos.x + 5.0f, tree.pos.y + 10.0f}, r * 1.02f, ColorAlpha(Palette::INK, 0.24f));
+        // Multi-puff ink silhouette
+        DrawCircleV(c, r + 3.0f, Palette::INK);
+        DrawCircleV({c.x - r * 0.42f, c.y + r * 0.18f}, r * 0.65f + 3.0f, Palette::INK);
+        DrawCircleV({c.x + r * 0.42f, c.y + r * 0.16f}, r * 0.65f + 3.0f, Palette::INK);
+        DrawCircleV({c.x, c.y - r * 0.35f}, r * 0.68f + 3.0f, Palette::INK);
+        // Base canopy fill
+        DrawCircleV(c, r, tree.tint);
+        DrawCircleV({c.x - r * 0.42f, c.y + r * 0.18f}, r * 0.65f, tree.tint);
+        DrawCircleV({c.x + r * 0.42f, c.y + r * 0.16f}, r * 0.65f, tree.tint);
+        DrawCircleV({c.x, c.y - r * 0.35f}, r * 0.68f, tree.tint);
+        // Cel-shaded bright sunny highlight puff
+        Color bright = ColorBrightness(tree.tint, 0.24f);
+        DrawCircleV({c.x - r * 0.22f, c.y - r * 0.28f}, r * 0.56f, bright);
+        DrawCircleV({c.x - r * 0.34f, c.y - r * 0.40f}, r * 0.22f, ColorAlpha(WHITE, 0.25f));
     }
 }
 
@@ -335,43 +390,52 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
     // Outer highlight glow when occupied
     if (anyInside) {
         Rectangle glow{
-            zone.bounds.x - 6.0f - pulse * 3.0f,
-            zone.bounds.y - 6.0f - pulse * 3.0f,
-            zone.bounds.width + 12.0f + pulse * 6.0f,
-            zone.bounds.height + 12.0f + pulse * 6.0f
+            zone.bounds.x - 7.0f - pulse * 3.0f,
+            zone.bounds.y - 7.0f - pulse * 3.0f,
+            zone.bounds.width + 14.0f + pulse * 6.0f,
+            zone.bounds.height + 14.0f + pulse * 6.0f
         };
-        DrawRectangleRounded(glow, 0.18f, 12, ColorAlpha(bothInside ? Palette::UI_GOLD : zone.accentColor, 0.26f));
+        DrawRectangleRounded(glow, 0.20f, 12, ColorAlpha(bothInside ? Palette::UI_GOLD : zone.accentColor, 0.32f));
     }
 
-    // Zone pad
-    Color bg = ColorAlpha(zone.padColor, bothInside ? 0.96f : 0.88f);
+    // Sticker-style cartoon zone pad
+    Color bg = ColorAlpha(zone.padColor, bothInside ? 0.98f : 0.92f);
     Color border = bothInside ? Palette::UI_GOLD : zone.accentColor;
-    UIHelper::DrawPanel(zone.bounds, bg, border, 0.16f, bothInside ? 4.0f : 3.0f);
+    UIHelper::DrawPanel(zone.bounds, bg, border, 0.18f, bothInside ? 4.0f : 3.0f);
 
-    // Header ribbon at top of zone
-    Rectangle banner{zone.bounds.x + 10.0f, zone.bounds.y - 16.0f, zone.bounds.width - 20.0f, 34.0f};
-    UIHelper::DrawPanel(banner, zone.accentColor, WHITE, 0.45f, 2.0f);
-    UIHelper::DrawCenteredTextShadow(zone.title.c_str(),
-                                     static_cast<int>(banner.x + banner.width * 0.5f),
-                                     static_cast<int>(banner.y + 8.0f), 17, WHITE);
+    // Comic starburst behind zone icon when BOTH players stand inside!
+    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 84.0f};
+    if (bothInside) {
+        UIHelper::DrawComicStarburst(iconCenter, 28.0f, 46.0f + pulse * 5.0f, 10, elapsedTime_ * 45.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.55f), ColorAlpha(Palette::INK, 0.35f));
+    }
+
+    // Chunky cartoon header ribbon at top of zone
+    Rectangle banner{zone.bounds.x + 10.0f, zone.bounds.y - 18.0f, zone.bounds.width - 20.0f, 36.0f};
+    UIHelper::DrawPanel(banner, zone.accentColor, WHITE, 0.50f, 2.5f);
+    UIHelper::DrawCenteredOutlinedText(zone.title.c_str(),
+                                       static_cast<int>(banner.x + banner.width * 0.5f),
+                                       static_cast<int>(banner.y + 9.0f), 17, WHITE, Palette::INK, 2);
 
     // Subtitle
     UIHelper::DrawCenteredText(zone.subtitle.c_str(),
                                static_cast<int>(zone.bounds.x + zone.bounds.width * 0.5f),
-                               static_cast<int>(zone.bounds.y + 24.0f), 14, ColorAlpha(Palette::UI_PANEL, 0.82f));
+                               static_cast<int>(zone.bounds.y + 24.0f), 14, ColorAlpha(Palette::INK, 0.85f));
 
-    // Thematic procedural emblem in center of pad
-    DrawZoneIcon(zone.targetScene, {zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 84.0f});
+    // Thematic lively cartoon emblem in center of pad
+    DrawZoneIcon(zone.targetScene, iconCenter);
 
-    // Player presence dots (P1 & P2) in top corners inside pad
+    // Player presence sticker pills (P1 & P2)
     auto drawSlot = [&](float x, const char* tag, bool inside, Color col) {
-        Rectangle r{x, zone.bounds.y + 44.0f, 38.0f, 20.0f};
-        DrawRectangleRounded(r, 0.5f, 6, inside ? col : ColorAlpha(Palette::UI_PANEL, 0.18f));
-        UIHelper::DrawCenteredText(tag, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 4.0f),
-                                   12, inside ? WHITE : ColorAlpha(Palette::UI_PANEL, 0.5f));
+        Rectangle r{x, zone.bounds.y + 44.0f, 40.0f, 22.0f};
+        DrawRectangleRounded(r, 0.55f, 6, inside ? col : ColorAlpha(Palette::INK, 0.16f));
+        DrawRectangleRoundedLinesEx(r, 0.55f, 6, 2.0f, inside ? Palette::INK : ColorAlpha(Palette::INK, 0.35f));
+        UIHelper::DrawCenteredOutlinedText(tag, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 5.0f),
+                                           12, inside ? WHITE : ColorAlpha(Palette::INK, 0.55f),
+                                           inside ? Palette::INK : BLANK, 1);
     };
     drawSlot(zone.bounds.x + 14.0f, "P1", zone.p1Inside, Palette::TUPI_PRIMARY);
-    drawSlot(zone.bounds.x + zone.bounds.width - 52.0f, "P2", zone.p2Inside, Palette::RARA_PRIMARY);
+    drawSlot(zone.bounds.x + zone.bounds.width - 54.0f, "P2", zone.p2Inside, Palette::RARA_PRIMARY);
 
     // Bottom status area: 1.5s progress bar or waiting message
     Rectangle barRect{zone.bounds.x + 18.0f, zone.bounds.y + zone.bounds.height - 34.0f, zone.bounds.width - 36.0f, 24.0f};
@@ -379,19 +443,21 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
         float progress = zone.activationTimer / HUB_ZONE_ACTIVATION_TIME;
         char buf[32];
         std::snprintf(buf, sizeof(buf), "Mulai... %.1fs", std::max(0.0f, HUB_ZONE_ACTIVATION_TIME - zone.activationTimer));
-        UIHelper::DrawProgressBar(barRect, progress, Palette::UI_GREEN, ColorAlpha(Palette::UI_PANEL, 0.78f), WHITE, buf);
+        UIHelper::DrawProgressBar(barRect, progress, Palette::UI_GREEN, ColorAlpha(Palette::UI_PANEL, 0.85f), WHITE, buf);
     } else if (zone.p1Inside && !zone.p2Inside) {
-        DrawRectangleRounded(barRect, 0.45f, 8, ColorAlpha(Palette::UI_PANEL, 0.72f));
+        DrawRectangleRounded(barRect, 0.50f, 8, ColorAlpha(Palette::UI_PANEL, 0.86f));
+        DrawRectangleRoundedLinesEx(barRect, 0.50f, 8, 2.0f, Palette::INK);
         UIHelper::DrawCenteredText("Menunggu Rara...", static_cast<int>(barRect.x + barRect.width * 0.5f),
                                    static_cast<int>(barRect.y + 5.0f), 14, Palette::RARA_SECONDARY);
     } else if (!zone.p1Inside && zone.p2Inside) {
-        DrawRectangleRounded(barRect, 0.45f, 8, ColorAlpha(Palette::UI_PANEL, 0.72f));
+        DrawRectangleRounded(barRect, 0.50f, 8, ColorAlpha(Palette::UI_PANEL, 0.86f));
+        DrawRectangleRoundedLinesEx(barRect, 0.50f, 8, 2.0f, Palette::INK);
         UIHelper::DrawCenteredText("Menunggu Tupi...", static_cast<int>(barRect.x + barRect.width * 0.5f),
                                    static_cast<int>(barRect.y + 5.0f), 14, Palette::TUPI_SECONDARY);
     } else {
         UIHelper::DrawCenteredText("Masuk berdua (1.5 dtk)",
                                    static_cast<int>(barRect.x + barRect.width * 0.5f),
-                                   static_cast<int>(barRect.y + 5.0f), 13, ColorAlpha(Palette::UI_PANEL, 0.65f));
+                                   static_cast<int>(barRect.y + 5.0f), 13, ColorAlpha(Palette::INK, 0.72f));
     }
 
     // Session score / trophy pill neatly tucked beneath each zone once played
@@ -420,72 +486,104 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
             pillW,
             24.0f
         };
-        UIHelper::DrawPanel(recPill, ColorAlpha(Palette::UI_PANEL, 0.90f), Palette::UI_GOLD, 0.5f, 1.5f);
+        UIHelper::DrawPanel(recPill, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.5f, 2.0f);
         UIHelper::DrawTrophyIcon({recPill.x + 15.0f, recPill.y + 12.0f}, 0.52f, Palette::UI_GOLD);
         DrawText(recordBuf, static_cast<int>(recPill.x + 28.0f), static_cast<int>(recPill.y + 5.0f), 13, Palette::UI_GOLD);
     }
 }
 
 void HubScene::DrawZoneIcon(SceneType type, Vector2 c) const {
+    float bob = std::sin(elapsedTime_ * 3.8f + c.x * 0.01f) * 2.5f;
+    c.y += bob;
+
     if (type == SceneType::AduSapi) {
-        // Cute procedural cow face icon
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 4), 24, 18, WHITE);
-        DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y + 4), 24, 18, {72, 54, 42, 255});
-        // Spots
-        DrawCircleV({c.x - 10, c.y - 3}, 6, {64, 54, 50, 255});
-        DrawCircleV({c.x + 12, c.y + 2}, 5, {64, 54, 50, 255});
-        // Horns & ears
-        DrawTriangle({c.x - 20, c.y - 16}, {c.x - 14, c.y - 7}, {c.x - 9, c.y - 10}, {220, 190, 140, 255});
-        DrawTriangle({c.x + 20, c.y - 16}, {c.x + 9, c.y - 10}, {c.x + 14, c.y - 7}, {220, 190, 140, 255});
-        // Pink muzzle
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 13), 15, 9, {248, 178, 188, 255});
-        DrawCircleV({c.x - 5, c.y + 13}, 2.2f, {120, 56, 72, 255});
-        DrawCircleV({c.x + 5, c.y + 13}, 2.2f, {120, 56, 72, 255});
-        // Eyes
-        DrawCircleV({c.x - 7, c.y + 1}, 2.8f, {36, 30, 34, 255});
-        DrawCircleV({c.x + 7, c.y + 1}, 2.8f, {36, 30, 34, 255});
+        // Chunky cartoon cow face emblem with bold comic ink!
+        // Ears
+        DrawEllipse(static_cast<int>(c.x - 24), static_cast<int>(c.y - 3), 10, 6, Palette::INK);
+        DrawEllipse(static_cast<int>(c.x + 24), static_cast<int>(c.y - 3), 10, 6, Palette::INK);
+        DrawEllipse(static_cast<int>(c.x - 24), static_cast<int>(c.y - 3), 7.5f, 4, {248, 178, 192, 255});
+        DrawEllipse(static_cast<int>(c.x + 24), static_cast<int>(c.y - 3), 7.5f, 4, {248, 178, 192, 255});
+        // Horns with ink outline
+        DrawTriangle({c.x - 22, c.y - 20}, {c.x - 16, c.y - 7}, {c.x - 7, c.y - 11}, Palette::INK);
+        DrawTriangle({c.x + 22, c.y - 20}, {c.x + 7, c.y - 11}, {c.x + 16, c.y - 7}, Palette::INK);
+        DrawTriangle({c.x - 19, c.y - 17}, {c.x - 14, c.y - 8}, {c.x - 9, c.y - 11}, Palette::UI_GOLD);
+        DrawTriangle({c.x + 19, c.y - 17}, {c.x + 9, c.y - 11}, {c.x + 14, c.y - 8}, Palette::UI_GOLD);
+        // Head
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 3), 26, 20, Palette::INK);
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 3), 23.5f, 17.5f, WHITE);
+        // Cow spot
+        DrawCircleV({c.x - 11, c.y - 4}, 7.5f, {72, 54, 52, 255});
+        // Big goofy cartoon eyes
+        DrawCircleV({c.x - 8, c.y}, 5.0f, Palette::INK);
+        DrawCircleV({c.x + 8, c.y}, 5.0f, Palette::INK);
+        DrawCircleV({c.x - 8, c.y}, 3.8f, WHITE);
+        DrawCircleV({c.x + 8, c.y}, 3.8f, WHITE);
+        DrawCircleV({c.x - 7.5f, c.y + 0.5f}, 2.2f, Palette::INK);
+        DrawCircleV({c.x + 7.5f, c.y + 0.5f}, 2.2f, Palette::INK);
+        DrawCircleV({c.x - 8.5f, c.y - 0.8f}, 1.0f, WHITE);
+        DrawCircleV({c.x + 6.5f, c.y - 0.8f}, 1.0f, WHITE);
+        // Oversized pink muzzle
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 13), 18, 11, Palette::INK);
+        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 13), 15.5f, 8.8f, {255, 172, 190, 255});
+        DrawCircleV({c.x - 5.5f, c.y + 12.5f}, 2.5f, Palette::INK);
+        DrawCircleV({c.x + 5.5f, c.y + 12.5f}, 2.5f, Palette::INK);
     } else if (type == SceneType::PertahankanBenteng) {
-        // Cute procedural fortress tower icon
-        Color stone = {112, 134, 164, 255};
-        Color stoneDark = {72, 90, 118, 255};
-        DrawRectangleRounded({c.x - 24, c.y - 8, 48, 30}, 0.15f, 4, stone);
-        DrawRectangleLinesEx({c.x - 24, c.y - 8, 48, 30}, 2.0f, stoneDark);
-        // Battlements
-        DrawRectangle(static_cast<int>(c.x - 26), static_cast<int>(c.y - 18), 12, 12, stone);
-        DrawRectangle(static_cast<int>(c.x - 6), static_cast<int>(c.y - 18), 12, 12, stone);
-        DrawRectangle(static_cast<int>(c.x + 14), static_cast<int>(c.y - 18), 12, 12, stone);
-        // Gate
-        DrawRectangleRounded({c.x - 8, c.y + 4, 16, 18}, 0.5f, 6, Palette::WOOD_DARK);
-        // Flag on top
-        DrawLineEx({c.x, c.y - 18}, {c.x, c.y - 32}, 2.5f, stoneDark);
-        DrawTriangle({c.x, c.y - 32}, {c.x, c.y - 22}, {c.x + 14, c.y - 27}, Palette::UI_RED);
+        // Storybook cartoon fortress tower icon with comic outline!
+        Color stone = {138, 162, 198, 255};
+        Rectangle body{c.x - 24, c.y - 8, 48, 30};
+        DrawRectangleRounded(body, 0.18f, 4, stone);
+        DrawRectangleRoundedLinesEx(body, 0.18f, 4, 2.8f, Palette::INK);
+        // Chunky battlements
+        for (int i = -1; i <= 1; ++i) {
+            Rectangle b{c.x + i * 20.0f - 7.0f, c.y - 19.0f, 14.0f, 13.0f};
+            DrawRectangleRounded(b, 0.25f, 4, stone);
+            DrawRectangleRoundedLinesEx(b, 0.25f, 4, 2.4f, Palette::INK);
+        }
+        // Wooden arched gate
+        Rectangle gate{c.x - 9, c.y + 3, 18, 19};
+        DrawRectangleRounded(gate, 0.55f, 6, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx(gate, 0.55f, 6, 2.4f, Palette::INK);
+        // Fluttering cartoon red flag
+        float wave = std::sin(elapsedTime_ * 7.0f) * 2.5f;
+        DrawLineEx({c.x, c.y - 19}, {c.x, c.y - 36}, 3.2f, Palette::INK);
+        DrawTriangle({c.x, c.y - 36}, {c.x, c.y - 23}, {c.x + 18, c.y - 29 + wave}, Palette::INK);
+        DrawTriangle({c.x + 1.5f, c.y - 34}, {c.x + 1.5f, c.y - 25}, {c.x + 15, c.y - 29 + wave}, Palette::UI_RED);
     } else {
-        // Maze brick archway + golden key icon
-        Color brick = {76, 142, 108, 255};
-        DrawRectangleRounded({c.x - 24, c.y - 16, 48, 38}, 0.15f, 4, brick);
-        DrawRectangleRounded({c.x - 13, c.y - 6, 26, 28}, 0.45f, 8, {34, 52, 46, 255});
-        // Golden key hovering in front
-        DrawCircleLinesV({c.x - 6, c.y + 8}, 6.5f, Palette::UI_GOLD);
-        DrawLineEx({c.x, c.y + 8}, {c.x + 14, c.y + 8}, 3.5f, Palette::UI_GOLD);
-        DrawLineEx({c.x + 9, c.y + 8}, {c.x + 9, c.y + 14}, 3.0f, Palette::UI_GOLD);
-        DrawLineEx({c.x + 14, c.y + 8}, {c.x + 14, c.y + 13}, 3.0f, Palette::UI_GOLD);
+        // Cartoon brick archway + chunky gleaming golden key!
+        Color brick = {82, 178, 126, 255};
+        Rectangle arch{c.x - 24, c.y - 16, 48, 38};
+        DrawRectangleRounded(arch, 0.20f, 4, brick);
+        DrawRectangleRoundedLinesEx(arch, 0.20f, 4, 2.8f, Palette::INK);
+        Rectangle hole{c.x - 13, c.y - 6, 26, 28};
+        DrawRectangleRounded(hole, 0.45f, 8, {36, 48, 56, 255});
+        DrawRectangleRoundedLinesEx(hole, 0.45f, 8, 2.2f, Palette::INK);
+        // Chunky outlined golden key
+        DrawCircleV({c.x - 8, c.y + 8}, 9.5f, Palette::INK);
+        DrawLineEx({c.x - 1, c.y + 8}, {c.x + 17, c.y + 8}, 7.0f, Palette::INK);
+        DrawLineEx({c.x + 10, c.y + 8}, {c.x + 10, c.y + 16}, 6.0f, Palette::INK);
+        DrawLineEx({c.x + 15, c.y + 8}, {c.x + 15, c.y + 15}, 6.0f, Palette::INK);
+        DrawCircleV({c.x - 8, c.y + 8}, 7.0f, Palette::UI_GOLD);
+        DrawCircleV({c.x - 8, c.y + 8}, 3.0f, {36, 48, 56, 255});
+        DrawLineEx({c.x - 1, c.y + 8}, {c.x + 16, c.y + 8}, 4.0f, Palette::UI_GOLD);
+        DrawLineEx({c.x + 10, c.y + 8}, {c.x + 10, c.y + 15}, 3.2f, Palette::UI_GOLD);
+        DrawLineEx({c.x + 15, c.y + 8}, {c.x + 15, c.y + 14}, 3.2f, Palette::UI_GOLD);
     }
 }
 
 void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
-    // Top title banner
-    Rectangle topBar{260.0f, 14.0f, 760.0f, 78.0f};
-    UIHelper::DrawPanel(topBar, Palette::UI_PANEL, ColorAlpha(Palette::UI_GOLD, 0.8f), 0.30f, 2.5f);
+    // Chunky cartoon title banner
+    Rectangle topBar{250.0f, 12.0f, 780.0f, 80.0f};
+    UIHelper::DrawPanel(topBar, Palette::UI_PANEL, Palette::UI_GOLD, 0.34f, 3.0f);
 
-    UIHelper::DrawCenteredTextShadow("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, 24, 34, Palette::UI_GOLD);
+    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, 21, 35, Palette::UI_GOLD, Palette::INK, 3);
     UIHelper::DrawCenteredText("Jalan bebas untuk tes joystick!  Berdiri berdua di zona wahana 1.5 detik untuk bermain.",
                                SCREEN_WIDTH / 2, 63, 15, Palette::UI_TEXT);
 
     // Top-right fullscreen hint badge
-    Rectangle f11Badge{SCREEN_WIDTH - 178.0f, 22.0f, 156.0f, 34.0f};
-    UIHelper::DrawPanel(f11Badge, ColorAlpha(Palette::UI_PANEL, 0.85f), Palette::UI_BORDER, 0.4f, 1.5f);
+    Rectangle f11Badge{SCREEN_WIDTH - 178.0f, 22.0f, 156.0f, 36.0f};
+    UIHelper::DrawPanel(f11Badge, Palette::UI_PANEL, Palette::UI_BORDER, 0.45f, 2.0f);
     UIHelper::DrawCenteredText("F11: Fullscreen", static_cast<int>(f11Badge.x + f11Badge.width * 0.5f),
-                               static_cast<int>(f11Badge.y + 9.0f), 14, Palette::UI_MUTED);
+                               static_cast<int>(f11Badge.y + 10.0f), 14, Palette::UI_MUTED);
 
     // Bottom Controller Status Cards (Tupi Left, Rara Right)
     UIHelper::DrawControllerStatusCard({22.0f, SCREEN_HEIGHT - 96.0f, 304.0f, 82.0f},

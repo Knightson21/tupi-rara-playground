@@ -19,36 +19,40 @@ enum class PlayerId : int {
 constexpr int PLAYER_COUNT = 2;
 
 namespace Palette {
-    // Tupi (Player 1) — Energetic Squirrel/Fox theme: warm coral-orange & sky-blue scarf
-    constexpr Color TUPI_PRIMARY   = {245, 130, 62, 255};
-    constexpr Color TUPI_SECONDARY = {255, 198, 138, 255};
-    constexpr Color TUPI_ACCENT    = {46, 152, 224, 255};
-    constexpr Color TUPI_DARK      = {148, 66, 26, 255};
+    // Comic Ink Outline (warm deep plum-charcoal for lively cartoon look)
+    constexpr Color INK            = {36, 26, 44, 255};
+    constexpr Color INK_SOFT       = {54, 40, 66, 200};
 
-    // Rara (Player 2) — Cheerful Bunny theme: vibrant lavender-pink & mint ribbon
-    constexpr Color RARA_PRIMARY   = {236, 98, 152, 255};
-    constexpr Color RARA_SECONDARY = {255, 212, 228, 255};
-    constexpr Color RARA_ACCENT    = {62, 206, 168, 255};
-    constexpr Color RARA_DARK      = {142, 42, 86, 255};
+    // Tupi (Player 1) — Energetic Squirrel/Fox cartoon hero: juicy tangerine & sky-blue scarf
+    constexpr Color TUPI_PRIMARY   = {255, 134, 54, 255};
+    constexpr Color TUPI_SECONDARY = {255, 214, 156, 255};
+    constexpr Color TUPI_ACCENT    = {48, 168, 248, 255};
+    constexpr Color TUPI_DARK      = {164, 68, 24, 255};
 
-    // Playground environment
-    constexpr Color GRASS_LIGHT    = {124, 206, 108, 255};
-    constexpr Color GRASS_DARK     = {106, 190, 94, 255};
-    constexpr Color PATH_BASE      = {238, 212, 164, 255};
-    constexpr Color PATH_BORDER    = {206, 174, 122, 255};
-    constexpr Color WOOD_LIGHT     = {186, 132, 78, 255};
-    constexpr Color WOOD_DARK      = {124, 82, 44, 255};
+    // Rara (Player 2) — Cheerful Bunny cartoon heroine: candy rose-pink & mint ribbon
+    constexpr Color RARA_PRIMARY   = {248, 96, 158, 255};
+    constexpr Color RARA_SECONDARY = {255, 224, 238, 255};
+    constexpr Color RARA_ACCENT    = {62, 222, 180, 255};
+    constexpr Color RARA_DARK      = {156, 38, 92, 255};
 
-    // UI colors
-    constexpr Color UI_PANEL       = {26, 34, 48, 225};
-    constexpr Color UI_PANEL_LIGHT = {42, 54, 74, 235};
-    constexpr Color UI_BORDER      = {255, 255, 255, 45};
-    constexpr Color UI_GOLD        = {255, 208, 66, 255};
-    constexpr Color UI_GREEN       = {78, 214, 126, 255};
-    constexpr Color UI_AMBER       = {255, 180, 68, 255};
-    constexpr Color UI_RED         = {238, 86, 92, 255};
-    constexpr Color UI_TEXT        = {248, 250, 254, 255};
-    constexpr Color UI_MUTED       = {180, 194, 214, 255};
+    // Playground environment — sunny vibrant storybook meadow
+    constexpr Color GRASS_LIGHT    = {132, 218, 108, 255};
+    constexpr Color GRASS_DARK     = {110, 198, 92, 255};
+    constexpr Color PATH_BASE      = {248, 222, 168, 255};
+    constexpr Color PATH_BORDER    = {210, 170, 110, 255};
+    constexpr Color WOOD_LIGHT     = {206, 142, 78, 255};
+    constexpr Color WOOD_DARK      = {126, 78, 38, 255};
+
+    // UI colors — crisp cartoon panels with bright candy accents
+    constexpr Color UI_PANEL       = {32, 42, 62, 242};
+    constexpr Color UI_PANEL_LIGHT = {50, 66, 94, 245};
+    constexpr Color UI_BORDER      = {255, 255, 255, 65};
+    constexpr Color UI_GOLD        = {255, 216, 56, 255};
+    constexpr Color UI_GREEN       = {82, 226, 130, 255};
+    constexpr Color UI_AMBER       = {255, 184, 64, 255};
+    constexpr Color UI_RED         = {250, 84, 96, 255};
+    constexpr Color UI_TEXT        = {252, 253, 255, 255};
+    constexpr Color UI_MUTED       = {190, 206, 228, 255};
 }
 
 } // namespace trp
