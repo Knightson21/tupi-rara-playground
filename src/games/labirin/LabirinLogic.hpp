@@ -20,7 +20,7 @@ constexpr float ROOM_RIGHT = 1280.0f;
 constexpr float PLAYER_W = 32.0f;
 constexpr float PLAYER_H = 46.0f;
 constexpr float PLAYER_MOVE_SPEED = 240.0f;
-constexpr float PLAYER_JUMP_VEL = -540.0f;
+constexpr float PLAYER_JUMP_VEL = -570.0f;
 constexpr float GRAVITY = 1350.0f;
 constexpr float MAX_FALL_SPEED = 760.0f;
 
@@ -28,6 +28,8 @@ constexpr float COYOTE_TIME = 0.09f;
 constexpr float JUMP_BUFFER_TIME = 0.10f;
 
 constexpr float CRATE_SIZE = 46.0f;
+constexpr float CRATE_PUSH_SPEED = 150.0f;       // Cukup dorong dengan berjalan (tanpa tombol!)
+constexpr float CRATE_PUSH_SPEED_TEAM = 195.0f;  // Dorong berdua lebih cepat
 
 struct PlatformerCommand {
     float moveX = 0.0f;       // [-1, 1]
@@ -43,6 +45,7 @@ struct LabirinPlayer {
     bool onGround = false;
     bool standingOnPartner = false;
     bool pushingCrate = false;
+    bool grabbingCrate = false; // Aksi 2: pegang kotak -> bisa DORONG & TARIK
     bool inExitDoor = false;
     float coyoteTimer = 0.0f;
     float jumpBufferTimer = 0.0f;
@@ -52,6 +55,7 @@ struct LabirinPlayer {
 
 struct CrateEntity {
     int id = 0;
+    Vector2 spawn{0.0f, 0.0f};
     Rectangle rect{0.0f, 0.0f, CRATE_SIZE, CRATE_SIZE};
     float velY = 0.0f;
     bool onGround = false;
@@ -61,7 +65,7 @@ struct CrateEntity {
 
 struct FloorButton {
     int channel = 0; // Color-coded link to gates/bridges
-    Rectangle rect{0.0f, 0.0f, 56.0f, 12.0f};
+    Rectangle rect{0.0f, 0.0f, 80.0f, 12.0f};
     bool pressed = false;
 };
 
@@ -97,6 +101,7 @@ struct LevelDefinition {
 
 enum class LabirinEventType {
     PlayerJumped,
+    CrateRespawned,
     KeyCollected,
     ButtonToggled,
     LevelRestarted,

@@ -9,6 +9,8 @@ namespace trp {
 namespace UIHelper {
 
 void DrawPanel(Rectangle rect, Color bgColor, Color borderColor, float roundness = 0.2f, float borderThickness = 2.5f);
+void DrawWoodBanner(Rectangle rect, float roundness = 0.24f);
+void DrawGlossyRect(Rectangle rect, Color topColor, Color bottomColor, Color borderColor, float roundness = 0.35f, float borderThickness = 2.5f);
 void DrawCenteredText(const char* text, int centerX, int y, int fontSize, Color color);
 void DrawCenteredTextShadow(const char* text, int centerX, int y, int fontSize, Color color, Color shadowColor = Palette::INK);
 void DrawOutlinedText(const char* text, int x, int y, int fontSize, Color fillColor, Color outlineColor = Palette::INK, int outlinePx = 2);

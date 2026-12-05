@@ -9,25 +9,81 @@ namespace trp {
 namespace UIHelper {
 
 void DrawPanel(Rectangle rect, Color bgColor, Color borderColor, float roundness, float borderThickness) {
-    // Chunky cartoon offset drop-shadow (solid comic pop!)
-    Rectangle shadow{rect.x + 3.0f, rect.y + 5.0f, rect.width, rect.height};
+    // Soft offset drop-shadow
+    Rectangle shadow{rect.x + 2.5f, rect.y + 4.5f, rect.width, rect.height};
     DrawRectangleRounded(shadow, roundness, 12, ColorAlpha(Palette::INK, 0.42f));
 
     // Main panel fill
     DrawRectangleRounded(rect, roundness, 12, bgColor);
 
-    // Subtle candy top highlight strip
-    if (rect.height >= 26.0f && rect.width >= 40.0f) {
-        Rectangle gloss{rect.x + 8.0f, rect.y + 3.0f, rect.width - 16.0f, std::min(10.0f, rect.height * 0.22f)};
-        DrawRectangleRounded(gloss, 0.65f, 6, ColorAlpha(WHITE, 0.11f));
+    // Glossy top sheen
+    if (rect.height >= 24.0f && rect.width >= 40.0f) {
+        Rectangle gloss{rect.x + 7.0f, rect.y + 3.0f, rect.width - 14.0f, std::min(12.0f, rect.height * 0.28f)};
+        DrawRectangleRounded(gloss, 0.65f, 8, ColorAlpha(WHITE, 0.14f));
     }
 
-    // Thick comic outer ink + bright inner accent rim
+    // Crisp dark outer rim + glowing accent inner rim
     if (borderThickness > 0.0f && borderColor.a > 0) {
-        DrawRectangleRoundedLinesEx(rect, roundness, 12, borderThickness + 2.0f, Palette::INK);
+        DrawRectangleRoundedLinesEx(rect, roundness, 12, borderThickness + 2.2f, Palette::INK);
         DrawRectangleRoundedLinesEx(rect, roundness, 12, borderThickness, borderColor);
     } else {
         DrawRectangleRoundedLinesEx(rect, roundness, 12, 2.0f, Palette::INK);
+    }
+}
+
+void DrawWoodBanner(Rectangle rect, float roundness) {
+    // Drop shadow
+    DrawRectangleRounded({rect.x + 3.0f, rect.y + 5.0f, rect.width, rect.height}, roundness, 12, ColorAlpha(Palette::INK, 0.42f));
+
+    // Outer wooden frame
+    DrawRectangleRounded(rect, roundness, 12, Palette::WOOD_DARK);
+
+    // Inner warm wood plank
+    Rectangle inner{rect.x + 5.0f, rect.y + 5.0f, rect.width - 10.0f, rect.height - 10.0f};
+    DrawRectangleRounded(inner, roundness * 0.85f, 10, Palette::WOOD_MID);
+
+    // Subtle horizontal wood grain streaks
+    for (int i = 1; i <= 3; ++i) {
+        float gy = inner.y + (inner.height * static_cast<float>(i)) / 4.0f;
+        DrawLineEx({inner.x + 12.0f, gy}, {inner.x + inner.width - 12.0f, gy}, 2.0f, ColorAlpha(Palette::WOOD_DARK, 0.35f));
+    }
+
+    // Warm sunlit top highlight & darker bottom bevel
+    Rectangle topBevel{inner.x + 8.0f, inner.y + 2.0f, inner.width - 16.0f, std::min(12.0f, inner.height * 0.22f)};
+    DrawRectangleRounded(topBevel, 0.6f, 6, ColorAlpha(Palette::WOOD_LIGHT, 0.42f));
+    Rectangle botBevel{inner.x + 8.0f, inner.y + inner.height - 9.0f, inner.width - 16.0f, 7.0f};
+    DrawRectangleRounded(botBevel, 0.6f, 6, ColorAlpha(Palette::INK, 0.22f));
+
+    // Crisp cartoon ink outline + warm wood trim
+    DrawRectangleRoundedLinesEx(inner, roundness * 0.85f, 10, 1.8f, ColorAlpha(Palette::WOOD_LIGHT, 0.55f));
+    DrawRectangleRoundedLinesEx(rect, roundness, 12, 3.0f, Palette::INK);
+}
+
+void DrawGlossyRect(Rectangle rect, Color topColor, Color bottomColor, Color borderColor, float roundness, float borderThickness) {
+    // 3D bottom bevel / shadow
+    DrawRectangleRounded({rect.x, rect.y + 3.5f, rect.width, rect.height}, roundness, 10, ColorAlpha(Palette::INK, 0.45f));
+
+    // Base fill + darker bottom half for rich 2-tone glossy gradient feel
+    DrawRectangleRounded(rect, roundness, 10, bottomColor);
+    Rectangle topHalf{rect.x + 1.5f, rect.y + 1.5f, rect.width - 3.0f, rect.height * 0.54f};
+    DrawRectangleRounded(topHalf, roundness, 8, topColor);
+
+    // Soft glass highlight pill near top edge
+    if (rect.width > 18.0f && rect.height > 14.0f) {
+        Rectangle shine{rect.x + 6.0f, rect.y + 2.5f, rect.width - 12.0f, std::max(3.5f, rect.height * 0.26f)};
+        DrawRectangleRounded(shine, 0.75f, 6, ColorAlpha(WHITE, 0.34f));
+    }
+
+    // Subtle bottom inner rim glow
+    if (rect.width > 20.0f && rect.height > 18.0f) {
+        Rectangle botGlow{rect.x + 10.0f, rect.y + rect.height - 5.0f, rect.width - 20.0f, 2.5f};
+        DrawRectangleRounded(botGlow, 0.5f, 4, ColorAlpha(WHITE, 0.16f));
+    }
+
+    // Outline
+    DrawRectangleRoundedLinesEx(rect, roundness, 10, borderThickness + 1.5f, Palette::INK);
+    if (borderColor.a > 0) {
+        DrawRectangleRoundedLinesEx(rect, roundness, 10, borderThickness * 0.7f, borderColor);
     }
 }
 
@@ -141,55 +197,65 @@ void DrawControllerStatusCard(Rectangle rect, PlayerId player, const PlayerInput
     const Color accent = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     const Color statusColor = state.gamepadConnected ? Palette::UI_GREEN : Palette::UI_AMBER;
 
-    DrawPanel(rect, Palette::UI_PANEL, accent, 0.22f, 2.5f);
+    // Soft outer neon glow around player card (like reference footer HUD)
+    DrawRectangleRounded({rect.x - 3.0f, rect.y - 3.0f, rect.width + 6.0f, rect.height + 6.0f},
+                         0.24f, 12, ColorAlpha(accent, 0.28f));
+    DrawPanel(rect, {24, 34, 52, 246}, accent, 0.22f, 2.6f);
 
-    // Chunky cartoon accent ribbon on left edge
-    Rectangle strip{rect.x + 6.0f, rect.y + 8.0f, 8.0f, rect.height - 16.0f};
-    DrawRectangleRounded(strip, 0.5f, 6, accent);
-    DrawRectangleRoundedLinesEx(strip, 0.5f, 6, 1.5f, Palette::INK);
-
-    // Header: Player name with comic outline
+    // Header: Player name with crisp comic outline
     const char* name = isTupi ? "P1 TUPI" : "P2 RARA";
-    DrawOutlinedText(name, static_cast<int>(rect.x + 22), static_cast<int>(rect.y + 8), 18, accent, Palette::INK, 1);
+    DrawOutlinedText(name, static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 8), 18, accent, Palette::INK, 1);
 
     // Connection status badge on top-right
     std::string statusText = state.gamepadConnected ? "Connected" : "Keyboard Mode";
     int statusW = MeasureText(statusText.c_str(), 13) + 24;
-    Rectangle pill{rect.x + rect.width - statusW - 10.0f, rect.y + 8.0f, static_cast<float>(statusW), 22.0f};
-    DrawRectangleRounded(pill, 0.55f, 8, ColorAlpha(statusColor, 0.22f));
-    DrawRectangleRoundedLinesEx(pill, 0.55f, 8, 2.0f, statusColor);
-    DrawCircle(static_cast<int>(pill.x + 11), static_cast<int>(pill.y + pill.height * 0.5f), 4.2f, statusColor);
+    Rectangle pill{rect.x + rect.width - statusW - 10.0f, rect.y + 7.0f, static_cast<float>(statusW), 22.0f};
+    DrawRectangleRounded(pill, 0.55f, 8, ColorAlpha(statusColor, 0.18f));
+    DrawRectangleRoundedLinesEx(pill, 0.55f, 8, 1.8f, statusColor);
+    DrawCircle(static_cast<int>(pill.x + 11), static_cast<int>(pill.y + pill.height * 0.5f), 4.0f, statusColor);
     DrawText(statusText.c_str(), static_cast<int>(pill.x + 19), static_cast<int>(pill.y + 4), 13, statusColor);
 
     // Device / control hint line
     std::string subLine = state.gamepadConnected
         ? ("GP" + std::to_string(state.gamepadIndex) + ": " + state.gamepadName)
         : ("Kontrol: " + state.controlHint);
-    DrawText(subLine.c_str(), static_cast<int>(rect.x + 22), static_cast<int>(rect.y + 32), 13, Palette::UI_MUTED);
+    DrawText(subLine.c_str(), static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 32), 13, Palette::UI_TEXT);
 
-    // Live button feedback chips at bottom of card (pop like arcade buttons!)
+    // Glossy arcade button chips at bottom of card (matching reference footer!)
     float chipY = rect.y + 52.0f;
-    float chipH = 22.0f;
+    float chipH = 23.0f;
     bool moving = (std::fabs(state.move.x) > 0.1f || std::fabs(state.move.y) > 0.1f);
 
-    auto drawChip = [&](float x, float w, const char* label, bool active, Color activeCol) {
+    auto drawChip = [&](float x, float w, const char* label, bool active, Color idleTop, Color idleBot, Color activeTop) {
         Rectangle r{x, chipY + (active ? 1.5f : 0.0f), w, chipH};
-        if (!active) {
-            DrawRectangleRounded({r.x, r.y + 2.5f, r.width, r.height}, 0.5f, 6, Palette::INK);
-        }
-        Color bg = active ? activeCol : Color{58, 74, 102, 230};
-        DrawRectangleRounded(r, 0.5f, 6, bg);
-        DrawRectangleRoundedLinesEx(r, 0.5f, 6, 1.8f, Palette::INK);
-        DrawCenteredText(label, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 5),
-                         12, active ? Palette::INK : Palette::UI_TEXT);
+        Color topC = active ? activeTop : idleTop;
+        Color botC = active ? ColorBrightness(activeTop, -0.22f) : idleBot;
+        Color rimC = active ? WHITE : ColorAlpha(WHITE, 0.35f);
+        DrawGlossyRect(r, topC, botC, rimC, 0.52f, 1.6f);
+        DrawCenteredOutlinedText(label, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 5),
+                                 12, WHITE, Palette::INK, 1);
     };
 
     const char* a1Label = state.gamepadConnected ? "Aksi 1 (A)" : (isTupi ? "Aksi 1 (F)" : "Aksi 1 (K)");
     const char* a2Label = state.gamepadConnected ? "Aksi 2 (X)" : (isTupi ? "Aksi 2 (G)" : "Aksi 2 (L)");
 
-    drawChip(rect.x + 22.0f, 64.0f, "GERAK", moving, Palette::UI_GREEN);
-    drawChip(rect.x + 92.0f, 94.0f, a1Label, state.action1Down, Palette::UI_GOLD);
-    drawChip(rect.x + 192.0f, 94.0f, a2Label, state.action2Down, accent);
+    // GERAK chip (slate-blue idle -> bright sky-blue when moving)
+    drawChip(rect.x + 14.0f, 70.0f, "GERAK", moving,
+             {64, 80, 108, 255}, {44, 56, 78, 255}, {72, 186, 255, 255});
+
+    if (isTupi) {
+        // P1 Tupi: Aksi 1 vibrant green, Aksi 2 warm orange (like reference!)
+        drawChip(rect.x + 90.0f, 98.0f, a1Label, state.action1Down,
+                 {112, 214, 72, 255}, {72, 168, 42, 255}, {154, 246, 98, 255});
+        drawChip(rect.x + 194.0f, 96.0f, a2Label, state.action2Down,
+                 {255, 146, 52, 255}, {216, 98, 24, 255}, {255, 206, 76, 255});
+    } else {
+        // P2 Rara: Aksi 1 sky blue, Aksi 2 candy pink (like reference!)
+        drawChip(rect.x + 90.0f, 98.0f, a1Label, state.action1Down,
+                 {68, 178, 250, 255}, {36, 128, 214, 255}, {122, 216, 255, 255});
+        drawChip(rect.x + 194.0f, 96.0f, a2Label, state.action2Down,
+                 {248, 102, 174, 255}, {204, 56, 132, 255}, {255, 162, 212, 255});
+    }
 }
 
 void DrawTrophyIcon(Vector2 center, float scale, Color color) {
@@ -247,31 +313,23 @@ void DrawMenuButton(Rectangle rect, const char* label, bool selected, Color acce
 
     if (selected) {
         float pulse = 0.5f + 0.5f * std::sin(animTime * 8.0f);
-        Rectangle glow{r.x - 5.0f, r.y - 5.0f, r.width + 10.0f, r.height + 10.0f};
-        DrawRectangleRounded(glow, 0.38f, 10, ColorAlpha(Palette::UI_GOLD, 0.22f + 0.16f * pulse));
+        Rectangle glow{r.x - 6.0f, r.y - 6.0f, r.width + 12.0f, r.height + 12.0f};
+        DrawRectangleRounded(glow, 0.38f, 10, ColorAlpha(Palette::UI_GOLD, 0.24f + 0.16f * pulse));
     }
 
-    // Thick cartoon 3D bottom lip (arcade button depth!)
-    DrawRectangleRounded({r.x, r.y + 5.0f, r.width, r.height}, 0.34f, 10, Palette::INK);
+    Color topCol = selected ? ColorBrightness(accentColor, 0.14f) : Color{56, 76, 110, 255};
+    Color botCol = selected ? ColorBrightness(accentColor, -0.22f) : Color{36, 50, 76, 255};
+    Color rimCol = selected ? Palette::UI_GOLD : ColorAlpha(WHITE, 0.25f);
+    DrawGlossyRect(r, topCol, botCol, rimCol, 0.36f, selected ? 3.0f : 2.0f);
 
-    Color bg = selected ? accentColor : Palette::UI_PANEL_LIGHT;
-    DrawRectangleRounded(r, 0.34f, 10, bg);
-
-    // Glossy candy top highlight
-    Rectangle shine{r.x + 8.0f, r.y + 3.0f, r.width - 16.0f, r.height * 0.34f};
-    DrawRectangleRounded(shine, 0.6f, 6, ColorAlpha(WHITE, selected ? 0.32f : 0.10f));
-
-    // Bold ink outline + gold trim when selected
-    DrawRectangleRoundedLinesEx(r, 0.34f, 10, 3.0f, Palette::INK);
     if (selected) {
-        DrawRectangleRoundedLinesEx({r.x + 2.0f, r.y + 2.0f, r.width - 4.0f, r.height - 4.0f},
-                                    0.32f, 10, 2.0f, Palette::UI_GOLD);
+        DrawComicStarburst({r.x + 22.0f, r.y + r.height * 0.5f}, 4.5f, 9.5f, 5, animTime * 40.0f, Palette::UI_GOLD, Palette::INK);
+        DrawComicStarburst({r.x + r.width - 22.0f, r.y + r.height * 0.5f}, 4.5f, 9.5f, 5, -animTime * 40.0f, Palette::UI_GOLD, Palette::INK);
     }
 
-    std::string text = selected ? (std::string(">  ") + label + "  <") : label;
     int fontSize = 21;
     int textY = static_cast<int>(r.y + (r.height - fontSize) * 0.5f);
-    DrawCenteredOutlinedText(text.c_str(), static_cast<int>(r.x + r.width * 0.5f), textY,
+    DrawCenteredOutlinedText(label, static_cast<int>(r.x + r.width * 0.5f), textY,
                              fontSize, selected ? WHITE : Palette::UI_TEXT, Palette::INK, selected ? 2 : 1);
 }
 

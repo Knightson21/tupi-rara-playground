@@ -81,6 +81,12 @@ void LabirinScene::ProcessEvents() {
                 particles_.EmitDust(ev.pos, {220, 232, 224, 200}, 4);
                 break;
 
+            case LabirinEventType::CrateRespawned:
+                particles_.EmitBurst(ev.pos, Palette::UI_AMBER, 14, 45.0f, 150.0f, 3.5f, 7.0f, 0.5f, ParticleShape::Star);
+                bannerText_ = "Kotak jatuh ke jurang -> kembali ke posisi awal!";
+                bannerTimer_ = 1.6f;
+                break;
+
             case LabirinEventType::KeyCollected:
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 22, 60.0f, 210.0f, 4.0f, 8.0f, 0.65f, ParticleShape::Star);
                 particles_.EmitRing(ev.pos, Palette::UI_GOLD, 10.0f, 64.0f, 0.45f);
@@ -459,21 +465,24 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
     char lvlBuf[48];
     std::snprintf(lvlBuf, sizeof(lvlBuf), "LEVEL %d / %d", sim_.GetCurrentLevelIndex() + 1, LEVEL_COUNT);
     Rectangle lvlPill{18.0f, 12.0f, 146.0f, 42.0f};
-    UIHelper::DrawPanel(lvlPill, Palette::UI_PANEL_LIGHT, Palette::UI_GREEN, 0.35f, 2.0f);
-    UIHelper::DrawCenteredText(lvlBuf, static_cast<int>(lvlPill.x + lvlPill.width * 0.5f), 24, 19, Palette::UI_GREEN);
+    UIHelper::DrawGlossyRect(lvlPill, {58, 204, 134, 255}, {28, 146, 92, 255}, {140, 246, 186, 255}, 0.35f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText(lvlBuf, static_cast<int>(lvlPill.x + lvlPill.width * 0.5f), 24, 19, WHITE, Palette::INK, 1);
 
     // Level Name & Hint in center
-    DrawText(sim_.GetLevelName().c_str(), 184, 11, 20, Palette::UI_GOLD);
+    UIHelper::DrawOutlinedText(sim_.GetLevelName().c_str(), 184, 10, 20, Palette::UI_GOLD, Palette::INK, 1);
     DrawText(sim_.GetLevelHint().c_str(), 184, 38, 14, Palette::UI_TEXT);
 
     // Key Status + Timer + Restart count on right
     Rectangle keyPill{SCREEN_WIDTH - 344.0f, 12.0f, 154.0f, 42.0f};
     bool hasKey = sim_.IsKeyCollected();
-    UIHelper::DrawPanel(keyPill, hasKey ? Color{48, 86, 56, 235} : Palette::UI_PANEL_LIGHT,
-                        hasKey ? Palette::UI_GOLD : Palette::UI_BORDER, 0.35f, 2.0f);
-    UIHelper::DrawCenteredText(hasKey ? "KUNCI: SIAP!" : "KUNCI: BELUM",
-                               static_cast<int>(keyPill.x + keyPill.width * 0.5f), 25, 15,
-                               hasKey ? Palette::UI_GOLD : Palette::UI_MUTED);
+    if (hasKey) {
+        UIHelper::DrawGlossyRect(keyPill, {255, 206, 56, 255}, {214, 146, 22, 255}, WHITE, 0.35f, 2.0f);
+    } else {
+        UIHelper::DrawPanel(keyPill, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.35f, 2.0f);
+    }
+    UIHelper::DrawCenteredOutlinedText(hasKey ? "KUNCI: SIAP!" : "KUNCI: BELUM",
+                                       static_cast<int>(keyPill.x + keyPill.width * 0.5f), 25, 15,
+                                       hasKey ? WHITE : Palette::UI_MUTED, Palette::INK, 1);
 
     Rectangle statPill{SCREEN_WIDTH - 178.0f, 12.0f, 160.0f, 42.0f};
     UIHelper::DrawPanel(statPill, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.35f, 1.5f);
@@ -488,16 +497,16 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
     const auto& p1 = input.GetState(PlayerId::Tupi);
     const auto& p2 = input.GetState(PlayerId::Rara);
     std::string p1Hint = p1.gamepadConnected
-        ? "P1 [GP0]: Kiri/Kanan Jalan | A: Lompat | X: Dorong Kotak"
-        : "P1 [KB]: A/D Jalan | F: Lompat | G: Dorong Kotak";
+        ? "P1 [GP0]: Jalan (otomatis dorong) | A: Lompat | X: Tarik Kotak"
+        : "P1 [KB]: A/D Jalan (dorong) | F: Lompat | G: Tarik Kotak";
     std::string p2Hint = p2.gamepadConnected
-        ? "P2 [GP1]: Kiri/Kanan Jalan | A: Lompat | X: Dorong Kotak"
-        : "P2 [KB]: Kiri/Kanan Jalan | K: Lompat | L: Dorong Kotak";
+        ? "P2 [GP1]: Jalan (otomatis dorong) | A: Lompat | X: Tarik Kotak"
+        : "P2 [KB]: Panah Jalan (dorong) | K: Lompat | L: Tarik Kotak";
 
     DrawText(p1Hint.c_str(), 24, SCREEN_HEIGHT - 34, 14, Palette::TUPI_SECONDARY);
     int p2W = MeasureText(p2Hint.c_str(), 14);
     DrawText(p2Hint.c_str(), SCREEN_WIDTH - 24 - p2W, SCREEN_HEIGHT - 34, 14, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Lompat ke kepala rekan (Head-Stack) | Start/Esc: Jeda",
+    UIHelper::DrawCenteredText("Lompat ke kepala rekan (Saling Injak) | Kotak jatuh otomatis respawn | Start/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 16, 12, Palette::UI_MUTED);
 }
 

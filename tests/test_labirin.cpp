@@ -55,15 +55,15 @@ void TestHeadStackingAndCarry() {
         if (b < minBottomSingle) minBottomSingle = b;
     }
     float singleJumpHeight = startBottom - minBottomSingle;
-    Expect(singleJumpHeight > 95.0f && singleJumpHeight < 120.0f,
-           "Single jump height (~108px) cannot reach 130px high balcony alone");
+    Expect(singleJumpHeight > 110.0f && singleJumpHeight < 135.0f,
+           "Single jump height (~120px) cannot reach 140px high balcony alone");
 
-    // Place Rara right above Tupi's head at x = 110 so walking right brings them beside the balcony (x = 220)
+    // Place Rara right above Tupi's head at x = 115 so walking right brings them beside the balcony (x = 230)
     auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
     auto& rara = sim.GetPlayerMutable(PlayerId::Rara);
-    tupi.rect.x = 110.0f;
+    tupi.rect.x = 115.0f;
     tupi.rect.y = 620.0f - PLAYER_H;
-    rara.rect.x = 110.0f;
+    rara.rect.x = 115.0f;
     rara.rect.y = tupi.rect.y - PLAYER_H - 6.0f;
     rara.vel = {0.0f, 40.0f};
 
@@ -71,7 +71,7 @@ void TestHeadStackingAndCarry() {
     Expect(sim.GetPlayer(PlayerId::Rara).standingOnPartner,
            "Rara lands and stands cleanly on Tupi's head (Head-Stacking)");
 
-    // Tupi walks right -> Rara rides smoothly on Tupi's head up to x ~ 170 (right beside x = 220 balcony)
+    // Tupi walks right -> Rara rides smoothly on Tupi's head up to x ~ 175 (right beside x = 230 balcony)
     float raraStartX = sim.GetPlayer(PlayerId::Rara).rect.x;
     PlatformerCommand walkRight;
     walkRight.moveX = 1.0f;
@@ -80,12 +80,12 @@ void TestHeadStackingAndCarry() {
            sim.GetPlayer(PlayerId::Rara).standingOnPartner,
            "Bottom player carries top player horizontally while head-stacked");
 
-    // Rara jumps from Tupi's head while moving right -> clears and lands atop the 130px balcony (y = 490)!
+    // Rara jumps from Tupi's head while moving right -> clears and lands atop the 140px balcony (y = 480)!
     float minBottomStacked = 620.0f;
     PlatformerCommand p2JumpRight;
     p2JumpRight.jumpPressed = true;
     p2JumpRight.moveX = 1.0f;
-    for (int i = 0; i < 45; ++i) {
+    for (int i = 0; i < 48; ++i) {
         PlatformerCommand cmd = p2JumpRight;
         if (i > 0) cmd.jumpPressed = false;
         sim.Update(1.0f / 60.0f, {}, cmd);
@@ -93,17 +93,17 @@ void TestHeadStackingAndCarry() {
         if (b < minBottomStacked) minBottomStacked = b;
     }
     const auto& raraAfter = sim.GetPlayer(PlayerId::Rara);
-    Expect(minBottomStacked < 485.0f && raraAfter.onGround &&
-           std::fabs((raraAfter.rect.y + PLAYER_H) - 490.0f) < 1.0f,
-           "Head-stack jump clears and lands cleanly atop the 130px balcony (y = 490)");
+    Expect(minBottomStacked < 475.0f && raraAfter.onGround &&
+           std::fabs((raraAfter.rect.y + PLAYER_H) - 480.0f) < 1.0f,
+           "Head-stack jump clears and lands cleanly atop the 140px balcony (y = 480)");
 }
 
-void TestHeavyCratePushingAndButtonGate() {
+void TestCratePushPullRespawnAndButtonGate() {
     LabirinSimulation sim;
     sim.LoadLevel(0);
     StepFrames(sim, 5);
 
-    // Level 1 crate starts at x = 690, Blue Button at x = 824, Blue Gate at index 0
+    // Level 1 crate starts at x = 700, Blue Button at x = 846..926, Blue Gate at index 0
     float crateStartX = sim.GetCrates()[0].rect.x;
 
     // Position Tupi directly left of the crate
@@ -111,20 +111,13 @@ void TestHeavyCratePushingAndButtonGate() {
     tupi.rect.x = crateStartX - PLAYER_W - 1.0f;
     tupi.rect.y = 620.0f - PLAYER_H;
 
-    // 1. Single player pushing WITHOUT Action 2 -> heavy crate resists
-    PlatformerCommand walkOnly;
-    walkOnly.moveX = 1.0f;
-    StepFrames(sim, 12, walkOnly, {});
-    Expect(std::fabs(sim.GetCrates()[0].rect.x - crateStartX) < 1.0f,
-           "Heavy crate resists casual single-player bump without Action 2");
-
-    // 2. Single player holding Action 2 -> pushes heavy crate right smoothly!
-    PlatformerCommand pushA2;
-    pushA2.moveX = 1.0f;
-    pushA2.pushHeld = true;
-    StepFrames(sim, 65, pushA2, {});
-    Expect(sim.GetCrates()[0].rect.x > crateStartX + 100.0f,
-           "Holding Action 2 pushes heavy crate smoothly");
+    // 1. Single player simply walking into crate -> pushes automatically without needing Action 2!
+    PlatformerCommand walkRight;
+    walkRight.moveX = 1.0f;
+    StepFrames(sim, 65, walkRight, {});
+    float cratePushedX = sim.GetCrates()[0].rect.x;
+    Expect(cratePushedX > crateStartX + 120.0f,
+           "Walking into crate pushes it smoothly without needing Action 2");
     Expect(sim.GetButtons()[0].pressed,
            "Crate resting on Blue Floor Button activates the button");
 
@@ -133,15 +126,51 @@ void TestHeavyCratePushingAndButtonGate() {
     Expect(sim.GetMechanisms()[0].active && sim.GetMechanisms()[0].openAmount > 0.9f,
            "Activated Blue Button opens Blue Gate");
 
-    // 3. Test pushing together (both players without Action 2)
+    // 2. Holding Action 2 while walking AWAY pulls the crate back (prevents soft-lock!)
+    PlatformerCommand pullLeft;
+    pullLeft.moveX = -1.0f;
+    pullLeft.pushHeld = true;
+    StepFrames(sim, 30, pullLeft, {});
+    Expect(sim.GetCrates()[0].rect.x < cratePushedX - 40.0f,
+           "Holding Action 2 while moving away pulls crate back (anti soft-lock)");
+
+    // 3. Test pushing together (both players move faster than solo!)
     sim.LoadLevel(0);
     StepFrames(sim, 5);
     float c0 = sim.GetCrates()[0].rect.x;
     sim.GetPlayerMutable(PlayerId::Tupi).rect.x = c0 - PLAYER_W - 1.0f;
     sim.GetPlayerMutable(PlayerId::Rara).rect.x = c0 - PLAYER_W - 1.0f;
-    StepFrames(sim, 25, walkOnly, walkOnly);
-    Expect(sim.GetCrates()[0].rect.x > c0 + 40.0f,
-           "Both players pushing together move heavy crate without needing Action 2");
+    StepFrames(sim, 25, walkRight, walkRight);
+    Expect(sim.GetCrates()[0].rect.x > c0 + 60.0f,
+           "Both players pushing together move crate even faster");
+
+    // 4. Test crate pit-respawn in Level 3: push crate onto bridge (x < 710), then step off blue button -> bridge turns off -> crate falls & respawns!
+    sim.LoadLevel(2);
+    StepFrames(sim, 5);
+    float l3CrateSpawnX = sim.GetCrates()[0].spawn.x;
+    sim.GetPlayerMutable(PlayerId::Tupi).rect.x = l3CrateSpawnX + CRATE_SIZE + 1.0f;
+    sim.GetPlayerMutable(PlayerId::Tupi).rect.y = 620.0f - PLAYER_H;
+    bool crateOverPit = false;
+    bool sawRespawn = false;
+    for (int f = 0; f < 260; ++f) {
+        PlatformerCommand cmd;
+        if (!crateOverPit) {
+            cmd.moveX = -1.0f;
+            if (sim.GetCrates()[0].rect.x < 700.0f) {
+                crateOverPit = true;
+            }
+        } else if (sim.GetPlayer(PlayerId::Tupi).rect.x < 920.0f) {
+            // Walk right off the blue button (780..860) so the bridge deactivates
+            cmd.moveX = 1.0f;
+        }
+        sim.Update(1.0f / 60.0f, cmd, {});
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == LabirinEventType::CrateRespawned) sawRespawn = true;
+        }
+        if (sawRespawn) break;
+    }
+    Expect(sawRespawn && std::fabs(sim.GetCrates()[0].rect.x - l3CrateSpawnX) < 1.0f,
+           "Crate falling into pit automatically respawns at its starting spot");
 }
 
 void TestSpikeAndPitInstantRestart() {
@@ -149,16 +178,16 @@ void TestSpikeAndPitInstantRestart() {
     sim.LoadLevel(0);
     StepFrames(sim, 4);
 
-    // Move Tupi onto Level 1 spikes (x = 560..632, y = 604..620)
-    sim.GetPlayerMutable(PlayerId::Tupi).rect.x = 580.0f;
+    // Move Tupi onto Level 1 spikes (x = 560..620, y = 604..620)
+    sim.GetPlayerMutable(PlayerId::Tupi).rect.x = 576.0f;
     sim.GetPlayerMutable(PlayerId::Tupi).rect.y = 574.0f;
     sim.Update(1.0f / 60.0f, {}, {});
     Expect(sim.GetRestartCount() == 1 && sim.GetPlayer(PlayerId::Tupi).rect.x < 120.0f,
            "Touching spikes triggers instant level restart");
 
-    // Test pit fall in Level 2 (pit at x = 420..660)
+    // Test pit fall in Level 2 (pit at x = 440..680)
     sim.LoadLevel(1);
-    sim.GetPlayerMutable(PlayerId::Rara).rect.x = 500.0f;
+    sim.GetPlayerMutable(PlayerId::Rara).rect.x = 520.0f;
     sim.GetPlayerMutable(PlayerId::Rara).rect.y = ROOM_BOTTOM + 10.0f;
     sim.Update(1.0f / 60.0f, {}, {});
     Expect(sim.GetRestartCount() == 2 && sim.GetPlayer(PlayerId::Rara).rect.x < 180.0f,
@@ -201,7 +230,7 @@ void TestKeyAndThreeLevelProgression() {
 
 int main() {
     TestHeadStackingAndCarry();
-    TestHeavyCratePushingAndButtonGate();
+    TestCratePushPullRespawnAndButtonGate();
     TestSpikeAndPitInstantRestart();
     TestKeyAndThreeLevelProgression();
 

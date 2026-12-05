@@ -58,6 +58,7 @@ void LabirinSimulation::LoadLevel(int levelIndex) {
     for (const auto& sp : def.crateSpawns) {
         CrateEntity c;
         c.id = cid++;
+        c.spawn = sp;
         c.rect = {sp.x, sp.y, CRATE_SIZE, CRATE_SIZE};
         crates_.push_back(c);
     }
@@ -78,126 +79,104 @@ void LabirinSimulation::RestartCurrentLevel() {
 LevelDefinition LabirinSimulation::BuildLevel(int index) {
     LevelDefinition def;
 
-    // Outer side walls and top ceiling common to all 3 levels
+    // Dinding samping + langit-langit (sama untuk semua level)
     def.solids.push_back({0.0f, ROOM_TOP, 20.0f, ROOM_BOTTOM - ROOM_TOP});
     def.solids.push_back({1260.0f, ROOM_TOP, 20.0f, ROOM_BOTTOM - ROOM_TOP});
     def.solids.push_back({0.0f, ROOM_TOP, 1280.0f, 18.0f});
 
+    // Aturan desain (supaya TIDAK PERNAH mustahil):
+    //  * Lompat tunggal = ~120px, lompat dari kepala rekan = ~166px. Semua balkon "tinggi" = 140px.
+    //  * Jurang selalu lebih lebar dari lompatan (butuh jembatan), tapi jembatan SELALU bisa dinyalakan.
+    //  * Kotak bisa didorong cukup dengan berjalan, ditarik dengan Aksi 2, dan otomatis kembali
+    //    ke posisi awal jika jatuh ke jurang -> tidak ada soft-lock.
+    //  * Tombol lebar (80px) dan pintu dipasang sedemikian rupa sehingga kotak yang mentok di pintu
+    //    TETAP menekan tombol.
+    //  * Duri pendek (60px) dan jauh dari titik mendarat penting.
+
     if (index == 0) {
-        // LEVEL 1: "Menara Kerja Sama"
-        // Teaches Head-Stacking (130px ledge for Key), Spike Jump, Heavy Crate -> Button -> Gate!
+        // LEVEL 1: "Menara Kerja Sama" -> belajar Saling Injak + dorong kotak ke tombol
         def.name = "Level 1: Menara Kerja Sama";
-        def.hint = "Saling injak (Head-Stack) untuk ambil Kunci di balkon tinggi, lalu dorong kotak ke tombol biru!";
+        def.hint = "Satu berdiri, satu lompat ke kepala rekan -> ambil Kunci. Dorong kotak ke tombol biru!";
 
-        def.spawns = {Vector2{76.0f, 574.0f}, Vector2{136.0f, 574.0f}};
+        def.spawns = {Vector2{70.0f, 574.0f}, Vector2{120.0f, 574.0f}};
 
-        // Full ground floor
-        def.solids.push_back({20.0f, 620.0f, 1240.0f, 54.0f});
-        // High balcony (620 - 490 = 130px > 108px single jump -> requires Head-Stacking!)
-        def.solids.push_back({220.0f, 490.0f, 220.0f, 24.0f});
-        // Ceiling wall above exit gate so players must open the gate
+        def.solids.push_back({20.0f, 620.0f, 1240.0f, 54.0f});            // Lantai penuh
+        def.solids.push_back({230.0f, 480.0f, 240.0f, 24.0f});            // Balkon kunci (140px)
+        // Ruang keluar tertutup pintu geser
         def.solids.push_back({948.0f, 84.0f, 44.0f, 406.0f});
         def.solids.push_back({948.0f, 466.0f, 312.0f, 24.0f});
 
-        // Spikes on floor (70px wide -> comfortable jump)
-        def.spikes.push_back({{560.0f, 604.0f, 72.0f, 16.0f}});
+        def.spikes.push_back({{560.0f, 604.0f, 60.0f, 16.0f}});           // Satu duri tutorial
 
-        // Heavy crate right of spikes to push onto Blue Button
-        def.crateSpawns.push_back({690.0f, 574.0f});
-
-        // Blue Floor Button -> opens Blue Gate
-        def.buttons.push_back({0, {824.0f, 608.0f, 56.0f, 12.0f}, false});
+        def.crateSpawns.push_back({700.0f, 574.0f});
+        def.buttons.push_back({0, {846.0f, 608.0f, 80.0f, 12.0f}, false});
         def.mechanisms.push_back({0, MechanismKind::Gate, {956.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        // Golden Key atop the 130px head-stack balcony
-        def.keyPos = {330.0f, 448.0f};
-        // Exit door behind the gate
+        def.keyPos = {350.0f, 438.0f};
         def.exitDoor = {1120.0f, 540.0f, 68.0f, 80.0f};
     } else if (index == 1) {
-        // LEVEL 2: "Jembatan Jurang"
-        // Head-Stack from step to upper ledge -> Key + push Crate #1 left to floor -> Blue Button -> Bridge!
-        // Then push Crate #2 onto Gold Button -> Gold Gate -> Jump small pit -> Exit!
+        // LEVEL 2: "Jembatan Jurang" -> dorong kotak ke tombol untuk jembatan, lalu kotak kedua untuk pintu
         def.name = "Level 2: Jembatan Jurang";
-        def.hint = "Head-stack ke balkon atas, ambil Kunci & jatuhkan kotak ke tombol biru untuk munculkan jembatan!";
+        def.hint = "Dorong kotak ke tombol biru untuk jembatan. Kunci di balkon atas: Saling Injak dari undakan!";
 
-        def.spawns = {Vector2{68.0f, 574.0f}, Vector2{128.0f, 574.0f}};
+        def.spawns = {Vector2{50.0f, 574.0f}, Vector2{96.0f, 574.0f}};
 
-        // Left ground (20..420), Pit #1 (420..660), Center ground (660..940), Pit #2 (940..1030), Right ground (1030..1260)
-        def.solids.push_back({20.0f, 620.0f, 400.0f, 54.0f});
-        def.solids.push_back({660.0f, 620.0f, 280.0f, 54.0f});
-        def.solids.push_back({1030.0f, 620.0f, 230.0f, 54.0f});
+        def.solids.push_back({20.0f, 620.0f, 420.0f, 54.0f});             // Lantai kiri
+        def.solids.push_back({680.0f, 620.0f, 580.0f, 54.0f});            // Lantai kanan (jurang 440..680)
 
-        // Step 1 on left (90px high -> single jump!)
-        def.solids.push_back({52.0f, 530.0f, 148.0f, 22.0f});
-        // Upper balcony (530 - 400 = 130px -> requires Head-Stack from Step 1!)
-        def.solids.push_back({260.0f, 400.0f, 260.0f, 24.0f});
-        // Right stopper on upper balcony so Crate #1 can only be pushed safely to the left floor
-        def.solids.push_back({520.0f, 336.0f, 22.0f, 88.0f});
+        def.solids.push_back({170.0f, 540.0f, 100.0f, 22.0f});            // Undakan (80px - lompat biasa)
+        def.solids.push_back({300.0f, 400.0f, 140.0f, 24.0f});            // Balkon kunci (140px dari undakan -> wajib Saling Injak)
+        def.solids.push_back({428.0f, 346.0f, 12.0f, 54.0f});             // Pagar kecil: cegah terpeleset ke jurang
 
-        // Ceiling above Gold Gate on right floor
-        def.solids.push_back({1050.0f, 84.0f, 40.0f, 406.0f});
-        def.solids.push_back({1050.0f, 466.0f, 210.0f, 24.0f});
+        // Ruang keluar tertutup pintu emas
+        def.solids.push_back({1090.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1090.0f, 466.0f, 170.0f, 24.0f});
 
-        // Crates: #1 on upper balcony (drops to x~225 on left ground), #2 on center ground
-        def.crateSpawns.push_back({440.0f, 354.0f});
-        def.crateSpawns.push_back({710.0f, 574.0f});
+        def.spikes.push_back({{790.0f, 604.0f, 60.0f, 16.0f}});
 
-        // Channel 0 (Blue): Button on left ground -> Bridge over Pit #1
-        def.buttons.push_back({0, {344.0f, 608.0f, 56.0f, 12.0f}, false});
-        def.mechanisms.push_back({0, MechanismKind::Bridge, {420.0f, 620.0f, 240.0f, 24.0f}, 0.0f, false});
+        def.crateSpawns.push_back({150.0f, 574.0f});                      // Kotak #1 (tombol jembatan)
+        def.crateSpawns.push_back({880.0f, 574.0f});                      // Kotak #2 (tombol pintu)
 
-        // Channel 1 (Gold): Button on center ground -> Gate on right ground
-        def.buttons.push_back({1, {848.0f, 608.0f, 56.0f, 12.0f}, false});
-        def.mechanisms.push_back({1, MechanismKind::Gate, {1056.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+        def.buttons.push_back({0, {330.0f, 608.0f, 80.0f, 12.0f}, false});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {440.0f, 620.0f, 240.0f, 24.0f}, 0.0f, false});
 
-        def.keyPos = {330.0f, 356.0f};
-        def.exitDoor = {1150.0f, 540.0f, 68.0f, 80.0f};
+        // Pintu emas x=1098 -> tombol berakhir 30px di kiri pintu
+        def.buttons.push_back({1, {988.0f, 608.0f, 80.0f, 12.0f}, false});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1098.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+
+        def.keyPos = {365.0f, 358.0f};
+        def.exitDoor = {1160.0f, 540.0f, 66.0f, 80.0f};
     } else {
-        // LEVEL 3: "Benteng Labirin Bertingkat"
-        // Multi-tier co-op finale:
-        // 1. P1 holds Blue Button -> P2 crosses Blue Bridge -> pushes Crate #1 onto Gold Button (activates Upper Gold Bridge)
-        // 2. P2 climbs Right Step -> Mid-Right -> crosses Gold Bridge -> drops Crate #2 to Left Ground -> P1 puts Crate #2 on Blue Button!
-        // 3. Both meet on Mid-Left -> Head-Stack to Top-Left for Key -> cross back to Exit Platform!
+        // LEVEL 3: "Benteng Bertingkat" -> estafet tombol, Saling Injak / tangga kotak, pintu emas
         def.name = "Level 3: Benteng Bertingkat";
-        def.hint = "Tahan tombol biru agar rekan menyeberang & buka jembatan atas, jatuhkan kotak, lalu head-stack ambil Kunci!";
+        def.hint = "Satu tahan tombol biru, rekan menyeberang & tahan tombol seberang. Kunci di balkon, dorong kotak ke tombol emas!";
 
-        def.spawns = {Vector2{60.0f, 574.0f}, Vector2{112.0f, 574.0f}};
+        def.spawns = {Vector2{70.0f, 574.0f}, Vector2{120.0f, 574.0f}};
 
-        // Ground floor with central pit (520..760)
-        def.solids.push_back({20.0f, 620.0f, 500.0f, 54.0f});
-        def.solids.push_back({760.0f, 620.0f, 500.0f, 54.0f});
+        def.solids.push_back({20.0f, 620.0f, 460.0f, 54.0f});             // Lantai kiri
+        def.solids.push_back({760.0f, 620.0f, 500.0f, 54.0f});            // Lantai kanan (jurang 480..760)
 
-        // Right climbing step (90px high from 620)
-        def.solids.push_back({1130.0f, 530.0f, 130.0f, 22.0f});
+        def.solids.push_back({940.0f, 480.0f, 170.0f, 24.0f});            // Balkon kunci (140px)
 
-        // Middle tier (y = 440): Mid-Right (790..1080) and Mid-Left (290..520)
-        def.solids.push_back({790.0f, 440.0f, 290.0f, 24.0f});
-        def.solids.push_back({290.0f, 440.0f, 230.0f, 24.0f});
+        // Ruang keluar tertutup pintu emas
+        def.solids.push_back({1150.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1150.0f, 466.0f, 110.0f, 24.0f});
 
-        // Top-Left Key Balcony (440 - 310 = 130px -> requires Head-Stack from Mid-Left!)
-        def.solids.push_back({36.0f, 310.0f, 214.0f, 24.0f});
+        def.spikes.push_back({{210.0f, 604.0f, 60.0f, 16.0f}});
 
-        // Exit Platform (440 - 350 = 90px -> single jump from Mid-Right for both players!)
-        def.solids.push_back({1090.0f, 350.0f, 170.0f, 24.0f});
+        def.crateSpawns.push_back({890.0f, 574.0f});
 
-        // Spikes: one small patch on left ground (left of crate drop zone) & one on Mid-Right
-        def.spikes.push_back({{164.0f, 604.0f, 60.0f, 16.0f}});
-        def.spikes.push_back({{910.0f, 424.0f, 56.0f, 16.0f}});
+        // Tombol biru kembar (kiri & kanan jurang) -> jembatan menyala jika SALAH SATU ditekan
+        def.buttons.push_back({0, {360.0f, 608.0f, 80.0f, 12.0f}, false});
+        def.buttons.push_back({0, {780.0f, 608.0f, 80.0f, 12.0f}, false});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {480.0f, 620.0f, 280.0f, 24.0f}, 0.0f, false});
 
-        // Crates: #1 on right ground (push left onto Gold Button), #2 on Mid-Left (push left off edge to x~265)
-        def.crateSpawns.push_back({1040.0f, 574.0f});
-        def.crateSpawns.push_back({420.0f, 394.0f});
+        // Pintu emas x=1158 -> tombol emas berakhir 30px di kirinya
+        def.buttons.push_back({1, {1048.0f, 608.0f, 80.0f, 12.0f}, false});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1158.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        // Channel 0 (Blue): Button on Left Ground -> Bridge across bottom pit
-        def.buttons.push_back({0, {432.0f, 608.0f, 56.0f, 12.0f}, false});
-        def.mechanisms.push_back({0, MechanismKind::Bridge, {520.0f, 620.0f, 240.0f, 24.0f}, 0.0f, false});
-
-        // Channel 1 (Gold): Button on Right Ground -> Upper Gold Bridge between Mid-Right and Mid-Left
-        def.buttons.push_back({1, {860.0f, 608.0f, 56.0f, 12.0f}, false});
-        def.mechanisms.push_back({1, MechanismKind::Bridge, {520.0f, 440.0f, 270.0f, 24.0f}, 0.0f, false});
-
-        def.keyPos = {118.0f, 266.0f};
-        def.exitDoor = {1156.0f, 270.0f, 68.0f, 80.0f};
+        def.keyPos = {1030.0f, 438.0f};
+        def.exitDoor = {1186.0f, 540.0f, 66.0f, 80.0f};
     }
 
     return def;
@@ -304,56 +283,60 @@ void LabirinSimulation::UpdateButtonsAndMechanisms(float dt) {
 void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerCommand, PLAYER_COUNT>& cmds) {
     std::vector<Rectangle> envSolids;
     CollectSolidColliders(envSolids);
+    // Kotak tidak pernah bisa lewat pintu (walau pintu terbuka) -> kotak tidak bisa terjepit/terkunci
+    for (const auto& m : mechanisms_) {
+        if (m.kind == MechanismKind::Gate) envSolids.push_back(m.rect);
+    }
+
+    for (auto& p : players_) p.grabbingCrate = false;
 
     for (size_t i = 0; i < crates_.size(); ++i) {
         CrateEntity& crate = crates_[i];
         crate.beingPushed = false;
         crate.nudgeShake = std::max(0.0f, crate.nudgeShake - dt * 5.0f);
 
-        // Determine pushing forces from players standing beside this heavy crate
-        int pushRightCount = 0;
-        int pushLeftCount = 0;
-        bool pushRightAction2 = false;
-        bool pushLeftAction2 = false;
-
+        // Setiap pemain di samping kotak:
+        //  - berjalan ke arah kotak          -> DORONG (otomatis, tanpa tombol)
+        //  - menahan Aksi 2 + arah apa pun   -> PEGANG: dorong atau TARIK kotak
+        float sumDir = 0.0f;
+        int contributors = 0;
+        int dirSign = 0;
         for (int pIdx = 0; pIdx < PLAYER_COUNT; ++pIdx) {
-            const auto& p = players_[pIdx];
+            auto& p = players_[pIdx];
             const auto& cmd = cmds[pIdx];
-            if (!OverlapsExpandedX(p.rect, crate.rect, 6.0f)) continue;
+            if (!OverlapsExpandedX(p.rect, crate.rect, 8.0f)) continue;
+            if (std::fabs(cmd.moveX) < 0.25f) continue;
 
             float pCenterX = p.rect.x + p.rect.width * 0.5f;
             float cCenterX = crate.rect.x + crate.rect.width * 0.5f;
+            bool playerOnLeft = pCenterX < cCenterX;
+            float moveSign = (cmd.moveX > 0.0f) ? 1.0f : -1.0f;
+            bool pushing = (playerOnLeft && moveSign > 0.0f) || (!playerOnLeft && moveSign < 0.0f);
 
-            if (pCenterX < cCenterX && cmd.moveX > 0.25f) {
-                pushRightCount++;
-                if (cmd.pushHeld) pushRightAction2 = true;
-            } else if (pCenterX > cCenterX && cmd.moveX < -0.25f) {
-                pushLeftCount++;
-                if (cmd.pushHeld) pushLeftAction2 = true;
+            if (pushing || cmd.pushHeld) {
+                sumDir += moveSign;
+                contributors++;
+                p.grabbingCrate = true;
             }
         }
+        if (contributors > 0 && std::fabs(sumDir) > 0.5f) {
+            dirSign = (sumDir > 0.0f) ? 1 : -1;
+        }
 
-        // Heavy crate moves if pushed with Action 2 OR pushed together by both players!
         float pushVelX = 0.0f;
-        if (pushRightCount >= 2 || pushRightAction2) {
-            pushVelX = (pushRightCount >= 2 && pushRightAction2) ? 180.0f
-                     : (pushRightCount >= 2 ? 150.0f : 132.0f);
-        } else if (pushLeftCount >= 2 || pushLeftAction2) {
-            pushVelX = (pushLeftCount >= 2 && pushLeftAction2) ? -180.0f
-                     : (pushLeftCount >= 2 ? -150.0f : -132.0f);
-        } else if (pushRightCount == 1 || pushLeftCount == 1) {
-            // Single player casually bumping without Action 2 -> slight shudder cue
-            crate.nudgeShake = 0.35f;
+        if (dirSign != 0) {
+            float speed = (contributors >= 2) ? CRATE_PUSH_SPEED_TEAM : CRATE_PUSH_SPEED;
+            pushVelX = speed * static_cast<float>(dirSign);
         }
 
         if (std::fabs(pushVelX) > 0.1f) {
-            crate.beingPushed = true;
             float dx = pushVelX * dt;
             Rectangle nextR = crate.rect;
             nextR.x += dx;
 
             if (!RectOverlapsAny(nextR, envSolids, static_cast<int>(i))) {
-                // Also carry any player standing on top of the crate!
+                crate.beingPushed = true;
+                // Bawa pemain yang berdiri di atas kotak
                 for (auto& p : players_) {
                     bool onTop = (std::fabs((p.rect.y + p.rect.height) - crate.rect.y) < 4.0f) &&
                                  (p.rect.x + p.rect.width > crate.rect.x + 2.0f) &&
@@ -370,14 +353,14 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             }
         }
 
-        // Apply gravity to crate
+        // Gravitasi kotak
         crate.velY = std::min(MAX_FALL_SPEED, crate.velY + GRAVITY * dt);
         float dy = crate.velY * dt;
         crate.rect.y += dy;
         crate.onGround = false;
 
-        // Vertical collision against environment solids
         for (const auto& s : envSolids) {
+            // Pintu hanya membatasi gerak horizontal; jangan jadikan lantai/langit-langit kotak
             if (Overlaps(crate.rect, s)) {
                 if (crate.velY > 0.0f) {
                     crate.rect.y = s.y - crate.rect.height;
@@ -390,7 +373,6 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             }
         }
 
-        // Vertical collision against other crates
         for (size_t j = 0; j < crates_.size(); ++j) {
             if (i == j) continue;
             if (Overlaps(crate.rect, crates_[j].rect)) {
@@ -400,6 +382,16 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
                     crate.onGround = true;
                 }
             }
+        }
+
+        // Kotak jatuh ke jurang -> otomatis kembali ke tempat awal (anti soft-lock!)
+        if (crate.rect.y > ROOM_BOTTOM + 40.0f) {
+            LabirinEvent ev;
+            ev.type = LabirinEventType::CrateRespawned;
+            ev.pos = {crate.rect.x + crate.rect.width * 0.5f, ROOM_BOTTOM - 10.0f};
+            frameEvents_.push_back(ev);
+            crate.rect = {crate.spawn.x, crate.spawn.y, CRATE_SIZE, CRATE_SIZE};
+            crate.velY = 0.0f;
         }
     }
 }
@@ -459,7 +451,7 @@ void LabirinSimulation::UpdatePlayers(float dt, const std::array<PlatformerComma
 
         if (p.isMoving) {
             p.facingX = (moveX > 0.0f) ? 1.0f : -1.0f;
-            p.vel.x = moveX * PLAYER_MOVE_SPEED;
+            p.vel.x = moveX * (p.grabbingCrate ? std::min(PLAYER_MOVE_SPEED, CRATE_PUSH_SPEED) : PLAYER_MOVE_SPEED);
             p.walkPhase += dt * (0.9f + 0.4f * std::fabs(moveX));
         } else {
             p.vel.x = 0.0f;
@@ -550,12 +542,13 @@ void LabirinSimulation::UpdatePlayers(float dt, const std::array<PlatformerComma
 
         if (top.vel.y < 0.0f) continue;
 
-        bool horizAligned = (top.rect.x + top.rect.width > bottom.rect.x + 4.0f) &&
-                            (top.rect.x < bottom.rect.x + bottom.rect.width - 4.0f);
+        // Toleransi lebar: cukup menyentuh sebagian kepala rekan sudah mendarat di atasnya
+        bool horizAligned = (top.rect.x + top.rect.width > bottom.rect.x + 1.0f) &&
+                            (top.rect.x < bottom.rect.x + bottom.rect.width - 1.0f);
         float newBottom = top.rect.y + top.rect.height;
-        bool crossedHead = (prevBottom[i] <= bottom.rect.y + 12.0f) &&
+        bool crossedHead = (prevBottom[i] <= bottom.rect.y + 18.0f) &&
                            (newBottom >= bottom.rect.y - 1.0f) &&
-                           (newBottom <= bottom.rect.y + 22.0f);
+                           (newBottom <= bottom.rect.y + 30.0f);
 
         if (horizAligned && crossedHead) {
             top.rect.y = bottom.rect.y - top.rect.height;
