@@ -117,6 +117,22 @@ void SceneManager::RecordLabirinClear(float clearTimeSeconds) {
     }
 }
 
+void SceneManager::RecordDuelWin(PlayerId winner) {
+    if (winner == PlayerId::Tupi) {
+        stats_.duelTupiWins++;
+    } else {
+        stats_.duelRaraWins++;
+    }
+}
+
+void SceneManager::RecordBolaWin(PlayerId winner) {
+    if (winner == PlayerId::Tupi) {
+        stats_.bolaTupiWins++;
+    } else {
+        stats_.bolaRaraWins++;
+    }
+}
+
 void SceneManager::UpdatePauseMenu(const InputManager& input) {
     constexpr int optionCount = 3;
 

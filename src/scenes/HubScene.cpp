@@ -15,12 +15,12 @@ HubScene::HubScene() {
 }
 
 void HubScene::InitEnvironment() {
-    // 3 Attraction Zones arranged around the upper/side playground plaza
+    // 5 Attraction Zones arranged around the central playground plaza (3 top + 2 bottom-side)
     zones_[0] = AttractionZone{
         SceneType::AduSapi,
         "ADU SAPI",
         "Versus - 5 Jalur",
-        {135.0f, 170.0f, 275.0f, 168.0f},
+        {126.0f, 152.0f, 266.0f, 154.0f},
         {244, 152, 52, 255},
         {252, 232, 192, 255},
         0.0f, false, false, 0.0f
@@ -30,7 +30,7 @@ void HubScene::InitEnvironment() {
         SceneType::PertahankanBenteng,
         "PERTAHANKAN BENTENG",
         "Co-op Survivor",
-        {492.0f, 148.0f, 296.0f, 168.0f},
+        {496.0f, 144.0f, 288.0f, 154.0f},
         {64, 156, 236, 255},
         {206, 230, 252, 255},
         0.0f, false, false, 0.0f
@@ -40,9 +40,29 @@ void HubScene::InitEnvironment() {
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
         "Co-op Puzzle",
-        {870.0f, 170.0f, 275.0f, 168.0f},
+        {888.0f, 152.0f, 266.0f, 154.0f},
         {66, 196, 134, 255},
         {206, 246, 224, 255},
+        0.0f, false, false, 0.0f
+    };
+
+    zones_[3] = AttractionZone{
+        SceneType::DuelTaman,
+        "DUEL TAMAN",
+        "Versus - Fighting",
+        {126.0f, 404.0f, 266.0f, 154.0f},
+        {240, 74, 92, 255},
+        {255, 212, 218, 255},
+        0.0f, false, false, 0.0f
+    };
+
+    zones_[4] = AttractionZone{
+        SceneType::BolaTaman,
+        "BOLA TAMAN",
+        "Versus - Sepak Bola",
+        {888.0f, 404.0f, 266.0f, 154.0f},
+        {158, 92, 246, 255},
+        {228, 212, 255, 255},
         0.0f, false, false, 0.0f
     };
 
@@ -441,7 +461,7 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
         tabTop     = {66, 176, 255, 255};
         tabBot     = {38, 122, 224, 255};
         borderCol  = bothInside ? Palette::UI_GOLD : Color{118, 212, 255, 255};
-    } else {
+    } else if (zone.targetScene == SceneType::KaburLabirin) {
         topBg      = {28, 72, 64, 255};
         botBg      = {14, 44, 42, 255};
         glowCenter = {46, 168, 134, 110};
@@ -449,6 +469,21 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
         tabBot     = {24, 152, 98, 255};
         borderCol  = bothInside ? Palette::UI_GOLD : Color{72, 232, 168, 255};
         isDarkCard = true;
+    } else if (zone.targetScene == SceneType::DuelTaman) {
+        topBg      = {255, 178, 166, 255};
+        botBg      = {214, 58, 78, 255};
+        glowCenter = {255, 236, 210, 225};
+        tabTop     = {252, 92, 102, 255};
+        tabBot     = {196, 38, 58, 255};
+        borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 146, 146, 255};
+    } else {
+        // Bola Taman: vibrant royal violet-indigo glossy stadium card
+        topBg      = {206, 178, 255, 255};
+        botBg      = {112, 74, 218, 255};
+        glowCenter = {242, 228, 255, 220};
+        tabTop     = {166, 104, 255, 255};
+        tabBot     = {114, 56, 206, 255};
+        borderCol  = bothInside ? Palette::UI_GOLD : Color{204, 168, 255, 255};
     }
 
     // Base rounded card + vertical glossy gradient interior
@@ -458,7 +493,7 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
                            topBg, botBg);
 
     // Radiant center spotlight glow inside card
-    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 88.0f};
+    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 82.0f};
     DrawCircleGradient(static_cast<int>(iconCenter.x), static_cast<int>(iconCenter.y - 6.0f),
                        zone.bounds.width * 0.44f, glowCenter, ColorAlpha(glowCenter, 0.0f));
 
@@ -569,13 +604,23 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
         std::snprintf(recordBuf, sizeof(recordBuf), "Tamat %dx | Terbaik %02d:%02d",
                       sessionStats_.labirinClears, bestSec / 60, bestSec % 60);
         hasTrophy = true;
+    } else if (zone.targetScene == SceneType::DuelTaman &&
+               (sessionStats_.duelTupiWins > 0 || sessionStats_.duelRaraWins > 0)) {
+        std::snprintf(recordBuf, sizeof(recordBuf), "Skor: Tupi %d - %d Rara",
+                      sessionStats_.duelTupiWins, sessionStats_.duelRaraWins);
+        hasTrophy = true;
+    } else if (zone.targetScene == SceneType::BolaTaman &&
+               (sessionStats_.bolaTupiWins > 0 || sessionStats_.bolaRaraWins > 0)) {
+        std::snprintf(recordBuf, sizeof(recordBuf), "Skor: Tupi %d - %d Rara",
+                      sessionStats_.bolaTupiWins, sessionStats_.bolaRaraWins);
+        hasTrophy = true;
     }
 
     if (hasTrophy) {
         float pillW = static_cast<float>(MeasureText(recordBuf, 13) + 38);
         Rectangle recPill{
             zone.bounds.x + (zone.bounds.width - pillW) * 0.5f,
-            zone.bounds.y + zone.bounds.height + 6.0f,
+            zone.bounds.y + zone.bounds.height + 5.0f,
             pillW,
             24.0f
         };
@@ -641,7 +686,7 @@ void HubScene::DrawZoneIcon(SceneType type, Vector2 c) const {
         DrawLineEx({c.x, c.y - 20}, {c.x, c.y - 38}, 3.2f, Palette::INK);
         DrawTriangle({c.x, c.y - 38}, {c.x, c.y - 24}, {c.x + 20, c.y - 31 + wave}, Palette::INK);
         DrawTriangle({c.x + 1.5f, c.y - 36}, {c.x + 1.5f, c.y - 26}, {c.x + 17, c.y - 31 + wave}, Palette::UI_RED);
-    } else {
+    } else if (type == SceneType::KaburLabirin) {
         // Big gleaming golden key centered over the glowing maze card (matching Reference Image 2 & 3!)
         DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y + 4), 32.0f,
                            ColorAlpha(Palette::UI_GOLD, 0.30f), ColorAlpha(Palette::UI_GOLD, 0.0f));
@@ -658,6 +703,33 @@ void HubScene::DrawZoneIcon(SceneType type, Vector2 c) const {
         // Specular shine
         DrawCircleV({c.x - 17, c.y}, 2.4f, WHITE);
         DrawLineEx({c.x, c.y + 2.2f}, {c.x + 19, c.y + 2.2f}, 1.8f, ColorAlpha(WHITE, 0.65f));
+    } else if (type == SceneType::DuelTaman) {
+        // Comic clash starburst + twin cartoon boxing gloves!
+        UIHelper::DrawComicStarburst(c, 16.0f, 30.0f, 9, elapsedTime_ * 35.0f, Palette::UI_GOLD, Palette::INK);
+        auto drawGlove = [&](Vector2 gPos, Color col, float dir) {
+            DrawCircleV(gPos, 15.5f, Palette::INK);
+            DrawCircleV({gPos.x - dir * 8.0f, gPos.y + 7.0f}, 8.0f, Palette::INK);
+            DrawCircleV(gPos, 12.8f, col);
+            DrawCircleV({gPos.x - dir * 8.0f, gPos.y + 7.0f}, 5.5f, col);
+            DrawCircleV({gPos.x - 3.5f, gPos.y - 4.5f}, 3.6f, ColorAlpha(WHITE, 0.55f));
+            Rectangle cuff{gPos.x - dir * 18.0f - 5.0f, gPos.y - 5.0f, 10.0f, 16.0f};
+            DrawRectangleRounded(cuff, 0.35f, 4, WHITE);
+            DrawRectangleRoundedLinesEx(cuff, 0.35f, 4, 2.0f, Palette::INK);
+        };
+        drawGlove({c.x - 16.0f, c.y + 1.0f}, Palette::TUPI_PRIMARY, 1.0f);
+        drawGlove({c.x + 16.0f, c.y + 1.0f}, Palette::RARA_PRIMARY, -1.0f);
+    } else {
+        // Classic spinning cartoon soccer ball icon for Bola Taman!
+        float spin = elapsedTime_ * 45.0f;
+        DrawCircleV(c, 26.5f, Palette::INK);
+        DrawCircleV(c, 23.5f, WHITE);
+        DrawPoly(c, 5, 9.5f, spin, {44, 48, 60, 255});
+        for (int i = 0; i < 5; ++i) {
+            float ang = (spin + i * 72.0f) * DEG2RAD;
+            Vector2 p{c.x + std::cos(ang) * 18.2f, c.y + std::sin(ang) * 18.2f};
+            DrawCircleV(p, 5.5f, {44, 48, 60, 255});
+        }
+        DrawCircleV({c.x - 7.0f, c.y - 8.0f}, 5.0f, ColorAlpha(WHITE, 0.65f));
     }
 }
 

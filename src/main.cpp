@@ -3,6 +3,8 @@
 #include "core/SceneManager.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
+#include "scenes/BolaScene.hpp"
+#include "scenes/DuelScene.hpp"
 #include "scenes/HubScene.hpp"
 #include "scenes/LabirinScene.hpp"
 
@@ -46,6 +48,8 @@ int main() {
     sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
     sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
     sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::make_unique<trp::LabirinScene>());
+    sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::make_unique<trp::DuelScene>());
+    sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
 
     sceneManager.SetInitialScene(trp::SceneType::Hub);
 

@@ -73,7 +73,7 @@ private:
 
     Rectangle playBounds_{74.0f, 118.0f, 1132.0f, 476.0f};
     std::array<HubPlayer, PLAYER_COUNT> players_{};
-    std::array<AttractionZone, 3> zones_{};
+    std::array<AttractionZone, 5> zones_{};
     std::vector<TreeDecor> trees_;
     std::vector<FlowerDecor> flowers_;
     ParticleSystem particles_;

@@ -32,10 +32,14 @@ set(SOURCES
     src/games/adusapi/AduSapiLogic.cpp
     src/games/benteng/BentengLogic.cpp
     src/games/labirin/LabirinLogic.cpp
+    src/games/duel/DuelLogic.cpp
+    src/games/bola/BolaLogic.cpp
     src/scenes/HubScene.cpp
     src/scenes/AduSapiScene.cpp
     src/scenes/BentengScene.cpp
     src/scenes/LabirinScene.cpp
+    src/scenes/DuelScene.cpp
+    src/scenes/BolaScene.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
@@ -112,4 +116,30 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_labirin PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME LabirinPuzzleTests COMMAND test_labirin)
+
+    add_executable(test_duel
+        tests/test_duel.cpp
+        src/games/duel/DuelLogic.cpp
+    )
+    target_include_directories(test_duel PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_duel PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME DuelFightingTests COMMAND test_duel)
+
+    add_executable(test_bola
+        tests/test_bola.cpp
+        src/games/bola/BolaLogic.cpp
+    )
+    target_include_directories(test_bola PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_bola PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME BolaSoccerTests COMMAND test_bola)
 endif()

@@ -9,7 +9,9 @@ enum class SceneType {
     Hub,
     AduSapi,
     PertahankanBenteng,
-    KaburLabirin
+    KaburLabirin,
+    DuelTaman,
+    BolaTaman
 };
 
 inline const char* GetSceneDisplayName(SceneType type) {
@@ -18,6 +20,8 @@ inline const char* GetSceneDisplayName(SceneType type) {
         case SceneType::AduSapi:            return "Adu Sapi";
         case SceneType::PertahankanBenteng: return "Pertahankan Benteng";
         case SceneType::KaburLabirin:       return "Kabur dari Labirin";
+        case SceneType::DuelTaman:          return "Duel Taman";
+        case SceneType::BolaTaman:          return "Bola Taman";
     }
     return "Unknown";
 }

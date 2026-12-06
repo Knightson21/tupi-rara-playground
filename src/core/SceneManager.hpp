@@ -13,6 +13,10 @@ struct PlaygroundStats {
     int bentengWins = 0;
     int labirinClears = 0;
     float labirinBestTime = 0.0f;
+    int duelTupiWins = 0;
+    int duelRaraWins = 0;
+    int bolaTupiWins = 0;
+    int bolaRaraWins = 0;
 };
 
 class SceneManager {
@@ -36,6 +40,8 @@ public:
     void RecordAduSapiWin(PlayerId winner);
     void RecordBentengWin();
     void RecordLabirinClear(float clearTimeSeconds);
+    void RecordDuelWin(PlayerId winner);
+    void RecordBolaWin(PlayerId winner);
 
 private:
     enum class TransitionState {
