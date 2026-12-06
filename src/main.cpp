@@ -7,6 +7,7 @@
 #include "scenes/DuelScene.hpp"
 #include "scenes/HubScene.hpp"
 #include "scenes/LabirinScene.hpp"
+#include "scenes/RumahScene.hpp"
 
 #include "raylib.h"
 #include <algorithm>
@@ -50,6 +51,7 @@ int main() {
     sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::make_unique<trp::LabirinScene>());
     sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::make_unique<trp::DuelScene>());
     sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
+    sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
 
     sceneManager.SetInitialScene(trp::SceneType::Hub);
 

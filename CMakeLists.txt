@@ -24,6 +24,7 @@ FetchContent_MakeAvailable(raylib)
 # Source files
 set(SOURCES
     src/main.cpp
+    src/core/Customization.cpp
     src/core/InputManager.cpp
     src/core/SceneManager.cpp
     src/core/ParticleSystem.cpp
@@ -40,6 +41,7 @@ set(SOURCES
     src/scenes/LabirinScene.cpp
     src/scenes/DuelScene.cpp
     src/scenes/BolaScene.cpp
+    src/scenes/RumahScene.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})

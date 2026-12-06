@@ -15,12 +15,12 @@ HubScene::HubScene() {
 }
 
 void HubScene::InitEnvironment() {
-    // 5 Attraction Zones arranged around the central playground plaza (3 top + 2 bottom-side)
+    // 6 Attraction Zones arranged cleanly in 2 rows (3 top + 3 bottom) around the center plaza!
     zones_[0] = AttractionZone{
         SceneType::AduSapi,
         "ADU SAPI",
         "Versus - 5 Jalur",
-        {126.0f, 152.0f, 266.0f, 154.0f},
+        {122.0f, 142.0f, 266.0f, 144.0f},
         {244, 152, 52, 255},
         {252, 232, 192, 255},
         0.0f, false, false, 0.0f
@@ -30,7 +30,7 @@ void HubScene::InitEnvironment() {
         SceneType::PertahankanBenteng,
         "PERTAHANKAN BENTENG",
         "Co-op Survivor",
-        {496.0f, 144.0f, 288.0f, 154.0f},
+        {496.0f, 136.0f, 288.0f, 144.0f},
         {64, 156, 236, 255},
         {206, 230, 252, 255},
         0.0f, false, false, 0.0f
@@ -40,7 +40,7 @@ void HubScene::InitEnvironment() {
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
         "Co-op Puzzle",
-        {888.0f, 152.0f, 266.0f, 154.0f},
+        {892.0f, 142.0f, 266.0f, 144.0f},
         {66, 196, 134, 255},
         {206, 246, 224, 255},
         0.0f, false, false, 0.0f
@@ -50,17 +50,27 @@ void HubScene::InitEnvironment() {
         SceneType::DuelTaman,
         "DUEL TAMAN",
         "Versus - Fighting",
-        {126.0f, 404.0f, 266.0f, 154.0f},
+        {122.0f, 434.0f, 266.0f, 144.0f},
         {240, 74, 92, 255},
         {255, 212, 218, 255},
         0.0f, false, false, 0.0f
     };
 
     zones_[4] = AttractionZone{
+        SceneType::RumahKostum,
+        "RUMAH TUPI & RARA",
+        "Ganti Kostum & Acc",
+        {504.0f, 438.0f, 272.0f, 140.0f},
+        {248, 108, 166, 255},
+        {255, 224, 238, 255},
+        0.0f, false, false, 0.0f
+    };
+
+    zones_[5] = AttractionZone{
         SceneType::BolaTaman,
         "BOLA TAMAN",
         "Versus - Sepak Bola",
-        {888.0f, 404.0f, 266.0f, 154.0f},
+        {892.0f, 434.0f, 266.0f, 144.0f},
         {158, 92, 246, 255},
         {228, 212, 255, 255},
         0.0f, false, false, 0.0f
@@ -78,16 +88,16 @@ void HubScene::InitEnvironment() {
 
     // Cheerful grass flowers
     flowers_ = {
-        {{122.0f, 430.0f}, {255, 224, 90, 255}},
-        {{168.0f, 520.0f}, {255, 138, 174, 255}},
-        {{315.0f, 535.0f}, {255, 255, 255, 255}},
-        {{430.0f, 385.0f}, {255, 224, 90, 255}},
-        {{850.0f, 385.0f}, {162, 224, 255, 255}},
-        {{965.0f, 535.0f}, {255, 138, 174, 255}},
-        {{1115.0f, 515.0f}, {255, 224, 90, 255}},
-        {{1150.0f, 425.0f}, {255, 255, 255, 255}},
-        {{448.0f, 156.0f}, {255, 170, 102, 255}},
-        {{832.0f, 156.0f}, {255, 224, 90, 255}}
+        {{122.0f, 358.0f}, {255, 224, 90, 255}},
+        {{220.0f, 362.0f}, {255, 138, 174, 255}},
+        {{345.0f, 350.0f}, {255, 255, 255, 255}},
+        {{430.0f, 368.0f}, {255, 224, 90, 255}},
+        {{850.0f, 368.0f}, {162, 224, 255, 255}},
+        {{935.0f, 350.0f}, {255, 138, 174, 255}},
+        {{1060.0f, 362.0f}, {255, 224, 90, 255}},
+        {{1150.0f, 358.0f}, {255, 255, 255, 255}},
+        {{442.0f, 156.0f}, {255, 170, 102, 255}},
+        {{838.0f, 156.0f}, {255, 224, 90, 255}}
     };
 }
 
@@ -99,12 +109,12 @@ void HubScene::OnEnter(SceneManager& manager) {
 void HubScene::Reset() {
     players_[0] = HubPlayer{};
     players_[0].id = PlayerId::Tupi;
-    players_[0].pos = {SCREEN_WIDTH * 0.5f - 85.0f, 465.0f};
+    players_[0].pos = {SCREEN_WIDTH * 0.5f - 78.0f, 366.0f};
     players_[0].facing = {0.0f, 1.0f};
 
     players_[1] = HubPlayer{};
     players_[1].id = PlayerId::Rara;
-    players_[1].pos = {SCREEN_WIDTH * 0.5f + 85.0f, 465.0f};
+    players_[1].pos = {SCREEN_WIDTH * 0.5f + 78.0f, 366.0f};
     players_[1].facing = {0.0f, 1.0f};
 
     for (auto& z : zones_) {
@@ -314,23 +324,23 @@ void HubScene::DrawPlaygroundBackground() const {
         DrawCircleV(sparkles[i], 1.8f * tw, ColorAlpha(WHITE, 0.85f * tw));
     }
 
-    // Warm sandy dirt pathways branching from central plaza to all 3 zones
-    Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 468.0f};
+    // Warm sandy dirt pathways branching from central plaza to all 6 zones
+    Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 358.0f};
     for (const auto& zone : zones_) {
-        Vector2 zCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + zone.bounds.height * 0.72f};
-        DrawLineEx(plazaCenter, zCenter, 64.0f, ColorAlpha(Palette::INK, 0.18f));
-        DrawLineEx(plazaCenter, zCenter, 58.0f, Palette::PATH_BORDER);
-        DrawLineEx(plazaCenter, zCenter, 46.0f, Palette::PATH_BASE);
+        Vector2 zCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + zone.bounds.height * 0.5f};
+        DrawLineEx(plazaCenter, zCenter, 54.0f, ColorAlpha(Palette::INK, 0.16f));
+        DrawLineEx(plazaCenter, zCenter, 48.0f, Palette::PATH_BORDER);
+        DrawLineEx(plazaCenter, zCenter, 38.0f, Palette::PATH_BASE);
     }
 
     // Central sandy plaza circle + iconic 8-point brown/gold PLAYGROUND starburst (like reference!)
-    DrawCircleV(plazaCenter, 102.0f, ColorAlpha(Palette::INK, 0.22f));
-    DrawCircleV(plazaCenter, 97.0f, Palette::PATH_BORDER);
-    DrawCircleV(plazaCenter, 88.0f, Palette::PATH_BASE);
-    UIHelper::DrawComicStarburst(plazaCenter, 40.0f, 68.0f, 8, 12.0f + std::sin(elapsedTime_ * 0.6f) * 3.0f,
+    DrawCircleV(plazaCenter, 78.0f, ColorAlpha(Palette::INK, 0.22f));
+    DrawCircleV(plazaCenter, 74.0f, Palette::PATH_BORDER);
+    DrawCircleV(plazaCenter, 66.0f, Palette::PATH_BASE);
+    UIHelper::DrawComicStarburst(plazaCenter, 32.0f, 54.0f, 8, 12.0f + std::sin(elapsedTime_ * 0.6f) * 3.0f,
                                  {176, 134, 82, 255}, {104, 68, 36, 255});
     UIHelper::DrawCenteredOutlinedText("PLAYGROUND", static_cast<int>(plazaCenter.x),
-                                       static_cast<int>(plazaCenter.y - 8), 16, {66, 42, 22, 255},
+                                       static_cast<int>(plazaCenter.y - 7), 14, {66, 42, 22, 255},
                                        ColorAlpha(Palette::PATH_BASE, 0.65f), 1);
 
     // Cheerful comic-inked meadow flowers
@@ -476,6 +486,14 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
         tabTop     = {252, 92, 102, 255};
         tabBot     = {196, 38, 58, 255};
         borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 146, 146, 255};
+    } else if (zone.targetScene == SceneType::RumahKostum) {
+        // Warm rosy-cream storybook cottage card for Rumah Tupi & Rara!
+        topBg      = {255, 226, 238, 255};
+        botBg      = {242, 118, 172, 255};
+        glowCenter = {255, 246, 252, 235};
+        tabTop     = {252, 114, 172, 255};
+        tabBot     = {206, 58, 122, 255};
+        borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 174, 212, 255};
     } else {
         // Bola Taman: vibrant royal violet-indigo glossy stadium card
         topBg      = {206, 178, 255, 255};
@@ -493,7 +511,7 @@ void HubScene::DrawZone(const AttractionZone& zone) const {
                            topBg, botBg);
 
     // Radiant center spotlight glow inside card
-    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 82.0f};
+    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 76.0f};
     DrawCircleGradient(static_cast<int>(iconCenter.x), static_cast<int>(iconCenter.y - 6.0f),
                        zone.bounds.width * 0.44f, glowCenter, ColorAlpha(glowCenter, 0.0f));
 
@@ -718,6 +736,36 @@ void HubScene::DrawZoneIcon(SceneType type, Vector2 c) const {
         };
         drawGlove({c.x - 16.0f, c.y + 1.0f}, Palette::TUPI_PRIMARY, 1.0f);
         drawGlove({c.x + 16.0f, c.y + 1.0f}, Palette::RARA_PRIMARY, -1.0f);
+    } else if (type == SceneType::RumahKostum) {
+        // Cozy storybook cartoon house with red roof, chimney, arched door & glowing window!
+        // Chimney
+        Rectangle chim{c.x + 12.0f, c.y - 26.0f, 9.0f, 15.0f};
+        DrawRectangleRounded(chim, 0.2f, 4, {168, 92, 68, 255});
+        DrawRectangleRoundedLinesEx(chim, 0.2f, 4, 2.2f, Palette::INK);
+        // House walls
+        Rectangle walls{c.x - 22.0f, c.y - 6.0f, 44.0f, 28.0f};
+        DrawRectangleRounded(walls, 0.14f, 4, {255, 240, 214, 255});
+        DrawRectangleRoundedLinesEx(walls, 0.14f, 4, 2.6f, Palette::INK);
+        // Cute arched wooden door
+        Rectangle door{c.x - 14.0f, c.y + 4.0f, 14.0f, 18.0f};
+        DrawRectangleRounded(door, 0.55f, 6, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx(door, 0.55f, 6, 2.0f, Palette::INK);
+        DrawCircleV({door.x + 10.0f, door.y + 10.0f}, 1.8f, Palette::UI_GOLD);
+        // Round warm glowing window
+        DrawCircleV({c.x + 10.0f, c.y + 8.0f}, 7.5f, Palette::INK);
+        DrawCircleV({c.x + 10.0f, c.y + 8.0f}, 5.5f, {126, 216, 255, 255});
+        DrawLineEx({c.x + 10.0f, c.y + 3.0f}, {c.x + 10.0f, c.y + 13.0f}, 1.5f, WHITE);
+        DrawLineEx({c.x + 5.0f, c.y + 8.0f}, {c.x + 15.0f, c.y + 8.0f}, 1.5f, WHITE);
+        // Pitched cartoon red roof
+        Vector2 rTop{c.x, c.y - 28.0f};
+        Vector2 rL{c.x - 29.0f, c.y - 4.0f};
+        Vector2 rR{c.x + 29.0f, c.y - 4.0f};
+        DrawLineEx(rTop, rL, 5.2f, Palette::INK);
+        DrawLineEx(rTop, rR, 5.2f, Palette::INK);
+        DrawLineEx(rL, rR, 5.2f, Palette::INK);
+        DrawTriangle(rTop, rL, rR, {236, 76, 94, 255});
+        // Heart emblem on roof gable
+        DrawCircleV({c.x, c.y - 13.0f}, 4.0f, Palette::UI_GOLD);
     } else {
         // Classic spinning cartoon soccer ball icon for Bola Taman!
         float spin = elapsedTime_ * 45.0f;
