@@ -3,6 +3,7 @@
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
+#include "graphics/UIHelper.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
 #include "scenes/BolaScene.hpp"
@@ -14,7 +15,9 @@
 
 #include "raylib.h"
 #include <algorithm>
+#include <cstring>
 #include <memory>
+#include <string>
 
 namespace {
 
@@ -35,27 +38,41 @@ void ToggleWindowFullscreenSmart(int& savedWidth, int& savedHeight) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    // Optional automated screenshot capture mode for visual QA verification
+    std::string screenshotPath;
+    trp::SceneType startScene = trp::SceneType::MainMenu;
+    int initW = trp::SCREEN_WIDTH;
+    int initH = trp::SCREEN_HEIGHT;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
+            screenshotPath = argv[++i];
+        } else if (std::strcmp(argv[i], "--hub") == 0) {
+            startScene = trp::SceneType::Hub;
+        } else if (std::strcmp(argv[i], "--1080p") == 0) {
+            initW = 1920;
+            initH = 1080;
+        }
+    }
+
     trp::SettingsManager::Load();
 
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
-    InitWindow(trp::SCREEN_WIDTH, trp::SCREEN_HEIGHT, trp::WINDOW_TITLE);
+    // Native 4x Hardware MSAA + High-DPI rendering directly to display backbuffer (ZERO low-res FBO pixelation!)
+    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
+    InitWindow(initW, initH, trp::WINDOW_TITLE);
     SetWindowMinSize(640, 360);
     SetTargetFPS(trp::TARGET_FPS);
     // Keep ESC available for menus and pause instead of immediately closing the app
     SetExitKey(KEY_NULL);
 
+    trp::UIHelper::InitFonts();
     trp::AudioManager::Init();
 
-    int savedWinW = trp::SCREEN_WIDTH;
-    int savedWinH = trp::SCREEN_HEIGHT;
-    if (trp::SettingsManager::Get().fullscreen && !IsWindowFullscreen()) {
+    int savedWinW = initW;
+    int savedWinH = initH;
+    if (screenshotPath.empty() && trp::SettingsManager::Get().fullscreen && !IsWindowFullscreen()) {
         ToggleWindowFullscreenSmart(savedWinW, savedWinH);
     }
-
-    // Virtual 1280x720 render target for crisp aspect-preserving scaling in both windowed and fullscreen
-    RenderTexture2D renderTarget = LoadRenderTexture(trp::SCREEN_WIDTH, trp::SCREEN_HEIGHT);
-    SetTextureFilter(renderTarget.texture, TEXTURE_FILTER_BILINEAR);
 
     trp::InputManager inputManager;
     trp::SceneManager sceneManager;
@@ -69,15 +86,17 @@ int main() {
     sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
     sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
 
-    // Launch directly into the illustrated Main Menu!
-    sceneManager.SetInitialScene(trp::SceneType::MainMenu);
+    sceneManager.SetInitialScene(startScene);
 
-    while (!WindowShouldClose()) {
+    int frameCounter = 0;
+
+    while (!WindowShouldClose() && !sceneManager.IsExitRequested()) {
         if (IsKeyPressed(KEY_F11) || trp::SettingsManager::ConsumeFullscreenToggleRequest()) {
             ToggleWindowFullscreenSmart(savedWinW, savedWinH);
         }
 
         float dt = std::min(GetFrameTime(), 0.05f);
+        if (dt <= 0.0f) dt = 1.0f / 60.0f;
 
         inputManager.Update();
         sceneManager.Update(dt, inputManager);
@@ -86,33 +105,40 @@ int main() {
         bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
         trp::AudioManager::Update(dt, inMenuOrHub);
 
-        // Render scene into 1280x720 virtual framebuffer
-        BeginTextureMode(renderTarget);
-        sceneManager.Draw(inputManager);
-        EndTextureMode();
-
-        // Present letterboxed framebuffer to actual window/fullscreen surface
+        // Render directly into the native high-DPI 4x MSAA backbuffer with exact 16:9 aspect-preserving scaling
         int winW = GetScreenWidth();
         int winH = GetScreenHeight();
-        float scale = std::min(static_cast<float>(winW) / trp::SCREEN_WIDTH,
-                               static_cast<float>(winH) / trp::SCREEN_HEIGHT);
-        float destW = trp::SCREEN_WIDTH * scale;
-        float destH = trp::SCREEN_HEIGHT * scale;
-        float destX = (winW - destW) * 0.5f;
-        float destY = (winH - destH) * 0.5f;
+        float scale = std::min(static_cast<float>(winW) / static_cast<float>(trp::SCREEN_WIDTH),
+                               static_cast<float>(winH) / static_cast<float>(trp::SCREEN_HEIGHT));
+        int destW = static_cast<int>(trp::SCREEN_WIDTH * scale);
+        int destH = static_cast<int>(trp::SCREEN_HEIGHT * scale);
+        int destX = (winW - destW) / 2;
+        int destY = (winH - destH) / 2;
 
-        Rectangle sourceRec{0.0f, 0.0f, static_cast<float>(renderTarget.texture.width),
-                            -static_cast<float>(renderTarget.texture.height)};
-        Rectangle destRec{destX, destY, destW, destH};
+        Camera2D viewportCam{};
+        viewportCam.offset = {static_cast<float>(destX), static_cast<float>(destY)};
+        viewportCam.target = {0.0f, 0.0f};
+        viewportCam.rotation = 0.0f;
+        viewportCam.zoom = scale;
 
         BeginDrawing();
-        ClearBackground(BLACK);
-        DrawTexturePro(renderTarget.texture, sourceRec, destRec, {0.0f, 0.0f}, 0.0f, WHITE);
+        ClearBackground({18, 22, 30, 255});
+        BeginScissorMode(destX, destY, destW, destH);
+        BeginMode2D(viewportCam);
+        sceneManager.Draw(inputManager);
+        EndMode2D();
+        EndScissorMode();
         EndDrawing();
+
+        frameCounter++;
+        if (!screenshotPath.empty() && frameCounter >= 25) {
+            TakeScreenshot(screenshotPath.c_str());
+            break;
+        }
     }
 
-    UnloadRenderTexture(renderTarget);
     trp::AudioManager::Shutdown();
+    trp::UIHelper::ShutdownFonts();
     CloseWindow();
     return 0;
 }

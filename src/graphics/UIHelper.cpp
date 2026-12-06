@@ -1,5 +1,6 @@
 #include "graphics/UIHelper.hpp"
 
+#include "graphics/EmbeddedFont.hpp"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -8,39 +9,81 @@ namespace trp {
 
 namespace UIHelper {
 
+namespace {
+    Font gUiFont{};
+    bool gFontLoaded = false;
+    constexpr float FONT_SPACING = 0.8f;
+}
+
+void InitFonts() {
+    if (gFontLoaded) return;
+    gUiFont = LoadFontFromMemory(".ttf", EMBEDDED_FONT_DATA, static_cast<int>(EMBEDDED_FONT_SIZE), 64, nullptr, 256);
+    if (gUiFont.texture.id != 0) {
+        GenTextureMipmaps(&gUiFont.texture);
+        SetTextureFilter(gUiFont.texture, TEXTURE_FILTER_TRILINEAR);
+        gFontLoaded = true;
+    }
+}
+
+void ShutdownFonts() {
+    if (!gFontLoaded) return;
+    UnloadFont(gUiFont);
+    gUiFont = Font{};
+    gFontLoaded = false;
+}
+
+void DrawTextSmooth(const char* text, int x, int y, int fontSize, Color color) {
+    if (!text) return;
+    if (gFontLoaded) {
+        DrawTextEx(gUiFont, text, {static_cast<float>(x), static_cast<float>(y)},
+                   static_cast<float>(fontSize), FONT_SPACING, color);
+    } else {
+        DrawText(text, x, y, fontSize, color);
+    }
+}
+
+int MeasureTextSmooth(const char* text, int fontSize) {
+    if (!text) return 0;
+    if (gFontLoaded) {
+        Vector2 sz = MeasureTextEx(gUiFont, text, static_cast<float>(fontSize), FONT_SPACING);
+        return static_cast<int>(std::ceil(sz.x));
+    }
+    return MeasureText(text, fontSize);
+}
+
 void DrawPanel(Rectangle rect, Color bgColor, Color borderColor, float roundness, float borderThickness) {
     // Soft offset drop-shadow
     Rectangle shadow{rect.x + 2.5f, rect.y + 4.5f, rect.width, rect.height};
-    DrawRectangleRounded(shadow, roundness, 12, ColorAlpha(Palette::INK, 0.42f));
+    DrawRectangleRounded(shadow, roundness, 16, ColorAlpha(Palette::INK, 0.40f));
 
     // Main panel fill
-    DrawRectangleRounded(rect, roundness, 12, bgColor);
+    DrawRectangleRounded(rect, roundness, 16, bgColor);
 
     // Glossy top sheen
     if (rect.height >= 24.0f && rect.width >= 40.0f) {
         Rectangle gloss{rect.x + 7.0f, rect.y + 3.0f, rect.width - 14.0f, std::min(12.0f, rect.height * 0.28f)};
-        DrawRectangleRounded(gloss, 0.65f, 8, ColorAlpha(WHITE, 0.14f));
+        DrawRectangleRounded(gloss, 0.65f, 10, ColorAlpha(WHITE, 0.14f));
     }
 
     // Crisp dark outer rim + glowing accent inner rim
     if (borderThickness > 0.0f && borderColor.a > 0) {
-        DrawRectangleRoundedLinesEx(rect, roundness, 12, borderThickness + 2.2f, Palette::INK);
-        DrawRectangleRoundedLinesEx(rect, roundness, 12, borderThickness, borderColor);
+        DrawRectangleRoundedLinesEx(rect, roundness, 16, borderThickness + 2.2f, Palette::INK);
+        DrawRectangleRoundedLinesEx(rect, roundness, 16, borderThickness, borderColor);
     } else {
-        DrawRectangleRoundedLinesEx(rect, roundness, 12, 2.0f, Palette::INK);
+        DrawRectangleRoundedLinesEx(rect, roundness, 16, 2.0f, Palette::INK);
     }
 }
 
 void DrawWoodBanner(Rectangle rect, float roundness) {
     // Drop shadow
-    DrawRectangleRounded({rect.x + 3.0f, rect.y + 5.0f, rect.width, rect.height}, roundness, 12, ColorAlpha(Palette::INK, 0.42f));
+    DrawRectangleRounded({rect.x + 3.0f, rect.y + 5.0f, rect.width, rect.height}, roundness, 16, ColorAlpha(Palette::INK, 0.40f));
 
     // Outer wooden frame
-    DrawRectangleRounded(rect, roundness, 12, Palette::WOOD_DARK);
+    DrawRectangleRounded(rect, roundness, 16, Palette::WOOD_DARK);
 
     // Inner warm wood plank
     Rectangle inner{rect.x + 5.0f, rect.y + 5.0f, rect.width - 10.0f, rect.height - 10.0f};
-    DrawRectangleRounded(inner, roundness * 0.85f, 10, Palette::WOOD_MID);
+    DrawRectangleRounded(inner, roundness * 0.85f, 14, Palette::WOOD_MID);
 
     // Subtle horizontal wood grain streaks
     for (int i = 1; i <= 3; ++i) {
@@ -50,65 +93,65 @@ void DrawWoodBanner(Rectangle rect, float roundness) {
 
     // Warm sunlit top highlight & darker bottom bevel
     Rectangle topBevel{inner.x + 8.0f, inner.y + 2.0f, inner.width - 16.0f, std::min(12.0f, inner.height * 0.22f)};
-    DrawRectangleRounded(topBevel, 0.6f, 6, ColorAlpha(Palette::WOOD_LIGHT, 0.42f));
+    DrawRectangleRounded(topBevel, 0.6f, 8, ColorAlpha(Palette::WOOD_LIGHT, 0.42f));
     Rectangle botBevel{inner.x + 8.0f, inner.y + inner.height - 9.0f, inner.width - 16.0f, 7.0f};
-    DrawRectangleRounded(botBevel, 0.6f, 6, ColorAlpha(Palette::INK, 0.22f));
+    DrawRectangleRounded(botBevel, 0.6f, 8, ColorAlpha(Palette::INK, 0.22f));
 
     // Crisp cartoon ink outline + warm wood trim
-    DrawRectangleRoundedLinesEx(inner, roundness * 0.85f, 10, 1.8f, ColorAlpha(Palette::WOOD_LIGHT, 0.55f));
-    DrawRectangleRoundedLinesEx(rect, roundness, 12, 3.0f, Palette::INK);
+    DrawRectangleRoundedLinesEx(inner, roundness * 0.85f, 14, 1.8f, ColorAlpha(Palette::WOOD_LIGHT, 0.55f));
+    DrawRectangleRoundedLinesEx(rect, roundness, 16, 3.0f, Palette::INK);
 }
 
 void DrawGlossyRect(Rectangle rect, Color topColor, Color bottomColor, Color borderColor, float roundness, float borderThickness) {
     // 3D bottom bevel / shadow
-    DrawRectangleRounded({rect.x, rect.y + 3.5f, rect.width, rect.height}, roundness, 10, ColorAlpha(Palette::INK, 0.45f));
+    DrawRectangleRounded({rect.x, rect.y + 3.5f, rect.width, rect.height}, roundness, 14, ColorAlpha(Palette::INK, 0.42f));
 
     // Base fill + darker bottom half for rich 2-tone glossy gradient feel
-    DrawRectangleRounded(rect, roundness, 10, bottomColor);
+    DrawRectangleRounded(rect, roundness, 14, bottomColor);
     Rectangle topHalf{rect.x + 1.5f, rect.y + 1.5f, rect.width - 3.0f, rect.height * 0.54f};
-    DrawRectangleRounded(topHalf, roundness, 8, topColor);
+    DrawRectangleRounded(topHalf, roundness, 12, topColor);
 
     // Soft glass highlight pill near top edge
     if (rect.width > 18.0f && rect.height > 14.0f) {
         Rectangle shine{rect.x + 6.0f, rect.y + 2.5f, rect.width - 12.0f, std::max(3.5f, rect.height * 0.26f)};
-        DrawRectangleRounded(shine, 0.75f, 6, ColorAlpha(WHITE, 0.34f));
+        DrawRectangleRounded(shine, 0.75f, 8, ColorAlpha(WHITE, 0.34f));
     }
 
     // Subtle bottom inner rim glow
     if (rect.width > 20.0f && rect.height > 18.0f) {
         Rectangle botGlow{rect.x + 10.0f, rect.y + rect.height - 5.0f, rect.width - 20.0f, 2.5f};
-        DrawRectangleRounded(botGlow, 0.5f, 4, ColorAlpha(WHITE, 0.16f));
+        DrawRectangleRounded(botGlow, 0.5f, 6, ColorAlpha(WHITE, 0.16f));
     }
 
     // Outline
-    DrawRectangleRoundedLinesEx(rect, roundness, 10, borderThickness + 1.5f, Palette::INK);
+    DrawRectangleRoundedLinesEx(rect, roundness, 14, borderThickness + 1.5f, Palette::INK);
     if (borderColor.a > 0) {
-        DrawRectangleRoundedLinesEx(rect, roundness, 10, borderThickness * 0.7f, borderColor);
+        DrawRectangleRoundedLinesEx(rect, roundness, 14, borderThickness * 0.7f, borderColor);
     }
 }
 
 void DrawCenteredText(const char* text, int centerX, int y, int fontSize, Color color) {
-    int width = MeasureText(text, fontSize);
-    DrawText(text, centerX - width / 2, y, fontSize, color);
+    int width = MeasureTextSmooth(text, fontSize);
+    DrawTextSmooth(text, centerX - width / 2, y, fontSize, color);
 }
 
 void DrawOutlinedText(const char* text, int x, int y, int fontSize, Color fillColor, Color outlineColor, int outlinePx) {
     int o = std::max(1, outlinePx);
-    // Bold comic outline + subtle drop depth
-    DrawText(text, x + o, y + o + 1, fontSize, ColorAlpha(outlineColor, 0.75f));
-    DrawText(text, x - o, y, fontSize, outlineColor);
-    DrawText(text, x + o, y, fontSize, outlineColor);
-    DrawText(text, x, y - o, fontSize, outlineColor);
-    DrawText(text, x, y + o, fontSize, outlineColor);
-    DrawText(text, x - o, y - o, fontSize, outlineColor);
-    DrawText(text, x + o, y - o, fontSize, outlineColor);
-    DrawText(text, x - o, y + o, fontSize, outlineColor);
-    DrawText(text, x + o, y + o, fontSize, outlineColor);
-    DrawText(text, x, y, fontSize, fillColor);
+    // Smooth multi-angle cartoon outline + subtle drop depth
+    DrawTextSmooth(text, x + o, y + o + 1, fontSize, ColorAlpha(outlineColor, 0.75f));
+    DrawTextSmooth(text, x - o, y, fontSize, outlineColor);
+    DrawTextSmooth(text, x + o, y, fontSize, outlineColor);
+    DrawTextSmooth(text, x, y - o, fontSize, outlineColor);
+    DrawTextSmooth(text, x, y + o, fontSize, outlineColor);
+    DrawTextSmooth(text, x - o, y - o, fontSize, outlineColor);
+    DrawTextSmooth(text, x + o, y - o, fontSize, outlineColor);
+    DrawTextSmooth(text, x - o, y + o, fontSize, outlineColor);
+    DrawTextSmooth(text, x + o, y + o, fontSize, outlineColor);
+    DrawTextSmooth(text, x, y, fontSize, fillColor);
 }
 
 void DrawCenteredOutlinedText(const char* text, int centerX, int y, int fontSize, Color fillColor, Color outlineColor, int outlinePx) {
-    int width = MeasureText(text, fontSize);
+    int width = MeasureTextSmooth(text, fontSize);
     DrawOutlinedText(text, centerX - width / 2, y, fontSize, fillColor, outlineColor, outlinePx);
 }
 
@@ -208,18 +251,18 @@ void DrawControllerStatusCard(Rectangle rect, PlayerId player, const PlayerInput
 
     // Connection status badge on top-right
     std::string statusText = state.gamepadConnected ? "Connected" : "Keyboard Mode";
-    int statusW = MeasureText(statusText.c_str(), 13) + 24;
+    int statusW = MeasureTextSmooth(statusText.c_str(), 13) + 24;
     Rectangle pill{rect.x + rect.width - statusW - 10.0f, rect.y + 7.0f, static_cast<float>(statusW), 22.0f};
     DrawRectangleRounded(pill, 0.55f, 8, ColorAlpha(statusColor, 0.18f));
     DrawRectangleRoundedLinesEx(pill, 0.55f, 8, 1.8f, statusColor);
     DrawCircle(static_cast<int>(pill.x + 11), static_cast<int>(pill.y + pill.height * 0.5f), 4.0f, statusColor);
-    DrawText(statusText.c_str(), static_cast<int>(pill.x + 19), static_cast<int>(pill.y + 4), 13, statusColor);
+    DrawTextSmooth(statusText.c_str(), static_cast<int>(pill.x + 19), static_cast<int>(pill.y + 4), 13, statusColor);
 
     // Device / control hint line
     std::string subLine = state.gamepadConnected
         ? ("GP" + std::to_string(state.gamepadIndex) + ": " + state.gamepadName)
         : ("Kontrol: " + state.controlHint);
-    DrawText(subLine.c_str(), static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 32), 13, Palette::UI_TEXT);
+    DrawTextSmooth(subLine.c_str(), static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 32), 13, Palette::UI_TEXT);
 
     // Glossy arcade button chips at bottom of card (matching reference footer!)
     float chipY = rect.y + 52.0f;

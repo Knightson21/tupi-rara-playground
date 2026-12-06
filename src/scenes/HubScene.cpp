@@ -367,17 +367,29 @@ void HubScene::Draw(const InputManager& input) const {
 }
 
 void HubScene::DrawParkGroundAndScenery() const {
-    // Lush hand-painted sunlit meadow
-    ClearBackground(Palette::GRASS_DARK);
-    constexpr int tileSize = 64;
-    for (int y = 0; y < SCREEN_HEIGHT; y += tileSize) {
-        for (int x = 0; x < SCREEN_WIDTH; x += tileSize) {
-            if (((x / tileSize) + (y / tileSize)) % 2 == 0) {
-                DrawRectangle(x, y, tileSize, tileSize, Palette::GRASS_LIGHT);
-            }
-        }
+    // Hand-painted sunlit storybook meadow (smooth organic gradients — zero repetitive checkerboard tiles!)
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {118, 206, 82, 255}, {88, 178, 66, 255});
+
+    // Organic soft painterly sunlit grass patches & subtle leaf shade
+    DrawCircleGradient(250, 230, 240.0f, ColorAlpha({164, 232, 102, 255}, 0.36f), ColorAlpha(WHITE, 0.0f));
+    DrawCircleGradient(1030, 230, 240.0f, ColorAlpha({164, 232, 102, 255}, 0.36f), ColorAlpha(WHITE, 0.0f));
+    DrawCircleGradient(640, 360, 440.0f, ColorAlpha({246, 248, 158, 255}, 0.22f), ColorAlpha(WHITE, 0.0f));
+    DrawCircleGradient(240, 510, 220.0f, ColorAlpha({70, 152, 56, 255}, 0.25f), ColorAlpha(WHITE, 0.0f));
+    DrawCircleGradient(1040, 510, 220.0f, ColorAlpha({70, 152, 56, 255}, 0.25f), ColorAlpha(WHITE, 0.0f));
+
+    // Delicate hand-drawn swaying grass tufts scattered naturally
+    const Vector2 tufts[12] = {
+        {146, 330}, {365, 315}, {445, 210}, {835, 210}, {915, 315}, {1135, 330},
+        {145, 400}, {380, 412}, {455, 515}, {825, 515}, {900, 412}, {1135, 400}
+    };
+    for (int i = 0; i < 12; ++i) {
+        float sw = std::sin(elapsedTime_ * 2.4f + i * 0.7f) * 2.2f;
+        Vector2 t = tufts[i];
+        Color blade = {72, 158, 60, 255};
+        DrawLineEx(t, {t.x - 5.5f + sw, t.y - 10.0f}, 2.4f, blade);
+        DrawLineEx(t, {t.x + sw, t.y - 13.0f}, 2.4f, blade);
+        DrawLineEx(t, {t.x + 5.5f + sw, t.y - 10.0f}, 2.4f, blade);
     }
-    DrawCircleGradient(SCREEN_WIDTH / 2, 360, 520.0f, ColorAlpha({255, 252, 188, 255}, 0.14f), ColorAlpha(WHITE, 0.0f));
 
     // Organic sandy pathways connecting central park plaza to all 6 physical attractions!
     Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 360.0f};
@@ -773,9 +785,10 @@ void HubScene::DrawAttractionPrompt(const PhysicalAttraction& attr) const {
     bool bothNear = attr.p1Near && attr.p2Near;
 
     // Compact wooden attraction signboard always readable above each physical landmark
-    int titleW = MeasureText(attr.title.c_str(), 15);
+    int titleW = UIHelper::MeasureTextSmooth(attr.title.c_str(), 15);
     float signW = std::max(146.0f, static_cast<float>(titleW + 34));
-    float signY = attr.center.y - 84.0f - attr.reactAmount * 8.0f;
+    float baseLift = (attr.targetScene == SceneType::PertahankanBenteng) ? 98.0f : 88.0f;
+    float signY = attr.center.y - baseLift - attr.reactAmount * 8.0f;
 
     if (!anyNear) {
         // Subtle painted wooden park plaque (clean & unobtrusive!)

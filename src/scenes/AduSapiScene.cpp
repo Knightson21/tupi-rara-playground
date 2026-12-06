@@ -332,8 +332,8 @@ void AduSapiScene::DrawArena() const {
         // Lane number markers subtly near edges
         char laneNum[8];
         std::snprintf(laneNum, sizeof(laneNum), "%d", lane + 1);
-        DrawText(laneNum, static_cast<int>(LANE_LEFT_X + 8), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
-        DrawText(laneNum, static_cast<int>(LANE_RIGHT_X - 18), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
+        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_LEFT_X + 8), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
+        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_RIGHT_X - 18), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
     }
 
     // Midfield dashed line
@@ -620,7 +620,7 @@ void AduSapiScene::DrawClashBadges() const {
             label = leftStr + " = " + rightStr;
         }
 
-        int textW = MeasureText(label.c_str(), 15);
+        int textW = UIHelper::MeasureTextSmooth(label.c_str(), 15);
         Rectangle pill{x - (textW + 24) * 0.5f, y - 14.0f, static_cast<float>(textW + 24), 26.0f};
         Color border = (clash.pushDir > 0) ? Palette::TUPI_PRIMARY
                      : (clash.pushDir < 0) ? Palette::RARA_PRIMARY
@@ -685,9 +685,9 @@ void AduSapiScene::DrawHUD(const InputManager& input) const {
         ? "P2 RARA [GP1]: Atas/Bawah Jalur | A Kirim Sapi | X Boost (+3 Bobot)"
         : "P2 RARA [KB]: Atas/Bawah Jalur | K Kirim Sapi | L Boost (+3 Bobot)";
 
-    DrawText(p1Hint.c_str(), 32, SCREEN_HEIGHT - 42, 14, Palette::TUPI_SECONDARY);
-    int p2W = MeasureText(p2Hint.c_str(), 14);
-    DrawText(p2Hint.c_str(), SCREEN_WIDTH - 32 - p2W, SCREEN_HEIGHT - 42, 14, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(p1Hint.c_str(), 32, SCREEN_HEIGHT - 42, 14, Palette::TUPI_SECONDARY);
+    int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
+    UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 32 - p2W, SCREEN_HEIGHT - 42, 14, Palette::RARA_SECONDARY);
 }
 
 void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRight) const {
@@ -707,10 +707,10 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
 
     const char* pTitle = isTupi ? "P1 TUPI" : "P2 RARA";
     if (!alignRight) {
-        DrawText(pTitle, static_cast<int>(area.x + 16), static_cast<int>(area.y + 15), 22, accent);
+        UIHelper::DrawTextSmooth(pTitle, static_cast<int>(area.x + 16), static_cast<int>(area.y + 15), 22, accent);
     } else {
-        int tw = MeasureText(pTitle, 22);
-        DrawText(pTitle, static_cast<int>(area.x + area.width - tw - 16), static_cast<int>(area.y + 15), 22, accent);
+        int tw = UIHelper::MeasureTextSmooth(pTitle, 22);
+        UIHelper::DrawTextSmooth(pTitle, static_cast<int>(area.x + area.width - tw - 16), static_cast<int>(area.y + 15), 22, accent);
     }
 
     char hpBuf[32];
@@ -739,12 +739,12 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
 
     // Current Cow Box
     UIHelper::DrawPanel(curBox, Palette::UI_PANEL_LIGHT, accent, 0.18f, 2.0f);
-    DrawText("SEKARANG", static_cast<int>(curBox.x + 10), static_cast<int>(curBox.y + 6), 11, lightAccent);
+    UIHelper::DrawTextSmooth("SEKARANG", static_cast<int>(curBox.x + 10), static_cast<int>(curBox.y + 6), 11, lightAccent);
     DrawMiniCowIcon({curBox.x + 38.0f, curBox.y + 46.0f}, p.currentCow, player, 0.92f);
-    DrawText(curSpec.name, static_cast<int>(curBox.x + 74), static_cast<int>(curBox.y + 22), 16, WHITE);
+    UIHelper::DrawTextSmooth(curSpec.name, static_cast<int>(curBox.x + 74), static_cast<int>(curBox.y + 22), 16, WHITE);
     char statBuf[48];
     std::snprintf(statBuf, sizeof(statBuf), "Bobot:%d  Dmg:%d", curSpec.weight, curSpec.damage);
-    DrawText(statBuf, static_cast<int>(curBox.x + 74), static_cast<int>(curBox.y + 43), 13, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth(statBuf, static_cast<int>(curBox.x + 74), static_cast<int>(curBox.y + 43), 13, Palette::UI_GOLD);
 
     // Spawn cooldown mini-bar inside Current Cow Box
     float spawnReady = 1.0f - (p.spawnCooldown / SPAWN_COOLDOWN);

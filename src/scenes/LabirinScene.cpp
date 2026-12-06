@@ -470,7 +470,7 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
 
     // Level Name & Hint in center
     UIHelper::DrawOutlinedText(sim_.GetLevelName().c_str(), 184, 10, 20, Palette::UI_GOLD, Palette::INK, 1);
-    DrawText(sim_.GetLevelHint().c_str(), 184, 38, 14, Palette::UI_TEXT);
+    UIHelper::DrawTextSmooth(sim_.GetLevelHint().c_str(), 184, 38, 14, Palette::UI_TEXT);
 
     // Key Status + Timer + Restart count on right
     Rectangle keyPill{SCREEN_WIDTH - 344.0f, 12.0f, 154.0f, 42.0f};
@@ -503,9 +503,9 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
         ? "P2 [GP1]: Jalan (otomatis dorong) | A: Lompat | X: Tarik Kotak"
         : "P2 [KB]: Panah Jalan (dorong) | K: Lompat | L: Tarik Kotak";
 
-    DrawText(p1Hint.c_str(), 24, SCREEN_HEIGHT - 34, 14, Palette::TUPI_SECONDARY);
-    int p2W = MeasureText(p2Hint.c_str(), 14);
-    DrawText(p2Hint.c_str(), SCREEN_WIDTH - 24 - p2W, SCREEN_HEIGHT - 34, 14, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(p1Hint.c_str(), 24, SCREEN_HEIGHT - 34, 14, Palette::TUPI_SECONDARY);
+    int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
+    UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 24 - p2W, SCREEN_HEIGHT - 34, 14, Palette::RARA_SECONDARY);
     UIHelper::DrawCenteredText("Lompat ke kepala rekan (Saling Injak) | Kotak jatuh otomatis respawn | Start/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 16, 12, Palette::UI_MUTED);
 }

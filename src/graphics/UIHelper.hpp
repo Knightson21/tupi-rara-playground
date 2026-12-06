@@ -8,6 +8,11 @@ namespace trp {
 
 namespace UIHelper {
 
+void InitFonts();
+void ShutdownFonts();
+void DrawTextSmooth(const char* text, int x, int y, int fontSize, Color color);
+int MeasureTextSmooth(const char* text, int fontSize);
+
 void DrawPanel(Rectangle rect, Color bgColor, Color borderColor, float roundness = 0.2f, float borderThickness = 2.5f);
 void DrawWoodBanner(Rectangle rect, float roundness = 0.24f);
 void DrawGlossyRect(Rectangle rect, Color topColor, Color bottomColor, Color borderColor, float roundness = 0.35f, float borderThickness = 2.5f);

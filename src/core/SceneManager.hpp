@@ -27,6 +27,8 @@ public:
     // Smooth fade transition to another scene
     void RequestSceneChange(SceneType target);
     void RequestRestartCurrent();
+    void RequestExit() { exitRequested_ = true; }
+    bool IsExitRequested() const { return exitRequested_; }
 
     void Update(float dt, const InputManager& input);
     void Draw(const InputManager& input) const;
@@ -59,6 +61,7 @@ private:
     SceneType currentType_ = SceneType::Hub;
     SceneType pendingType_ = SceneType::Hub;
     bool pendingRestart_ = false;
+    bool exitRequested_ = false;
 
     TransitionState transitionState_ = TransitionState::None;
     float fadeAlpha_ = 0.0f;

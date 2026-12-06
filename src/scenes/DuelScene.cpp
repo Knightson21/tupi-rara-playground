@@ -373,7 +373,7 @@ void DuelScene::DrawHUD(const InputManager& input) const {
     // P2 Rara HP + Special + Rounds (Right)
     const auto& p2 = sim_.GetFighter(PlayerId::Rara);
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 46.0f}, 24.0f);
-    int rNameW = MeasureText("RARA", 18);
+    int rNameW = UIHelper::MeasureTextSmooth("RARA", 18);
     UIHelper::DrawOutlinedText("RARA", SCREEN_WIDTH - 82 - rNameW, 10, 18, Palette::RARA_PRIMARY, Palette::INK, 1);
     char hp2[24];
     std::snprintf(hp2, sizeof(hp2), "%d / %d", static_cast<int>(std::ceil(p2.hp)), static_cast<int>(MAX_HP));
@@ -399,9 +399,9 @@ void DuelScene::DrawHUD(const InputManager& input) const {
     std::string h2 = s2.gamepadConnected
         ? "P2 [GP1]: Kiri/Kanan | Atas: Lompat | Bawah: Tangkis | A: Pukul | X: Star Wave"
         : "P2 [KB]: Panah Jalan | Atas: Lompat | Bawah: Tangkis | K: Pukul | L: Star Wave";
-    DrawText(h1.c_str(), 18, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
-    int w2 = MeasureText(h2.c_str(), 13);
-    DrawText(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(h1.c_str(), 18, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
+    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 13);
+    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
     UIHelper::DrawCenteredText("Best of 3 Ronde (Double Jump aktif!) | Start/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 17, 12, Palette::UI_MUTED);
 }

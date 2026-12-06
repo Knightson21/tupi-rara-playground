@@ -324,7 +324,7 @@ void BolaScene::DrawHUD(const InputManager& input) const {
     // Rara Score & Dash Cooldown (Right)
     const auto& p2 = sim_.GetPlayer(PlayerId::Rara);
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 44.0f}, 24.0f);
-    int rW = MeasureText("RARA", 20);
+    int rW = UIHelper::MeasureTextSmooth("RARA", 20);
     UIHelper::DrawOutlinedText("RARA", SCREEN_WIDTH - 82 - rW, 12, 20, Palette::RARA_PRIMARY, Palette::INK, 1);
     float d2 = 1.0f - (p2.dashCooldown / DASH_COOLDOWN);
     UIHelper::DrawProgressBar({SCREEN_WIDTH - 272.0f, 42.0f, 190.0f, 20.0f}, d2,
@@ -341,9 +341,9 @@ void BolaScene::DrawHUD(const InputManager& input) const {
     std::string h2 = in2.gamepadConnected
         ? "P2 [GP1]: Gerak 8 Arah | A: Tendang Keras | X: Sprint Dash"
         : "P2 [KB]: Panah Gerak | K: Tendang Keras | L: Sprint Dash";
-    DrawText(h1.c_str(), 22, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
-    int w2 = MeasureText(h2.c_str(), 13);
-    DrawText(h2.c_str(), SCREEN_WIDTH - 22 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(h1.c_str(), 22, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
+    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 13);
+    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 22 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
     UIHelper::DrawCenteredText("Tupi jaga gawang KIRI  |  Rara jaga gawang KANAN  |  Start/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 17, 12, Palette::UI_MUTED);
 }

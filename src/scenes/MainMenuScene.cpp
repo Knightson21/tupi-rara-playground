@@ -74,13 +74,33 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
 }
 
 void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& manager) {
-    constexpr int count = 4;
-    if (input.IsAnyUpPressed() || input.IsAnyLeftPressed()) {
-        menuSelection_ = (menuSelection_ + count - 1) % count;
-        AudioManager::PlaySfx(SfxType::UiMove);
+    // Layout: 0 = MULAI BERMAIN (top), [1=PENGATURAN | 2=CARA BERMAIN], [3=TENTANG GAME | 4=KELUAR GAME]
+    int prev = menuSelection_;
+    if (input.IsAnyDownPressed()) {
+        if (menuSelection_ == 0) menuSelection_ = 1;
+        else if (menuSelection_ == 1) menuSelection_ = 3;
+        else if (menuSelection_ == 2) menuSelection_ = 4;
+        else menuSelection_ = 0;
     }
-    if (input.IsAnyDownPressed() || input.IsAnyRightPressed()) {
-        menuSelection_ = (menuSelection_ + 1) % count;
+    if (input.IsAnyUpPressed()) {
+        if (menuSelection_ == 0) menuSelection_ = 3;
+        else if (menuSelection_ == 1 || menuSelection_ == 2) menuSelection_ = 0;
+        else if (menuSelection_ == 3) menuSelection_ = 1;
+        else if (menuSelection_ == 4) menuSelection_ = 2;
+    }
+    if (input.IsAnyLeftPressed()) {
+        if (menuSelection_ == 2) menuSelection_ = 1;
+        else if (menuSelection_ == 4) menuSelection_ = 3;
+        else if (menuSelection_ == 1) menuSelection_ = 2;
+        else if (menuSelection_ == 3) menuSelection_ = 4;
+    }
+    if (input.IsAnyRightPressed()) {
+        if (menuSelection_ == 1) menuSelection_ = 2;
+        else if (menuSelection_ == 3) menuSelection_ = 4;
+        else if (menuSelection_ == 2) menuSelection_ = 1;
+        else if (menuSelection_ == 4) menuSelection_ = 3;
+    }
+    if (menuSelection_ != prev) {
         AudioManager::PlaySfx(SfxType::UiMove);
     }
 
@@ -95,6 +115,8 @@ void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& m
             activePanel_ = SubPanel::HowToPlay;
         } else if (menuSelection_ == 3) {
             activePanel_ = SubPanel::About;
+        } else if (menuSelection_ == 4) {
+            manager.RequestExit();
         }
     }
 }
@@ -210,9 +232,9 @@ void MainMenuScene::Draw(const InputManager& input) const {
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {44.0f, 36.0f}, 11.0f);
-    DrawText(s1.gamepadConnected ? "P1 TUPI: Gamepad" : "P1 TUPI: Keyboard", 64, 29, 13, Palette::TUPI_SECONDARY);
+    UIHelper::DrawTextSmooth(s1.gamepadConnected ? "P1 TUPI: Gamepad" : "P1 TUPI: Keyboard", 64, 29, 13, Palette::TUPI_SECONDARY);
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {44.0f, 64.0f}, 11.0f);
-    DrawText(s2.gamepadConnected ? "P2 RARA: Gamepad" : "P2 RARA: Keyboard", 64, 57, 13, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(s2.gamepadConnected ? "P2 RARA: Gamepad" : "P2 RARA: Keyboard", 64, 57, 13, Palette::RARA_SECONDARY);
 
     // Bottom navigation helper ribbon
     Rectangle bottomBar{SCREEN_WIDTH * 0.5f - 330.0f, SCREEN_HEIGHT - 44.0f, 660.0f, 32.0f};
@@ -299,11 +321,11 @@ void MainMenuScene::DrawParkEntranceBackground() const {
     DrawRectangle(0, 520, SCREEN_WIDTH, 200, Palette::GRASS_DARK);
     DrawEllipse(640, 540, 660, 95, Palette::GRASS_LIGHT);
 
-    // 5. Winding sandy entrance pathway leading into the park
+    // 5. Winding sandy entrance pathway leading into the park (path drawn behind foreground plaza for seamless join!)
+    DrawLineEx({640.0f, 610.0f}, {840.0f, 472.0f}, 54.0f, Palette::PATH_BORDER);
+    DrawLineEx({640.0f, 610.0f}, {840.0f, 472.0f}, 42.0f, Palette::PATH_BASE);
     DrawEllipse(640, 645, 360, 74, Palette::PATH_BORDER);
     DrawEllipse(640, 648, 344, 64, Palette::PATH_BASE);
-    DrawLineEx({640.0f, 590.0f}, {840.0f, 472.0f}, 54.0f, Palette::PATH_BORDER);
-    DrawLineEx({640.0f, 590.0f}, {840.0f, 472.0f}, 42.0f, Palette::PATH_BASE);
 
     // 6. Festive carnival bunting flags draped across top sky!
     const Color flags[4] = {Palette::TUPI_PRIMARY, Palette::UI_GOLD, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT};
@@ -318,6 +340,7 @@ void MainMenuScene::DrawParkEntranceBackground() const {
             float sagm = std::sin(tm * PI) * 20.0f;
             Vector2 p1{a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0 + sag0};
             Vector2 p2{a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1 + sag1};
+            if (p1.x > p2.x) std::swap(p1, p2);
             float sway = std::sin(elapsedTime_ * 3.8f + i * 0.6f) * 3.0f;
             Vector2 tip{a.x + (b.x - a.x) * tm + sway, a.y + (b.y - a.y) * tm + sagm + 26.0f};
             DrawLineEx(p1, tip, 2.5f, Palette::INK);
@@ -443,12 +466,26 @@ void MainMenuScene::DrawMainButtons() const {
     UIHelper::DrawCenteredOutlinedText("Masuk ke Taman Bermain 2-Pemain", SCREEN_WIDTH / 2,
                                        static_cast<int>(pRect.y + 54.0f), 14, {236, 255, 210, 255}, Palette::INK, 1);
 
-    // 3 secondary painted wooden buttons neatly stacked below
-    const char* labels[3] = {"PENGATURAN", "CARA BERMAIN", "TENTANG GAME"};
-    const Color accents[3] = {{64, 174, 248, 255}, {238, 102, 168, 255}, {68, 196, 146, 255}};
+    // 4 secondary painted wooden buttons neatly arranged in a 2x2 grid below MULAI BERMAIN
+    const char* labels[4] = {"PENGATURAN", "CARA BERMAIN", "TENTANG GAME", "KELUAR GAME"};
+    const Color accents[4] = {
+        {64, 174, 248, 255},
+        {238, 102, 168, 255},
+        {68, 196, 146, 255},
+        {238, 76, 86, 255}
+    };
 
-    for (int i = 0; i < 3; ++i) {
-        Rectangle btn{SCREEN_WIDTH * 0.5f - 175.0f, 382.0f + i * 68.0f, 350.0f, 54.0f};
+    const float btnW = 240.0f;
+    const float btnH = 56.0f;
+    const float gapX = 24.0f;
+    const float gapY = 18.0f;
+    const float startX = SCREEN_WIDTH * 0.5f - btnW - gapX * 0.5f;
+    const float startY = 392.0f;
+
+    for (int i = 0; i < 4; ++i) {
+        int col = i % 2;
+        int row = i / 2;
+        Rectangle btn{startX + col * (btnW + gapX), startY + row * (btnH + gapY), btnW, btnH};
         UIHelper::DrawMenuButton(btn, labels[i], (menuSelection_ == i + 1), accents[i], elapsedTime_);
     }
 }
@@ -498,18 +535,18 @@ void MainMenuScene::DrawSettingsModal() const {
                                  sel ? Color{48, 70, 108, 255} : Color{28, 38, 58, 255},
                                  sel ? Palette::UI_GOLD : ColorAlpha(WHITE, 0.18f), 0.30f, sel ? 2.4f : 1.4f);
 
-        DrawText(labels[i], static_cast<int>(row.x + 18.0f), static_cast<int>(row.y + 13.0f), 18, WHITE);
+        UIHelper::DrawTextSmooth(labels[i], static_cast<int>(row.x + 18.0f), static_cast<int>(row.y + 13.0f), 18, WHITE);
 
         if (i < 3) {
             float valF = (i == 0) ? cfg.masterVolume : (i == 1 ? cfg.musicVolume : cfg.sfxVolume);
             UIHelper::DrawProgressBar({row.x + row.width - 230.0f, row.y + 11.0f, 150.0f, 24.0f},
                                       valF, Palette::UI_GREEN, {26, 34, 48, 255}, WHITE, nullptr);
-            DrawText(vals[i].c_str(), static_cast<int>(row.x + row.width - 68.0f),
+            UIHelper::DrawTextSmooth(vals[i].c_str(), static_cast<int>(row.x + row.width - 68.0f),
                      static_cast<int>(row.y + 14.0f), 17, Palette::UI_GOLD);
         } else {
             std::string display = sel ? ("<  " + vals[i] + "  >") : vals[i];
-            int tw = MeasureText(display.c_str(), 18);
-            DrawText(display.c_str(), static_cast<int>(row.x + row.width - tw - 18.0f),
+            int tw = UIHelper::MeasureTextSmooth(display.c_str(), 18);
+            UIHelper::DrawTextSmooth(display.c_str(), static_cast<int>(row.x + row.width - tw - 18.0f),
                      static_cast<int>(row.y + 14.0f), 18, sel ? Palette::UI_GOLD : Palette::UI_GREEN);
         }
     }
@@ -539,26 +576,26 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
 
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {p1Card.x + 36.0f, p1Card.y + 34.0f}, 18.0f);
     UIHelper::DrawOutlinedText("PLAYER 1 - TUPI", static_cast<int>(p1Card.x + 64.0f), static_cast<int>(p1Card.y + 22.0f), 20, Palette::TUPI_PRIMARY, Palette::INK, 1);
-    DrawText("Keyboard : W / A / S / D (Gerak)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 70.0f), 15, WHITE);
-    DrawText("Aksi 1   : F  (Lompat / Masuk / Serang)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 98.0f), 15, Palette::UI_GREEN);
-    DrawText("Aksi 2   : G  (Jurus / Dash / Sapa)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 126.0f), 15, Palette::UI_AMBER);
-    DrawText("Gamepad 0: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 158.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("Keyboard : W / A / S / D (Gerak)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 70.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("Aksi 1   : F  (Lompat / Masuk / Serang)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 98.0f), 15, Palette::UI_GREEN);
+    UIHelper::DrawTextSmooth("Aksi 2   : G  (Jurus / Dash / Sapa)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 126.0f), 15, Palette::UI_AMBER);
+    UIHelper::DrawTextSmooth("Gamepad 0: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 158.0f), 13, Palette::UI_MUTED);
 
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {p2Card.x + 36.0f, p2Card.y + 34.0f}, 18.0f);
     UIHelper::DrawOutlinedText("PLAYER 2 - RARA", static_cast<int>(p2Card.x + 64.0f), static_cast<int>(p2Card.y + 22.0f), 20, Palette::RARA_PRIMARY, Palette::INK, 1);
-    DrawText("Keyboard : Tombol Panah (Gerak)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 70.0f), 15, WHITE);
-    DrawText("Aksi 1   : K  (Lompat / Masuk / Serang)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 98.0f), 15, Palette::TUPI_ACCENT);
-    DrawText("Aksi 2   : L  (Jurus / Dash / Sapa)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 126.0f), 15, Palette::RARA_PRIMARY);
-    DrawText("Gamepad 1: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 158.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("Keyboard : Tombol Panah (Gerak)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 70.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("Aksi 1   : K  (Lompat / Masuk / Serang)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 98.0f), 15, Palette::TUPI_ACCENT);
+    UIHelper::DrawTextSmooth("Aksi 2   : L  (Jurus / Dash / Sapa)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 126.0f), 15, Palette::RARA_PRIMARY);
+    UIHelper::DrawTextSmooth("Gamepad 1: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 158.0f), 13, Palette::UI_MUTED);
 
     // Playground Exploration Guide
     Rectangle guideBox{modal.x + 28.0f, modal.y + 288.0f, modal.width - 56.0f, 166.0f};
     UIHelper::DrawPanel(guideBox, {34, 48, 70, 240}, Palette::UI_GOLD, 0.14f, 2.0f);
     UIHelper::DrawOutlinedText("MENJELAJAHI TAMAN BERMAIN:", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 14.0f), 18, Palette::UI_GOLD, Palette::INK, 1);
-    DrawText("1. Gerakkan Tupi & Rara bebas mengelilingi taman bermain untuk mendekati 6 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
-    DrawText("2. Saat dekat wahana, wahana akan bereaksi & menampilkan papan nama + petunjuk masuk.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 15, WHITE);
-    DrawText("3. Tekan Aksi 1 (F / K / A) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
-    DrawText("4. Kunjungi Rumah Tupi & Rara untuk mengganti Topi, Kostum & Aksesoris kapan saja!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 15, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth("1. Gerakkan Tupi & Rara bebas mengelilingi taman bermain untuk mendekati 6 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("2. Saat dekat wahana, wahana akan bereaksi & menampilkan papan nama + petunjuk masuk.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("3. Tekan Aksi 1 (F / K / A) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
+    UIHelper::DrawTextSmooth("4. Kunjungi Rumah Tupi & Rara untuk mengganti Topi, Kostum & Aksesoris kapan saja!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 15, Palette::RARA_SECONDARY);
 
     Rectangle closeBtn{modal.x + 210.0f, modal.y + modal.height - 80.0f, modal.width - 420.0f, 50.0f};
     UIHelper::DrawMenuButton(closeBtn, "MENGERTI!", true, Palette::UI_GREEN, elapsedTime_);
@@ -580,14 +617,14 @@ void MainMenuScene::DrawAboutModal() const {
 
     Rectangle infoBox{modal.x + 36.0f, modal.y + 144.0f, modal.width - 72.0f, 240.0f};
     UIHelper::DrawPanel(infoBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.14f, 1.8f);
-    DrawText("6 Wahana Interaktif di Taman Bermain:", static_cast<int>(infoBox.x + 22.0f), static_cast<int>(infoBox.y + 18.0f), 17, Palette::UI_GOLD);
-    DrawText("- Adu Sapi (Versus 5 Jalur Strategi)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 52.0f), 15, WHITE);
-    DrawText("- Pertahankan Benteng (Co-op Survivor Top-Down)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 78.0f), 15, WHITE);
-    DrawText("- Kabur dari Labirin (Co-op Puzzle Platformer 3 Level)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 104.0f), 15, WHITE);
-    DrawText("- Duel Taman (Versus 2D Cartoon Fighting Best-of-3)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 130.0f), 15, WHITE);
-    DrawText("- Bola Taman (Versus 2D Arcade Sepak Bola 1v1)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 156.0f), 15, WHITE);
-    DrawText("- Rumah Tupi & Rara (Kustomisasi Topi, Kostum & Aksesoris)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 182.0f), 15, WHITE);
-    DrawText("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 22.0f), static_cast<int>(infoBox.y + 212.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("6 Wahana Interaktif di Taman Bermain:", static_cast<int>(infoBox.x + 22.0f), static_cast<int>(infoBox.y + 18.0f), 17, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth("- Adu Sapi (Versus 5 Jalur Strategi)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 52.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Survivor Top-Down)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 78.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Puzzle Platformer 3 Level)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 104.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Duel Taman (Versus 2D Cartoon Fighting Best-of-3)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 130.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Bola Taman (Versus 2D Arcade Sepak Bola 1v1)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 156.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Kustomisasi Topi, Kostum & Aksesoris)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 182.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 22.0f), static_cast<int>(infoBox.y + 212.0f), 13, Palette::UI_MUTED);
 
     Rectangle closeBtn{modal.x + 170.0f, modal.y + modal.height - 80.0f, modal.width - 340.0f, 50.0f};
     UIHelper::DrawMenuButton(closeBtn, "KEMBALI", true, Palette::UI_GREEN, elapsedTime_);

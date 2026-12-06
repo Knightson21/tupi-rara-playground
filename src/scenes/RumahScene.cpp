@@ -257,7 +257,7 @@ void RumahScene::DrawWardrobePanel(int idx, Rectangle panel, const PlayerInputSt
         Color bgBot = sel ? Color{48, 68, 104, 255} : Color{28, 38, 58, 255};
         UIHelper::DrawGlossyRect(rowRect, bgTop, bgBot, sel ? Palette::UI_GOLD : ColorAlpha(WHITE, 0.2f), 0.30f, sel ? 2.5f : 1.5f);
 
-        DrawText(rowLabels[r], static_cast<int>(rowRect.x + 16.0f), static_cast<int>(rowRect.y + 7.0f),
+        UIHelper::DrawTextSmooth(rowLabels[r], static_cast<int>(rowRect.x + 16.0f), static_cast<int>(rowRect.y + 7.0f),
                  11, sel ? Palette::UI_GOLD : Palette::UI_MUTED);
         std::string valTxt = sel ? (std::string("<  ") + rowValues[r] + "  >") : rowValues[r];
         UIHelper::DrawOutlinedText(valTxt.c_str(), static_cast<int>(rowRect.x + 16.0f),

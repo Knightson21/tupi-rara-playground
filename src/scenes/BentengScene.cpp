@@ -633,11 +633,11 @@ void BentengScene::DrawHUD(const InputManager& input) const {
         Rectangle box{x, 8.0f, 344.0f, 64.0f};
         UIHelper::DrawPanel(box, Palette::UI_PANEL_LIGHT, h.downed ? Palette::UI_RED : accent, 0.22f, 2.0f);
 
-        DrawText(isTupi ? "P1 TUPI" : "P2 RARA", static_cast<int>(box.x + 12), static_cast<int>(box.y + 8), 16, accent);
+        UIHelper::DrawTextSmooth(isTupi ? "P1 TUPI" : "P2 RARA", static_cast<int>(box.x + 12), static_cast<int>(box.y + 8), 16, accent);
         char statBuf[64];
         std::snprintf(statBuf, sizeof(statBuf), "K:%d  DMG:%d  x%d",
                       h.kills, static_cast<int>(std::round(h.damage)), h.projectileCount);
-        DrawText(statBuf, static_cast<int>(box.x + 96), static_cast<int>(box.y + 10), 13, Palette::UI_MUTED);
+        UIHelper::DrawTextSmooth(statBuf, static_cast<int>(box.x + 96), static_cast<int>(box.y + 10), 13, Palette::UI_MUTED);
 
         // HP bar
         Rectangle hpBar{box.x + 12.0f, box.y + 32.0f, 186.0f, 22.0f};
@@ -696,9 +696,9 @@ void BentengScene::DrawHUD(const InputManager& input) const {
         ? "P2 [GP1]: Gerak 8-Arah | A: Dash | X (dekat Benteng): Repair"
         : "P2 [KB]: Arrows Gerak | K: Dash | L (dekat Benteng): Repair";
 
-    DrawText(p1Hint.c_str(), 26, SCREEN_HEIGHT - 44, 14, Palette::TUPI_SECONDARY);
-    int p2W = MeasureText(p2Hint.c_str(), 14);
-    DrawText(p2Hint.c_str(), SCREEN_WIDTH - 26 - p2W, SCREEN_HEIGHT - 44, 14, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(p1Hint.c_str(), 26, SCREEN_HEIGHT - 44, 14, Palette::TUPI_SECONDARY);
+    int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
+    UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 26 - p2W, SCREEN_HEIGHT - 44, 14, Palette::RARA_SECONDARY);
     UIHelper::DrawCenteredText("Auto-Attack aktif otomatis!  |  Berdiri dekat rekan tumbang 2.5 dtk untuk Revive  |  Start/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 22, 13, Palette::UI_MUTED);
 }
