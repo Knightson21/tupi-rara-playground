@@ -24,9 +24,11 @@ FetchContent_MakeAvailable(raylib)
 # Source files
 set(SOURCES
     src/main.cpp
+    src/core/AudioManager.cpp
     src/core/Customization.cpp
     src/core/InputManager.cpp
     src/core/SceneManager.cpp
+    src/core/SettingsManager.cpp
     src/core/ParticleSystem.cpp
     src/graphics/CharacterRenderer.cpp
     src/graphics/UIHelper.cpp
@@ -35,6 +37,7 @@ set(SOURCES
     src/games/labirin/LabirinLogic.cpp
     src/games/duel/DuelLogic.cpp
     src/games/bola/BolaLogic.cpp
+    src/scenes/MainMenuScene.cpp
     src/scenes/HubScene.cpp
     src/scenes/AduSapiScene.cpp
     src/scenes/BentengScene.cpp

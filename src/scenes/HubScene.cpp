@@ -1,7 +1,9 @@
 #include "scenes/HubScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
+#include "core/SettingsManager.hpp"
 #include "graphics/UIHelper.hpp"
 #include <algorithm>
 #include <cmath>
@@ -15,89 +17,83 @@ HubScene::HubScene() {
 }
 
 void HubScene::InitEnvironment() {
-    // 6 Attraction Zones arranged cleanly in 2 rows (3 top + 3 bottom) around the center plaza!
-    zones_[0] = AttractionZone{
+    // 6 Physical Amusement Park Attractions distributed organically around the central park plaza!
+    attractions_[0] = PhysicalAttraction{
         SceneType::AduSapi,
         "ADU SAPI",
-        "Versus - 5 Jalur",
-        {122.0f, 142.0f, 266.0f, 144.0f},
-        {244, 152, 52, 255},
-        {252, 232, 192, 255},
-        0.0f, false, false, 0.0f
+        "Versus - 5 Jalur Rodeo",
+        {242.0f, 224.0f},
+        104.0f,
+        {246, 152, 48, 255}
     };
 
-    zones_[1] = AttractionZone{
+    attractions_[1] = PhysicalAttraction{
         SceneType::PertahankanBenteng,
         "PERTAHANKAN BENTENG",
         "Co-op Survivor",
-        {496.0f, 136.0f, 288.0f, 144.0f},
-        {64, 156, 236, 255},
-        {206, 230, 252, 255},
-        0.0f, false, false, 0.0f
+        {640.0f, 200.0f},
+        106.0f,
+        {66, 162, 242, 255}
     };
 
-    zones_[2] = AttractionZone{
+    attractions_[2] = PhysicalAttraction{
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
-        "Co-op Puzzle",
-        {892.0f, 142.0f, 266.0f, 144.0f},
-        {66, 196, 134, 255},
-        {206, 246, 224, 255},
-        0.0f, false, false, 0.0f
+        "Co-op Puzzle 3 Level",
+        {1038.0f, 224.0f},
+        104.0f,
+        {62, 204, 136, 255}
     };
 
-    zones_[3] = AttractionZone{
+    attractions_[3] = PhysicalAttraction{
         SceneType::DuelTaman,
         "DUEL TAMAN",
         "Versus - Fighting",
-        {122.0f, 434.0f, 266.0f, 144.0f},
-        {240, 74, 92, 255},
-        {255, 212, 218, 255},
-        0.0f, false, false, 0.0f
+        {242.0f, 496.0f},
+        104.0f,
+        {244, 82, 96, 255}
     };
 
-    zones_[4] = AttractionZone{
+    attractions_[4] = PhysicalAttraction{
         SceneType::RumahKostum,
         "RUMAH TUPI & RARA",
-        "Ganti Kostum & Acc",
-        {504.0f, 438.0f, 272.0f, 140.0f},
-        {248, 108, 166, 255},
-        {255, 224, 238, 255},
-        0.0f, false, false, 0.0f
+        "Ganti Kostum & Aksesoris",
+        {640.0f, 504.0f},
+        104.0f,
+        {248, 108, 166, 255}
     };
 
-    zones_[5] = AttractionZone{
+    attractions_[5] = PhysicalAttraction{
         SceneType::BolaTaman,
         "BOLA TAMAN",
-        "Versus - Sepak Bola",
-        {892.0f, 434.0f, 266.0f, 144.0f},
-        {158, 92, 246, 255},
-        {228, 212, 255, 255},
-        0.0f, false, false, 0.0f
+        "Versus - Sepak Bola 1v1",
+        {1038.0f, 496.0f},
+        104.0f,
+        {162, 102, 248, 255}
     };
 
-    // Decorative corner trees outside the fence
+    // Illustrated perimeter trees framing the amusement park
     trees_ = {
-        {{36.0f, 145.0f}, 34.0f, {64, 148, 72, 255}},
-        {{30.0f, 355.0f}, 30.0f, {56, 138, 68, 255}},
-        {{38.0f, 555.0f}, 36.0f, {70, 156, 76, 255}},
-        {{1244.0f, 145.0f}, 34.0f, {64, 148, 72, 255}},
-        {{1250.0f, 360.0f}, 30.0f, {56, 138, 68, 255}},
-        {{1242.0f, 555.0f}, 36.0f, {70, 156, 76, 255}}
+        {{34.0f, 136.0f}, 36.0f, {68, 154, 72, 255}},
+        {{28.0f, 355.0f}, 32.0f, {58, 142, 68, 255}},
+        {{36.0f, 560.0f}, 38.0f, {74, 162, 76, 255}},
+        {{1246.0f, 136.0f}, 36.0f, {68, 154, 72, 255}},
+        {{1252.0f, 355.0f}, 32.0f, {58, 142, 68, 255}},
+        {{1244.0f, 560.0f}, 38.0f, {74, 162, 76, 255}}
     };
 
-    // Cheerful grass flowers
+    // Cheerful scattered park flower beds
     flowers_ = {
-        {{122.0f, 358.0f}, {255, 224, 90, 255}},
-        {{220.0f, 362.0f}, {255, 138, 174, 255}},
-        {{345.0f, 350.0f}, {255, 255, 255, 255}},
-        {{430.0f, 368.0f}, {255, 224, 90, 255}},
-        {{850.0f, 368.0f}, {162, 224, 255, 255}},
-        {{935.0f, 350.0f}, {255, 138, 174, 255}},
-        {{1060.0f, 362.0f}, {255, 224, 90, 255}},
-        {{1150.0f, 358.0f}, {255, 255, 255, 255}},
-        {{442.0f, 156.0f}, {255, 170, 102, 255}},
-        {{838.0f, 156.0f}, {255, 224, 90, 255}}
+        {{118.0f, 358.0f}, {255, 224, 90, 255}},
+        {{216.0f, 366.0f}, {255, 138, 174, 255}},
+        {{412.0f, 352.0f}, {255, 255, 255, 255}},
+        {{436.0f, 256.0f}, {255, 224, 90, 255}},
+        {{844.0f, 256.0f}, {162, 224, 255, 255}},
+        {{868.0f, 352.0f}, {255, 138, 174, 255}},
+        {{1064.0f, 366.0f}, {255, 224, 90, 255}},
+        {{1162.0f, 358.0f}, {255, 255, 255, 255}},
+        {{438.0f, 456.0f}, {255, 170, 102, 255}},
+        {{842.0f, 456.0f}, {255, 224, 90, 255}}
     };
 }
 
@@ -109,57 +105,68 @@ void HubScene::OnEnter(SceneManager& manager) {
 void HubScene::Reset() {
     players_[0] = HubPlayer{};
     players_[0].id = PlayerId::Tupi;
-    players_[0].pos = {SCREEN_WIDTH * 0.5f - 78.0f, 366.0f};
+    players_[0].pos = {SCREEN_WIDTH * 0.5f - 66.0f, 362.0f};
     players_[0].facing = {0.0f, 1.0f};
 
     players_[1] = HubPlayer{};
     players_[1].id = PlayerId::Rara;
-    players_[1].pos = {SCREEN_WIDTH * 0.5f + 78.0f, 366.0f};
+    players_[1].pos = {SCREEN_WIDTH * 0.5f + 66.0f, 362.0f};
     players_[1].facing = {0.0f, 1.0f};
 
-    for (auto& z : zones_) {
-        z.activationTimer = 0.0f;
-        z.p1Inside = false;
-        z.p2Inside = false;
-        z.sparkleTimer = 0.0f;
+    for (auto& a : attractions_) {
+        a.reactAmount = 0.0f;
+        a.activationTimer = 0.0f;
+        a.p1Near = false;
+        a.p2Near = false;
+        a.wasAnyNear = false;
+        a.sparkleTimer = 0.0f;
     }
 
     particles_.Clear();
     ambientTimer_ = 0.0f;
+    inputGuard_ = 0.25f;
     zoneTriggered_ = false;
 }
 
 void HubScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     elapsedTime_ += dt;
+    particles_.Update(dt);
 
-    // Gentle floating dandelion/sunbeam particles drifting across the playground
+    if (inputGuard_ > 0.0f) {
+        inputGuard_ = std::max(0.0f, inputGuard_ - dt);
+    } else if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        manager.RequestSceneChange(SceneType::MainMenu);
+        return;
+    }
+
+    // Gentle sunlit meadow sparkles
+    const bool highAnim = (SettingsManager::Get().animQuality == AnimationQuality::High);
     ambientTimer_ -= dt;
     if (ambientTimer_ <= 0.0f) {
         Particle p;
         p.pos = {static_cast<float>(GetRandomValue(90, SCREEN_WIDTH - 90)),
-                 static_cast<float>(GetRandomValue(130, 580))};
+                 static_cast<float>(GetRandomValue(120, 580))};
         p.vel = {static_cast<float>(GetRandomValue(8, 22)), static_cast<float>(GetRandomValue(-16, -6))};
         p.size = 3.0f;
         p.endSize = 0.5f;
         p.maxLife = 2.4f;
         p.life = p.maxLife;
         p.drag = 0.99f;
-        p.color = ColorAlpha(WHITE, 0.55f);
+        p.color = ColorAlpha({255, 250, 180, 255}, 0.58f);
         p.shape = ParticleShape::Circle;
         particles_.Spawn(p);
-        ambientTimer_ = 0.45f;
+        ambientTimer_ = highAnim ? 0.42f : 0.95f;
     }
 
     UpdatePlayer(players_[0], input.GetState(PlayerId::Tupi), dt);
     UpdatePlayer(players_[1], input.GetState(PlayerId::Rara), dt);
     ResolvePlayerSeparation();
-    UpdateZones(dt, manager);
-
-    particles_.Update(dt);
+    UpdateAttractions(dt, input, manager);
 }
 
 void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, float dt) {
-    constexpr float moveSpeed = 265.0f;
+    constexpr float moveSpeed = 270.0f;
     constexpr float gravity = 1100.0f;
     constexpr float hopImpulse = 340.0f;
 
@@ -181,9 +188,10 @@ void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, fl
         player.walkPhase += dt;
     }
 
-    // Action 1: Joyful Hop (lets players test A / F / K in the Hub)
-    if (input.action1Pressed && player.hopHeight <= 0.5f) {
+    // Action 1: Hop when exploring open park (when near an attraction, Action 1 enters the attraction!)
+    if (input.action1Pressed && player.nearAttractionIdx < 0 && player.hopHeight <= 0.5f) {
         player.hopVel = hopImpulse;
+        AudioManager::PlaySfx(SfxType::Hop);
         particles_.EmitDust({player.pos.x, player.pos.y + 3.0f}, {255, 248, 224, 210}, 5);
     }
 
@@ -197,9 +205,10 @@ void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, fl
         }
     }
 
-    // Action 2: Cheer / Emote burst (lets players test X / G / L in the Hub)
+    // Action 2: Joyful wave & star burst!
     if (input.action2Pressed) {
         player.emoteTimer = 0.75f;
+        AudioManager::PlaySfx(SfxType::UiMove);
         Color burstColor = (player.id == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
         particles_.EmitBurst({player.pos.x, player.pos.y - 26.0f}, burstColor, 10, 45.0f, 130.0f, 4.0f, 7.5f, 0.5f, ParticleShape::Star);
         particles_.EmitRing({player.pos.x, player.pos.y - 12.0f}, burstColor, 8.0f, 44.0f, 0.35f);
@@ -208,16 +217,14 @@ void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, fl
         player.emoteTimer = std::max(0.0f, player.emoteTimer - dt);
     }
 
-    // Keep player inside playground fence
-    player.pos.x = std::clamp(player.pos.x, playBounds_.x + 24.0f, playBounds_.x + playBounds_.width - 24.0f);
-    player.pos.y = std::clamp(player.pos.y, playBounds_.y + 38.0f, playBounds_.y + playBounds_.height - 14.0f);
+    player.pos.x = std::clamp(player.pos.x, playBounds_.x + 26.0f, playBounds_.x + playBounds_.width - 26.0f);
+    player.pos.y = std::clamp(player.pos.y, playBounds_.y + 36.0f, playBounds_.y + playBounds_.height - 20.0f);
 }
 
 void HubScene::ResolvePlayerSeparation() {
     constexpr float minDist = 34.0f;
     Vector2 diff{players_[1].pos.x - players_[0].pos.x, players_[1].pos.y - players_[0].pos.y};
     float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y);
-
     if (dist > 0.001f && dist < minDist) {
         float overlap = (minDist - dist) * 0.5f;
         float nx = diff.x / dist;
@@ -229,53 +236,109 @@ void HubScene::ResolvePlayerSeparation() {
     }
 }
 
-void HubScene::UpdateZones(float dt, SceneManager& manager) {
+void HubScene::LaunchAttraction(const PhysicalAttraction& attr, SceneManager& manager) {
+    zoneTriggered_ = true;
+    AudioManager::PlaySfx(SfxType::AttractionEnter);
+    particles_.EmitBurst(attr.center, Palette::UI_GOLD, 28, 70.0f, 230.0f, 4.5f, 9.5f, 0.7f, ParticleShape::Star);
+    manager.RequestSceneChange(attr.targetScene);
+}
+
+void HubScene::UpdateAttractions(float dt, const InputManager& input, SceneManager& manager) {
     if (zoneTriggered_) {
         return;
     }
 
-    for (auto& zone : zones_) {
-        zone.p1Inside = CheckCollisionPointRec(players_[0].pos, zone.bounds);
-        zone.p2Inside = CheckCollisionPointRec(players_[1].pos, zone.bounds);
+    players_[0].nearAttractionIdx = -1;
+    players_[1].nearAttractionIdx = -1;
 
-        if (zone.p1Inside && zone.p2Inside) {
-            zone.activationTimer += dt;
-            zone.sparkleTimer -= dt;
-            if (zone.sparkleTimer <= 0.0f) {
-                Vector2 sparkPos{
-                    zone.bounds.x + static_cast<float>(GetRandomValue(20, static_cast<int>(zone.bounds.width) - 20)),
-                    zone.bounds.y + static_cast<float>(GetRandomValue(20, static_cast<int>(zone.bounds.height) - 20))
-                };
-                particles_.EmitBurst(sparkPos, Palette::UI_GOLD, 3, 20.0f, 65.0f, 3.0f, 5.5f, 0.4f, ParticleShape::Star);
-                zone.sparkleTimer = 0.14f;
+    const auto& s1 = input.GetState(PlayerId::Tupi);
+    const auto& s2 = input.GetState(PlayerId::Rara);
+
+    for (size_t i = 0; i < attractions_.size(); ++i) {
+        auto& attr = attractions_[i];
+
+        auto distTo = [&](Vector2 p) {
+            float dx = p.x - attr.center.x;
+            float dy = p.y - attr.center.y;
+            return std::sqrt(dx * dx + dy * dy);
+        };
+
+        attr.p1Near = distTo(players_[0].pos) <= attr.interactionRadius;
+        attr.p2Near = distTo(players_[1].pos) <= attr.interactionRadius;
+        bool anyNear = attr.p1Near || attr.p2Near;
+        bool bothNear = attr.p1Near && attr.p2Near;
+
+        if (attr.p1Near) {
+            players_[0].nearAttractionIdx = static_cast<int>(i);
+            // Character looks toward the nearby attraction when standing still!
+            if (!players_[0].isMoving) {
+                Vector2 to{attr.center.x - players_[0].pos.x, attr.center.y - players_[0].pos.y};
+                float len = std::sqrt(to.x * to.x + to.y * to.y);
+                if (len > 1.0f) players_[0].facing = {to.x / len, to.y / len};
             }
+        }
+        if (attr.p2Near) {
+            players_[1].nearAttractionIdx = static_cast<int>(i);
+            if (!players_[1].isMoving) {
+                Vector2 to{attr.center.x - players_[1].pos.x, attr.center.y - players_[1].pos.y};
+                float len = std::sqrt(to.x * to.x + to.y * to.y);
+                if (len > 1.0f) players_[1].facing = {to.x / len, to.y / len};
+            }
+        }
 
-            if (zone.activationTimer >= HUB_ZONE_ACTIVATION_TIME) {
-                zone.activationTimer = HUB_ZONE_ACTIVATION_TIME;
-                zoneTriggered_ = true;
-                Vector2 center{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + zone.bounds.height * 0.5f};
-                particles_.EmitBurst(center, Palette::UI_GOLD, 26, 70.0f, 220.0f, 4.0f, 9.0f, 0.65f, ParticleShape::Star);
-                manager.RequestSceneChange(zone.targetScene);
+        // Play friendly chime when first approaching an attraction
+        if (anyNear && !attr.wasAnyNear) {
+            AudioManager::PlaySfx(SfxType::AttractionHover);
+        }
+        attr.wasAnyNear = anyNear;
+
+        // Smooth attraction reaction animation (0 = idle, 1 = actively reacting!)
+        float targetReact = anyNear ? 1.0f : 0.0f;
+        attr.reactAmount += (targetReact - attr.reactAmount) * std::min(1.0f, dt * 8.0f);
+
+        if (anyNear) {
+            attr.sparkleTimer -= dt;
+            if (attr.sparkleTimer <= 0.0f) {
+                float ang = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
+                float r = static_cast<float>(GetRandomValue(22, 68));
+                Vector2 sp{attr.center.x + std::cos(ang) * r, attr.center.y + std::sin(ang) * r * 0.65f};
+                particles_.EmitBurst(sp, attr.accentColor, 2, 18.0f, 55.0f, 3.0f, 5.5f, 0.4f, ParticleShape::Star);
+                attr.sparkleTimer = bothNear ? 0.14f : 0.30f;
+            }
+        }
+
+        // Instant proximity interaction via Action 1 (F / K / A) OR automatic 1.5s dual-player stand!
+        if (inputGuard_ <= 0.0f) {
+            if ((attr.p1Near && s1.action1Pressed) || (attr.p2Near && s2.action1Pressed)) {
+                LaunchAttraction(attr, manager);
+                return;
+            }
+        }
+
+        if (bothNear) {
+            attr.activationTimer += dt;
+            if (attr.activationTimer >= HUB_ZONE_ACTIVATION_TIME) {
+                attr.activationTimer = HUB_ZONE_ACTIVATION_TIME;
+                LaunchAttraction(attr, manager);
                 return;
             }
         } else {
-            zone.activationTimer = std::max(0.0f, zone.activationTimer - dt * 2.2f);
+            attr.activationTimer = std::max(0.0f, attr.activationTimer - dt * 2.2f);
         }
     }
 }
 
 void HubScene::Draw(const InputManager& input) const {
-    DrawPlaygroundBackground();
+    DrawParkGroundAndScenery();
 
-    // Draw the 3 attraction zones
-    for (const auto& zone : zones_) {
-        DrawZone(zone);
+    // Draw all 6 physical amusement park attractions
+    for (const auto& attr : attractions_) {
+        DrawPhysicalAttraction(attr);
     }
 
-    // Draw particles behind/around characters
     particles_.Draw();
 
-    // Y-sort Tupi and Rara so depth looks natural
+    // Depth-sorted Tupi and Rara walking through the park
     std::array<int, 2> order = {0, 1};
     if (players_[0].pos.y > players_[1].pos.y) {
         order = {1, 0};
@@ -290,16 +353,21 @@ void HubScene::Draw(const InputManager& input) const {
         vs.isMoving = p.isMoving;
         vs.hopHeight = p.hopHeight;
         vs.emoteTimer = p.emoteTimer;
-        vs.scale = 1.05f;
+        vs.scale = 1.06f;
         vs.showNameTag = true;
         CharacterRenderer::DrawCharacter(p.id, vs);
+    }
+
+    // Floating hand-drawn wooden signboards / interaction prompts above attractions
+    for (const auto& attr : attractions_) {
+        DrawAttractionPrompt(attr);
     }
 
     DrawHeaderAndHUD(input);
 }
 
-void HubScene::DrawPlaygroundBackground() const {
-    // Sunny checkered meadow (matching reference Hub)
+void HubScene::DrawParkGroundAndScenery() const {
+    // Lush hand-painted sunlit meadow
     ClearBackground(Palette::GRASS_DARK);
     constexpr int tileSize = 64;
     for (int y = 0; y < SCREEN_HEIGHT; y += tileSize) {
@@ -309,509 +377,486 @@ void HubScene::DrawPlaygroundBackground() const {
             }
         }
     }
+    DrawCircleGradient(SCREEN_WIDTH / 2, 360, 520.0f, ColorAlpha({255, 252, 188, 255}, 0.14f), ColorAlpha(WHITE, 0.0f));
 
-    // Subtle soft sunlit glow across upper center meadow
-    DrawCircleGradient(SCREEN_WIDTH / 2, 260, 480.0f, ColorAlpha({255, 252, 188, 255}, 0.12f), ColorAlpha(WHITE, 0.0f));
-
-    // Gentle twinkling firefly sparkles on the grass (like reference image!)
-    const Vector2 sparkles[10] = {
-        {108, 300}, {148, 358}, {455, 420}, {845, 412}, {1165, 285},
-        {1180, 385}, {255, 520}, {1018, 515}, {445, 210}, {835, 210}
-    };
-    for (int i = 0; i < 10; ++i) {
-        float tw = 0.35f + 0.65f * std::fabs(std::sin(elapsedTime_ * 2.6f + i * 1.1f));
-        DrawCircleV(sparkles[i], 3.8f * tw, ColorAlpha({255, 252, 156, 255}, 0.45f * tw));
-        DrawCircleV(sparkles[i], 1.8f * tw, ColorAlpha(WHITE, 0.85f * tw));
+    // Organic sandy pathways connecting central park plaza to all 6 physical attractions!
+    Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 360.0f};
+    for (const auto& attr : attractions_) {
+        DrawLineEx(plazaCenter, attr.center, 52.0f, ColorAlpha(Palette::INK, 0.14f));
+        DrawLineEx(plazaCenter, attr.center, 46.0f, Palette::PATH_BORDER);
+        DrawLineEx(plazaCenter, attr.center, 36.0f, Palette::PATH_BASE);
     }
 
-    // Warm sandy dirt pathways branching from central plaza to all 6 zones
-    Vector2 plazaCenter{SCREEN_WIDTH * 0.5f, 358.0f};
-    for (const auto& zone : zones_) {
-        Vector2 zCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + zone.bounds.height * 0.5f};
-        DrawLineEx(plazaCenter, zCenter, 54.0f, ColorAlpha(Palette::INK, 0.16f));
-        DrawLineEx(plazaCenter, zCenter, 48.0f, Palette::PATH_BORDER);
-        DrawLineEx(plazaCenter, zCenter, 38.0f, Palette::PATH_BASE);
-    }
-
-    // Central sandy plaza circle + iconic 8-point brown/gold PLAYGROUND starburst (like reference!)
-    DrawCircleV(plazaCenter, 78.0f, ColorAlpha(Palette::INK, 0.22f));
-    DrawCircleV(plazaCenter, 74.0f, Palette::PATH_BORDER);
-    DrawCircleV(plazaCenter, 66.0f, Palette::PATH_BASE);
-    UIHelper::DrawComicStarburst(plazaCenter, 32.0f, 54.0f, 8, 12.0f + std::sin(elapsedTime_ * 0.6f) * 3.0f,
-                                 {176, 134, 82, 255}, {104, 68, 36, 255});
+    // Central Storybook Park Plaza Landmark (compass mosaic + warm cobblestone trim)
+    DrawCircleV(plazaCenter, 76.0f, ColorAlpha(Palette::INK, 0.20f));
+    DrawCircleV(plazaCenter, 72.0f, Palette::PATH_BORDER);
+    DrawCircleV(plazaCenter, 64.0f, Palette::PATH_BASE);
+    UIHelper::DrawComicStarburst(plazaCenter, 28.0f, 48.0f, 8, 12.0f + std::sin(elapsedTime_ * 0.5f) * 3.0f,
+                                 {182, 140, 88, 255}, {108, 72, 38, 255});
     UIHelper::DrawCenteredOutlinedText("PLAYGROUND", static_cast<int>(plazaCenter.x),
-                                       static_cast<int>(plazaCenter.y - 7), 14, {66, 42, 22, 255},
-                                       ColorAlpha(Palette::PATH_BASE, 0.65f), 1);
+                                       static_cast<int>(plazaCenter.y - 7), 13, {68, 42, 22, 255},
+                                       ColorAlpha(Palette::PATH_BASE, 0.7f), 1);
 
-    // Cheerful comic-inked meadow flowers
+    // Cute wooden park benches flanking the central plaza
+    auto drawBench = [&](float x, float y) {
+        Rectangle seat{x - 24.0f, y - 6.0f, 48.0f, 12.0f};
+        DrawRectangleRounded({seat.x + 2, seat.y + 4, seat.width, seat.height}, 0.35f, 4, ColorAlpha(Palette::INK, 0.25f));
+        DrawRectangleRounded(seat, 0.35f, 4, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx(seat, 0.35f, 4, 2.0f, Palette::INK);
+        DrawLineEx({seat.x + 4, seat.y + 6}, {seat.x + seat.width - 4, seat.y + 6}, 1.5f, Palette::WOOD_DARK);
+    };
+    drawBench(482.0f, 360.0f);
+    drawBench(798.0f, 360.0f);
+
+    // Cheerful scattered flowers swaying gently
     for (const auto& f : flowers_) {
         float sway = std::sin(elapsedTime_ * 2.8f + f.pos.x * 0.05f) * 1.8f;
         Vector2 p{f.pos.x + sway, f.pos.y};
-        DrawCircleV({p.x - 4.8f, p.y}, 5.2f, Palette::INK);
-        DrawCircleV({p.x + 4.8f, p.y}, 5.2f, Palette::INK);
-        DrawCircleV({p.x, p.y - 4.8f}, 5.2f, Palette::INK);
-        DrawCircleV({p.x, p.y + 4.8f}, 5.2f, Palette::INK);
-        DrawCircleV({p.x - 4.8f, p.y}, 3.8f, f.petalColor);
-        DrawCircleV({p.x + 4.8f, p.y}, 3.8f, f.petalColor);
-        DrawCircleV({p.x, p.y - 4.8f}, 3.8f, f.petalColor);
-        DrawCircleV({p.x, p.y + 4.8f}, 3.8f, f.petalColor);
-        DrawCircleV(p, 3.6f, Palette::INK);
-        DrawCircleV(p, 2.5f, Palette::UI_GOLD);
+        DrawCircleV({p.x - 4.5f, p.y}, 5.0f, Palette::INK);
+        DrawCircleV({p.x + 4.5f, p.y}, 5.0f, Palette::INK);
+        DrawCircleV({p.x, p.y - 4.5f}, 5.0f, Palette::INK);
+        DrawCircleV({p.x, p.y + 4.5f}, 5.0f, Palette::INK);
+        DrawCircleV({p.x - 4.5f, p.y}, 3.6f, f.petalColor);
+        DrawCircleV({p.x + 4.5f, p.y}, 3.6f, f.petalColor);
+        DrawCircleV({p.x, p.y - 4.5f}, 3.6f, f.petalColor);
+        DrawCircleV({p.x, p.y + 4.5f}, 3.6f, f.petalColor);
+        DrawCircleV(p, 2.6f, Palette::UI_GOLD);
     }
 
-    // Lush layered cartoon corner bushes inside bottom-left & bottom-right fence (like reference!)
-    auto drawCornerBushes = [&](bool rightSide) {
-        float dir = rightSide ? -1.0f : 1.0f;
-        float bx = rightSide ? (playBounds_.x + playBounds_.width - 8.0f) : (playBounds_.x + 8.0f);
-        float by = playBounds_.y + playBounds_.height - 6.0f;
-        const Vector3 puffs[5] = {
-            {0.0f, -12.0f, 38.0f},
-            {dir * 38.0f, -6.0f, 32.0f},
-            {dir * 78.0f, 4.0f, 24.0f},
-            {dir * 18.0f, -44.0f, 26.0f},
-            {dir * 112.0f, 10.0f, 18.0f}
-        };
-        for (const auto& pf : puffs) {
-            DrawCircleV({bx + pf.x, by + pf.y}, pf.z + 3.0f, Palette::INK);
-        }
-        for (const auto& pf : puffs) {
-            DrawCircleV({bx + pf.x, by + pf.y}, pf.z, {58, 134, 62, 255});
-            DrawCircleV({bx + pf.x - 4.0f, by + pf.y - 6.0f}, pf.z * 0.68f, {84, 174, 76, 255});
-        }
-    };
-    drawCornerBushes(false);
-    drawCornerBushes(true);
-
-    // Chunky cartoon wooden fence perimeter with ink outlines
+    // Wooden park perimeter fence + bunting flags
     Rectangle fenceOuter{playBounds_.x - 8.0f, playBounds_.y - 8.0f, playBounds_.width + 16.0f, playBounds_.height + 16.0f};
-    DrawRectangleRoundedLinesEx(fenceOuter, 0.04f, 10, 11.0f, Palette::INK);
-    DrawRectangleRoundedLinesEx(fenceOuter, 0.04f, 10, 7.5f, Palette::WOOD_DARK);
-    DrawRectangleRoundedLinesEx(playBounds_, 0.035f, 10, 4.5f, Palette::WOOD_LIGHT);
+    DrawRectangleRoundedLinesEx(fenceOuter, 0.035f, 10, 10.0f, Palette::INK);
+    DrawRectangleRoundedLinesEx(fenceOuter, 0.035f, 10, 6.5f, Palette::WOOD_DARK);
+    DrawRectangleRoundedLinesEx(playBounds_, 0.03f, 10, 4.0f, Palette::WOOD_LIGHT);
 
-    // Wooden fence posts along top and bottom
-    for (float x = playBounds_.x + 24.0f; x <= playBounds_.x + playBounds_.width - 24.0f; x += 88.0f) {
-        Rectangle topPost{x - 6.5f, playBounds_.y - 14.0f, 13.0f, 20.0f};
-        Rectangle botPost{x - 6.5f, playBounds_.y + playBounds_.height - 6.0f, 13.0f, 20.0f};
+    for (float x = playBounds_.x + 26.0f; x <= playBounds_.x + playBounds_.width - 26.0f; x += 92.0f) {
+        Rectangle topPost{x - 6.0f, playBounds_.y - 13.0f, 12.0f, 18.0f};
+        Rectangle botPost{x - 6.0f, playBounds_.y + playBounds_.height - 5.0f, 12.0f, 18.0f};
         DrawRectangleRounded(topPost, 0.35f, 4, Palette::WOOD_LIGHT);
         DrawRectangleRoundedLinesEx(topPost, 0.35f, 4, 2.0f, Palette::INK);
         DrawRectangleRounded(botPost, 0.35f, 4, Palette::WOOD_LIGHT);
         DrawRectangleRoundedLinesEx(botPost, 0.35f, 4, 2.0f, Palette::INK);
     }
 
-    // Festive carnival bunting pennant flags strung along top fence!
     const Color flagColors[4] = {Palette::TUPI_PRIMARY, Palette::UI_GOLD, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT};
     int flagIdx = 0;
-    for (float x = playBounds_.x + 24.0f; x < playBounds_.x + playBounds_.width - 42.0f; x += 42.0f) {
-        float sag = std::sin((x - playBounds_.x) / 88.0f * PI) * 5.0f;
-        float sway = std::sin(elapsedTime_ * 3.5f + flagIdx * 0.5f) * 2.2f;
-        Vector2 p1{x, playBounds_.y - 7.0f + sag};
-        Vector2 p2{x + 28.0f, playBounds_.y - 7.0f + sag};
-        Vector2 tip{x + 14.0f + sway, playBounds_.y + 15.0f + sag};
-        DrawLineEx(p1, tip, 3.0f, Palette::INK);
-        DrawLineEx(p2, tip, 3.0f, Palette::INK);
+    for (float x = playBounds_.x + 24.0f; x < playBounds_.x + playBounds_.width - 42.0f; x += 44.0f) {
+        float sag = std::sin((x - playBounds_.x) / 92.0f * PI) * 4.5f;
+        float sway = std::sin(elapsedTime_ * 3.5f + flagIdx * 0.5f) * 2.0f;
+        Vector2 p1{x, playBounds_.y - 6.0f + sag};
+        Vector2 p2{x + 26.0f, playBounds_.y - 6.0f + sag};
+        Vector2 tip{x + 13.0f + sway, playBounds_.y + 13.0f + sag};
+        DrawLineEx(p1, tip, 2.6f, Palette::INK);
+        DrawLineEx(p2, tip, 2.6f, Palette::INK);
         DrawTriangle(p1, tip, p2, flagColors[flagIdx % 4]);
         flagIdx++;
     }
 
-    // Lush round shaded side trees along left & right border (matching reference!)
+    // Lush shaded perimeter trees
     for (const auto& tree : trees_) {
         float sway = std::sin(elapsedTime_ * 2.0f + tree.pos.y * 0.03f) * 2.0f;
         Vector2 c{tree.pos.x + sway, tree.pos.y};
         float r = tree.radius;
-        DrawCircleV({tree.pos.x + 5.0f, tree.pos.y + 10.0f}, r * 1.05f, ColorAlpha(Palette::INK, 0.28f));
+        DrawCircleV({tree.pos.x + 5.0f, tree.pos.y + 10.0f}, r * 1.05f, ColorAlpha(Palette::INK, 0.25f));
         DrawCircleV(c, r + 3.0f, Palette::INK);
         DrawCircleV({c.x - r * 0.38f, c.y + r * 0.16f}, r * 0.65f + 3.0f, Palette::INK);
         DrawCircleV({c.x + r * 0.38f, c.y + r * 0.16f}, r * 0.65f + 3.0f, Palette::INK);
         DrawCircleV({c.x, c.y - r * 0.32f}, r * 0.68f + 3.0f, Palette::INK);
-        // Dark foliage shade
         Color deepShade = ColorBrightness(tree.tint, -0.20f);
         DrawCircleV(c, r, deepShade);
         DrawCircleV({c.x - r * 0.38f, c.y + r * 0.16f}, r * 0.65f, deepShade);
         DrawCircleV({c.x + r * 0.38f, c.y + r * 0.16f}, r * 0.65f, deepShade);
         DrawCircleV({c.x, c.y - r * 0.32f}, r * 0.68f, tree.tint);
-        // Sunny top-left highlight puff
-        Color bright = ColorBrightness(tree.tint, 0.28f);
-        DrawCircleV({c.x - r * 0.18f, c.y - r * 0.28f}, r * 0.56f, bright);
-        DrawCircleV({c.x - r * 0.30f, c.y - r * 0.42f}, r * 0.22f, ColorAlpha({240, 255, 190, 255}, 0.45f));
+        DrawCircleV({c.x - r * 0.18f, c.y - r * 0.28f}, r * 0.56f, ColorBrightness(tree.tint, 0.26f));
     }
 }
 
-void HubScene::DrawZone(const AttractionZone& zone) const {
-    bool anyInside = zone.p1Inside || zone.p2Inside;
-    bool bothInside = zone.p1Inside && zone.p2Inside;
-    float pulse = 0.5f + 0.5f * std::sin(elapsedTime_ * (bothInside ? 9.0f : 4.0f));
+void HubScene::DrawPhysicalAttraction(const PhysicalAttraction& attr) const {
+    float r = attr.reactAmount;
+    bool anyNear = attr.p1Near || attr.p2Near;
+    bool bothNear = attr.p1Near && attr.p2Near;
 
-    // Soft outer glow under/around card
-    Rectangle glow{
-        zone.bounds.x - 6.0f - (anyInside ? pulse * 3.0f : 0.0f),
-        zone.bounds.y - 6.0f - (anyInside ? pulse * 3.0f : 0.0f),
-        zone.bounds.width + 12.0f + (anyInside ? pulse * 6.0f : 0.0f),
-        zone.bounds.height + 12.0f + (anyInside ? pulse * 6.0f : 0.0f)
-    };
-    DrawRectangleRounded(glow, 0.16f, 12, ColorAlpha(bothInside ? Palette::UI_GOLD : zone.accentColor, anyInside ? 0.38f : 0.14f));
-
-    // Drop shadow
-    DrawRectangleRounded({zone.bounds.x + 3.0f, zone.bounds.y + 6.0f, zone.bounds.width, zone.bounds.height},
-                         0.14f, 12, ColorAlpha(Palette::INK, 0.42f));
-
-    // Thematic glossy gradient card body (closely matching Reference Image 2 & 3!)
-    Color topBg, botBg, glowCenter, tabTop, tabBot, borderCol;
-    bool isDarkCard = false;
-    if (zone.targetScene == SceneType::AduSapi) {
-        topBg      = {255, 228, 152, 255};
-        botBg      = {224, 126, 46, 255};
-        glowCenter = {255, 248, 212, 235};
-        tabTop     = {255, 174, 42, 255};
-        tabBot     = {220, 114, 22, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 206, 94, 255};
-    } else if (zone.targetScene == SceneType::PertahankanBenteng) {
-        topBg      = {156, 234, 255, 255};
-        botBg      = {96, 146, 246, 255};
-        glowCenter = {216, 248, 255, 220};
-        tabTop     = {66, 176, 255, 255};
-        tabBot     = {38, 122, 224, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{118, 212, 255, 255};
-    } else if (zone.targetScene == SceneType::KaburLabirin) {
-        topBg      = {28, 72, 64, 255};
-        botBg      = {14, 44, 42, 255};
-        glowCenter = {46, 168, 134, 110};
-        tabTop     = {48, 206, 136, 255};
-        tabBot     = {24, 152, 98, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{72, 232, 168, 255};
-        isDarkCard = true;
-    } else if (zone.targetScene == SceneType::DuelTaman) {
-        topBg      = {255, 178, 166, 255};
-        botBg      = {214, 58, 78, 255};
-        glowCenter = {255, 236, 210, 225};
-        tabTop     = {252, 92, 102, 255};
-        tabBot     = {196, 38, 58, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 146, 146, 255};
-    } else if (zone.targetScene == SceneType::RumahKostum) {
-        // Warm rosy-cream storybook cottage card for Rumah Tupi & Rara!
-        topBg      = {255, 226, 238, 255};
-        botBg      = {242, 118, 172, 255};
-        glowCenter = {255, 246, 252, 235};
-        tabTop     = {252, 114, 172, 255};
-        tabBot     = {206, 58, 122, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{255, 174, 212, 255};
-    } else {
-        // Bola Taman: vibrant royal violet-indigo glossy stadium card
-        topBg      = {206, 178, 255, 255};
-        botBg      = {112, 74, 218, 255};
-        glowCenter = {242, 228, 255, 220};
-        tabTop     = {166, 104, 255, 255};
-        tabBot     = {114, 56, 206, 255};
-        borderCol  = bothInside ? Palette::UI_GOLD : Color{204, 168, 255, 255};
+    // Ground interaction aura ring (subtle when idle, glowing golden spotlight when approached!)
+    float pulse = 0.5f + 0.5f * std::sin(elapsedTime_ * (bothNear ? 8.5f : 3.8f));
+    DrawEllipse(static_cast<int>(attr.center.x), static_cast<int>(attr.center.y + 22.0f),
+                attr.interactionRadius * 0.88f, attr.interactionRadius * 0.44f,
+                ColorAlpha(bothNear ? Palette::UI_GOLD : attr.accentColor, 0.10f + r * 0.22f));
+    if (anyNear) {
+        DrawEllipseLines(static_cast<int>(attr.center.x), static_cast<int>(attr.center.y + 22.0f),
+                         attr.interactionRadius * (0.86f + pulse * 0.05f),
+                         attr.interactionRadius * (0.43f + pulse * 0.03f),
+                         bothNear ? Palette::UI_GOLD : attr.accentColor);
     }
 
-    // Base rounded card + vertical glossy gradient interior
-    DrawRectangleRounded(zone.bounds, 0.14f, 12, botBg);
-    DrawRectangleGradientV(static_cast<int>(zone.bounds.x + 4), static_cast<int>(zone.bounds.y + 4),
-                           static_cast<int>(zone.bounds.width - 8), static_cast<int>(zone.bounds.height - 8),
-                           topBg, botBg);
-
-    // Radiant center spotlight glow inside card
-    Vector2 iconCenter{zone.bounds.x + zone.bounds.width * 0.5f, zone.bounds.y + 76.0f};
-    DrawCircleGradient(static_cast<int>(iconCenter.x), static_cast<int>(iconCenter.y - 6.0f),
-                       zone.bounds.width * 0.44f, glowCenter, ColorAlpha(glowCenter, 0.0f));
-
-    // Geometric glowing maze pattern inside Kabur dari Labirin card (just like Reference Image 2!)
-    if (zone.targetScene == SceneType::KaburLabirin) {
-        Color mazeCol = ColorAlpha({64, 226, 172, 255}, 0.24f);
-        float mx = zone.bounds.x + 24.0f;
-        float my = zone.bounds.y + 38.0f;
-        float mw = zone.bounds.width - 48.0f;
-        float mh = zone.bounds.height - 70.0f;
-        DrawRectangleLinesEx({mx, my, mw, mh}, 5.0f, mazeCol);
-        DrawRectangleLinesEx({mx + 22.0f, my + 16.0f, mw - 44.0f, mh - 32.0f}, 5.0f, mazeCol);
-        DrawLineEx({mx + 22.0f, my + mh * 0.5f}, {mx + 56.0f, my + mh * 0.5f}, 5.0f, mazeCol);
-        DrawLineEx({mx + mw - 56.0f, my + mh * 0.5f}, {mx + mw - 22.0f, my + mh * 0.5f}, 5.0f, mazeCol);
-        DrawLineEx({mx + mw * 0.5f, my}, {mx + mw * 0.5f, my + 20.0f}, 5.0f, mazeCol);
-        DrawLineEx({mx + mw * 0.5f, my + mh - 20.0f}, {mx + mw * 0.5f, my + mh}, 5.0f, mazeCol);
-    }
-
-    // Diagonal curved glass reflection sheen across top-left of card
-    Rectangle glassTop{zone.bounds.x + 8.0f, zone.bounds.y + 6.0f, zone.bounds.width - 16.0f, 28.0f};
-    DrawRectangleRounded(glassTop, 0.55f, 8, ColorAlpha(WHITE, isDarkCard ? 0.10f : 0.28f));
-
-    // Crisp outer dark rim + glowing inner border
-    DrawRectangleRoundedLinesEx(zone.bounds, 0.14f, 12, bothInside ? 5.5f : 4.2f, Palette::INK);
-    DrawRectangleRoundedLinesEx(zone.bounds, 0.14f, 12, bothInside ? 3.2f : 2.2f, borderCol);
-
-    // Comic starburst behind zone icon when BOTH players stand inside!
-    if (bothInside) {
-        UIHelper::DrawComicStarburst(iconCenter, 28.0f, 46.0f + pulse * 5.0f, 10, elapsedTime_ * 45.0f,
-                                     ColorAlpha(Palette::UI_GOLD, 0.55f), ColorAlpha(Palette::INK, 0.35f));
-    }
-
-    // Glossy protruding header tab at top of card (matching Reference Image 2 & 3!)
-    Rectangle banner{zone.bounds.x + 12.0f, zone.bounds.y - 18.0f, zone.bounds.width - 24.0f, 36.0f};
-    UIHelper::DrawGlossyRect(banner, tabTop, tabBot, ColorAlpha(WHITE, 0.65f), 0.42f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText(zone.title.c_str(),
-                                       static_cast<int>(banner.x + banner.width * 0.5f),
-                                       static_cast<int>(banner.y + 9.0f), 17, WHITE, Palette::INK, 2);
-
-    // Subtitle
-    if (isDarkCard) {
-        UIHelper::DrawCenteredOutlinedText(zone.subtitle.c_str(),
-                                           static_cast<int>(zone.bounds.x + zone.bounds.width * 0.5f),
-                                           static_cast<int>(zone.bounds.y + 24.0f), 14, Palette::UI_TEXT, Palette::INK, 1);
-    } else {
-        UIHelper::DrawCenteredText(zone.subtitle.c_str(),
-                                   static_cast<int>(zone.bounds.x + zone.bounds.width * 0.5f),
-                                   static_cast<int>(zone.bounds.y + 24.0f), 14, Palette::INK);
-    }
-
-    // Thematic cartoon emblem in center of card
-    DrawZoneIcon(zone.targetScene, iconCenter);
-
-    // Player presence glossy badges (P1 & P2)
-    auto drawSlot = [&](float x, const char* tag, bool inside, Color activeTop, Color activeBot) {
-        Rectangle r{x, zone.bounds.y + 46.0f, 42.0f, 24.0f};
-        if (inside) {
-            UIHelper::DrawGlossyRect(r, activeTop, activeBot, WHITE, 0.42f, 1.8f);
-            UIHelper::DrawCenteredOutlinedText(tag, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 6.0f),
-                                               13, WHITE, Palette::INK, 1);
-        } else {
-            Color idleBg = isDarkCard ? Color{68, 86, 86, 210} : ColorAlpha({216, 212, 206, 255}, 0.85f);
-            DrawRectangleRounded(r, 0.42f, 6, idleBg);
-            DrawRectangleRoundedLinesEx(r, 0.42f, 6, 1.8f, ColorAlpha(Palette::INK, 0.48f));
-            UIHelper::DrawCenteredText(tag, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(r.y + 6.0f),
-                                       13, isDarkCard ? Color{198, 222, 216, 220} : ColorAlpha(Palette::INK, 0.65f));
-        }
-    };
-    drawSlot(zone.bounds.x + 14.0f, "P1", zone.p1Inside, Palette::TUPI_PRIMARY, Palette::TUPI_DARK);
-    drawSlot(zone.bounds.x + zone.bounds.width - 56.0f, "P2", zone.p2Inside, Palette::RARA_PRIMARY, Palette::RARA_DARK);
-
-    // Bottom status area: 1.5s progress bar or waiting message
-    Rectangle barRect{zone.bounds.x + 18.0f, zone.bounds.y + zone.bounds.height - 34.0f, zone.bounds.width - 36.0f, 24.0f};
-    if (bothInside || zone.activationTimer > 0.01f) {
-        float progress = zone.activationTimer / HUB_ZONE_ACTIVATION_TIME;
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "Mulai... %.1fs", std::max(0.0f, HUB_ZONE_ACTIVATION_TIME - zone.activationTimer));
-        UIHelper::DrawProgressBar(barRect, progress, Palette::UI_GREEN, ColorAlpha(Palette::UI_PANEL, 0.85f), WHITE, buf);
-    } else if (zone.p1Inside && !zone.p2Inside) {
-        DrawRectangleRounded(barRect, 0.50f, 8, ColorAlpha(Palette::UI_PANEL, 0.86f));
-        DrawRectangleRoundedLinesEx(barRect, 0.50f, 8, 2.0f, Palette::INK);
-        UIHelper::DrawCenteredText("Menunggu Rara...", static_cast<int>(barRect.x + barRect.width * 0.5f),
-                                   static_cast<int>(barRect.y + 5.0f), 14, Palette::RARA_SECONDARY);
-    } else if (!zone.p1Inside && zone.p2Inside) {
-        DrawRectangleRounded(barRect, 0.50f, 8, ColorAlpha(Palette::UI_PANEL, 0.86f));
-        DrawRectangleRoundedLinesEx(barRect, 0.50f, 8, 2.0f, Palette::INK);
-        UIHelper::DrawCenteredText("Menunggu Tupi...", static_cast<int>(barRect.x + barRect.width * 0.5f),
-                                   static_cast<int>(barRect.y + 5.0f), 14, Palette::TUPI_SECONDARY);
-    } else {
-        UIHelper::DrawCenteredOutlinedText("Masuk berdua (1.5 dtk)",
-                                           static_cast<int>(barRect.x + barRect.width * 0.5f),
-                                           static_cast<int>(barRect.y + 5.0f), 14, WHITE, Palette::INK, 1);
-    }
-
-    // Session score / trophy pill neatly tucked beneath each zone once played
-    char recordBuf[64] = "";
-    bool hasTrophy = false;
-    if (zone.targetScene == SceneType::AduSapi &&
-        (sessionStats_.aduSapiTupiWins > 0 || sessionStats_.aduSapiRaraWins > 0)) {
-        std::snprintf(recordBuf, sizeof(recordBuf), "Skor: Tupi %d - %d Rara",
-                      sessionStats_.aduSapiTupiWins, sessionStats_.aduSapiRaraWins);
-        hasTrophy = true;
-    } else if (zone.targetScene == SceneType::PertahankanBenteng && sessionStats_.bentengWins > 0) {
-        std::snprintf(recordBuf, sizeof(recordBuf), "Menang Co-op: %dx", sessionStats_.bentengWins);
-        hasTrophy = true;
-    } else if (zone.targetScene == SceneType::KaburLabirin && sessionStats_.labirinClears > 0) {
-        int bestSec = static_cast<int>(sessionStats_.labirinBestTime);
-        std::snprintf(recordBuf, sizeof(recordBuf), "Tamat %dx | Terbaik %02d:%02d",
-                      sessionStats_.labirinClears, bestSec / 60, bestSec % 60);
-        hasTrophy = true;
-    } else if (zone.targetScene == SceneType::DuelTaman &&
-               (sessionStats_.duelTupiWins > 0 || sessionStats_.duelRaraWins > 0)) {
-        std::snprintf(recordBuf, sizeof(recordBuf), "Skor: Tupi %d - %d Rara",
-                      sessionStats_.duelTupiWins, sessionStats_.duelRaraWins);
-        hasTrophy = true;
-    } else if (zone.targetScene == SceneType::BolaTaman &&
-               (sessionStats_.bolaTupiWins > 0 || sessionStats_.bolaRaraWins > 0)) {
-        std::snprintf(recordBuf, sizeof(recordBuf), "Skor: Tupi %d - %d Rara",
-                      sessionStats_.bolaTupiWins, sessionStats_.bolaRaraWins);
-        hasTrophy = true;
-    }
-
-    if (hasTrophy) {
-        float pillW = static_cast<float>(MeasureText(recordBuf, 13) + 38);
-        Rectangle recPill{
-            zone.bounds.x + (zone.bounds.width - pillW) * 0.5f,
-            zone.bounds.y + zone.bounds.height + 5.0f,
-            pillW,
-            24.0f
-        };
-        UIHelper::DrawPanel(recPill, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.5f, 2.0f);
-        UIHelper::DrawTrophyIcon({recPill.x + 15.0f, recPill.y + 12.0f}, 0.52f, Palette::UI_GOLD);
-        DrawText(recordBuf, static_cast<int>(recPill.x + 28.0f), static_cast<int>(recPill.y + 5.0f), 13, Palette::UI_GOLD);
+    switch (attr.targetScene) {
+        case SceneType::AduSapi:            DrawRodeoCowAttraction(attr.center, r); break;
+        case SceneType::PertahankanBenteng: DrawFortressAttraction(attr.center, r); break;
+        case SceneType::KaburLabirin:       DrawHedgeMazeAttraction(attr.center, r); break;
+        case SceneType::DuelTaman:          DrawFightingRingAttraction(attr.center, r); break;
+        case SceneType::RumahKostum:        DrawCostumeHouseAttraction(attr.center, r); break;
+        case SceneType::BolaTaman:          DrawMiniSoccerAttraction(attr.center, r); break;
+        default: break;
     }
 }
 
-void HubScene::DrawZoneIcon(SceneType type, Vector2 c) const {
-    float bob = std::sin(elapsedTime_ * 3.8f + c.x * 0.01f) * 2.5f;
-    c.y += bob;
+void HubScene::DrawRodeoCowAttraction(Vector2 c, float react) const {
+    // 1. Circular wooden rodeo arena platform & fence
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 20.0f), 78.0f, 38.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 18.0f), 74.0f, 35.0f, Palette::PATH_BORDER);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 16.0f), 64.0f, 29.0f, {244, 212, 152, 255});
 
-    if (type == SceneType::AduSapi) {
-        // Cute chibi cow head icon (matching Reference Image 2 & 3!)
-        DrawEllipse(static_cast<int>(c.x - 27), static_cast<int>(c.y - 3), 11, 6.5f, Palette::INK);
-        DrawEllipse(static_cast<int>(c.x + 27), static_cast<int>(c.y - 3), 11, 6.5f, Palette::INK);
-        DrawEllipse(static_cast<int>(c.x - 27), static_cast<int>(c.y - 3), 8.2f, 4.2f, {255, 192, 206, 255});
-        DrawEllipse(static_cast<int>(c.x + 27), static_cast<int>(c.y - 3), 8.2f, 4.2f, {255, 192, 206, 255});
-        // Horns
-        DrawTriangle({c.x - 23, c.y - 22}, {c.x - 16, c.y - 8}, {c.x - 7, c.y - 12}, Palette::INK);
-        DrawTriangle({c.x + 23, c.y - 22}, {c.x + 7, c.y - 12}, {c.x + 16, c.y - 8}, Palette::INK);
-        DrawTriangle({c.x - 20, c.y - 19}, {c.x - 14, c.y - 9}, {c.x - 9, c.y - 12}, {255, 228, 152, 255});
-        DrawTriangle({c.x + 20, c.y - 19}, {c.x + 9, c.y - 12}, {c.x + 14, c.y - 9}, {255, 228, 152, 255});
-        // Head
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 3), 28, 22, Palette::INK);
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 3), 25.2f, 19.2f, WHITE);
-        // Cow spot
-        DrawCircleV({c.x - 12, c.y - 4}, 8.5f, {82, 58, 56, 255});
-        // Big glossy eyes
-        DrawCircleV({c.x - 9, c.y - 1}, 5.2f, Palette::INK);
-        DrawCircleV({c.x + 9, c.y - 1}, 5.2f, Palette::INK);
-        DrawCircleV({c.x - 9, c.y - 1}, 3.9f, WHITE);
-        DrawCircleV({c.x + 9, c.y - 1}, 3.9f, WHITE);
-        DrawCircleV({c.x - 8.5f, c.y - 0.5f}, 2.4f, Palette::INK);
-        DrawCircleV({c.x + 8.5f, c.y - 0.5f}, 2.4f, Palette::INK);
-        DrawCircleV({c.x - 9.8f, c.y - 2.0f}, 1.1f, WHITE);
-        DrawCircleV({c.x + 7.2f, c.y - 2.0f}, 1.1f, WHITE);
-        // Oversized cute pink muzzle
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 13), 19.5f, 12.0f, Palette::INK);
-        DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 13), 17.0f, 9.6f, {255, 174, 194, 255});
-        DrawCircleV({c.x - 6.0f, c.y + 12.5f}, 2.6f, Palette::INK);
-        DrawCircleV({c.x + 6.0f, c.y + 12.5f}, 2.6f, Palette::INK);
-    } else if (type == SceneType::PertahankanBenteng) {
-        // Storybook stone fortress icon with waving red flag (matching Reference Image 2 & 3!)
-        Color stone = {152, 174, 206, 255};
-        Color stoneLight = {184, 202, 228, 255};
-        Rectangle body{c.x - 26, c.y - 8, 52, 32};
-        DrawRectangleRounded(body, 0.16f, 4, stone);
-        DrawRectangle(static_cast<int>(body.x + 4), static_cast<int>(body.y + 4), 12, 24, ColorAlpha(stoneLight, 0.45f));
-        DrawRectangleRoundedLinesEx(body, 0.16f, 4, 2.8f, Palette::INK);
-        for (int i = -1; i <= 1; ++i) {
-            Rectangle b{c.x + i * 21.0f - 7.5f, c.y - 20.0f, 15.0f, 14.0f};
-            DrawRectangleRounded(b, 0.22f, 4, stoneLight);
-            DrawRectangleRoundedLinesEx(b, 0.22f, 4, 2.5f, Palette::INK);
-        }
-        // Wooden arched gate
-        Rectangle gate{c.x - 9.5f, c.y + 4, 19, 20};
-        DrawRectangleRounded(gate, 0.55f, 6, Palette::WOOD_LIGHT);
-        DrawRectangleRoundedLinesEx(gate, 0.55f, 6, 2.4f, Palette::INK);
-        // Fluttering red pennant flag
-        float wave = std::sin(elapsedTime_ * 7.0f) * 2.5f;
-        DrawLineEx({c.x, c.y - 20}, {c.x, c.y - 38}, 3.2f, Palette::INK);
-        DrawTriangle({c.x, c.y - 38}, {c.x, c.y - 24}, {c.x + 20, c.y - 31 + wave}, Palette::INK);
-        DrawTriangle({c.x + 1.5f, c.y - 36}, {c.x + 1.5f, c.y - 26}, {c.x + 17, c.y - 31 + wave}, Palette::UI_RED);
-    } else if (type == SceneType::KaburLabirin) {
-        // Big gleaming golden key centered over the glowing maze card (matching Reference Image 2 & 3!)
-        DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y + 4), 32.0f,
-                           ColorAlpha(Palette::UI_GOLD, 0.30f), ColorAlpha(Palette::UI_GOLD, 0.0f));
-        DrawCircleV({c.x - 14, c.y + 4}, 13.5f, Palette::INK);
-        DrawLineEx({c.x - 3, c.y + 4}, {c.x + 25, c.y + 4}, 10.5f, Palette::INK);
-        DrawLineEx({c.x + 13, c.y + 4}, {c.x + 13, c.y + 16}, 8.5f, Palette::INK);
-        DrawLineEx({c.x + 21, c.y + 4}, {c.x + 21, c.y + 14}, 8.5f, Palette::INK);
+    // Mechanical spring pedestal in center
+    float rock = std::sin(elapsedTime_ * (3.2f + react * 6.5f)) * (4.0f + react * 6.0f);
+    float bounce = std::fabs(std::sin(elapsedTime_ * (2.6f + react * 5.0f))) * (3.0f + react * 6.0f);
+    DrawLineEx({c.x, c.y + 14.0f}, {c.x + rock * 0.4f, c.y - 4.0f - bounce}, 7.0f, Palette::INK);
+    DrawLineEx({c.x, c.y + 14.0f}, {c.x + rock * 0.4f, c.y - 4.0f - bounce}, 4.0f, {168, 178, 192, 255});
 
-        DrawCircleV({c.x - 14, c.y + 4}, 10.2f, Palette::UI_GOLD);
-        DrawCircleV({c.x - 14, c.y + 4}, 4.5f, {20, 56, 52, 255});
-        DrawLineEx({c.x - 3, c.y + 4}, {c.x + 23.5f, c.y + 4}, 6.2f, Palette::UI_GOLD);
-        DrawLineEx({c.x + 13, c.y + 4}, {c.x + 13, c.y + 14.5f}, 4.5f, Palette::UI_GOLD);
-        DrawLineEx({c.x + 21, c.y + 4}, {c.x + 21, c.y + 12.5f}, 4.5f, Palette::UI_GOLD);
-        // Specular shine
-        DrawCircleV({c.x - 17, c.y}, 2.4f, WHITE);
-        DrawLineEx({c.x, c.y + 2.2f}, {c.x + 19, c.y + 2.2f}, 1.8f, ColorAlpha(WHITE, 0.65f));
-    } else if (type == SceneType::DuelTaman) {
-        // Comic clash starburst + twin cartoon boxing gloves!
-        UIHelper::DrawComicStarburst(c, 16.0f, 30.0f, 9, elapsedTime_ * 35.0f, Palette::UI_GOLD, Palette::INK);
-        auto drawGlove = [&](Vector2 gPos, Color col, float dir) {
-            DrawCircleV(gPos, 15.5f, Palette::INK);
-            DrawCircleV({gPos.x - dir * 8.0f, gPos.y + 7.0f}, 8.0f, Palette::INK);
-            DrawCircleV(gPos, 12.8f, col);
-            DrawCircleV({gPos.x - dir * 8.0f, gPos.y + 7.0f}, 5.5f, col);
-            DrawCircleV({gPos.x - 3.5f, gPos.y - 4.5f}, 3.6f, ColorAlpha(WHITE, 0.55f));
-            Rectangle cuff{gPos.x - dir * 18.0f - 5.0f, gPos.y - 5.0f, 10.0f, 16.0f};
-            DrawRectangleRounded(cuff, 0.35f, 4, WHITE);
-            DrawRectangleRoundedLinesEx(cuff, 0.35f, 4, 2.0f, Palette::INK);
-        };
-        drawGlove({c.x - 16.0f, c.y + 1.0f}, Palette::TUPI_PRIMARY, 1.0f);
-        drawGlove({c.x + 16.0f, c.y + 1.0f}, Palette::RARA_PRIMARY, -1.0f);
-    } else if (type == SceneType::RumahKostum) {
-        // Cozy storybook cartoon house with red roof, chimney, arched door & glowing window!
-        // Chimney
-        Rectangle chim{c.x + 12.0f, c.y - 26.0f, 9.0f, 15.0f};
-        DrawRectangleRounded(chim, 0.2f, 4, {168, 92, 68, 255});
-        DrawRectangleRoundedLinesEx(chim, 0.2f, 4, 2.2f, Palette::INK);
-        // House walls
-        Rectangle walls{c.x - 22.0f, c.y - 6.0f, 44.0f, 28.0f};
-        DrawRectangleRounded(walls, 0.14f, 4, {255, 240, 214, 255});
-        DrawRectangleRoundedLinesEx(walls, 0.14f, 4, 2.6f, Palette::INK);
-        // Cute arched wooden door
-        Rectangle door{c.x - 14.0f, c.y + 4.0f, 14.0f, 18.0f};
-        DrawRectangleRounded(door, 0.55f, 6, Palette::WOOD_LIGHT);
-        DrawRectangleRoundedLinesEx(door, 0.55f, 6, 2.0f, Palette::INK);
-        DrawCircleV({door.x + 10.0f, door.y + 10.0f}, 1.8f, Palette::UI_GOLD);
-        // Round warm glowing window
-        DrawCircleV({c.x + 10.0f, c.y + 8.0f}, 7.5f, Palette::INK);
-        DrawCircleV({c.x + 10.0f, c.y + 8.0f}, 5.5f, {126, 216, 255, 255});
-        DrawLineEx({c.x + 10.0f, c.y + 3.0f}, {c.x + 10.0f, c.y + 13.0f}, 1.5f, WHITE);
-        DrawLineEx({c.x + 5.0f, c.y + 8.0f}, {c.x + 15.0f, c.y + 8.0f}, 1.5f, WHITE);
-        // Pitched cartoon red roof
-        Vector2 rTop{c.x, c.y - 28.0f};
-        Vector2 rL{c.x - 29.0f, c.y - 4.0f};
-        Vector2 rR{c.x + 29.0f, c.y - 4.0f};
-        DrawLineEx(rTop, rL, 5.2f, Palette::INK);
-        DrawLineEx(rTop, rR, 5.2f, Palette::INK);
-        DrawLineEx(rL, rR, 5.2f, Palette::INK);
-        DrawTriangle(rTop, rL, rR, {236, 76, 94, 255});
-        // Heart emblem on roof gable
-        DrawCircleV({c.x, c.y - 13.0f}, 4.0f, Palette::UI_GOLD);
+    // Big friendly cartoon rodeo cow mounted on platform!
+    Vector2 cow{c.x + rock * 0.6f, c.y - 14.0f - bounce};
+    // Body
+    DrawEllipse(static_cast<int>(cow.x - 10.0f), static_cast<int>(cow.y + 8.0f), 34.0f, 22.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(cow.x - 10.0f), static_cast<int>(cow.y + 8.0f), 31.0f, 19.0f, WHITE);
+    DrawCircleV({cow.x - 20.0f, cow.y + 4.0f}, 9.5f, {78, 56, 54, 255});
+    // Saddle
+    DrawRectangleRounded({cow.x - 20.0f, cow.y - 10.0f, 20.0f, 12.0f}, 0.5f, 4, Palette::TUPI_PRIMARY);
+    DrawRectangleRoundedLinesEx({cow.x - 20.0f, cow.y - 10.0f, 20.0f, 12.0f}, 0.5f, 4, 2.0f, Palette::INK);
+    // Cute cartoon cow head
+    Vector2 h{cow.x + 22.0f, cow.y - 4.0f};
+    DrawTriangle({h.x - 14, h.y - 18}, {h.x - 10, h.y - 6}, {h.x - 3, h.y - 10}, Palette::UI_GOLD);
+    DrawTriangle({h.x + 14, h.y - 18}, {h.x + 3, h.y - 10}, {h.x + 10, h.y - 6}, Palette::UI_GOLD);
+    DrawEllipse(static_cast<int>(h.x), static_cast<int>(h.y), 20.0f, 16.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(h.x), static_cast<int>(h.y), 17.5f, 13.5f, WHITE);
+    DrawCircleV({h.x - 6, h.y - 2}, 2.6f, Palette::INK);
+    DrawCircleV({h.x + 6, h.y - 2}, 2.6f, Palette::INK);
+    DrawEllipse(static_cast<int>(h.x), static_cast<int>(h.y + 8), 14.0f, 8.5f, Palette::INK);
+    DrawEllipse(static_cast<int>(h.x), static_cast<int>(h.y + 8), 11.8f, 6.6f, {255, 174, 194, 255});
+    DrawCircleV({h.x - 4, h.y + 8}, 1.8f, Palette::INK);
+    DrawCircleV({h.x + 4, h.y + 8}, 1.8f, Palette::INK);
+
+    // Front wooden rodeo fence posts & rope
+    for (int i = -2; i <= 2; ++i) {
+        float px = c.x + i * 28.0f;
+        float py = c.y + 34.0f - std::fabs(static_cast<float>(i)) * 4.5f;
+        DrawRectangleRounded({px - 4.5f, py - 12.0f, 9.0f, 18.0f}, 0.3f, 4, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx({px - 4.5f, py - 12.0f, 9.0f, 18.0f}, 0.3f, 4, 2.0f, Palette::INK);
+    }
+}
+
+void HubScene::DrawFortressAttraction(Vector2 c, float react) const {
+    // Stone base courtyard
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 24.0f), 84.0f, 34.0f, ColorAlpha(Palette::INK, 0.25f));
+
+    Color stone = {152, 174, 206, 255};
+    Color stoneLight = {186, 204, 230, 255};
+
+    // Main central castle keep
+    Rectangle keep{c.x - 42.0f, c.y - 26.0f, 84.0f, 56.0f};
+    DrawRectangleRounded(keep, 0.12f, 4, stone);
+    DrawRectangleRoundedLinesEx(keep, 0.12f, 4, 3.0f, Palette::INK);
+
+    // Left & right cylindrical cartoon towers with pointed blue roofs!
+    auto drawTower = [&](float tx) {
+        Rectangle tw{tx - 18.0f, c.y - 40.0f, 36.0f, 70.0f};
+        DrawRectangleRounded(tw, 0.16f, 4, stoneLight);
+        DrawRectangleRoundedLinesEx(tw, 0.16f, 4, 2.8f, Palette::INK);
+        // Pointed blue roof
+        Vector2 top{tx, c.y - 68.0f};
+        DrawLineEx(top, {tx - 24.0f, c.y - 38.0f}, 5.0f, Palette::INK);
+        DrawLineEx(top, {tx + 24.0f, c.y - 38.0f}, 5.0f, Palette::INK);
+        DrawTriangle(top, {tx - 23.0f, c.y - 38.0f}, {tx + 23.0f, c.y - 38.0f}, {62, 152, 240, 255});
+        // Fluttering pennant flag
+        float wave = std::sin(elapsedTime_ * (5.5f + react * 6.0f) + tx) * (2.5f + react * 3.0f);
+        DrawLineEx(top, {tx, top.y - 16.0f}, 2.6f, Palette::INK);
+        DrawTriangle({tx, top.y - 16.0f}, {tx, top.y - 6.0f}, {tx + 16.0f, top.y - 11.0f + wave}, Palette::UI_RED);
+    };
+    drawTower(c.x - 46.0f);
+    drawTower(c.x + 46.0f);
+
+    // Center battlements
+    for (int i = -1; i <= 1; ++i) {
+        Rectangle b{c.x + i * 22.0f - 7.0f, c.y - 36.0f, 14.0f, 12.0f};
+        DrawRectangleRounded(b, 0.2f, 4, stoneLight);
+        DrawRectangleRoundedLinesEx(b, 0.2f, 4, 2.2f, Palette::INK);
+    }
+
+    // Arched castle gate that smoothly opens with warm golden light when approached!
+    Rectangle gate{c.x - 16.0f, c.y + 2.0f, 32.0f, 28.0f};
+    DrawRectangleRounded(gate, 0.55f, 6, react > 0.1f ? Color{255, 224, 118, 255} : Color{44, 34, 48, 255});
+    float closedH = gate.height * (1.0f - react * 0.78f);
+    if (closedH > 3.0f) {
+        DrawRectangleRounded({gate.x, gate.y, gate.width, closedH}, 0.45f, 6, Palette::WOOD_LIGHT);
+    }
+    DrawRectangleRoundedLinesEx(gate, 0.55f, 6, 2.6f, Palette::INK);
+
+    // Decorative golden shield crest above gate
+    DrawCircleV({c.x, c.y - 12.0f}, 9.5f, Palette::INK);
+    DrawCircleV({c.x, c.y - 12.0f}, 7.2f, Palette::UI_GOLD);
+}
+
+void HubScene::DrawHedgeMazeAttraction(Vector2 c, float react) const {
+    // Stone garden entrance floor
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 22.0f), 80.0f, 34.0f, ColorAlpha(Palette::INK, 0.22f));
+
+    float sway = std::sin(elapsedTime_ * (2.4f + react * 4.0f)) * (1.8f + react * 2.5f);
+
+    // Tall layered cartoon garden hedge walls forming a whimsical maze!
+    auto drawBushPuff = [&](Vector2 p, float r, Color col) {
+        DrawCircleV(p, r + 2.8f, Palette::INK);
+        DrawCircleV(p, r, col);
+        DrawCircleV({p.x - r * 0.25f, p.y - r * 0.28f}, r * 0.48f, ColorBrightness(col, 0.22f));
+    };
+    drawBushPuff({c.x - 52.0f + sway, c.y + 4.0f}, 24.0f, {52, 152, 86, 255});
+    drawBushPuff({c.x + 52.0f - sway, c.y + 4.0f}, 24.0f, {52, 152, 86, 255});
+    drawBushPuff({c.x - 36.0f + sway, c.y - 20.0f}, 26.0f, {62, 174, 98, 255});
+    drawBushPuff({c.x + 36.0f - sway, c.y - 20.0f}, 26.0f, {62, 174, 98, 255});
+    drawBushPuff({c.x, c.y - 32.0f}, 28.0f, {72, 192, 108, 255});
+
+    // Ornate stone archway entrance in center of hedge maze
+    Rectangle arch{c.x - 26.0f, c.y - 18.0f, 52.0f, 48.0f};
+    DrawRectangleRounded(arch, 0.42f, 8, {122, 146, 156, 255});
+    DrawRectangleRoundedLinesEx(arch, 0.42f, 8, 2.8f, Palette::INK);
+    Rectangle portal{c.x - 17.0f, c.y - 6.0f, 34.0f, 36.0f};
+    Color portalBg = (react > 0.15f) ? Color{46, 184, 134, 255} : Color{26, 48, 52, 255};
+    DrawRectangleRounded(portal, 0.42f, 8, portalBg);
+    DrawRectangleRoundedLinesEx(portal, 0.42f, 8, 2.2f, Palette::INK);
+
+    // Floating gleaming golden key right inside/above the maze archway!
+    float keyBob = std::sin(elapsedTime_ * (4.0f + react * 4.0f)) * (3.5f + react * 3.0f);
+    Vector2 k{c.x, c.y + 10.0f + keyBob};
+    if (react > 0.1f) {
+        UIHelper::DrawComicStarburst(k, 10.0f, 19.0f, 8, elapsedTime_ * 60.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.55f * react), BLANK);
+    }
+    DrawCircleV({k.x - 8, k.y}, 7.5f, Palette::INK);
+    DrawLineEx({k.x - 2, k.y}, {k.x + 14, k.y}, 6.0f, Palette::INK);
+    DrawCircleV({k.x - 8, k.y}, 5.4f, Palette::UI_GOLD);
+    DrawCircleV({k.x - 8, k.y}, 2.2f, portalBg);
+    DrawLineEx({k.x - 2, k.y}, {k.x + 13, k.y}, 3.5f, Palette::UI_GOLD);
+    DrawLineEx({k.x + 7, k.y}, {k.x + 7, k.y + 6}, 3.0f, Palette::UI_GOLD);
+    DrawLineEx({k.x + 11, k.y}, {k.x + 11, k.y + 5}, 3.0f, Palette::UI_GOLD);
+}
+
+void HubScene::DrawFightingRingAttraction(Vector2 c, float react) const {
+    // Circular cartoon boxing ring mat
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 16.0f), 78.0f, 38.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 14.0f), 74.0f, 35.0f, {236, 76, 92, 255});
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 12.0f), 62.0f, 28.0f, {255, 240, 212, 255});
+    DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y + 12.0f), 32.0f, 14.0f, ColorAlpha({236, 76, 92, 255}, 0.55f));
+
+    // Corner ring posts & colorful ropes
+    Vector2 posts[4] = {
+        {c.x - 58.0f, c.y + 4.0f}, {c.x + 58.0f, c.y + 4.0f},
+        {c.x - 42.0f, c.y - 20.0f}, {c.x + 42.0f, c.y - 20.0f}
+    };
+    // Back ropes
+    DrawLineEx({posts[2].x, posts[2].y - 14}, {posts[3].x, posts[3].y - 14}, 3.0f, Palette::TUPI_ACCENT);
+    DrawLineEx({posts[2].x, posts[2].y - 4}, {posts[3].x, posts[3].y - 4}, 3.0f, Palette::UI_RED);
+    // Side ropes
+    DrawLineEx({posts[0].x, posts[0].y - 14}, {posts[2].x, posts[2].y - 14}, 3.0f, Palette::TUPI_ACCENT);
+    DrawLineEx({posts[1].x, posts[1].y - 14}, {posts[3].x, posts[3].y - 14}, 3.0f, Palette::TUPI_ACCENT);
+    for (const auto& pt : posts) {
+        DrawRectangleRounded({pt.x - 4.5f, pt.y - 22.0f, 9.0f, 24.0f}, 0.35f, 4, Palette::WOOD_LIGHT);
+        DrawRectangleRoundedLinesEx({pt.x - 4.5f, pt.y - 22.0f, 9.0f, 24.0f}, 0.35f, 4, 2.0f, Palette::INK);
+        DrawCircleV({pt.x, pt.y - 22.0f}, 5.5f, Palette::UI_GOLD);
+    }
+
+    // Animated bouncing twin cartoon boxing gloves clashing in the center!
+    float clash = std::fabs(std::sin(elapsedTime_ * (3.5f + react * 7.0f))) * (5.0f + react * 8.0f);
+    Vector2 gCenter{c.x, c.y - 8.0f - react * 4.0f};
+    if (react > 0.15f) {
+        UIHelper::DrawComicStarburst(gCenter, 14.0f, 26.0f + clash * 0.5f, 9, elapsedTime_ * 80.0f,
+                                     Palette::UI_GOLD, Palette::INK);
+    }
+    auto drawGlove = [&](Vector2 gPos, Color col, float dir) {
+        DrawCircleV(gPos, 15.0f, Palette::INK);
+        DrawCircleV(gPos, 12.2f, col);
+        DrawCircleV({gPos.x - 3.0f, gPos.y - 4.0f}, 3.5f, ColorAlpha(WHITE, 0.55f));
+        Rectangle cuff{gPos.x - dir * 16.0f - 4.0f, gPos.y - 4.0f, 9.0f, 14.0f};
+        DrawRectangleRounded(cuff, 0.35f, 4, WHITE);
+        DrawRectangleRoundedLinesEx(cuff, 0.35f, 4, 2.0f, Palette::INK);
+    };
+    drawGlove({gCenter.x - 14.0f - clash * 0.6f, gCenter.y}, Palette::TUPI_PRIMARY, 1.0f);
+    drawGlove({gCenter.x + 14.0f + clash * 0.6f, gCenter.y}, Palette::RARA_PRIMARY, -1.0f);
+}
+
+void HubScene::DrawCostumeHouseAttraction(Vector2 c, float react) const {
+    // Cozy flower garden lawn around the cottage
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 24.0f), 84.0f, 34.0f, ColorAlpha(Palette::INK, 0.22f));
+
+    // Chimney with tiny gentle puff when approached
+    Rectangle chim{c.x + 24.0f, c.y - 52.0f, 14.0f, 28.0f};
+    DrawRectangleRounded(chim, 0.2f, 4, {176, 94, 72, 255});
+    DrawRectangleRoundedLinesEx(chim, 0.2f, 4, 2.4f, Palette::INK);
+    float puffY = std::fmod(elapsedTime_ * 18.0f, 24.0f);
+    DrawCircleV({c.x + 31.0f + std::sin(elapsedTime_ * 3.0f) * 3.0f, c.y - 58.0f - puffY},
+                5.5f + puffY * 0.12f, ColorAlpha(WHITE, 0.55f * (1.0f - puffY / 24.0f)));
+
+    // Cream illustrated cottage walls
+    Rectangle walls{c.x - 44.0f, c.y - 18.0f, 88.0f, 52.0f};
+    DrawRectangleRounded(walls, 0.14f, 4, {255, 242, 218, 255});
+    DrawRectangleRoundedLinesEx(walls, 0.14f, 4, 3.0f, Palette::INK);
+
+    // Wooden arched door (opens with warm interior light when approached!)
+    Rectangle door{c.x - 28.0f, c.y + 2.0f, 26.0f, 32.0f};
+    DrawRectangleRounded(door, 0.55f, 6, react > 0.15f ? Color{255, 224, 128, 255} : Palette::WOOD_LIGHT);
+    if (react < 0.7f) {
+        float leafW = door.width * (1.0f - react * 0.75f);
+        DrawRectangleRounded({door.x, door.y, leafW, door.height}, 0.45f, 6, Palette::WOOD_LIGHT);
+    }
+    DrawRectangleRoundedLinesEx(door, 0.55f, 6, 2.4f, Palette::INK);
+
+    // Warm illuminated round cottage window
+    Color winGlow = (react > 0.15f) ? Color{255, 236, 134, 255} : Color{138, 218, 255, 255};
+    DrawCircleV({c.x + 18.0f, c.y + 8.0f}, 13.0f, Palette::INK);
+    DrawCircleV({c.x + 18.0f, c.y + 8.0f}, 10.5f, winGlow);
+    DrawLineEx({c.x + 18.0f, c.y - 2.0f}, {c.x + 18.0f, c.y + 18.0f}, 2.0f, WHITE);
+    DrawLineEx({c.x + 8.0f, c.y + 8.0f}, {c.x + 28.0f, c.y + 8.0f}, 2.0f, WHITE);
+
+    // Pitched rosy-red cartoon roof with heart gable emblem!
+    Vector2 rTop{c.x, c.y - 56.0f};
+    Vector2 rL{c.x - 56.0f, c.y - 14.0f};
+    Vector2 rR{c.x + 56.0f, c.y - 14.0f};
+    DrawLineEx(rTop, rL, 6.0f, Palette::INK);
+    DrawLineEx(rTop, rR, 6.0f, Palette::INK);
+    DrawLineEx(rL, rR, 6.0f, Palette::INK);
+    DrawTriangle(rTop, rL, rR, {244, 92, 138, 255});
+    DrawCircleV({c.x, c.y - 30.0f}, 7.0f, Palette::INK);
+    DrawCircleV({c.x, c.y - 30.0f}, 5.0f, Palette::UI_GOLD);
+
+    // Little outdoor costume hanger stand beside house!
+    DrawLineEx({c.x - 56.0f, c.y + 30.0f}, {c.x - 56.0f, c.y + 2.0f}, 3.2f, Palette::WOOD_DARK);
+    DrawLineEx({c.x - 66.0f, c.y + 4.0f}, {c.x - 46.0f, c.y + 4.0f}, 3.2f, Palette::WOOD_DARK);
+    DrawCircleV({c.x - 56.0f, c.y + 12.0f}, 6.5f, Palette::TUPI_ACCENT);
+}
+
+void HubScene::DrawMiniSoccerAttraction(Vector2 c, float react) const {
+    // Miniature striped green football pitch with chalk markings!
+    Rectangle pitch{c.x - 68.0f, c.y - 24.0f, 136.0f, 66.0f};
+    DrawRectangleRounded({pitch.x + 3, pitch.y + 5, pitch.width, pitch.height}, 0.16f, 6, ColorAlpha(Palette::INK, 0.28f));
+    DrawRectangleRounded(pitch, 0.16f, 6, {86, 184, 68, 255});
+    DrawRectangle(static_cast<int>(pitch.x + 24), static_cast<int>(pitch.y + 2), 26, static_cast<int>(pitch.height - 4), {104, 202, 82, 255});
+    DrawRectangle(static_cast<int>(pitch.x + 86), static_cast<int>(pitch.y + 2), 26, static_cast<int>(pitch.height - 4), {104, 202, 82, 255});
+    DrawRectangleRoundedLinesEx(pitch, 0.16f, 6, 3.0f, Palette::INK);
+    DrawRectangleLinesEx({pitch.x + 6, pitch.y + 6, pitch.width - 12, pitch.height - 12}, 2.0f, ColorAlpha(WHITE, 0.85f));
+    DrawLineEx({c.x, pitch.y + 6}, {c.x, pitch.y + pitch.height - 6}, 2.0f, ColorAlpha(WHITE, 0.85f));
+    DrawCircleLinesV({c.x, pitch.y + pitch.height * 0.5f}, 14.0f, ColorAlpha(WHITE, 0.85f));
+
+    // Mini goals on left & right ends
+    Rectangle gL{pitch.x - 10.0f, pitch.y + 16.0f, 12.0f, 34.0f};
+    Rectangle gR{pitch.x + pitch.width - 2.0f, pitch.y + 16.0f, 12.0f, 34.0f};
+    DrawRectangleRounded(gL, 0.25f, 4, ColorAlpha(WHITE, 0.45f));
+    DrawRectangleRoundedLinesEx(gL, 0.25f, 4, 2.2f, Palette::INK);
+    DrawRectangleRounded(gR, 0.25f, 4, ColorAlpha(WHITE, 0.45f));
+    DrawRectangleRoundedLinesEx(gR, 0.25f, 4, 2.2f, Palette::INK);
+
+    // Corner waving flags
+    float wave = std::sin(elapsedTime_ * (5.0f + react * 6.0f)) * 2.5f;
+    DrawLineEx({pitch.x + 4, pitch.y}, {pitch.x + 4, pitch.y - 14}, 2.2f, Palette::INK);
+    DrawTriangle({pitch.x + 4, pitch.y - 14}, {pitch.x + 4, pitch.y - 6}, {pitch.x + 15, pitch.y - 10 + wave}, Palette::TUPI_PRIMARY);
+    DrawLineEx({pitch.x + pitch.width - 4, pitch.y}, {pitch.x + pitch.width - 4, pitch.y - 14}, 2.2f, Palette::INK);
+    DrawTriangle({pitch.x + pitch.width - 4, pitch.y - 14}, {pitch.x + pitch.width - 4, pitch.y - 6},
+                 {pitch.x + pitch.width + 7, pitch.y - 10 - wave}, Palette::RARA_PRIMARY);
+
+    // Bouncing animated cartoon soccer ball in center of mini pitch!
+    float bounce = std::fabs(std::sin(elapsedTime_ * (3.6f + react * 6.0f))) * (10.0f + react * 14.0f);
+    float spin = elapsedTime_ * (45.0f + react * 140.0f);
+    Vector2 ball{c.x, pitch.y + pitch.height * 0.5f - bounce};
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(pitch.y + pitch.height * 0.5f + 10.0f),
+                12.0f * (1.0f - bounce * 0.015f), 5.0f, ColorAlpha(Palette::INK, 0.30f));
+    DrawCircleV(ball, 15.5f, Palette::INK);
+    DrawCircleV(ball, 13.0f, WHITE);
+    DrawPoly(ball, 5, 5.5f, spin, {44, 48, 60, 255});
+}
+
+void HubScene::DrawAttractionPrompt(const PhysicalAttraction& attr) const {
+    bool anyNear = attr.p1Near || attr.p2Near;
+    bool bothNear = attr.p1Near && attr.p2Near;
+
+    // Compact wooden attraction signboard always readable above each physical landmark
+    int titleW = MeasureText(attr.title.c_str(), 15);
+    float signW = std::max(146.0f, static_cast<float>(titleW + 34));
+    float signY = attr.center.y - 84.0f - attr.reactAmount * 8.0f;
+
+    if (!anyNear) {
+        // Subtle painted wooden park plaque (clean & unobtrusive!)
+        Rectangle sign{attr.center.x - signW * 0.5f, signY, signW, 28.0f};
+        UIHelper::DrawWoodBanner(sign, 0.42f);
+        UIHelper::DrawCenteredOutlinedText(attr.title.c_str(), static_cast<int>(attr.center.x),
+                                           static_cast<int>(sign.y + 6.0f), 15, Palette::UI_GOLD, Palette::INK, 1);
+        return;
+    }
+
+    // Expanded proximity interaction signboard when P1 or P2 approaches!
+    float promptW = std::max(234.0f, signW + 34.0f);
+    float promptH = bothNear ? 84.0f : 76.0f;
+    Rectangle board{attr.center.x - promptW * 0.5f, signY - 38.0f, promptW, promptH};
+    board.y = std::max(98.0f, board.y);
+
+    UIHelper::DrawWoodBanner({board.x - 4.0f, board.y - 4.0f, board.width + 8.0f, board.height + 8.0f}, 0.24f);
+    UIHelper::DrawPanel(board, ColorAlpha(Palette::UI_PANEL, 0.94f), bothNear ? Palette::UI_GOLD : attr.accentColor, 0.22f, 2.5f);
+
+    UIHelper::DrawCenteredOutlinedText(attr.title.c_str(), static_cast<int>(attr.center.x),
+                                       static_cast<int>(board.y + 7.0f), 16, Palette::UI_GOLD, Palette::INK, 1);
+    UIHelper::DrawCenteredText(attr.description.c_str(), static_cast<int>(attr.center.x),
+                               static_cast<int>(board.y + 26.0f), 13, Palette::UI_TEXT);
+
+    // P1 / P2 presence dots on corners of signboard
+    if (attr.p1Near) {
+        DrawCircleV({board.x + 14.0f, board.y + 16.0f}, 7.0f, Palette::TUPI_PRIMARY);
+        UIHelper::DrawCenteredText("1", static_cast<int>(board.x + 14.0f), static_cast<int>(board.y + 11.0f), 10, WHITE);
+    }
+    if (attr.p2Near) {
+        DrawCircleV({board.x + board.width - 14.0f, board.y + 16.0f}, 7.0f, Palette::RARA_PRIMARY);
+        UIHelper::DrawCenteredText("2", static_cast<int>(board.x + board.width - 14.0f), static_cast<int>(board.y + 11.0f), 10, WHITE);
+    }
+
+    Rectangle bar{board.x + 14.0f, board.y + board.height - 28.0f, board.width - 28.0f, 21.0f};
+    if (bothNear || attr.activationTimer > 0.01f) {
+        float progress = attr.activationTimer / HUB_ZONE_ACTIVATION_TIME;
+        char buf[36];
+        std::snprintf(buf, sizeof(buf), "F/K/A: MAIN! (%.1fs)", std::max(0.0f, HUB_ZONE_ACTIVATION_TIME - attr.activationTimer));
+        UIHelper::DrawProgressBar(bar, progress, Palette::UI_GREEN, {28, 38, 52, 255}, WHITE, buf);
     } else {
-        // Classic spinning cartoon soccer ball icon for Bola Taman!
-        float spin = elapsedTime_ * 45.0f;
-        DrawCircleV(c, 26.5f, Palette::INK);
-        DrawCircleV(c, 23.5f, WHITE);
-        DrawPoly(c, 5, 9.5f, spin, {44, 48, 60, 255});
-        for (int i = 0; i < 5; ++i) {
-            float ang = (spin + i * 72.0f) * DEG2RAD;
-            Vector2 p{c.x + std::cos(ang) * 18.2f, c.y + std::sin(ang) * 18.2f};
-            DrawCircleV(p, 5.5f, {44, 48, 60, 255});
-        }
-        DrawCircleV({c.x - 7.0f, c.y - 8.0f}, 5.0f, ColorAlpha(WHITE, 0.65f));
+        const char* prompt = attr.p1Near ? "F / A: MAIN SEKARANG!" : "K / A: MAIN SEKARANG!";
+        UIHelper::DrawGlossyRect(bar, {96, 212, 78, 255}, {52, 156, 44, 255}, WHITE, 0.55f, 1.4f);
+        UIHelper::DrawCenteredOutlinedText(prompt, static_cast<int>(attr.center.x),
+                                           static_cast<int>(bar.y + 4.0f), 12, WHITE, Palette::INK, 1);
     }
 }
 
 void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
-    // Warm wooden signboard banner at top-center (matching Reference Image 2 & 3!)
-    Rectangle topBar{246.0f, 8.0f, 788.0f, 84.0f};
+    // Compact wooden park signboard at top-center
+    Rectangle topBar{320.0f, 8.0f, 640.0f, 72.0f};
     UIHelper::DrawWoodBanner(topBar, 0.24f);
+    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, 16, 30, Palette::UI_GOLD, {62, 32, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Dekati wahana fisik di taman & tekan Aksi 1 (F/K/A) atau berdiri berdua untuk bermain!",
+                                       SCREEN_WIDTH / 2, 52, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
-    // Bold 3D-feel golden title text
-    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, 18, 36, Palette::UI_GOLD, {62, 32, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Jalan bebas untuk tes joystick!  Berdiri berdua di zona wahana 1.5 detik untuk bermain.",
-                                       SCREEN_WIDTH / 2, 62, 15, {255, 240, 206, 255}, Palette::INK, 1);
+    // Top-left Back to Main Menu wooden pill
+    Rectangle menuBtn{22.0f, 18.0f, 168.0f, 38.0f};
+    UIHelper::DrawGlossyRect(menuBtn, {164, 108, 62, 255}, {112, 68, 36, 255}, {238, 196, 136, 220}, 0.48f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText("Esc: Menu Utama", static_cast<int>(menuBtn.x + menuBtn.width * 0.5f),
+                                       static_cast<int>(menuBtn.y + 11.0f), 14, WHITE, Palette::INK, 1);
 
-    // Glossy blue F11 Fullscreen pill button on top-right (matching Reference Image 2 & 3!)
-    Rectangle f11Badge{SCREEN_WIDTH - 178.0f, 18.0f, 156.0f, 38.0f};
+    // Top-right Fullscreen glossy pill
+    Rectangle f11Badge{SCREEN_WIDTH - 190.0f, 18.0f, 168.0f, 38.0f};
     UIHelper::DrawGlossyRect(f11Badge, {78, 128, 188, 255}, {44, 78, 126, 255}, {148, 206, 255, 220}, 0.48f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText("F11: Fullscreen", static_cast<int>(f11Badge.x + f11Badge.width * 0.5f),
-                                       static_cast<int>(f11Badge.y + 11.0f), 15, WHITE, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText("F11: Layar Penuh", static_cast<int>(f11Badge.x + f11Badge.width * 0.5f),
+                                       static_cast<int>(f11Badge.y + 11.0f), 14, WHITE, Palette::INK, 1);
 
-    // Bottom Controller Status Cards (Tupi Left, Rara Right)
-    UIHelper::DrawControllerStatusCard({22.0f, SCREEN_HEIGHT - 96.0f, 304.0f, 84.0f},
+    // Compact P1 & P2 controller status cards tucked neatly in bottom corners
+    UIHelper::DrawControllerStatusCard({20.0f, SCREEN_HEIGHT - 92.0f, 304.0f, 82.0f},
                                        PlayerId::Tupi, input.GetState(PlayerId::Tupi));
-    UIHelper::DrawControllerStatusCard({SCREEN_WIDTH - 326.0f, SCREEN_HEIGHT - 96.0f, 304.0f, 84.0f},
+    UIHelper::DrawControllerStatusCard({SCREEN_WIDTH - 324.0f, SCREEN_HEIGHT - 92.0f, 304.0f, 82.0f},
                                        PlayerId::Rara, input.GetState(PlayerId::Rara));
 
-    // Bottom-center glowing cyan info panel (matching Reference Image 2!)
-    Rectangle midHint{348.0f, SCREEN_HEIGHT - 80.0f, 584.0f, 60.0f};
-    DrawRectangleRounded({midHint.x - 3.0f, midHint.y - 3.0f, midHint.width + 6.0f, midHint.height + 6.0f},
-                         0.38f, 12, ColorAlpha({72, 204, 244, 255}, 0.22f));
-    UIHelper::DrawPanel(midHint, {24, 38, 56, 240}, {82, 212, 246, 255}, 0.36f, 2.2f);
-    UIHelper::DrawCenteredOutlinedText("Tes Tombol di Hub:  Aksi 1 = Lompat   |   Aksi 2 = Sapa & Bintang",
-                                       SCREEN_WIDTH / 2, SCREEN_HEIGHT - 68, 14, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawCenteredText("Gamepad 0 (Tupi) & Gamepad 1 (Rara) terdeteksi otomatis + Keyboard aktif bersamaan",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 44, 13, Palette::UI_TEXT);
+    // Slim center hint ribbon between P1 & P2 cards
+    Rectangle midHint{348.0f, SCREEN_HEIGHT - 64.0f, 584.0f, 44.0f};
+    UIHelper::DrawPanel(midHint, ColorAlpha(Palette::UI_PANEL, 0.88f), {82, 212, 246, 220}, 0.42f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText("Aksi 1: Masuk Wahana / Lompat   |   Aksi 2: Sapa & Bintang",
+                                       SCREEN_WIDTH / 2, SCREEN_HEIGHT - 55, 13, Palette::UI_GOLD, Palette::INK, 1);
+    UIHelper::DrawCenteredText("Gamepad 0 (Tupi) & Gamepad 1 (Rara) otomatis + Keyboard aktif bersamaan",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 36, 12, Palette::UI_MUTED);
 }
 
 } // namespace trp

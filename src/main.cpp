@@ -1,12 +1,15 @@
+#include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
+#include "core/SettingsManager.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
 #include "scenes/BolaScene.hpp"
 #include "scenes/DuelScene.hpp"
 #include "scenes/HubScene.hpp"
 #include "scenes/LabirinScene.hpp"
+#include "scenes/MainMenuScene.hpp"
 #include "scenes/RumahScene.hpp"
 
 #include "raylib.h"
@@ -26,17 +29,29 @@ void ToggleWindowFullscreenSmart(int& savedWidth, int& savedHeight) {
         ToggleFullscreen();
         SetWindowSize(savedWidth, savedHeight);
     }
+    trp::SettingsManager::GetMutable().fullscreen = IsWindowFullscreen();
+    trp::SettingsManager::Save();
 }
 
 } // namespace
 
 int main() {
+    trp::SettingsManager::Load();
+
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(trp::SCREEN_WIDTH, trp::SCREEN_HEIGHT, trp::WINDOW_TITLE);
     SetWindowMinSize(640, 360);
     SetTargetFPS(trp::TARGET_FPS);
-    // Keep ESC available for the in-game Pause menu instead of immediately closing the app
+    // Keep ESC available for menus and pause instead of immediately closing the app
     SetExitKey(KEY_NULL);
+
+    trp::AudioManager::Init();
+
+    int savedWinW = trp::SCREEN_WIDTH;
+    int savedWinH = trp::SCREEN_HEIGHT;
+    if (trp::SettingsManager::Get().fullscreen && !IsWindowFullscreen()) {
+        ToggleWindowFullscreenSmart(savedWinW, savedWinH);
+    }
 
     // Virtual 1280x720 render target for crisp aspect-preserving scaling in both windowed and fullscreen
     RenderTexture2D renderTarget = LoadRenderTexture(trp::SCREEN_WIDTH, trp::SCREEN_HEIGHT);
@@ -45,6 +60,7 @@ int main() {
     trp::InputManager inputManager;
     trp::SceneManager sceneManager;
 
+    sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
     sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
     sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
     sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
@@ -53,13 +69,11 @@ int main() {
     sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
     sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
 
-    sceneManager.SetInitialScene(trp::SceneType::Hub);
-
-    int savedWinW = trp::SCREEN_WIDTH;
-    int savedWinH = trp::SCREEN_HEIGHT;
+    // Launch directly into the illustrated Main Menu!
+    sceneManager.SetInitialScene(trp::SceneType::MainMenu);
 
     while (!WindowShouldClose()) {
-        if (IsKeyPressed(KEY_F11)) {
+        if (IsKeyPressed(KEY_F11) || trp::SettingsManager::ConsumeFullscreenToggleRequest()) {
             ToggleWindowFullscreenSmart(savedWinW, savedWinH);
         }
 
@@ -67,6 +81,10 @@ int main() {
 
         inputManager.Update();
         sceneManager.Update(dt, inputManager);
+
+        trp::SceneType cur = sceneManager.GetCurrentSceneType();
+        bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
+        trp::AudioManager::Update(dt, inMenuOrHub);
 
         // Render scene into 1280x720 virtual framebuffer
         BeginTextureMode(renderTarget);
@@ -94,6 +112,7 @@ int main() {
     }
 
     UnloadRenderTexture(renderTarget);
+    trp::AudioManager::Shutdown();
     CloseWindow();
     return 0;
 }

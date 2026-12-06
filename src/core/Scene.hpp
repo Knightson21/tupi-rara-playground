@@ -6,6 +6,7 @@ class InputManager;
 class SceneManager;
 
 enum class SceneType {
+    MainMenu,
     Hub,
     AduSapi,
     PertahankanBenteng,
@@ -17,6 +18,7 @@ enum class SceneType {
 
 inline const char* GetSceneDisplayName(SceneType type) {
     switch (type) {
+        case SceneType::MainMenu:           return "Menu Utama";
         case SceneType::Hub:                return "Hub Taman Bermain";
         case SceneType::AduSapi:            return "Adu Sapi";
         case SceneType::PertahankanBenteng: return "Pertahankan Benteng";
