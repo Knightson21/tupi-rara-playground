@@ -3,6 +3,7 @@
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
+#include "graphics/Fighter3DRenderer.hpp"
 #include "graphics/UIHelper.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
@@ -49,6 +50,10 @@ int main(int argc, char** argv) {
             screenshotPath = argv[++i];
         } else if (std::strcmp(argv[i], "--hub") == 0) {
             startScene = trp::SceneType::Hub;
+        } else if (std::strcmp(argv[i], "--adusapi") == 0) {
+            startScene = trp::SceneType::AduSapi;
+        } else if (std::strcmp(argv[i], "--duel") == 0) {
+            startScene = trp::SceneType::DuelTaman;
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -138,6 +143,7 @@ int main(int argc, char** argv) {
     }
 
     trp::AudioManager::Shutdown();
+    trp::Fighter3DRenderer::Shutdown();
     trp::UIHelper::ShutdownFonts();
     CloseWindow();
     return 0;

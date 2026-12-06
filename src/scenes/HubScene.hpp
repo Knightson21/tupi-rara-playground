@@ -6,10 +6,10 @@
 #include "core/Scene.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
+#include "graphics/PlaygroundMapRenderer.hpp"
 #include "raylib.h"
 #include <array>
 #include <string>
-#include <vector>
 
 namespace trp {
 
@@ -43,6 +43,8 @@ private:
         std::string title;
         std::string description;
         Vector2 center{0.0f, 0.0f};
+        Vector2 signPos{0.0f, 0.0f};
+        float sortY = 0.0f;
         float interactionRadius = 104.0f;
         Color accentColor{WHITE};
 
@@ -54,41 +56,19 @@ private:
         float sparkleTimer = 0.0f;
     };
 
-    struct TreeDecor {
-        Vector2 pos;
-        float radius;
-        Color tint;
-    };
-
-    struct FlowerDecor {
-        Vector2 pos;
-        Color petalColor;
-    };
-
     void InitEnvironment();
     void UpdatePlayer(HubPlayer& player, const PlayerInputState& input, float dt);
     void ResolvePlayerSeparation();
     void UpdateAttractions(float dt, const InputManager& input, SceneManager& manager);
     void LaunchAttraction(const PhysicalAttraction& attr, SceneManager& manager);
+    std::string FormatAttractionStatBadge(SceneType scene) const;
 
-    void DrawParkGroundAndScenery() const;
-    void DrawPhysicalAttraction(const PhysicalAttraction& attr) const;
-    void DrawAttractionPrompt(const PhysicalAttraction& attr) const;
     void DrawHeaderAndHUD(const InputManager& input) const;
 
-    // Individual hand-drawn physical attraction renderers
-    void DrawRodeoCowAttraction(Vector2 c, float react) const;
-    void DrawFortressAttraction(Vector2 c, float react) const;
-    void DrawHedgeMazeAttraction(Vector2 c, float react) const;
-    void DrawFightingRingAttraction(Vector2 c, float react) const;
-    void DrawCostumeHouseAttraction(Vector2 c, float react) const;
-    void DrawMiniSoccerAttraction(Vector2 c, float react) const;
-
-    Rectangle playBounds_{68.0f, 102.0f, 1144.0f, 512.0f};
+    Rectangle playBounds_{68.0f, 96.0f, 1144.0f, 518.0f};
+    PlaygroundMapRenderer mapRenderer_{};
     std::array<HubPlayer, PLAYER_COUNT> players_{};
     std::array<PhysicalAttraction, 6> attractions_{};
-    std::vector<TreeDecor> trees_;
-    std::vector<FlowerDecor> flowers_;
     ParticleSystem particles_;
 
     float elapsedTime_ = 0.0f;

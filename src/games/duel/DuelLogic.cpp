@@ -132,6 +132,14 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd) {
             f.vel.x *= std::max(0.0f, 1.0f - dt * 16.0f);
             f.isMoving = false;
             f.walkPhase += dt;
+            // Tekken-style neutral auto-face toward opponent
+            if (f.onGround && f.attackTimer <= 0.0f) {
+                const auto& opp = fighters_[1 - idx];
+                float diffX = (opp.rect.x + opp.rect.width * 0.5f) - (f.rect.x + f.rect.width * 0.5f);
+                if (std::fabs(diffX) > 12.0f) {
+                    f.facing = (diffX >= 0.0f) ? 1.0f : -1.0f;
+                }
+            }
         }
 
         // Jump (with double-jump)
