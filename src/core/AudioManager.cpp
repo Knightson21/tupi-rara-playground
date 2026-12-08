@@ -322,6 +322,8 @@ void Init() {
 
     // Kabur dari Labirin
     set(SfxType::SwitchClick,  BuildToneSound(780.0f, 1020.0f, 0.065f, 0.32f, true));
+    set(SfxType::SpringBounce, BuildToneSound(220.0f, 920.0f, 0.24f, 0.44f, false));
+    set(SfxType::LeverFlip,    BuildBellSound(640.0f, 0.16f, 0.36f));
     {
         const float keyNotes[3] = {783.99f, 1046.50f, 1567.98f};
         set(SfxType::KeyChime, BuildArpeggioSound(keyNotes, 3, 0.075f, 0.42f, false));

@@ -31,6 +31,8 @@ enum class SfxType {
 
     // Kabur dari Labirin
     SwitchClick,
+    SpringBounce,
+    LeverFlip,
     KeyChime,
     CrateRespawn,
     LevelClear,

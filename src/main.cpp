@@ -16,6 +16,7 @@
 
 #include "raylib.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -46,6 +47,7 @@ int main(int argc, char** argv) {
     int initW = trp::SCREEN_WIDTH;
     int initH = trp::SCREEN_HEIGHT;
     bool duelInstantFight = false;
+    int labirinQuickLevel = -1;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshotPath = argv[++i];
@@ -55,6 +57,11 @@ int main(int argc, char** argv) {
             startScene = trp::SceneType::AduSapi;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
+        } else if (std::strcmp(argv[i], "--labirin") == 0) {
+            startScene = trp::SceneType::KaburLabirin;
+        } else if (std::strcmp(argv[i], "--labirinlevel") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::KaburLabirin;
+            labirinQuickLevel = std::atoi(argv[++i]) - 1;
         } else if (std::strcmp(argv[i], "--duel") == 0) {
             startScene = trp::SceneType::DuelTaman;
         } else if (std::strcmp(argv[i], "--duelfight") == 0) {
@@ -94,12 +101,14 @@ int main(int argc, char** argv) {
 
         auto duelScenePtr = std::make_unique<trp::DuelScene>();
         trp::DuelScene* duelRaw = duelScenePtr.get();
+        auto labirinScenePtr = std::make_unique<trp::LabirinScene>();
+        trp::LabirinScene* labirinRaw = labirinScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
         sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
         sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
-        sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::make_unique<trp::LabirinScene>());
+        sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::move(labirinScenePtr));
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
         sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
@@ -107,6 +116,9 @@ int main(int argc, char** argv) {
         sceneManager.SetInitialScene(startScene);
         if (duelInstantFight) {
             duelRaw->QuickStartFight();
+        }
+        if (labirinQuickLevel >= 0) {
+            labirinRaw->QuickStartLevel(labirinQuickLevel);
         }
 
         int frameCounter = 0;

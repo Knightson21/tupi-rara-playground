@@ -10,7 +10,7 @@ namespace trp {
 
 namespace labirin {
 
-constexpr int LEVEL_COUNT = 3;
+constexpr int LEVEL_COUNT = 8;
 
 constexpr float ROOM_TOP = 66.0f;
 constexpr float ROOM_BOTTOM = 674.0f;
@@ -21,6 +21,7 @@ constexpr float PLAYER_W = 32.0f;
 constexpr float PLAYER_H = 46.0f;
 constexpr float PLAYER_MOVE_SPEED = 240.0f;
 constexpr float PLAYER_JUMP_VEL = -570.0f;
+constexpr float SPRING_BOUNCE_VEL = -820.0f; // Launches ~249px high cleanly!
 constexpr float GRAVITY = 1350.0f;
 constexpr float MAX_FALL_SPEED = 760.0f;
 
@@ -32,9 +33,10 @@ constexpr float CRATE_PUSH_SPEED = 150.0f;       // Cukup dorong dengan berjalan
 constexpr float CRATE_PUSH_SPEED_TEAM = 195.0f;  // Dorong berdua lebih cepat
 
 struct PlatformerCommand {
-    float moveX = 0.0f;       // [-1, 1]
-    bool jumpPressed = false; // Action 1
-    bool pushHeld = false;    // Action 2
+    float moveX = 0.0f;          // [-1, 1]
+    bool jumpPressed = false;    // Action 1
+    bool pushHeld = false;       // Action 2 held (grab/pull crate or flip lever)
+    bool action2Pressed = false; // Action 2 edge press (flip lever)
 };
 
 struct LabirinPlayer {
@@ -64,9 +66,36 @@ struct CrateEntity {
 };
 
 struct FloorButton {
-    int channel = 0; // Color-coded link to gates/bridges
+    int channel = 0; // Color-coded link to gates/bridges/lifts
     Rectangle rect{0.0f, 0.0f, 80.0f, 12.0f};
     bool pressed = false;
+    float timedDuration = 0.0f;  // 0 = regular pressure plate; >0 = stays active for N seconds after release
+    float timerRemaining = 0.0f;
+};
+
+struct SpringPad {
+    Rectangle rect{0.0f, 0.0f, 58.0f, 18.0f};
+    float bounceVel = SPRING_BOUNCE_VEL;
+    float compressTimer = 0.0f;
+};
+
+struct LeverSwitch {
+    int channel = 0;
+    Rectangle rect{0.0f, 0.0f, 36.0f, 36.0f};
+    bool activated = false;
+};
+
+struct MovingPlatform {
+    int channel = -1; // -1 = auto-oscillating; >=0 = moves to endPos when channel active
+    Vector2 startPos{0.0f, 0.0f};
+    Vector2 endPos{0.0f, 0.0f};
+    Vector2 size{120.0f, 22.0f};
+    float speed = 115.0f;
+    float progress = 0.0f;
+    float dir = 1.0f;
+    float pauseTimer = 0.0f;
+    Rectangle rect{0.0f, 0.0f, 120.0f, 22.0f};
+    Vector2 delta{0.0f, 0.0f};
 };
 
 enum class MechanismKind {
@@ -93,16 +122,24 @@ struct LevelDefinition {
     std::vector<Rectangle> solids;
     std::vector<Vector2> crateSpawns;
     std::vector<FloorButton> buttons;
+    std::vector<SpringPad> springs;
+    std::vector<LeverSwitch> levers;
+    std::vector<MovingPlatform> movingPlatforms;
     std::vector<Mechanism> mechanisms;
     std::vector<SpikeHazard> spikes;
     Vector2 keyPos{0.0f, 0.0f};
+    bool hasStar = false;
+    Vector2 starPos{0.0f, 0.0f};
     Rectangle exitDoor{0.0f, 0.0f, 68.0f, 80.0f};
 };
 
 enum class LabirinEventType {
     PlayerJumped,
+    SpringBounced,
+    LeverFlipped,
     CrateRespawned,
     KeyCollected,
+    StarCollected,
     ButtonToggled,
     LevelRestarted,
     LevelCleared,
@@ -130,17 +167,24 @@ public:
     int GetCurrentLevelIndex() const { return currentLevel_; }
     const std::string& GetLevelName() const { return levelName_; }
     const std::string& GetLevelHint() const { return levelHint_; }
+    static std::string GetLevelTitle(int index);
 
     const LabirinPlayer& GetPlayer(PlayerId id) const;
     LabirinPlayer& GetPlayerMutable(PlayerId id);
     const std::vector<Rectangle>& GetSolids() const { return solids_; }
     const std::vector<CrateEntity>& GetCrates() const { return crates_; }
     const std::vector<FloorButton>& GetButtons() const { return buttons_; }
+    const std::vector<SpringPad>& GetSprings() const { return springs_; }
+    const std::vector<LeverSwitch>& GetLevers() const { return levers_; }
+    const std::vector<MovingPlatform>& GetMovingPlatforms() const { return movingPlatforms_; }
     const std::vector<Mechanism>& GetMechanisms() const { return mechanisms_; }
     const std::vector<SpikeHazard>& GetSpikes() const { return spikes_; }
 
     Vector2 GetKeyPos() const { return keyPos_; }
     bool IsKeyCollected() const { return keyCollected_; }
+    bool HasStar() const { return hasStar_; }
+    Vector2 GetStarPos() const { return starPos_; }
+    bool IsStarCollected() const { return starCollected_; }
     Rectangle GetExitDoor() const { return exitDoor_; }
 
     bool IsAllCleared() const { return allCleared_; }
@@ -155,7 +199,8 @@ private:
     static LevelDefinition BuildLevel(int index);
 
     void CollectSolidColliders(std::vector<Rectangle>& out) const;
-    void UpdateButtonsAndMechanisms(float dt);
+    void UpdateButtonsLeversAndMechanisms(float dt, const std::array<PlatformerCommand, PLAYER_COUNT>& cmds);
+    void UpdateMovingPlatforms(float dt);
     void UpdateCrates(float dt, const std::array<PlatformerCommand, PLAYER_COUNT>& cmds);
     void UpdatePlayers(float dt, const std::array<PlatformerCommand, PLAYER_COUNT>& cmds);
     void CheckHazardsAndObjectives();
@@ -170,11 +215,18 @@ private:
     std::vector<Rectangle> solids_;
     std::vector<CrateEntity> crates_;
     std::vector<FloorButton> buttons_;
+    std::vector<SpringPad> springs_;
+    std::vector<LeverSwitch> levers_;
+    std::vector<MovingPlatform> movingPlatforms_;
     std::vector<Mechanism> mechanisms_;
     std::vector<SpikeHazard> spikes_;
+    std::array<bool, 4> channelActive_{false, false, false, false};
 
     Vector2 keyPos_{0.0f, 0.0f};
     bool keyCollected_ = false;
+    bool hasStar_ = false;
+    Vector2 starPos_{0.0f, 0.0f};
+    bool starCollected_ = false;
     Rectangle exitDoor_{0.0f, 0.0f, 68.0f, 80.0f};
 
     bool allCleared_ = false;
