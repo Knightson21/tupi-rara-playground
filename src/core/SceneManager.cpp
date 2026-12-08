@@ -1,6 +1,8 @@
 #include "core/SceneManager.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
+#include "core/SaveManager.hpp"
 #include "graphics/UIHelper.hpp"
 #include "raylib.h"
 #include <algorithm>
@@ -92,6 +94,7 @@ void SceneManager::Update(float dt, const InputManager& input) {
         paused_ = true;
         pauseSelection_ = 0;
         pauseAnimTime_ = 0.0f;
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         return;
     }
 
@@ -104,10 +107,12 @@ void SceneManager::RecordAduSapiWin(PlayerId winner) {
     } else {
         stats_.aduSapiRaraWins++;
     }
+    SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordBentengWin() {
     stats_.bentengWins++;
+    SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordLabirinClear(float clearTimeSeconds) {
@@ -115,6 +120,7 @@ void SceneManager::RecordLabirinClear(float clearTimeSeconds) {
     if (stats_.labirinBestTime <= 0.0f || clearTimeSeconds < stats_.labirinBestTime) {
         stats_.labirinBestTime = clearTimeSeconds;
     }
+    SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordDuelWin(PlayerId winner) {
@@ -123,6 +129,7 @@ void SceneManager::RecordDuelWin(PlayerId winner) {
     } else {
         stats_.duelRaraWins++;
     }
+    SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordBolaWin(PlayerId winner) {
@@ -131,6 +138,7 @@ void SceneManager::RecordBolaWin(PlayerId winner) {
     } else {
         stats_.bolaRaraWins++;
     }
+    SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::UpdatePauseMenu(const InputManager& input) {
@@ -138,9 +146,11 @@ void SceneManager::UpdatePauseMenu(const InputManager& input) {
 
     if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
         paused_ = false;
+        AudioManager::PlaySfx(SfxType::UiBack);
         return;
     }
 
+    int prev = pauseSelection_;
     if (input.IsAnyUpPressed()) {
         pauseSelection_ = (pauseSelection_ + optionCount - 1) % optionCount;
     }
@@ -148,7 +158,28 @@ void SceneManager::UpdatePauseMenu(const InputManager& input) {
         pauseSelection_ = (pauseSelection_ + 1) % optionCount;
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    // Calibrated mouse hover & click on pause menu buttons
+    const float panelW = 468.0f;
+    const float panelH = 360.0f;
+    const Rectangle panel{(SCREEN_WIDTH - panelW) * 0.5f, (SCREEN_HEIGHT - panelH) * 0.5f, panelW, panelH};
+    bool clickedBtn = false;
+    for (int i = 0; i < optionCount; ++i) {
+        Rectangle btn{panel.x + 52.0f, panel.y + 108.0f + i * 66.0f, panel.width - 104.0f, 50.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) {
+            pauseSelection_ = i;
+        }
+        if (input.IsMouseClicked(btn)) {
+            pauseSelection_ = i;
+            clickedBtn = true;
+        }
+    }
+
+    if (pauseSelection_ != prev) {
+        AudioManager::PlaySfx(SfxType::UiMove);
+    }
+
+    if (input.IsAnyConfirmPressed() || clickedBtn) {
+        AudioManager::PlaySfx(pauseSelection_ == 0 ? SfxType::UiBack : SfxType::UiConfirm);
         switch (pauseSelection_) {
             case 0: // Resume
                 paused_ = false;

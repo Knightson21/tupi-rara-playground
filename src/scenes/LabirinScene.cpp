@@ -1,5 +1,6 @@
 #include "scenes/LabirinScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -43,6 +44,7 @@ void LabirinScene::Update(float dt, const InputManager& input, SceneManager& man
     if (sim_.IsAllCleared()) {
         if (!resultRecorded_) {
             manager.RecordLabirinClear(sim_.GetTotalTime());
+            AudioManager::PlaySfx(SfxType::MatchVictory);
             resultRecorded_ = true;
             endInputGuard_ = 0.45f;
         }
@@ -79,10 +81,12 @@ void LabirinScene::ProcessEvents() {
         switch (ev.type) {
             case LabirinEventType::PlayerJumped:
                 particles_.EmitDust(ev.pos, {220, 232, 224, 200}, 4);
+                AudioManager::PlaySfx(SfxType::Hop);
                 break;
 
             case LabirinEventType::CrateRespawned:
                 particles_.EmitBurst(ev.pos, Palette::UI_AMBER, 14, 45.0f, 150.0f, 3.5f, 7.0f, 0.5f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::CrateRespawn);
                 bannerText_ = "Kotak jatuh ke jurang -> kembali ke posisi awal!";
                 bannerTimer_ = 1.6f;
                 break;
@@ -90,6 +94,7 @@ void LabirinScene::ProcessEvents() {
             case LabirinEventType::KeyCollected:
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 22, 60.0f, 210.0f, 4.0f, 8.0f, 0.65f, ParticleShape::Star);
                 particles_.EmitRing(ev.pos, Palette::UI_GOLD, 10.0f, 64.0f, 0.45f);
+                AudioManager::PlaySfx(SfxType::KeyChime);
                 bannerText_ = "KUNCI DIDAPAT! Masuk Pintu Keluar berdua!";
                 bannerTimer_ = 2.0f;
                 break;
@@ -97,16 +102,19 @@ void LabirinScene::ProcessEvents() {
             case LabirinEventType::ButtonToggled:
                 if (ev.value == 1) {
                     particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 6, 30.0f, 90.0f, 2.5f, 5.0f, 0.3f, ParticleShape::Star);
+                    AudioManager::PlaySfx(SfxType::SwitchClick);
                 }
                 break;
 
             case LabirinEventType::LevelRestarted:
                 restartFlash_ = 0.85f;
                 particles_.EmitBurst(ev.pos, Palette::UI_RED, 16, 60.0f, 210.0f, 3.5f, 7.0f, 0.45f, ParticleShape::Circle);
+                AudioManager::PlaySfx(SfxType::HazardBuzz);
                 break;
 
             case LabirinEventType::LevelCleared:
                 particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 26, 70.0f, 230.0f, 4.0f, 8.5f, 0.65f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::LevelClear);
                 bannerText_ = sim_.GetLevelName();
                 bannerTimer_ = 2.1f;
                 break;
@@ -119,18 +127,33 @@ void LabirinScene::ProcessEvents() {
 }
 
 void LabirinScene::UpdateVictoryMenu(const InputManager& input, SceneManager& manager) {
+    int prev = victorySelection_;
     if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
         input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
         victorySelection_ = 1 - victorySelection_;
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 110.0f, 660.0f, 500.0f};
+    bool clicked = false;
+    for (int i = 0; i < 2; ++i) {
+        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) victorySelection_ = i;
+        if (input.IsMouseClicked(btn)) {
+            victorySelection_ = i;
+            clicked = true;
+        }
+    }
+    if (victorySelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
+
+    if (input.IsAnyConfirmPressed() || clicked) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         if (victorySelection_ == 0) {
             Reset();
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
     }
 }

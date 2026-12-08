@@ -65,8 +65,16 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
     } else if (activePanel_ == SubPanel::Settings) {
         UpdateSettingsPanel(input);
     } else {
-        // HowToPlay or About -> confirm or cancel closes modal
-        if (input.IsAnyConfirmPressed() || input.IsAnyCancelPressed() || input.IsAnyPausePressed()) {
+        // HowToPlay or About -> confirm, cancel, or mouse click on close button / outside modal closes modal
+        Rectangle modal = (activePanel_ == SubPanel::HowToPlay)
+                              ? Rectangle{SCREEN_WIDTH * 0.5f - 390.0f, 82.0f, 780.0f, 556.0f}
+                              : Rectangle{SCREEN_WIDTH * 0.5f - 330.0f, 114.0f, 660.0f, 492.0f};
+        Rectangle closeBtn = (activePanel_ == SubPanel::HowToPlay)
+                                 ? Rectangle{modal.x + 210.0f, modal.y + modal.height - 80.0f, modal.width - 420.0f, 50.0f}
+                                 : Rectangle{modal.x + 170.0f, modal.y + modal.height - 80.0f, modal.width - 340.0f, 50.0f};
+        bool clickedClose = input.IsMouseClicked(closeBtn) ||
+                            (input.IsMouseLeftPressed() && !input.IsMouseHovered(modal));
+        if (input.IsAnyConfirmPressed() || input.IsAnyCancelPressed() || input.IsAnyPausePressed() || clickedClose) {
             AudioManager::PlaySfx(SfxType::UiBack);
             activePanel_ = SubPanel::None;
         }
@@ -74,6 +82,14 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
 }
 
 void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& manager) {
+    // Top-right F11 fullscreen badge is also clickable with mouse
+    Rectangle f11Badge{SCREEN_WIDTH - 196.0f, 18.0f, 174.0f, 36.0f};
+    if (input.IsMouseClicked(f11Badge)) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
+        SettingsManager::RequestFullscreenToggle();
+        return;
+    }
+
     // Layout: 0 = MULAI BERMAIN (top), [1=PENGATURAN | 2=CARA BERMAIN], [3=TENTANG GAME | 4=KELUAR GAME]
     int prev = menuSelection_;
     if (input.IsAnyDownPressed()) {
@@ -100,11 +116,38 @@ void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& m
         else if (menuSelection_ == 2) menuSelection_ = 1;
         else if (menuSelection_ == 4) menuSelection_ = 3;
     }
+
+    // Calibrated mouse hover & click matching DrawMainButtons() geometry
+    const float btnW = 240.0f;
+    const float btnH = 56.0f;
+    const float gapX = 24.0f;
+    const float gapY = 18.0f;
+    const float startX = SCREEN_WIDTH * 0.5f - btnW - gapX * 0.5f;
+    const float startY = 392.0f;
+    const Rectangle btnRects[5] = {
+        {SCREEN_WIDTH * 0.5f - 210.0f, 266.0f, 420.0f, 84.0f},
+        {startX, startY, btnW, btnH},
+        {startX + btnW + gapX, startY, btnW, btnH},
+        {startX, startY + btnH + gapY, btnW, btnH},
+        {startX + btnW + gapX, startY + btnH + gapY, btnW, btnH}
+    };
+
+    bool mouseActivated = false;
+    for (int i = 0; i < 5; ++i) {
+        if (input.IsMouseMoved() && input.IsMouseHovered(btnRects[i])) {
+            menuSelection_ = i;
+        }
+        if (input.IsMouseClicked(btnRects[i])) {
+            menuSelection_ = i;
+            mouseActivated = true;
+        }
+    }
+
     if (menuSelection_ != prev) {
         AudioManager::PlaySfx(SfxType::UiMove);
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    if (input.IsAnyConfirmPressed() || mouseActivated) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (menuSelection_ == 0) {
             manager.RequestSceneChange(SceneType::Hub);
@@ -123,21 +166,64 @@ void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& m
 
 void MainMenuScene::UpdateSettingsPanel(const InputManager& input) {
     constexpr int rows = 8; // 0:Master, 1:Music, 2:SFX, 3:MusicToggle, 4:SfxToggle, 5:Fullscreen, 6:AnimQuality, 7:Back
+    int prevSel = settingsSelection_;
     if (input.IsAnyUpPressed()) {
         settingsSelection_ = (settingsSelection_ + rows - 1) % rows;
-        AudioManager::PlaySfx(SfxType::UiMove);
     }
     if (input.IsAnyDownPressed()) {
         settingsSelection_ = (settingsSelection_ + 1) % rows;
-        AudioManager::PlaySfx(SfxType::UiMove);
     }
 
     auto& cfg = SettingsManager::GetMutable();
+    bool changed = false;
+    bool clickedBack = false;
+    bool clickedToggleRow = false;
+
+    // Mouse hover, click, and live volume slider dragging
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 76.0f, 660.0f, 574.0f};
+    float y0 = modal.y + 72.0f;
+    for (int i = 0; i < 7; ++i) {
+        Rectangle row{modal.x + 34.0f, y0 + i * 56.0f, modal.width - 68.0f, 46.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(row)) {
+            settingsSelection_ = i;
+        }
+        if (i < 3) {
+            Rectangle sliderHit{row.x + row.width - 238.0f, row.y + 4.0f, 166.0f, 38.0f};
+            if (input.IsMouseHeld(sliderHit)) {
+                settingsSelection_ = i;
+                float barX = row.x + row.width - 230.0f;
+                float barW = 150.0f;
+                float norm = std::clamp((input.GetMouseVirtualPos().x - barX) / barW, 0.0f, 1.0f);
+                float snapped = std::round(norm * 20.0f) / 20.0f; // crisp 5% increments
+                float* target = (i == 0) ? &cfg.masterVolume : (i == 1 ? &cfg.musicVolume : &cfg.sfxVolume);
+                if (std::fabs(*target - snapped) > 0.001f) {
+                    *target = snapped;
+                    changed = true;
+                }
+            }
+        } else if (input.IsMouseClicked(row)) {
+            settingsSelection_ = i;
+            clickedToggleRow = true;
+        }
+    }
+
+    Rectangle backBtn{modal.x + 140.0f, y0 + 7 * 56.0f + 12.0f, modal.width - 280.0f, 52.0f};
+    if (input.IsMouseMoved() && input.IsMouseHovered(backBtn)) {
+        settingsSelection_ = 7;
+    }
+    if (input.IsMouseClicked(backBtn) || (input.IsMouseLeftPressed() && !input.IsMouseHovered(modal))) {
+        settingsSelection_ = 7;
+        clickedBack = true;
+    }
+
+    if (settingsSelection_ != prevSel) {
+        AudioManager::PlaySfx(SfxType::UiMove);
+    }
+
     int delta = 0;
     if (input.IsAnyLeftPressed()) delta = -1;
     if (input.IsAnyRightPressed()) delta = +1;
 
-    bool changed = false;
     if (delta != 0) {
         switch (settingsSelection_) {
             case 0:
@@ -176,7 +262,7 @@ void MainMenuScene::UpdateSettingsPanel(const InputManager& input) {
         }
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    if (input.IsAnyConfirmPressed() || clickedToggleRow || clickedBack) {
         if (settingsSelection_ == 3) {
             cfg.musicEnabled = !cfg.musicEnabled;
             changed = true;
@@ -239,7 +325,7 @@ void MainMenuScene::Draw(const InputManager& input) const {
     // Bottom navigation helper ribbon
     Rectangle bottomBar{SCREEN_WIDTH * 0.5f - 330.0f, SCREEN_HEIGHT - 44.0f, 660.0f, 32.0f};
     UIHelper::DrawPanel(bottomBar, ColorAlpha(Palette::UI_PANEL, 0.88f), {92, 206, 244, 200}, 0.45f, 1.8f);
-    UIHelper::DrawCenteredText("Hubungkan 2 Gamepad atau gunakan Keyboard!  |  Atas/Bawah: Pilih  |  A/F/K/Enter: Konfirmasi",
+    UIHelper::DrawCenteredText("Mouse / Keyboard / Gamepad!  |  Klik atau Atas/Bawah: Pilih  |  A/F/K/Enter: Konfirmasi",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 34, 13, Palette::UI_TEXT);
 
     if (activePanel_ == SubPanel::Settings) {
@@ -612,7 +698,7 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 74.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.0.0  |  Game 2-Pemain Lokal (Gamepad & Keyboard)",
+    UIHelper::DrawCenteredText("Versi 2.4.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 108.0f), 15, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 36.0f, modal.y + 144.0f, modal.width - 72.0f, 240.0f};
@@ -621,7 +707,7 @@ void MainMenuScene::DrawAboutModal() const {
     UIHelper::DrawTextSmooth("- Adu Sapi (Versus 5 Jalur Strategi)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 52.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Survivor Top-Down)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 78.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Puzzle Platformer 3 Level)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 104.0f), 15, WHITE);
-    UIHelper::DrawTextSmooth("- Duel Taman (Versus 2D Cartoon Fighting Best-of-3)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 130.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("- Duel Taman 3D (Tekken 4 Mecha Fighting 4 Robot)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 130.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("- Bola Taman (Versus 2D Arcade Sepak Bola 1v1)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 156.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Kustomisasi Topi, Kostum & Aksesoris)", static_cast<int>(infoBox.x + 28.0f), static_cast<int>(infoBox.y + 182.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 22.0f), static_cast<int>(infoBox.y + 212.0f), 13, Palette::UI_MUTED);

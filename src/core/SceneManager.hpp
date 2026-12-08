@@ -1,23 +1,12 @@
 #pragma once
 
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/Scene.hpp"
 #include <memory>
 #include <unordered_map>
 
 namespace trp {
-
-struct PlaygroundStats {
-    int aduSapiTupiWins = 0;
-    int aduSapiRaraWins = 0;
-    int bentengWins = 0;
-    int labirinClears = 0;
-    float labirinBestTime = 0.0f;
-    int duelTupiWins = 0;
-    int duelRaraWins = 0;
-    int bolaTupiWins = 0;
-    int bolaRaraWins = 0;
-};
 
 class SceneManager {
 public:
@@ -39,8 +28,9 @@ public:
     bool IsPaused() const { return paused_; }
     bool IsTransitioning() const { return transitionState_ != TransitionState::None; }
 
-    // Session trophy & scoreboard helpers
+    // Persistent trophy & scoreboard helpers
     const PlaygroundStats& GetStats() const { return stats_; }
+    void LoadStats(const PlaygroundStats& stats) { stats_ = stats; }
     void RecordAduSapiWin(PlayerId winner);
     void RecordBentengWin();
     void RecordLabirinClear(float clearTimeSeconds);

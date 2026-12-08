@@ -328,11 +328,39 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // Pressing Enter/Space on keyboard quickly locks both in for fast testing
-    if (IsKeyPressed(KEY_ENTER)) {
+    // Mouse click support on center 4-robot roster strip, P1/P2 ready bars, and VS quick-start
+    float slotW = 80.0f;
+    float gap = 10.0f;
+    float stripW = MECHA_COUNT * slotW + (MECHA_COUNT - 1) * gap;
+    float stripX = (SCREEN_WIDTH - stripW) * 0.5f;
+    float stripY = 514.0f;
+    for (int m = 0; m < MECHA_COUNT; ++m) {
+        Rectangle slot{stripX + m * (slotW + gap), stripY, slotW, 88.0f};
+        if (input.IsMouseClicked(slot)) {
+            int targetP = !selectReady_[0] ? 0 : (!selectReady_[1] ? 1 : -1);
+            if (targetP >= 0) {
+                selectIndex_[targetP] = m;
+                AudioManager::PlaySfx(SfxType::UiMove);
+            }
+        }
+    }
+    const Rectangle cardRects[2] = {
+        {36.0f, 434.0f, 412.0f, 226.0f},
+        {SCREEN_WIDTH - 448.0f, 434.0f, 412.0f, 226.0f}
+    };
+    for (int i = 0; i < PLAYER_COUNT; ++i) {
+        Rectangle readyBar{cardRects[i].x + 16.0f, cardRects[i].y + cardRects[i].height - 44.0f, cardRects[i].width - 32.0f, 34.0f};
+        if (input.IsMouseClicked(readyBar)) {
+            selectReady_[i] = !selectReady_[i];
+            if (!selectReady_[i]) selectLockDelay_ = 0.0f;
+            AudioManager::PlaySfx(selectReady_[i] ? SfxType::UiConfirm : SfxType::UiBack);
+        }
+    }
+    Rectangle vsHit{SCREEN_WIDTH * 0.5f - 54.0f, 206.0f, 108.0f, 108.0f};
+    if (IsKeyPressed(KEY_ENTER) || input.IsMouseClicked(vsHit)) {
         selectReady_[0] = true;
         selectReady_[1] = true;
-        AudioManager::PlaySfx(SfxType::AttractionEnter);
+        AudioManager::PlaySfx(SfxType::FightBell);
     }
 }
 
@@ -358,14 +386,14 @@ void DuelScene::ProcessEvents() {
         switch (ev.type) {
             case DuelEventType::HitLanded:
                 spawnSparks(ev.pos, Palette::UI_GOLD, 10, 4.8f);
-                AudioManager::PlaySfx(SfxType::UiMove);
+                AudioManager::PlaySfx(SfxType::FightHitLight);
                 shakeTimer_ = 0.10f;
                 shakeIntensity_ = 0.14f;
                 break;
 
             case DuelEventType::CounterHit:
                 spawnSparks(ev.pos, {255, 86, 62, 255}, 18, 6.2f);
-                AudioManager::PlaySfx(SfxType::UiConfirm);
+                AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.22f;
                 shakeIntensity_ = 0.28f;
                 callouts_.push_back({"COUNTER HIT!", {255, 96, 64, 255}, side, 0.95f, 0.95f});
@@ -373,7 +401,7 @@ void DuelScene::ProcessEvents() {
 
             case DuelEventType::LauncherHit:
                 spawnSparks(ev.pos, {76, 224, 255, 255}, 18, 6.5f);
-                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.20f;
                 shakeIntensity_ = 0.26f;
                 callouts_.push_back({"LAUNCHER!", {96, 230, 255, 255}, side, 0.95f, 0.95f});
@@ -381,7 +409,7 @@ void DuelScene::ProcessEvents() {
 
             case DuelEventType::LowHit:
                 spawnSparks(ev.pos, Palette::UI_AMBER, 12, 4.5f);
-                AudioManager::PlaySfx(SfxType::UiMove);
+                AudioManager::PlaySfx(SfxType::FightHitLight);
                 shakeTimer_ = 0.12f;
                 shakeIntensity_ = 0.16f;
                 callouts_.push_back({"LOW!", Palette::UI_AMBER, side, 0.75f, 0.75f});
@@ -389,7 +417,7 @@ void DuelScene::ProcessEvents() {
 
             case DuelEventType::ThrowLanded:
                 spawnSparks(ev.pos, Palette::RARA_PRIMARY, 20, 6.0f);
-                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                AudioManager::PlaySfx(SfxType::FightThrow);
                 shakeTimer_ = 0.24f;
                 shakeIntensity_ = 0.30f;
                 callouts_.push_back({ev.label, Palette::UI_GOLD, side, 1.05f, 1.05f});
@@ -397,12 +425,12 @@ void DuelScene::ProcessEvents() {
 
             case DuelEventType::HitBlocked:
                 spawnSparks(ev.pos, {112, 212, 255, 255}, 8, 3.6f);
-                AudioManager::PlaySfx(SfxType::AttractionHover);
+                AudioManager::PlaySfx(SfxType::FightBlock);
                 break;
 
             case DuelEventType::WallSplat:
                 spawnSparks(ev.pos, {255, 130, 48, 255}, 22, 6.8f);
-                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                AudioManager::PlaySfx(SfxType::FightWallSplat);
                 shakeTimer_ = 0.28f;
                 shakeIntensity_ = 0.34f;
                 callouts_.push_back({"WALL SPLAT!", {255, 168, 56, 255}, side, 1.15f, 1.15f});
@@ -410,19 +438,19 @@ void DuelScene::ProcessEvents() {
 
             case DuelEventType::SidestepEvade:
                 spawnSparks(ev.pos, Palette::UI_GREEN, 8, 3.4f);
-                AudioManager::PlaySfx(SfxType::Hop);
+                AudioManager::PlaySfx(SfxType::FightSidestep);
                 callouts_.push_back({"3D SIDESTEP!", Palette::UI_GREEN, side, 0.75f, 0.75f});
                 break;
 
             case DuelEventType::RoundEnded:
                 spawnSparks(ev.pos, Palette::UI_GOLD, 26, 7.2f);
-                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                AudioManager::PlaySfx(SfxType::FightBell);
                 shakeTimer_ = 0.32f;
                 shakeIntensity_ = 0.36f;
                 break;
 
             case DuelEventType::MatchEnded:
-                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                AudioManager::PlaySfx(SfxType::MatchVictory);
                 break;
         }
     }
@@ -430,16 +458,27 @@ void DuelScene::ProcessEvents() {
 
 void DuelScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
     constexpr int count = 3;
+    int prev = endSelection_;
     if (input.IsAnyUpPressed() || input.IsAnyLeftPressed()) {
         endSelection_ = (endSelection_ + count - 1) % count;
-        AudioManager::PlaySfx(SfxType::UiMove);
     }
     if (input.IsAnyDownPressed() || input.IsAnyRightPressed()) {
         endSelection_ = (endSelection_ + 1) % count;
-        AudioManager::PlaySfx(SfxType::UiMove);
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 88.0f, 660.0f, 544.0f};
+    bool clicked = false;
+    for (int i = 0; i < count; ++i) {
+        Rectangle btn{modal.x + 115.0f, 376.0f + i * 64.0f, modal.width - 230.0f, 50.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) endSelection_ = i;
+        if (input.IsMouseClicked(btn)) {
+            endSelection_ = i;
+            clicked = true;
+        }
+    }
+    if (endSelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
+
+    if (input.IsAnyConfirmPressed() || clicked) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
             StartFightWithSelectedMechas();

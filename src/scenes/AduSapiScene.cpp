@@ -1,5 +1,6 @@
 #include "scenes/AduSapiScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -73,6 +74,7 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
     if (sim_.IsGameOver()) {
         if (!resultRecorded_) {
             manager.RecordAduSapiWin(sim_.GetWinner());
+            AudioManager::PlaySfx(SfxType::MatchVictory);
             resultRecorded_ = true;
             endInputGuard_ = 0.45f;
         }
@@ -137,6 +139,7 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
             particles_.EmitBurst(p, sparkCol, 3, 35.0f, 110.0f, 2.5f, 5.0f, 0.30f, ParticleShape::Star);
             particles_.EmitDust({p.x, p.y + 18.0f}, {226, 206, 174, 180}, 2);
         }
+        AudioManager::PlaySfx(SfxType::CowClash);
         clashSparkTimer_ = 0.11f;
     }
 }
@@ -150,11 +153,19 @@ void AduSapiScene::ProcessSimEvents() {
         switch (ev.type) {
             case SimEventType::CowSpawned:
                 particles_.EmitDust({ev.x, laneY + 14.0f}, {244, 232, 204, 210}, 5);
+                if (ev.cowType == CowType::Small) {
+                    AudioManager::PlaySfx(SfxType::CowMooSmall);
+                } else if (ev.cowType == CowType::Medium) {
+                    AudioManager::PlaySfx(SfxType::CowMooMedium);
+                } else {
+                    AudioManager::PlaySfx(SfxType::CowMooLarge);
+                }
                 break;
 
             case SimEventType::GoalBreached: {
                 particles_.EmitBurst({ev.x, laneY}, actorCol, 18, 60.0f, 230.0f, 4.0f, 8.5f, 0.55f, ParticleShape::Star);
                 particles_.EmitRing({ev.x, laneY}, Palette::UI_RED, 10.0f, 64.0f, 0.4f);
+                AudioManager::PlaySfx(SfxType::BarnImpact);
 
                 FloatingText ft;
                 ft.pos = {ev.x + (ev.victim == PlayerId::Rara ? -36.0f : 36.0f), laneY - 24.0f};
@@ -173,11 +184,13 @@ void AduSapiScene::ProcessSimEvents() {
 
             case SimEventType::CowEjected:
                 particles_.EmitDust({ev.x, laneY}, {235, 224, 198, 220}, 8);
+                AudioManager::PlaySfx(SfxType::Hop);
                 break;
 
             case SimEventType::BoostActivated: {
                 particles_.EmitBurst({ev.x, laneY}, Palette::UI_GOLD, 22, 65.0f, 210.0f, 4.0f, 8.0f, 0.6f, ParticleShape::Star);
                 particles_.EmitRing({ev.x, laneY}, Palette::UI_GOLD, 12.0f, 72.0f, 0.45f);
+                AudioManager::PlaySfx(SfxType::CowBoost);
 
                 FloatingText ft;
                 ft.pos = {ev.x + (isTupi ? 75.0f : -75.0f), laneY - 38.0f};
@@ -195,18 +208,33 @@ void AduSapiScene::ProcessSimEvents() {
 }
 
 void AduSapiScene::UpdateVictoryMenu(const InputManager& input, SceneManager& manager) {
+    int prev = victorySelection_;
     if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
         input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
         victorySelection_ = 1 - victorySelection_;
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 310.0f, 108.0f, 620.0f, 504.0f};
+    bool clicked = false;
+    for (int i = 0; i < 2; ++i) {
+        Rectangle btn{modal.x + 96.0f, 418.0f + i * 68.0f, modal.width - 192.0f, 52.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) victorySelection_ = i;
+        if (input.IsMouseClicked(btn)) {
+            victorySelection_ = i;
+            clicked = true;
+        }
+    }
+    if (victorySelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
+
+    if (input.IsAnyConfirmPressed() || clicked) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         if (victorySelection_ == 0) {
             Reset();
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
     }
 }

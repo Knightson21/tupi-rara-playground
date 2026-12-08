@@ -46,10 +46,50 @@ void InputManager::SetAnalogDeadzone(float deadzone) {
     analogDeadzone_ = std::clamp(deadzone, 0.05f, 0.6f);
 }
 
+void InputManager::SetViewportTransform(int destX, int destY, float scale) {
+    viewDestX_ = destX;
+    viewDestY_ = destY;
+    viewScale_ = (scale > 0.001f) ? scale : 1.0f;
+}
+
 void InputManager::Update() {
+    Vector2 rawMouse = GetMousePosition();
+    Vector2 nextVirtual{
+        (rawMouse.x - static_cast<float>(viewDestX_)) / viewScale_,
+        (rawMouse.y - static_cast<float>(viewDestY_)) / viewScale_
+    };
+
+    if (!mouseInitialized_) {
+        prevMouseVirtualPos_ = nextVirtual;
+        mouseVirtualPos_ = nextVirtual;
+        mouseMoved_ = false;
+        mouseInitialized_ = true;
+    } else {
+        prevMouseVirtualPos_ = mouseVirtualPos_;
+        mouseVirtualPos_ = nextVirtual;
+        float dx = mouseVirtualPos_.x - prevMouseVirtualPos_.x;
+        float dy = mouseVirtualPos_.y - prevMouseVirtualPos_.y;
+        mouseMoved_ = (dx * dx + dy * dy) > 0.25f;
+    }
+
+    mouseLeftPressed_ = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+    mouseLeftDown_ = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         UpdatePlayer(i);
     }
+}
+
+bool InputManager::IsMouseHovered(Rectangle rect) const {
+    return CheckCollisionPointRec(mouseVirtualPos_, rect);
+}
+
+bool InputManager::IsMouseClicked(Rectangle rect) const {
+    return mouseLeftPressed_ && CheckCollisionPointRec(mouseVirtualPos_, rect);
+}
+
+bool InputManager::IsMouseHeld(Rectangle rect) const {
+    return mouseLeftDown_ && CheckCollisionPointRec(mouseVirtualPos_, rect);
 }
 
 void InputManager::UpdatePlayer(int index) {

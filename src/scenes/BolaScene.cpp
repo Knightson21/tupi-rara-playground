@@ -1,5 +1,6 @@
 #include "scenes/BolaScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -40,6 +41,7 @@ void BolaScene::Update(float dt, const InputManager& input, SceneManager& manage
     if (sim_.IsMatchOver()) {
         if (!resultRecorded_) {
             manager.RecordBolaWin(sim_.GetWinner());
+            AudioManager::PlaySfx(SfxType::MatchVictory);
             resultRecorded_ = true;
             endInputGuard_ = 0.45f;
         }
@@ -85,18 +87,21 @@ void BolaScene::ProcessEvents() {
                 Color col = (ev.actor == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 12, 60.0f, 200.0f, 3.5f, 7.5f, 0.4f, ParticleShape::Star);
                 particles_.EmitRing(ev.pos, col, 8.0f, 42.0f, 0.28f);
+                AudioManager::PlaySfx(SfxType::BallKick);
                 shakeTimer_ = 0.10f;
                 break;
             }
             case BolaEventType::PlayerDashed: {
                 Color col = (ev.actor == PlayerId::Tupi) ? Palette::TUPI_ACCENT : Palette::RARA_ACCENT;
                 particles_.EmitDust(ev.pos, col, 6);
+                AudioManager::PlaySfx(SfxType::PlayerDash);
                 break;
             }
             case BolaEventType::GoalScored: {
                 Color col = (ev.actor == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 28, 70.0f, 260.0f, 4.5f, 9.5f, 0.85f, ParticleShape::Star);
                 particles_.EmitBurst(ev.pos, col, 20, 60.0f, 230.0f, 4.0f, 8.5f, 0.75f, ParticleShape::Square);
+                AudioManager::PlaySfx(SfxType::GoalWhistle);
                 shakeTimer_ = 0.28f;
                 break;
             }
@@ -108,18 +113,33 @@ void BolaScene::ProcessEvents() {
 }
 
 void BolaScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
+    int prev = endSelection_;
     if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
         input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
         endSelection_ = 1 - endSelection_;
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 110.0f, 640.0f, 500.0f};
+    bool clicked = false;
+    for (int i = 0; i < 2; ++i) {
+        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) endSelection_ = i;
+        if (input.IsMouseClicked(btn)) {
+            endSelection_ = i;
+            clicked = true;
+        }
+    }
+    if (endSelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
+
+    if (input.IsAnyConfirmPressed() || clicked) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
             Reset();
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
     }
 }

@@ -63,6 +63,16 @@ public:
     void SetAnalogDeadzone(float deadzone);
     float GetAnalogDeadzone() const { return analogDeadzone_; }
 
+    // Calibrated virtual 1280x720 mouse helpers for UI hover, click, and slider drag
+    void SetViewportTransform(int destX, int destY, float scale);
+    Vector2 GetMouseVirtualPos() const { return mouseVirtualPos_; }
+    bool IsMouseMoved() const { return mouseMoved_; }
+    bool IsMouseLeftPressed() const { return mouseLeftPressed_; }
+    bool IsMouseLeftDown() const { return mouseLeftDown_; }
+    bool IsMouseHovered(Rectangle rect) const;
+    bool IsMouseClicked(Rectangle rect) const;
+    bool IsMouseHeld(Rectangle rect) const;
+
 private:
     struct AnalogLatch {
         bool up = false;
@@ -77,6 +87,16 @@ private:
     float digitalStickThreshold_ = 0.55f;
     std::array<PlayerInputState, PLAYER_COUNT> states_{};
     std::array<AnalogLatch, PLAYER_COUNT> prevAnalog_{};
+
+    int viewDestX_ = 0;
+    int viewDestY_ = 0;
+    float viewScale_ = 1.0f;
+    Vector2 mouseVirtualPos_{-1000.0f, -1000.0f};
+    Vector2 prevMouseVirtualPos_{-1000.0f, -1000.0f};
+    bool mouseInitialized_ = false;
+    bool mouseMoved_ = false;
+    bool mouseLeftPressed_ = false;
+    bool mouseLeftDown_ = false;
 };
 
 } // namespace trp

@@ -1,6 +1,7 @@
 #include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
 #include "graphics/UIHelper.hpp"
@@ -52,6 +53,8 @@ int main(int argc, char** argv) {
             startScene = trp::SceneType::Hub;
         } else if (std::strcmp(argv[i], "--adusapi") == 0) {
             startScene = trp::SceneType::AduSapi;
+        } else if (std::strcmp(argv[i], "--rumah") == 0) {
+            startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--duel") == 0) {
             startScene = trp::SceneType::DuelTaman;
         } else if (std::strcmp(argv[i], "--duelfight") == 0) {
@@ -64,6 +67,8 @@ int main(int argc, char** argv) {
     }
 
     trp::SettingsManager::Load();
+    trp::SaveManager::Load();
+    trp::SaveManager::ApplyToCustomizationStore();
 
     // Native 4x Hardware MSAA + High-DPI rendering directly to display backbuffer (ZERO low-res FBO pixelation!)
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
@@ -85,6 +90,7 @@ int main(int argc, char** argv) {
     {
         trp::InputManager inputManager;
         trp::SceneManager sceneManager;
+        sceneManager.LoadStats(trp::SaveManager::Get().stats);
 
         auto duelScenePtr = std::make_unique<trp::DuelScene>();
         trp::DuelScene* duelRaw = duelScenePtr.get();
@@ -113,14 +119,7 @@ int main(int argc, char** argv) {
             float dt = std::min(GetFrameTime(), 0.05f);
             if (dt <= 0.0f) dt = 1.0f / 60.0f;
 
-            inputManager.Update();
-            sceneManager.Update(dt, inputManager);
-
-            trp::SceneType cur = sceneManager.GetCurrentSceneType();
-            bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
-            trp::AudioManager::Update(dt, inMenuOrHub);
-
-            // Render directly into the native high-DPI 4x MSAA backbuffer with exact 16:9 aspect-preserving scaling
+            // Compute exact 16:9 viewport transform BEFORE polling input so mouse coordinates match 2D UI 1:1
             int winW = GetScreenWidth();
             int winH = GetScreenHeight();
             float scale = std::min(static_cast<float>(winW) / static_cast<float>(trp::SCREEN_WIDTH),
@@ -129,6 +128,14 @@ int main(int argc, char** argv) {
             int destH = static_cast<int>(trp::SCREEN_HEIGHT * scale);
             int destX = (winW - destW) / 2;
             int destY = (winH - destH) / 2;
+
+            inputManager.SetViewportTransform(destX, destY, scale);
+            inputManager.Update();
+            sceneManager.Update(dt, inputManager);
+
+            trp::SceneType cur = sceneManager.GetCurrentSceneType();
+            bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
+            trp::AudioManager::Update(dt, inMenuOrHub);
 
             Camera2D viewportCam{};
             viewportCam.offset = {static_cast<float>(destX), static_cast<float>(destY)};

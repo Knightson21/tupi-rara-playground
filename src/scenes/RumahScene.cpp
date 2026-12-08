@@ -1,7 +1,9 @@
 #include "scenes/RumahScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/Customization.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
@@ -52,22 +54,31 @@ void RumahScene::Update(float dt, const InputManager& input, SceneManager& manag
         return;
     }
 
-    if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
+    // Top-left clickable Back to Playground button
+    Rectangle backBtn{26.0f, 24.0f, 198.0f, 46.0f};
+    if (input.IsAnyPausePressed() || input.IsAnyCancelPressed() || input.IsMouseClicked(backBtn)) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        SaveManager::SyncCustomizationAndSave();
         exiting_ = true;
         manager.RequestSceneChange(SceneType::Hub);
         return;
     }
 
-    UpdateWardrobePlayer(0, dt, input.GetState(PlayerId::Tupi));
-    UpdateWardrobePlayer(1, dt, input.GetState(PlayerId::Rara));
+    Rectangle p1Panel{56.0f, 108.0f, 540.0f, 548.0f};
+    Rectangle p2Panel{SCREEN_WIDTH - 596.0f, 108.0f, 540.0f, 548.0f};
+    UpdateWardrobePlayer(0, dt, input.GetState(PlayerId::Tupi), input, p1Panel);
+    UpdateWardrobePlayer(1, dt, input.GetState(PlayerId::Rara), input, p2Panel);
 
     if (players_[0].ready && players_[1].ready) {
+        AudioManager::PlaySfx(SfxType::AttractionEnter);
+        SaveManager::SyncCustomizationAndSave();
         exiting_ = true;
         manager.RequestSceneChange(SceneType::Hub);
     }
 }
 
-void RumahScene::UpdateWardrobePlayer(int idx, float dt, const PlayerInputState& input) {
+void RumahScene::UpdateWardrobePlayer(int idx, float dt, const PlayerInputState& input,
+                                      const InputManager& globalInput, Rectangle panel) {
     auto& wp = players_[idx];
     PlayerId pid = static_cast<PlayerId>(idx);
     Vector2 previewPos{(idx == 0) ? 310.0f : (SCREEN_WIDTH - 310.0f), 275.0f};
@@ -84,6 +95,7 @@ void RumahScene::UpdateWardrobePlayer(int idx, float dt, const PlayerInputState&
     wp.emoteTimer = std::max(0.0f, wp.emoteTimer - dt);
 
     constexpr int rowCount = 4;
+    int prevRow = wp.selectedRow;
     if (input.upPressed) {
         wp.selectedRow = (wp.selectedRow + rowCount - 1) % rowCount;
         wp.ready = false;
@@ -93,36 +105,39 @@ void RumahScene::UpdateWardrobePlayer(int idx, float dt, const PlayerInputState&
         wp.ready = false;
     }
 
-    auto cycleCurrent = [&](int delta) {
+    auto cycleRow = [&](int row, int delta) {
         wp.ready = false;
-        if (wp.selectedRow == 0) {
+        if (row == 0) {
             CustomizationStore::CycleHeadwear(pid, delta);
-            TriggerCelebrate(idx, previewPos);
-        } else if (wp.selectedRow == 1) {
+        } else if (row == 1) {
             CustomizationStore::CycleOutfit(pid, delta);
-            TriggerCelebrate(idx, previewPos);
-        } else if (wp.selectedRow == 2) {
+        } else if (row == 2) {
             CustomizationStore::CycleAccessory(pid, delta);
-            TriggerCelebrate(idx, previewPos);
+        } else {
+            return;
         }
+        SaveManager::SyncCustomizationAndSave();
+        AudioManager::PlaySfx(SfxType::Hop);
+        TriggerCelebrate(idx, previewPos);
     };
 
     if (input.leftPressed) {
-        cycleCurrent(-1);
+        cycleRow(wp.selectedRow, -1);
     }
     if (input.rightPressed) {
-        cycleCurrent(+1);
+        cycleRow(wp.selectedRow, +1);
     }
 
     // Action 1: Cycle item or toggle Ready on bottom button
     if (input.action1Pressed) {
         if (wp.selectedRow == 3) {
             wp.ready = !wp.ready;
+            AudioManager::PlaySfx(wp.ready ? SfxType::UiConfirm : SfxType::UiBack);
             if (wp.ready) {
                 TriggerCelebrate(idx, previewPos);
             }
         } else {
-            cycleCurrent(+1);
+            cycleRow(wp.selectedRow, +1);
         }
     }
 
@@ -130,18 +145,71 @@ void RumahScene::UpdateWardrobePlayer(int idx, float dt, const PlayerInputState&
     if (input.action2Pressed) {
         wp.ready = false;
         CustomizationStore::Randomize(pid);
+        SaveManager::SyncCustomizationAndSave();
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         TriggerCelebrate(idx, previewPos);
+    }
+
+    // Calibrated mouse hover & click support for both wardrobes
+    Rectangle stage{panel.x + 24.0f, panel.y + 34.0f, panel.width - 48.0f, 212.0f};
+    Rectangle randPill{stage.x + stage.width - 96.0f, stage.y + 10.0f, 86.0f, 26.0f};
+    if (globalInput.IsMouseClicked(randPill)) {
+        wp.ready = false;
+        CustomizationStore::Randomize(pid);
+        SaveManager::SyncCustomizationAndSave();
+        AudioManager::PlaySfx(SfxType::UiConfirm);
+        TriggerCelebrate(idx, previewPos);
+    }
+
+    float startY = panel.y + 264.0f;
+    for (int r = 0; r < 3; ++r) {
+        Rectangle rowRect{panel.x + 24.0f, startY + r * 66.0f, panel.width - 48.0f, 54.0f};
+        if (globalInput.IsMouseMoved() && globalInput.IsMouseHovered(rowRect)) {
+            wp.selectedRow = r;
+        }
+        if (globalInput.IsMouseClicked(rowRect)) {
+            wp.selectedRow = r;
+            int dir = (globalInput.GetMouseVirtualPos().x < rowRect.x + rowRect.width * 0.42f) ? -1 : +1;
+            cycleRow(r, dir);
+        }
+    }
+
+    Rectangle readyBtn{panel.x + 24.0f, startY + 3 * 66.0f + 4.0f, panel.width - 48.0f, 54.0f};
+    if (globalInput.IsMouseMoved() && globalInput.IsMouseHovered(readyBtn)) {
+        wp.selectedRow = 3;
+    }
+    if (globalInput.IsMouseClicked(readyBtn)) {
+        wp.selectedRow = 3;
+        wp.ready = !wp.ready;
+        AudioManager::PlaySfx(wp.ready ? SfxType::UiConfirm : SfxType::UiBack);
+        if (wp.ready) {
+            TriggerCelebrate(idx, previewPos);
+        }
+    }
+
+    if (wp.selectedRow != prevRow) {
+        AudioManager::PlaySfx(SfxType::UiMove);
     }
 }
 
 void RumahScene::Draw(const InputManager& input) const {
     DrawCozyInterior();
 
+    // Top-left clickable Back to Playground button
+    Rectangle backBtn{26.0f, 24.0f, 198.0f, 46.0f};
+    bool backHover = input.IsMouseHovered(backBtn);
+    UIHelper::DrawGlossyRect(backBtn,
+                             backHover ? Color{255, 168, 72, 255} : Color{234, 128, 52, 255},
+                             backHover ? Color{212, 108, 34, 255} : Color{186, 86, 28, 255},
+                             backHover ? Palette::UI_GOLD : WHITE, 0.35f, 2.2f);
+    UIHelper::DrawCenteredOutlinedText("< KE TAMAN", static_cast<int>(backBtn.x + backBtn.width * 0.5f),
+                                       static_cast<int>(backBtn.y + 13.0f), 17, WHITE, Palette::INK, 1);
+
     // Header wooden signboard
     Rectangle header{270.0f, 12.0f, 740.0f, 78.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
     UIHelper::DrawCenteredOutlinedText("RUMAH TUPI & RARA", SCREEN_WIDTH / 2, 20, 34, Palette::UI_GOLD, {62, 32, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Ganti Topi, Kostum & Aksesoris! Kostum langsung dipakai di semua permainan.",
+    UIHelper::DrawCenteredOutlinedText("Ganti Topi, Kostum & Aksesoris! Tersimpan otomatis & langsung dipakai.",
                                        SCREEN_WIDTH / 2, 60, 14, {255, 240, 206, 255}, Palette::INK, 1);
 
     // Side-by-side wardrobe panels for P1 Tupi (Left) and P2 Rara (Right)
@@ -152,7 +220,7 @@ void RumahScene::Draw(const InputManager& input) const {
 
     // Footer controls bar
     DrawRectangle(0, SCREEN_HEIGHT - 46, SCREEN_WIDTH, 46, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Atas/Bawah: Pilih Kategori   |   Kiri/Kanan atau Aksi 1: Ganti Item   |   Aksi 2 (G/L/X): Acak Gaya!   |   Start/Esc: Kembali",
+    UIHelper::DrawCenteredText("Klik Mouse / Atas-Bawah: Pilih   |   Kiri/Kanan atau Klik: Ganti Item   |   G/L/Acak: Acak Gaya   |   Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 30, 14, Palette::UI_TEXT);
 }
 

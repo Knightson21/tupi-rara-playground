@@ -1,6 +1,6 @@
 #include "core/Customization.hpp"
 
-#include "raylib.h"
+#include <random>
 
 namespace trp {
 
@@ -13,6 +13,12 @@ namespace {
         int next = (current + delta) % count;
         if (next < 0) next += count;
         return next;
+    }
+
+    int RandomIndex(int count) {
+        static std::mt19937 rng{std::random_device{}()};
+        std::uniform_int_distribution<int> dist(0, count - 1);
+        return dist(rng);
     }
 }
 
@@ -49,9 +55,9 @@ void CycleAccessory(PlayerId id, int delta) {
 
 void Randomize(PlayerId id) {
     auto& lo = GetMutable(id);
-    lo.headwear = static_cast<HeadwearType>(GetRandomValue(0, static_cast<int>(HeadwearType::Count) - 1));
-    lo.outfit = static_cast<OutfitType>(GetRandomValue(0, static_cast<int>(OutfitType::Count) - 1));
-    lo.accessory = static_cast<AccessoryType>(GetRandomValue(0, static_cast<int>(AccessoryType::Count) - 1));
+    lo.headwear = static_cast<HeadwearType>(RandomIndex(static_cast<int>(HeadwearType::Count)));
+    lo.outfit = static_cast<OutfitType>(RandomIndex(static_cast<int>(OutfitType::Count)));
+    lo.accessory = static_cast<AccessoryType>(RandomIndex(static_cast<int>(AccessoryType::Count)));
 }
 
 const char* GetHeadwearName(PlayerId id, HeadwearType type) {

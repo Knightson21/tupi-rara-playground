@@ -27,6 +27,7 @@ set(SOURCES
     src/core/AudioManager.cpp
     src/core/Customization.cpp
     src/core/InputManager.cpp
+    src/core/SaveManager.cpp
     src/core/SceneManager.cpp
     src/core/SettingsManager.cpp
     src/core/ParticleSystem.cpp
@@ -149,4 +150,18 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_bola PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME BolaSoccerTests COMMAND test_bola)
+
+    add_executable(test_save
+        tests/test_save.cpp
+        src/core/SaveManager.cpp
+        src/core/Customization.cpp
+    )
+    target_include_directories(test_save PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_save PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME SaveManagerTests COMMAND test_save)
 endif()

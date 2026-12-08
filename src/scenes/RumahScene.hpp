@@ -29,7 +29,8 @@ private:
         float emoteTimer = 0.0f;
     };
 
-    void UpdateWardrobePlayer(int idx, float dt, const PlayerInputState& input);
+    void UpdateWardrobePlayer(int idx, float dt, const PlayerInputState& input,
+                              const InputManager& globalInput, Rectangle panel);
     void TriggerCelebrate(int idx, Vector2 burstPos);
 
     void DrawCozyInterior() const;

@@ -1,5 +1,6 @@
 #include "scenes/BentengScene.hpp"
 
+#include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -71,6 +72,9 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
         if (!resultRecorded_) {
             if (sim_.GetPhase() == MatchPhase::Victory) {
                 manager.RecordBentengWin();
+                AudioManager::PlaySfx(SfxType::MatchVictory);
+            } else {
+                AudioManager::PlaySfx(SfxType::HazardBuzz);
             }
             resultRecorded_ = true;
             endInputGuard_ = 0.45f;
@@ -121,10 +125,12 @@ void BentengScene::ProcessSimEvents() {
         switch (ev.type) {
             case SimEventType::ShotFired:
                 particles_.EmitDust(ev.pos, ColorAlpha(actorCol, 0.7f), 2);
+                AudioManager::PlaySfx(SfxType::LaserPew);
                 break;
 
             case SimEventType::EnemyHit:
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 4, 40.0f, 110.0f, 2.0f, 4.0f, 0.22f, ParticleShape::Circle);
+                AudioManager::PlaySfx(SfxType::EnemyHit);
                 break;
 
             case SimEventType::EnemyKilled: {
@@ -133,16 +139,19 @@ void BentengScene::ProcessSimEvents() {
                                                                : Color{154, 118, 238, 255});
                 int cnt = (ev.enemyType == EnemyType::Brute) ? 18 : 10;
                 particles_.EmitBurst(ev.pos, col, cnt, 45.0f, 170.0f, 3.0f, 6.5f, 0.45f, ParticleShape::Circle);
+                AudioManager::PlaySfx(SfxType::EnemyPop);
                 break;
             }
 
             case SimEventType::PlayerDashed:
                 particles_.EmitBurst(ev.pos, actorCol, 9, 40.0f, 140.0f, 3.5f, 6.0f, 0.30f, ParticleShape::Star);
                 particles_.EmitRing(ev.pos, actorCol, 6.0f, 34.0f, 0.25f);
+                AudioManager::PlaySfx(SfxType::PlayerDash);
                 break;
 
             case SimEventType::PlayerHurt: {
                 particles_.EmitBurst(ev.pos, Palette::UI_RED, 10, 50.0f, 150.0f, 3.0f, 6.0f, 0.35f, ParticleShape::Circle);
+                AudioManager::PlaySfx(SfxType::HeroHurt);
                 FloatingText ft;
                 ft.pos = {ev.pos.x, ev.pos.y - 36.0f};
                 ft.text = "-" + std::to_string(ev.value);
@@ -158,6 +167,7 @@ void BentengScene::ProcessSimEvents() {
 
             case SimEventType::PlayerDowned: {
                 particles_.EmitRing(ev.pos, Palette::UI_RED, 10.0f, 62.0f, 0.45f);
+                AudioManager::PlaySfx(SfxType::HeroHurt);
                 FloatingText ft;
                 ft.pos = {ev.pos.x, ev.pos.y - 44.0f};
                 ft.text = "TUMBANG!";
@@ -174,6 +184,7 @@ void BentengScene::ProcessSimEvents() {
             case SimEventType::PlayerRevived: {
                 particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 20, 60.0f, 200.0f, 4.0f, 8.0f, 0.6f, ParticleShape::Star);
                 particles_.EmitRing(ev.pos, Palette::UI_GREEN, 10.0f, 64.0f, 0.45f);
+                AudioManager::PlaySfx(SfxType::ReviveChime);
                 FloatingText ft;
                 ft.pos = {ev.pos.x, ev.pos.y - 44.0f};
                 ft.text = "BANGKIT!";
@@ -187,6 +198,7 @@ void BentengScene::ProcessSimEvents() {
 
             case SimEventType::FortressHit: {
                 particles_.EmitBurst(ev.pos, Palette::UI_AMBER, 8, 40.0f, 130.0f, 3.0f, 5.5f, 0.35f, ParticleShape::Square);
+                AudioManager::PlaySfx(SfxType::BarnImpact);
                 FloatingText ft;
                 ft.pos = {ev.pos.x, ev.pos.y - 18.0f};
                 ft.text = "-" + std::to_string(ev.value);
@@ -206,34 +218,52 @@ void BentengScene::ProcessSimEvents() {
                     FORTRESS_POS.y + static_cast<float>(GetRandomValue(-36, 36))
                 };
                 particles_.EmitBurst(spark, Palette::UI_GREEN, 4, 25.0f, 80.0f, 3.0f, 5.5f, 0.4f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::HammerRepair);
                 break;
             }
 
             case SimEventType::ExpCollected:
                 particles_.EmitBurst(ev.pos, {94, 232, 255, 255}, 4, 30.0f, 95.0f, 2.5f, 4.5f, 0.25f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::GemCollect);
                 break;
 
             case SimEventType::LevelUp:
                 particles_.EmitRing(FORTRESS_POS, Palette::UI_GOLD, 20.0f, 140.0f, 0.6f);
                 particles_.EmitBurst(FORTRESS_POS, Palette::UI_GOLD, 26, 70.0f, 240.0f, 4.0f, 8.0f, 0.7f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::LevelUp);
                 break;
         }
     }
 }
 
 void BentengScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
+    int prev = endSelection_;
     if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
         input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
         endSelection_ = 1 - endSelection_;
     }
 
-    if (input.IsAnyConfirmPressed()) {
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 340.0f, 108.0f, 680.0f, 504.0f};
+    bool clicked = false;
+    for (int i = 0; i < 2; ++i) {
+        Rectangle btn{modal.x + 120.0f, 418.0f + i * 68.0f, modal.width - 240.0f, 52.0f};
+        if (input.IsMouseMoved() && input.IsMouseHovered(btn)) endSelection_ = i;
+        if (input.IsMouseClicked(btn)) {
+            endSelection_ = i;
+            clicked = true;
+        }
+    }
+    if (endSelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
+
+    if (input.IsAnyConfirmPressed() || clicked) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
             Reset();
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
     }
 }
