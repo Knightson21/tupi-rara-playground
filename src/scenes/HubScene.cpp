@@ -1,7 +1,9 @@
 #include "scenes/HubScene.hpp"
 
 #include "core/AudioManager.hpp"
+#include "core/Customization.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
 #include "graphics/UIHelper.hpp"
@@ -24,9 +26,9 @@ void HubScene::InitEnvironment() {
         SceneType::AduSapi,
         "ADU SAPI",
         "Versus - 5 Jalur Rodeo",
-        {208.0f, 206.0f},   // Northwest animal rodeo arena
-        {208.0f, 276.0f},   // Grounded wooden plaque at south corral edge
-        224.0f,             // Y-sort anchor (cow + paddock base)
+        {208.0f, 206.0f},
+        {208.0f, 276.0f},
+        224.0f,
         104.0f,
         {246, 152, 48, 255}
     };
@@ -35,9 +37,9 @@ void HubScene::InitEnvironment() {
         SceneType::PertahankanBenteng,
         "PERTAHANKAN BENTENG",
         "Co-op Survivor",
-        {614.0f, 188.0f},   // North miniature castle playground
-        {614.0f, 256.0f},   // Grounded wooden plaque cleanly below drawbridge
-        214.0f,             // Y-sort anchor (castle gate base)
+        {614.0f, 188.0f},
+        {614.0f, 256.0f},
+        214.0f,
         106.0f,
         {66, 162, 242, 255}
     };
@@ -45,10 +47,10 @@ void HubScene::InitEnvironment() {
     attractions_[2] = PhysicalAttraction{
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
-        "Co-op Puzzle 3 Level",
-        {1038.0f, 224.0f},  // Northeast living topiary hedge maze
-        {1038.0f, 304.0f},  // Grounded wooden plaque beside stone archway
-        266.0f,             // Y-sort anchor (front archway base)
+        "Co-op Puzzle 8 Level",
+        {1038.0f, 224.0f},
+        {1038.0f, 304.0f},
+        266.0f,
         106.0f,
         {62, 204, 136, 255}
     };
@@ -56,10 +58,10 @@ void HubScene::InitEnvironment() {
     attractions_[3] = PhysicalAttraction{
         SceneType::DuelTaman,
         "DUEL TAMAN",
-        "Versus - 3D Fighting",
-        {256.0f, 494.0f},   // Southwest outdoor battle/play arena
-        {256.0f, 570.0f},   // Grounded wooden plaque at front arena edge
-        488.0f,             // Y-sort anchor (ring posts & clashing gloves)
+        "Versus - 3D Mecha Fight",
+        {256.0f, 494.0f},
+        {256.0f, 570.0f},
+        488.0f,
         104.0f,
         {244, 82, 96, 255}
     };
@@ -67,10 +69,10 @@ void HubScene::InitEnvironment() {
     attractions_[4] = PhysicalAttraction{
         SceneType::RumahKostum,
         "RUMAH TUPI & RARA",
-        "Ganti Kostum & Aksesoris",
-        {644.0f, 514.0f},   // South storybook cottage & garden
-        {644.0f, 594.0f},   // Grounded wooden plaque at front garden gate
-        536.0f,             // Y-sort anchor (cottage front wall & picket yard)
+        "Kostum, Aksesoris & Trail",
+        {644.0f, 514.0f},
+        {644.0f, 594.0f},
+        536.0f,
         104.0f,
         {248, 108, 166, 255}
     };
@@ -79,9 +81,9 @@ void HubScene::InitEnvironment() {
         SceneType::BolaTaman,
         "BOLA TAMAN",
         "Versus - Sepak Bola 1v1",
-        {1026.0f, 488.0f},  // Southeast miniature outdoor football playground
-        {1026.0f, 566.0f},  // Grounded wooden plaque along south touchline
-        484.0f,             // Y-sort anchor (goals, corner flags & ball)
+        {1026.0f, 488.0f},
+        {1026.0f, 566.0f},
+        484.0f,
         106.0f,
         {162, 102, 248, 255}
     };
@@ -89,6 +91,7 @@ void HubScene::InitEnvironment() {
 
 void HubScene::OnEnter(SceneManager& manager) {
     sessionStats_ = manager.GetStats();
+    SaveManager::EvaluateTrophies();
     Reset();
 }
 
@@ -112,6 +115,10 @@ void HubScene::Reset() {
         a.sparkleTimer = 0.0f;
     }
 
+    nearTrophyMonument_ = false;
+    trophyModalOpen_ = false;
+    trophyReact_ = 0.0f;
+
     particles_.Clear();
     ambientTimer_ = 0.0f;
     inputGuard_ = 0.25f;
@@ -124,10 +131,36 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
 
     if (inputGuard_ > 0.0f) {
         inputGuard_ = std::max(0.0f, inputGuard_ - dt);
-    } else if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
-        AudioManager::PlaySfx(SfxType::UiBack);
-        manager.RequestSceneChange(SceneType::MainMenu);
+    }
+
+    // Handle Papan Trofi Modal when open
+    if (trophyModalOpen_) {
+        Rectangle modal{SCREEN_WIDTH * 0.5f - 390.0f, 66.0f, 780.0f, 588.0f};
+        Rectangle closeBtn{modal.x + 230.0f, modal.y + modal.height - 68.0f, modal.width - 460.0f, 46.0f};
+        bool clickedClose = input.IsMouseClicked(closeBtn) ||
+                            (input.IsMouseLeftPressed() && !input.IsMouseHovered(modal));
+        if (inputGuard_ <= 0.0f &&
+            (input.IsAnyConfirmPressed() || input.IsAnyCancelPressed() || input.IsAnyPausePressed() || clickedClose)) {
+            AudioManager::PlaySfx(SfxType::UiBack);
+            trophyModalOpen_ = false;
+            inputGuard_ = 0.22f;
+        }
         return;
+    }
+
+    // Clickable top HUD pills
+    Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
+    Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};
+    if (inputGuard_ <= 0.0f) {
+        if (input.IsAnyPausePressed() || input.IsAnyCancelPressed() || input.IsMouseClicked(menuBtn)) {
+            AudioManager::PlaySfx(SfxType::UiBack);
+            manager.RequestSceneChange(SceneType::MainMenu);
+            return;
+        }
+        if (input.IsMouseClicked(f11Badge)) {
+            AudioManager::PlaySfx(SfxType::UiConfirm);
+            SettingsManager::RequestFullscreenToggle();
+        }
     }
 
     // Gentle sunlit meadow sparkles & drifting blossom petals
@@ -154,6 +187,33 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
     UpdatePlayer(players_[0], input.GetState(PlayerId::Tupi), dt);
     UpdatePlayer(players_[1], input.GetState(PlayerId::Rara), dt);
     ResolvePlayerSeparation();
+
+    // Check Trophy Board Monument proximity & click
+    auto distToMonument = [&](Vector2 p) {
+        float dx = p.x - trophyMonumentPos_.x;
+        float dy = p.y - trophyMonumentPos_.y;
+        return std::sqrt(dx * dx + dy * dy);
+    };
+    bool p1Mon = distToMonument(players_[0].pos) <= 78.0f;
+    bool p2Mon = distToMonument(players_[1].pos) <= 78.0f;
+    bool wasNearMon = nearTrophyMonument_;
+    nearTrophyMonument_ = p1Mon || p2Mon;
+    if (nearTrophyMonument_ && !wasNearMon) {
+        AudioManager::PlaySfx(SfxType::AttractionHover);
+    }
+    trophyReact_ += ((nearTrophyMonument_ ? 1.0f : 0.0f) - trophyReact_) * std::min(1.0f, dt * 8.0f);
+
+    Rectangle monClickRect{trophyMonumentPos_.x - 42.0f, trophyMonumentPos_.y - 54.0f, 84.0f, 76.0f};
+    const auto& s1 = input.GetState(PlayerId::Tupi);
+    const auto& s2 = input.GetState(PlayerId::Rara);
+    if (inputGuard_ <= 0.0f &&
+        ((p1Mon && s1.action1Pressed) || (p2Mon && s2.action1Pressed) || input.IsMouseClicked(monClickRect))) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
+        trophyModalOpen_ = true;
+        inputGuard_ = 0.22f;
+        return;
+    }
+
     UpdateAttractions(dt, input, manager);
 }
 
@@ -172,16 +232,19 @@ void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, fl
         player.walkPhase += dt * (0.75f + 0.5f * moveMag);
 
         player.dustTimer -= dt;
-        if (player.dustTimer <= 0.0f && player.hopHeight <= 1.0f) {
-            particles_.EmitDust({player.pos.x, player.pos.y + 2.0f});
-            player.dustTimer = 0.14f;
+        if (player.dustTimer <= 0.0f) {
+            if (player.hopHeight <= 1.0f) {
+                particles_.EmitDust({player.pos.x, player.pos.y + 2.0f});
+            }
+            CharacterRenderer::EmitTrailParticle(particles_, player.id, player.pos, elapsedTime_);
+            player.dustTimer = 0.11f;
         }
     } else {
         player.walkPhase += dt;
     }
 
-    // Action 1: Hop when exploring open park (when near an attraction, Action 1 enters the attraction!)
-    if (input.action1Pressed && player.nearAttractionIdx < 0 && player.hopHeight <= 0.5f) {
+    // Action 1: Hop when exploring open park (when near an attraction or trophy monument, Action 1 interacts!)
+    if (input.action1Pressed && player.nearAttractionIdx < 0 && !nearTrophyMonument_ && player.hopHeight <= 0.5f) {
         player.hopVel = hopImpulse;
         AudioManager::PlaySfx(SfxType::Hop);
         particles_.EmitDust({player.pos.x, player.pos.y + 3.0f}, {255, 248, 224, 210}, 5);
@@ -412,6 +475,9 @@ void HubScene::Draw(const InputManager& input) const {
     // Layer 3: Depth-sorted (Y-sorted) attractions, trees, bushes, benches, lamps, signposts, AND Tupi & Rara
     mapRenderer_.DrawYSortedWorld(attrInfos, playerInfos, elapsedTime_);
 
+    // Layer 3.5: Physical wooden Trophy Board Monument at Central Plaza East Edge
+    DrawTrophyMonument(input);
+
     // Layer 4: Particles & fluttering butterflies
     particles_.Draw();
     mapRenderer_.DrawAmbientLife(elapsedTime_);
@@ -421,6 +487,150 @@ void HubScene::Draw(const InputManager& input) const {
 
     // Layer 6: Polished park-cohesive HUD
     DrawHeaderAndHUD(input);
+
+    // Layer 7: Papan Trofi & Prestasi modal when opened
+    if (trophyModalOpen_) {
+        DrawTrophyModal(input);
+    }
+}
+
+void HubScene::DrawTrophyMonument(const InputManager& input) const {
+    Vector2 p = trophyMonumentPos_;
+    Rectangle clickRect{p.x - 42.0f, p.y - 54.0f, 84.0f, 76.0f};
+    bool hovered = input.IsMouseHovered(clickRect) || nearTrophyMonument_;
+    float lift = trophyReact_ * 3.0f + (hovered ? std::sin(elapsedTime_ * 6.0f) * 1.5f : 0.0f);
+
+    // Warm sunlit ground shadow & stone pedestal base
+    DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + 12.0f), 36.0f, 12.0f, ColorAlpha(Palette::INK, 0.28f));
+    DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + 9.0f), 31.0f, 10.0f, Palette::INK);
+    DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + 8.0f), 28.0f, 8.5f, {178, 172, 162, 255});
+
+    if (hovered) {
+        DrawCircleGradient(static_cast<int>(p.x), static_cast<int>(p.y - 16.0f), 54.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.30f), ColorAlpha(Palette::UI_GOLD, 0.0f));
+    }
+
+    // Twin wooden signboard posts
+    DrawRectangleRounded({p.x - 22.0f, p.y - 24.0f, 8.0f, 34.0f}, 0.3f, 4, Palette::WOOD_DARK);
+    DrawRectangleRoundedLinesEx({p.x - 22.0f, p.y - 24.0f, 8.0f, 34.0f}, 0.3f, 4, 2.0f, Palette::INK);
+    DrawRectangleRounded({p.x + 14.0f, p.y - 24.0f, 8.0f, 34.0f}, 0.3f, 4, Palette::WOOD_DARK);
+    DrawRectangleRoundedLinesEx({p.x + 14.0f, p.y - 24.0f, 8.0f, 34.0f}, 0.3f, 4, 2.0f, Palette::INK);
+
+    // Carved wooden Trophy Board plaque
+    Rectangle board{p.x - 38.0f, p.y - 50.0f - lift, 76.0f, 40.0f};
+    UIHelper::DrawWoodBanner(board, 0.22f);
+    if (hovered) {
+        DrawRectangleRoundedLinesEx({board.x - 2.0f, board.y - 2.0f, board.width + 4.0f, board.height + 4.0f},
+                                    0.24f, 6, 2.4f, Palette::UI_GOLD);
+    }
+
+    // Gleaming golden trophy perched atop the board
+    UIHelper::DrawTrophyIcon({p.x, board.y - 4.0f}, 0.82f, Palette::UI_GOLD);
+
+    int unlocked = SaveManager::CountUnlockedTrophies();
+    char cntBuf[24];
+    std::snprintf(cntBuf, sizeof(cntBuf), "TROFI %d/5", unlocked);
+    UIHelper::DrawCenteredOutlinedText(cntBuf, static_cast<int>(p.x), static_cast<int>(board.y + 15.0f),
+                                       12, Palette::UI_GOLD, Palette::INK, 1);
+
+    if (hovered) {
+        Rectangle prompt{p.x - 76.0f, board.y - 36.0f, 152.0f, 24.0f};
+        UIHelper::DrawPanel(prompt, ColorAlpha(Palette::UI_PANEL, 0.94f), Palette::UI_GOLD, 0.45f, 1.8f);
+        UIHelper::DrawCenteredOutlinedText("Aksi 1 / Klik: Trofi", static_cast<int>(p.x),
+                                           static_cast<int>(prompt.y + 5.0f), 11, WHITE, Palette::INK, 1);
+    }
+}
+
+void HubScene::DrawTrophyModal(const InputManager& input) const {
+    (void)input;
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(BLACK, 0.68f));
+
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 390.0f, 66.0f, 780.0f, 588.0f};
+    UIHelper::DrawWoodBanner({modal.x - 6.0f, modal.y - 6.0f, modal.width + 12.0f, modal.height + 12.0f}, 0.08f);
+    UIHelper::DrawPanel(modal, Palette::UI_PANEL, Palette::UI_GOLD, 0.08f, 3.0f);
+
+    UIHelper::DrawTrophyIcon({modal.x + 56.0f, modal.y + 38.0f}, 1.05f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, modal.y + 38.0f}, 1.05f, Palette::UI_GOLD);
+    UIHelper::DrawCenteredOutlinedText("PAPAN TROFI & PRESTASI", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 16.0f),
+                                       30, Palette::UI_GOLD, Palette::INK, 2);
+
+    const auto& save = SaveManager::Get();
+    int totalStars = 0;
+    for (int i = 0; i < 8; ++i) {
+        if ((save.labirinStarsMask & (1u << i)) != 0u) ++totalStars;
+    }
+
+    char subBuf[96];
+    std::snprintf(subBuf, sizeof(subBuf), "Trofi Terbuka: %d / 5   |   Bintang Labirin: %d / 8   |   Level Labirin: %d / 8",
+                  SaveManager::CountUnlockedTrophies(), totalStars, save.labirinMaxUnlockedLevel);
+    UIHelper::DrawCenteredText(subBuf, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 54.0f), 14, Palette::UI_GREEN);
+
+    // 5 Trophy rows with live progress + secret costume reward!
+    struct TrophyRowInfo {
+        TrophyId id;
+        const char* title;
+        const char* req;
+        const char* reward;
+        int cur;
+        int target;
+        Color accent;
+    };
+    const auto& st = save.stats;
+    const TrophyRowInfo rows[5] = {
+        {TrophyId::AduSapiChamp,  "Juara Rodeo Sapi",   "Menang 3x Adu Sapi",            "Hadiah: Topi Tanduk Sapi",
+         st.aduSapiTupiWins + st.aduSapiRaraWins, 3, {246, 152, 48, 255}},
+        {TrophyId::BentengHero,   "Ksatria Benteng",    "Menang Pertahankan Benteng",    "Hadiah: Helm Ksatria Benteng",
+         st.bentengWins, 1, {66, 162, 242, 255}},
+        {TrophyId::LabirinMaster, "Detektif Labirin",   "Tamat 8 Level Labirin",         "Hadiah: Topi Detektif Labirin",
+         st.labirinClears, 1, {62, 204, 136, 255}},
+        {TrophyId::DuelSensei,    "Master Dojo Mecha",  "Menang 3x Duel Taman 3D",       "Hadiah: Ikat Kepala Dojo",
+         st.duelTupiWins + st.duelRaraWins, 3, {244, 82, 96, 255}},
+        {TrophyId::BolaCaptain,   "Kapten Bola Taman",  "Menang 3x Bola Taman",          "Hadiah: Jersey Kapten Bintang",
+         st.bolaTupiWins + st.bolaRaraWins, 3, {162, 102, 248, 255}}
+    };
+
+    float y0 = modal.y + 84.0f;
+    for (int i = 0; i < 5; ++i) {
+        const auto& r = rows[i];
+        bool unlocked = (save.trophyMask & TrophyBit(r.id)) != 0u;
+        Rectangle rowRect{modal.x + 28.0f, y0 + i * 70.0f, modal.width - 56.0f, 60.0f};
+        UIHelper::DrawPanel(rowRect, unlocked ? Color{46, 72, 66, 245} : Color{34, 44, 64, 238},
+                            unlocked ? Palette::UI_GOLD : ColorAlpha(r.accent, 0.55f), 0.18f, unlocked ? 2.6f : 1.6f);
+
+        UIHelper::DrawTrophyIcon({rowRect.x + 34.0f, rowRect.y + 30.0f}, 0.85f,
+                                 unlocked ? Palette::UI_GOLD : Color{84, 94, 112, 255});
+
+        UIHelper::DrawOutlinedText(r.title, static_cast<int>(rowRect.x + 68.0f), static_cast<int>(rowRect.y + 8.0f),
+                                   18, unlocked ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
+        UIHelper::DrawTextSmooth(r.req, static_cast<int>(rowRect.x + 68.0f), static_cast<int>(rowRect.y + 34.0f),
+                                 13, Palette::UI_MUTED);
+
+        // Reward pill on right
+        int prog = std::min(r.cur, r.target);
+        char progBuf[48];
+        if (unlocked) {
+            std::snprintf(progBuf, sizeof(progBuf), "TERBUKA! (%s)", r.reward);
+        } else {
+            std::snprintf(progBuf, sizeof(progBuf), "%d / %d  |  %s", prog, r.target, r.reward);
+        }
+        int pw = UIHelper::MeasureTextSmooth(progBuf, 13);
+        UIHelper::DrawOutlinedText(progBuf, static_cast<int>(rowRect.x + rowRect.width - pw - 16.0f),
+                                   static_cast<int>(rowRect.y + 22.0f), 13,
+                                   unlocked ? Palette::UI_GREEN : Palette::UI_AMBER, Palette::INK, 1);
+    }
+
+    // Compact persistent scoreboard strip
+    Rectangle recBar{modal.x + 28.0f, y0 + 5 * 70.0f + 4.0f, modal.width - 56.0f, 52.0f};
+    UIHelper::DrawPanel(recBar, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.25f, 1.8f);
+    char recTxt[160];
+    std::snprintf(recTxt, sizeof(recTxt),
+                  "Skor Total  |  Adu Sapi %d-%d  |  Benteng %d  |  Labirin %d  |  Duel 3D %d-%d  |  Bola %d-%d",
+                  st.aduSapiTupiWins, st.aduSapiRaraWins, st.bentengWins, st.labirinClears,
+                  st.duelTupiWins, st.duelRaraWins, st.bolaTupiWins, st.bolaRaraWins);
+    UIHelper::DrawCenteredText(recTxt, SCREEN_WIDTH / 2, static_cast<int>(recBar.y + 18.0f), 14, WHITE);
+
+    Rectangle closeBtn{modal.x + 230.0f, modal.y + modal.height - 68.0f, modal.width - 460.0f, 46.0f};
+    UIHelper::DrawMenuButton(closeBtn, "TUTUP PAPAN TROFI", true, Palette::UI_GREEN, elapsedTime_);
 }
 
 void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
@@ -464,9 +674,9 @@ void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     // Slim center hint ribbon between P1 & P2 cards
     Rectangle midHint{344.0f, SCREEN_HEIGHT - 60.0f, 592.0f, 44.0f};
     UIHelper::DrawPanel(midHint, ColorAlpha(Palette::UI_PANEL, 0.90f), {92, 212, 246, 220}, 0.42f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText("Aksi 1: Masuk Wahana / Lompat   |   Aksi 2: Sapa & Bintang",
+    UIHelper::DrawCenteredOutlinedText("Aksi 1: Masuk Wahana / Trofi / Lompat   |   Aksi 2: Sapa & Bintang",
                                        SCREEN_WIDTH / 2, SCREEN_HEIGHT - 51, 13, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawCenteredText("Gamepad 0 (Tupi) & Gamepad 1 (Rara) otomatis + Keyboard aktif bersamaan",
+    UIHelper::DrawCenteredText("Gamepad 0 (Tupi) & Gamepad 1 (Rara) otomatis + Keyboard & Mouse aktif",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 32, 12, Palette::UI_MUTED);
 }
 

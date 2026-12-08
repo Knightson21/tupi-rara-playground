@@ -13,6 +13,7 @@ public:
     RumahScene();
 
     void OnEnter(SceneManager& manager) override;
+    void OnExit(SceneManager& manager) override;
     void Reset() override;
     void Update(float dt, const InputManager& input, SceneManager& manager) override;
     void Draw(const InputManager& input) const override;
@@ -22,7 +23,7 @@ public:
 
 private:
     struct WardrobePlayer {
-        int selectedRow = 0; // 0 = Headwear, 1 = Outfit, 2 = Accessory, 3 = Ready
+        int selectedRow = 0; // 0 = Headwear, 1 = Outfit, 2 = Accessory, 3 = Trail, 4 = Ready
         bool ready = false;
         float hopHeight = 0.0f;
         float hopVel = 0.0f;
@@ -39,6 +40,7 @@ private:
     std::array<WardrobePlayer, PLAYER_COUNT> players_{};
     ParticleSystem particles_;
     float visualTime_ = 0.0f;
+    float trailPreviewTimer_ = 0.0f;
     float inputGuard_ = 0.0f;
     bool exiting_ = false;
 };

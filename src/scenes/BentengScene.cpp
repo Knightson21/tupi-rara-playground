@@ -117,6 +117,16 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
 
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessSimEvents();
+
+    if (sim_.GetPhase() == MatchPhase::Playing && std::fmod(visualTime_, 0.11f) < dt) {
+        for (int i = 0; i < PLAYER_COUNT; ++i) {
+            PlayerId pid = static_cast<PlayerId>(i);
+            const auto& h = sim_.GetHero(pid);
+            if (!h.downed && h.isMoving) {
+                CharacterRenderer::EmitTrailParticle(particles_, pid, h.pos, visualTime_);
+            }
+        }
+    }
 }
 
 void BentengScene::ProcessSimEvents() {

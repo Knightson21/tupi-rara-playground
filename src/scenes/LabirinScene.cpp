@@ -145,6 +145,18 @@ void LabirinScene::Update(float dt, const InputManager& input, SceneManager& man
 
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
+
+    if (std::fmod(visualTime_, 0.10f) < dt) {
+        for (int i = 0; i < PLAYER_COUNT; ++i) {
+            PlayerId pid = static_cast<PlayerId>(i);
+            const auto& p = sim_.GetPlayer(pid);
+            if (p.isMoving) {
+                CharacterRenderer::EmitTrailParticle(particles_, pid,
+                                                     {p.rect.x + p.rect.width * 0.5f, p.rect.y + p.rect.height},
+                                                     visualTime_);
+            }
+        }
+    }
 }
 
 void LabirinScene::UpdateLevelSelect(const InputManager& input, SceneManager& manager) {

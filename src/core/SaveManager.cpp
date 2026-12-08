@@ -49,6 +49,9 @@ bool Load(const char* filePath) {
         } else if (key == "p1Accessory") {
             int v = 0;
             if (in >> v) gSave.loadouts[0].accessory = ClampEnum(v, AccessoryType::Count);
+        } else if (key == "p1Trail") {
+            int v = 0;
+            if (in >> v) gSave.loadouts[0].trail = ClampEnum(v, TrailType::Count);
         } else if (key == "p2Headwear") {
             int v = 0;
             if (in >> v) gSave.loadouts[1].headwear = ClampEnum(v, HeadwearType::Count);
@@ -58,6 +61,9 @@ bool Load(const char* filePath) {
         } else if (key == "p2Accessory") {
             int v = 0;
             if (in >> v) gSave.loadouts[1].accessory = ClampEnum(v, AccessoryType::Count);
+        } else if (key == "p2Trail") {
+            int v = 0;
+            if (in >> v) gSave.loadouts[1].trail = ClampEnum(v, TrailType::Count);
         } else if (key == "aduSapiTupiWins") {
             int v = 0;
             if (in >> v) gSave.stats.aduSapiTupiWins = std::max(0, v);
@@ -97,6 +103,7 @@ bool Load(const char* filePath) {
         }
     }
 
+    EvaluateTrophies();
     return true;
 }
 
@@ -113,9 +120,11 @@ bool Save(const char* filePath) {
     out << "p1Headwear " << static_cast<int>(gSave.loadouts[0].headwear) << "\n";
     out << "p1Outfit " << static_cast<int>(gSave.loadouts[0].outfit) << "\n";
     out << "p1Accessory " << static_cast<int>(gSave.loadouts[0].accessory) << "\n";
+    out << "p1Trail " << static_cast<int>(gSave.loadouts[0].trail) << "\n";
     out << "p2Headwear " << static_cast<int>(gSave.loadouts[1].headwear) << "\n";
     out << "p2Outfit " << static_cast<int>(gSave.loadouts[1].outfit) << "\n";
     out << "p2Accessory " << static_cast<int>(gSave.loadouts[1].accessory) << "\n";
+    out << "p2Trail " << static_cast<int>(gSave.loadouts[1].trail) << "\n";
     out << "aduSapiTupiWins " << gSave.stats.aduSapiTupiWins << "\n";
     out << "aduSapiRaraWins " << gSave.stats.aduSapiRaraWins << "\n";
     out << "bentengWins " << gSave.stats.bentengWins << "\n";
@@ -140,17 +149,52 @@ void ResetAll(const char* filePath) {
 void ApplyToCustomizationStore() {
     CustomizationStore::GetMutable(PlayerId::Tupi) = gSave.loadouts[0];
     CustomizationStore::GetMutable(PlayerId::Rara) = gSave.loadouts[1];
+    CustomizationStore::SanitizeLockedItems(PlayerId::Tupi, gSave.trophyMask);
+    CustomizationStore::SanitizeLockedItems(PlayerId::Rara, gSave.trophyMask);
 }
 
 void SyncCustomizationAndSave(const char* filePath) {
     gSave.loadouts[0] = CustomizationStore::Get(PlayerId::Tupi);
     gSave.loadouts[1] = CustomizationStore::Get(PlayerId::Rara);
+    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[0].headwear, gSave.trophyMask)) gSave.loadouts[0].headwear = HeadwearType::Default;
+    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[0].outfit, gSave.trophyMask))     gSave.loadouts[0].outfit = OutfitType::Default;
+    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[1].headwear, gSave.trophyMask)) gSave.loadouts[1].headwear = HeadwearType::Default;
+    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[1].outfit, gSave.trophyMask))     gSave.loadouts[1].outfit = OutfitType::Default;
     Save(filePath);
 }
 
 void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath) {
     gSave.stats = stats;
+    EvaluateTrophies();
     Save(filePath);
+}
+
+uint32_t EvaluateTrophies() {
+    uint32_t before = gSave.trophyMask;
+    if (gSave.stats.aduSapiTupiWins + gSave.stats.aduSapiRaraWins >= 3) {
+        gSave.trophyMask |= TrophyBit(TrophyId::AduSapiChamp);
+    }
+    if (gSave.stats.bentengWins >= 1) {
+        gSave.trophyMask |= TrophyBit(TrophyId::BentengHero);
+    }
+    if (gSave.stats.labirinClears >= 1) {
+        gSave.trophyMask |= TrophyBit(TrophyId::LabirinMaster);
+    }
+    if (gSave.stats.duelTupiWins + gSave.stats.duelRaraWins >= 3) {
+        gSave.trophyMask |= TrophyBit(TrophyId::DuelSensei);
+    }
+    if (gSave.stats.bolaTupiWins + gSave.stats.bolaRaraWins >= 3) {
+        gSave.trophyMask |= TrophyBit(TrophyId::BolaCaptain);
+    }
+    return gSave.trophyMask & (~before);
+}
+
+int CountUnlockedTrophies() {
+    int count = 0;
+    for (int i = 0; i < static_cast<int>(TrophyId::Count); ++i) {
+        if ((gSave.trophyMask & (1u << i)) != 0u) ++count;
+    }
+    return count;
 }
 
 } // namespace SaveManager

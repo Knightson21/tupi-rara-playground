@@ -1,6 +1,7 @@
 #include "graphics/CharacterRenderer.hpp"
 
 #include "core/Customization.hpp"
+#include "core/ParticleSystem.hpp"
 #include "graphics/UIHelper.hpp"
 #include <algorithm>
 #include <cmath>
@@ -84,6 +85,22 @@ namespace {
             DrawRectangle(static_cast<int>(tunic.x + 2.0f * s), static_cast<int>(base.y - 9.0f * s),
                           static_cast<int>(tunic.width - 4.0f * s), static_cast<int>(3.5f * s), Palette::UI_GOLD);
             UIHelper::DrawComicStarburst({base.x, base.y - 15.0f * s}, 2.8f * s, 6.2f * s, 5, -18.0f,
+                                         Palette::UI_GOLD, Palette::INK);
+        } else if (outfit == OutfitType::CaptainJersey) {
+            // Trophy Unlockable: Champion Soccer Captain Jersey with vertical stripes & gold star!
+            Color teamCol = isRara ? Palette::RARA_PRIMARY : Palette::TUPI_PRIMARY;
+            Rectangle jersey{base.x - 14.0f * s * sx, base.y - 22.5f * s, 28.0f * s * sx, 17.5f * s * sy};
+            DrawRectangleRounded(jersey, 0.42f, 6, WHITE);
+            // Crisp vertical team stripes
+            DrawRectangle(static_cast<int>(jersey.x + 5.0f * s), static_cast<int>(jersey.y + 2.0f * s),
+                          static_cast<int>(4.2f * s), static_cast<int>(jersey.height - 4.0f * s), teamCol);
+            DrawRectangle(static_cast<int>(jersey.x + jersey.width - 9.2f * s), static_cast<int>(jersey.y + 2.0f * s),
+                          static_cast<int>(4.2f * s), static_cast<int>(jersey.height - 4.0f * s), teamCol);
+            DrawRectangleRoundedLinesEx(jersey, 0.42f, 6, ink * 0.85f, Palette::INK);
+            // Golden Captain V-collar & champion star crest
+            DrawLineEx({base.x - 5.0f * s, jersey.y + 1.0f * s}, {base.x, jersey.y + 5.5f * s}, 2.6f * s, Palette::UI_GOLD);
+            DrawLineEx({base.x + 5.0f * s, jersey.y + 1.0f * s}, {base.x, jersey.y + 5.5f * s}, 2.6f * s, Palette::UI_GOLD);
+            UIHelper::DrawComicStarburst({base.x, base.y - 12.5f * s}, 2.6f * s, 5.8f * s, 5, -18.0f,
                                          Palette::UI_GOLD, Palette::INK);
         }
     }
@@ -210,6 +227,53 @@ namespace {
                              {head.x + 22.0f * s, topY + 8.5f * s}, Palette::UI_RED);
                 DrawInkCircle({head.x + 15.5f * s, topY + 4.0f * s}, 3.0f * s, Palette::UI_RED, ink * 0.6f);
             }
+        } else if (hw == HeadwearType::CowHorns) {
+            // Trophy Unlockable (Adu Sapi): Cute spotted cow beanie + curved golden horns!
+            DrawInkEllipse(head.x, topY - 1.5f * s, 16.5f * s, 7.5f * s, WHITE, ink * 0.85f);
+            DrawCircleV({head.x - 5.5f * s, topY - 2.5f * s}, 3.6f * s, {48, 42, 46, 255});
+            DrawCircleV({head.x + 6.5f * s, topY - 0.5f * s}, 3.0f * s, {48, 42, 46, 255});
+            // Left & right golden rodeo horns
+            DrawTriangle({head.x - 19.0f * s, topY - 14.0f * s},
+                         {head.x - 16.0f * s, topY - 2.0f * s},
+                         {head.x - 9.0f * s, topY - 5.0f * s}, Palette::INK);
+            DrawTriangle({head.x - 17.5f * s, topY - 12.2f * s},
+                         {head.x - 14.5f * s, topY - 3.0f * s},
+                         {head.x - 10.2f * s, topY - 5.2f * s}, {252, 218, 128, 255});
+            DrawTriangle({head.x + 19.0f * s, topY - 14.0f * s},
+                         {head.x + 9.0f * s, topY - 5.0f * s},
+                         {head.x + 16.0f * s, topY - 2.0f * s}, Palette::INK);
+            DrawTriangle({head.x + 17.5f * s, topY - 12.2f * s},
+                         {head.x + 10.2f * s, topY - 5.2f * s},
+                         {head.x + 14.5f * s, topY - 3.0f * s}, {252, 218, 128, 255});
+        } else if (hw == HeadwearType::KnightHelm) {
+            // Trophy Unlockable (Benteng): Shining Fortress Knight Helmet with royal plume!
+            Color plume = isRara ? Palette::RARA_PRIMARY : Palette::UI_RED;
+            DrawInkEllipse(head.x, topY - 13.5f * s, 9.5f * s, 5.8f * s, plume, ink * 0.75f);
+            DrawInkEllipse(head.x, topY - 3.0f * s, 17.5f * s, 10.5f * s, {192, 206, 224, 255}, ink * 0.85f);
+            DrawEllipse(static_cast<int>(head.x - 4.0f * s), static_cast<int>(topY - 6.0f * s),
+                        7.0f * s, 3.2f * s, ColorAlpha(WHITE, 0.55f));
+            Rectangle visor{head.x - 17.0f * s, topY - 1.5f * s, 34.0f * s, 5.2f * s};
+            DrawRectangleRounded(visor, 0.45f, 4, Palette::UI_GOLD);
+            DrawRectangleRoundedLinesEx(visor, 0.45f, 4, 1.5f * s, Palette::INK);
+        } else if (hw == HeadwearType::DetectiveHat) {
+            // Trophy Unlockable (Labirin): Classic brown plaid detective cap!
+            Color hatCol = {138, 96, 62, 255};
+            DrawInkEllipse(head.x, topY + 1.0f * s, 22.5f * s, 5.2f * s, {98, 66, 40, 255}, ink * 0.8f);
+            DrawInkEllipse(head.x, topY - 4.2f * s, 15.0f * s, 8.8f * s, hatCol, ink * 0.85f);
+            DrawLineEx({head.x - 7.0f * s, topY - 11.5f * s}, {head.x - 7.0f * s, topY + 1.5f * s}, 1.5f * s, ColorAlpha(Palette::INK, 0.45f));
+            DrawLineEx({head.x + 7.0f * s, topY - 11.5f * s}, {head.x + 7.0f * s, topY + 1.5f * s}, 1.5f * s, ColorAlpha(Palette::INK, 0.45f));
+            DrawInkCircle({head.x, topY - 12.2f * s}, 3.2f * s, {78, 52, 32, 255}, ink * 0.6f);
+        } else if (hw == HeadwearType::DojoHeadband) {
+            // Trophy Unlockable (Duel 3D): Martial Arts Dojo Headband with red sun crest & twin ties!
+            Rectangle band{head.x - 17.0f * s, topY + 0.5f * s, 34.0f * s, 7.0f * s};
+            DrawRectangleRounded(band, 0.55f, 6, WHITE);
+            DrawRectangleRoundedLinesEx(band, 0.55f, 6, ink * 0.85f, Palette::INK);
+            DrawCircleV({head.x, topY + 4.0f * s}, 3.4f * s, Palette::UI_RED);
+            // Twin fluttering headband tails on right
+            DrawLineEx({head.x + 15.5f * s, topY + 3.5f * s}, {head.x + 25.0f * s, topY - 1.5f * s}, 5.4f * s, Palette::INK);
+            DrawLineEx({head.x + 15.5f * s, topY + 3.5f * s}, {head.x + 25.0f * s, topY - 1.5f * s}, 3.0f * s, WHITE);
+            DrawLineEx({head.x + 15.5f * s, topY + 4.5f * s}, {head.x + 24.0f * s, topY + 9.5f * s}, 5.4f * s, Palette::INK);
+            DrawLineEx({head.x + 15.5f * s, topY + 4.5f * s}, {head.x + 24.0f * s, topY + 9.5f * s}, 3.0f * s, WHITE);
         }
     }
 
@@ -578,6 +642,69 @@ void DrawPortrait(PlayerId id, Vector2 center, float radius) {
     if (loadout.headwear != HeadwearType::Default) {
         DrawHeadwearOverlay(center, s * 0.85f, 1.6f * s, loadout.headwear, !isTupi);
     }
+}
+
+void EmitTrailParticle(ParticleSystem& particles, PlayerId id, Vector2 pos, float time) {
+    const TrailType trail = CustomizationStore::Get(id).trail;
+    if (trail == TrailType::None) return;
+
+    Particle p;
+    p.pos = {pos.x + static_cast<float>(GetRandomValue(-8, 8)),
+             pos.y - 6.0f + static_cast<float>(GetRandomValue(-4, 4))};
+    p.vel = {static_cast<float>(GetRandomValue(-26, 26)),
+             static_cast<float>(GetRandomValue(-44, -14))};
+    p.drag = 0.96f;
+    p.maxLife = 0.52f;
+    p.life = p.maxLife;
+    p.size = 6.0f;
+    p.endSize = 1.0f;
+
+    switch (trail) {
+        case TrailType::GoldenStars:
+            p.color = Palette::UI_GOLD;
+            p.shape = ParticleShape::Star;
+            p.size = 7.2f;
+            break;
+
+        case TrailType::PinkHearts:
+            p.color = (GetRandomValue(0, 1) == 0) ? Color{255, 118, 178, 255} : Color{255, 176, 212, 255};
+            p.shape = ParticleShape::Circle;
+            p.size = 6.2f;
+            break;
+
+        case TrailType::Rainbow: {
+            static const Color RAINBOW[6] = {
+                {248, 86, 86, 255}, {252, 162, 54, 255}, {252, 224, 68, 255},
+                {88, 216, 118, 255}, {76, 186, 252, 255}, {188, 114, 252, 255}
+            };
+            int idx = static_cast<int>(time * 8.0f) % 6;
+            if (idx < 0) idx += 6;
+            p.color = RAINBOW[idx];
+            p.shape = ParticleShape::Star;
+            p.size = 6.8f;
+            break;
+        }
+
+        case TrailType::Elemental:
+            if (id == PlayerId::Tupi) {
+                // Api Rubah: fiery orange-gold embers
+                p.color = (GetRandomValue(0, 1) == 0) ? Color{255, 122, 36, 255} : Color{255, 206, 62, 255};
+                p.shape = ParticleShape::Square;
+                p.size = 6.4f;
+                p.vel.y = static_cast<float>(GetRandomValue(-62, -26));
+            } else {
+                // Kilau Mint: crisp sparkling mint-cyan stars
+                p.color = (GetRandomValue(0, 1) == 0) ? Color{86, 236, 198, 255} : Color{168, 252, 232, 255};
+                p.shape = ParticleShape::Star;
+                p.size = 6.8f;
+            }
+            break;
+
+        default:
+            return;
+    }
+
+    particles.Spawn(p);
 }
 
 } // namespace CharacterRenderer

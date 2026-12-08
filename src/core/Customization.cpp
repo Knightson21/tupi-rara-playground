@@ -1,6 +1,7 @@
 #include "core/Customization.hpp"
 
 #include <random>
+#include <vector>
 
 namespace trp {
 
@@ -53,23 +54,95 @@ void CycleAccessory(PlayerId id, int delta) {
     lo.accessory = static_cast<AccessoryType>(next);
 }
 
-void Randomize(PlayerId id) {
+void CycleTrail(PlayerId id, int delta) {
     auto& lo = GetMutable(id);
-    lo.headwear = static_cast<HeadwearType>(RandomIndex(static_cast<int>(HeadwearType::Count)));
-    lo.outfit = static_cast<OutfitType>(RandomIndex(static_cast<int>(OutfitType::Count)));
+    int next = WrapIndex(static_cast<int>(lo.trail), delta, static_cast<int>(TrailType::Count));
+    lo.trail = static_cast<TrailType>(next);
+}
+
+bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask) {
+    switch (type) {
+        case HeadwearType::CowHorns:     return (trophyMask & TrophyBit(TrophyId::AduSapiChamp)) != 0u;
+        case HeadwearType::KnightHelm:   return (trophyMask & TrophyBit(TrophyId::BentengHero)) != 0u;
+        case HeadwearType::DetectiveHat: return (trophyMask & TrophyBit(TrophyId::LabirinMaster)) != 0u;
+        case HeadwearType::DojoHeadband: return (trophyMask & TrophyBit(TrophyId::DuelSensei)) != 0u;
+        default:                         return true;
+    }
+}
+
+bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask) {
+    switch (type) {
+        case OutfitType::CaptainJersey: return (trophyMask & TrophyBit(TrophyId::BolaCaptain)) != 0u;
+        default:                        return true;
+    }
+}
+
+const char* GetHeadwearUnlockHint(HeadwearType type) {
+    switch (type) {
+        case HeadwearType::CowHorns:     return "Buka: Menang 3x Adu Sapi";
+        case HeadwearType::KnightHelm:   return "Buka: Menang Pertahankan Benteng";
+        case HeadwearType::DetectiveHat: return "Buka: Tamat 8 Level Labirin";
+        case HeadwearType::DojoHeadband: return "Buka: Menang 3x Duel Taman 3D";
+        default:                         return "";
+    }
+}
+
+const char* GetOutfitUnlockHint(OutfitType type) {
+    switch (type) {
+        case OutfitType::CaptainJersey: return "Buka: Menang 3x Bola Taman";
+        default:                        return "";
+    }
+}
+
+void SanitizeLockedItems(PlayerId id, uint32_t trophyMask) {
+    auto& lo = GetMutable(id);
+    if (!IsHeadwearUnlocked(lo.headwear, trophyMask)) {
+        lo.headwear = HeadwearType::Default;
+    }
+    if (!IsOutfitUnlocked(lo.outfit, trophyMask)) {
+        lo.outfit = OutfitType::Default;
+    }
+}
+
+void Randomize(PlayerId id, uint32_t trophyMask) {
+    auto& lo = GetMutable(id);
+
+    std::vector<HeadwearType> availHw;
+    for (int i = 0; i < static_cast<int>(HeadwearType::Count); ++i) {
+        auto hw = static_cast<HeadwearType>(i);
+        if (IsHeadwearUnlocked(hw, trophyMask)) availHw.push_back(hw);
+    }
+    if (!availHw.empty()) {
+        lo.headwear = availHw[static_cast<size_t>(RandomIndex(static_cast<int>(availHw.size())))];
+    }
+
+    std::vector<OutfitType> availOut;
+    for (int i = 0; i < static_cast<int>(OutfitType::Count); ++i) {
+        auto out = static_cast<OutfitType>(i);
+        if (IsOutfitUnlocked(out, trophyMask)) availOut.push_back(out);
+    }
+    if (!availOut.empty()) {
+        lo.outfit = availOut[static_cast<size_t>(RandomIndex(static_cast<int>(availOut.size())))];
+    }
+
     lo.accessory = static_cast<AccessoryType>(RandomIndex(static_cast<int>(AccessoryType::Count)));
+    lo.trail = static_cast<TrailType>(RandomIndex(static_cast<int>(TrailType::Count)));
 }
 
 const char* GetHeadwearName(PlayerId id, HeadwearType type) {
     bool isTupi = (id == PlayerId::Tupi);
     switch (type) {
-        case HeadwearType::Default:   return isTupi ? "Polos (Asli)" : "Pita Mint (Asli)";
-        case HeadwearType::Hat:       return isTupi ? "Topi Koboi" : "Topi Jerami";
-        case HeadwearType::Crown:     return "Mahkota Emas";
-        case HeadwearType::PartyHat:  return "Topi Pesta";
-        case HeadwearType::WizardHat: return "Topi Penyihir";
-        case HeadwearType::Bandana:   return isTupi ? "Bandana Merah" : "Mahkota Bunga";
-        case HeadwearType::Count:     break;
+        case HeadwearType::Default:      return isTupi ? "Polos (Asli)" : "Pita Mint (Asli)";
+        case HeadwearType::Hat:          return isTupi ? "Topi Koboi" : "Topi Jerami";
+        case HeadwearType::Crown:        return "Mahkota Emas";
+        case HeadwearType::PartyHat:     return "Topi Pesta";
+        case HeadwearType::WizardHat:    return "Topi Penyihir";
+        case HeadwearType::Bandana:      return isTupi ? "Bandana Merah" : "Mahkota Bunga";
+        case HeadwearType::CowHorns:     return "Topi Tanduk Sapi";
+        case HeadwearType::KnightHelm:   return "Helm Ksatria";
+        case HeadwearType::DetectiveHat: return "Topi Detektif";
+        case HeadwearType::DojoHeadband: return "Ikat Kepala Dojo";
+        case HeadwearType::Count:        break;
     }
     return "Polos";
 }
@@ -77,12 +150,13 @@ const char* GetHeadwearName(PlayerId id, HeadwearType type) {
 const char* GetOutfitName(PlayerId id, OutfitType type) {
     bool isTupi = (id == PlayerId::Tupi);
     switch (type) {
-        case OutfitType::Default:    return isTupi ? "Ransel Asli" : "Gaun Pink Asli";
-        case OutfitType::Sailor:     return "Kaos Pelaut";
-        case OutfitType::WinterCoat: return "Jaket Hangat";
-        case OutfitType::Explorer:   return "Rompi Safari";
-        case OutfitType::HeroCape:   return "Kostum Pahlawan";
-        case OutfitType::Count:      break;
+        case OutfitType::Default:       return isTupi ? "Ransel Asli" : "Gaun Pink Asli";
+        case OutfitType::Sailor:        return "Kaos Pelaut";
+        case OutfitType::WinterCoat:    return "Jaket Hangat";
+        case OutfitType::Explorer:      return "Rompi Safari";
+        case OutfitType::HeroCape:      return "Kostum Pahlawan";
+        case OutfitType::CaptainJersey: return "Jersey Kapten";
+        case OutfitType::Count:         break;
     }
     return "Asli";
 }
@@ -96,6 +170,19 @@ const char* GetAccessoryName(AccessoryType type) {
         case AccessoryType::Count:        break;
     }
     return "Tanpa Aksesoris";
+}
+
+const char* GetTrailName(PlayerId id, TrailType type) {
+    bool isTupi = (id == PlayerId::Tupi);
+    switch (type) {
+        case TrailType::None:        return "Polos";
+        case TrailType::GoldenStars: return "Bintang Emas";
+        case TrailType::PinkHearts:  return "Hati Pink";
+        case TrailType::Rainbow:     return "Pelangi Ceria";
+        case TrailType::Elemental:   return isTupi ? "Api Rubah" : "Kilau Mint";
+        case TrailType::Count:       break;
+    }
+    return "Polos";
 }
 
 } // namespace CustomizationStore

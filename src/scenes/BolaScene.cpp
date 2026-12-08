@@ -78,6 +78,16 @@ void BolaScene::Update(float dt, const InputManager& input, SceneManager& manage
         Color trailCol = (ball.lastTouch == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
         particles_.EmitBurst(ball.pos, trailCol, 1, 10.0f, 55.0f, 3.0f, 6.0f, 0.22f, ParticleShape::Star);
     }
+
+    if (std::fmod(visualTime_, 0.10f) < dt) {
+        for (int i = 0; i < PLAYER_COUNT; ++i) {
+            PlayerId pid = static_cast<PlayerId>(i);
+            const auto& pl = sim_.GetPlayer(pid);
+            if (pl.isMoving) {
+                CharacterRenderer::EmitTrailParticle(particles_, pid, pl.pos, visualTime_);
+            }
+        }
+    }
 }
 
 void BolaScene::ProcessEvents() {

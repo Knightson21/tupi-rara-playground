@@ -64,12 +64,19 @@ private:
     std::string FormatAttractionStatBadge(SceneType scene) const;
 
     void DrawHeaderAndHUD(const InputManager& input) const;
+    void DrawTrophyMonument(const InputManager& input) const;
+    void DrawTrophyModal(const InputManager& input) const;
 
     Rectangle playBounds_{68.0f, 96.0f, 1144.0f, 518.0f};
     PlaygroundMapRenderer mapRenderer_{};
     std::array<HubPlayer, PLAYER_COUNT> players_{};
     std::array<PhysicalAttraction, 6> attractions_{};
     ParticleSystem particles_;
+
+    Vector2 trophyMonumentPos_{794.0f, 358.0f};
+    bool nearTrophyMonument_ = false;
+    bool trophyModalOpen_ = false;
+    float trophyReact_ = 0.0f;
 
     float elapsedTime_ = 0.0f;
     float ambientTimer_ = 0.0f;

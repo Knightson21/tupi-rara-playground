@@ -42,6 +42,10 @@ void ApplyToCustomizationStore();
 void SyncCustomizationAndSave(const char* filePath = DEFAULT_SAVE_FILE);
 void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath = DEFAULT_SAVE_FILE);
 
+// Evaluate trophy thresholds against stats & return newly unlocked bitmask
+uint32_t EvaluateTrophies();
+int CountUnlockedTrophies();
+
 } // namespace SaveManager
 
 } // namespace trp
