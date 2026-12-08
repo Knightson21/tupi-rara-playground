@@ -3,7 +3,6 @@
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
-#include "graphics/Fighter3DRenderer.hpp"
 #include "graphics/UIHelper.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
@@ -45,6 +44,7 @@ int main(int argc, char** argv) {
     trp::SceneType startScene = trp::SceneType::MainMenu;
     int initW = trp::SCREEN_WIDTH;
     int initH = trp::SCREEN_HEIGHT;
+    bool duelInstantFight = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshotPath = argv[++i];
@@ -54,6 +54,9 @@ int main(int argc, char** argv) {
             startScene = trp::SceneType::AduSapi;
         } else if (std::strcmp(argv[i], "--duel") == 0) {
             startScene = trp::SceneType::DuelTaman;
+        } else if (std::strcmp(argv[i], "--duelfight") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelInstantFight = true;
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -79,71 +82,81 @@ int main(int argc, char** argv) {
         ToggleWindowFullscreenSmart(savedWinW, savedWinH);
     }
 
-    trp::InputManager inputManager;
-    trp::SceneManager sceneManager;
+    {
+        trp::InputManager inputManager;
+        trp::SceneManager sceneManager;
 
-    sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
-    sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
-    sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
-    sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
-    sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::make_unique<trp::LabirinScene>());
-    sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::make_unique<trp::DuelScene>());
-    sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
-    sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
+        auto duelScenePtr = std::make_unique<trp::DuelScene>();
+        trp::DuelScene* duelRaw = duelScenePtr.get();
 
-    sceneManager.SetInitialScene(startScene);
+        sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
+        sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
+        sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
+        sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
+        sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::make_unique<trp::LabirinScene>());
+        sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
+        sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
+        sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
 
-    int frameCounter = 0;
-
-    while (!WindowShouldClose() && !sceneManager.IsExitRequested()) {
-        if (IsKeyPressed(KEY_F11) || trp::SettingsManager::ConsumeFullscreenToggleRequest()) {
-            ToggleWindowFullscreenSmart(savedWinW, savedWinH);
+        sceneManager.SetInitialScene(startScene);
+        if (duelInstantFight) {
+            duelRaw->QuickStartFight();
         }
 
-        float dt = std::min(GetFrameTime(), 0.05f);
-        if (dt <= 0.0f) dt = 1.0f / 60.0f;
+        int frameCounter = 0;
 
-        inputManager.Update();
-        sceneManager.Update(dt, inputManager);
+        while (!WindowShouldClose() && !sceneManager.IsExitRequested()) {
+            if (IsKeyPressed(KEY_F11) || trp::SettingsManager::ConsumeFullscreenToggleRequest()) {
+                ToggleWindowFullscreenSmart(savedWinW, savedWinH);
+            }
 
-        trp::SceneType cur = sceneManager.GetCurrentSceneType();
-        bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
-        trp::AudioManager::Update(dt, inMenuOrHub);
+            float dt = std::min(GetFrameTime(), 0.05f);
+            if (dt <= 0.0f) dt = 1.0f / 60.0f;
 
-        // Render directly into the native high-DPI 4x MSAA backbuffer with exact 16:9 aspect-preserving scaling
-        int winW = GetScreenWidth();
-        int winH = GetScreenHeight();
-        float scale = std::min(static_cast<float>(winW) / static_cast<float>(trp::SCREEN_WIDTH),
-                               static_cast<float>(winH) / static_cast<float>(trp::SCREEN_HEIGHT));
-        int destW = static_cast<int>(trp::SCREEN_WIDTH * scale);
-        int destH = static_cast<int>(trp::SCREEN_HEIGHT * scale);
-        int destX = (winW - destW) / 2;
-        int destY = (winH - destH) / 2;
+            inputManager.Update();
+            sceneManager.Update(dt, inputManager);
 
-        Camera2D viewportCam{};
-        viewportCam.offset = {static_cast<float>(destX), static_cast<float>(destY)};
-        viewportCam.target = {0.0f, 0.0f};
-        viewportCam.rotation = 0.0f;
-        viewportCam.zoom = scale;
+            trp::SceneType cur = sceneManager.GetCurrentSceneType();
+            bool inMenuOrHub = (cur == trp::SceneType::MainMenu || cur == trp::SceneType::Hub || cur == trp::SceneType::RumahKostum);
+            trp::AudioManager::Update(dt, inMenuOrHub);
 
-        BeginDrawing();
-        ClearBackground({18, 22, 30, 255});
-        BeginScissorMode(destX, destY, destW, destH);
-        BeginMode2D(viewportCam);
-        sceneManager.Draw(inputManager);
-        EndMode2D();
-        EndScissorMode();
-        EndDrawing();
+            // Render directly into the native high-DPI 4x MSAA backbuffer with exact 16:9 aspect-preserving scaling
+            int winW = GetScreenWidth();
+            int winH = GetScreenHeight();
+            float scale = std::min(static_cast<float>(winW) / static_cast<float>(trp::SCREEN_WIDTH),
+                                   static_cast<float>(winH) / static_cast<float>(trp::SCREEN_HEIGHT));
+            int destW = static_cast<int>(trp::SCREEN_WIDTH * scale);
+            int destH = static_cast<int>(trp::SCREEN_HEIGHT * scale);
+            int destX = (winW - destW) / 2;
+            int destY = (winH - destH) / 2;
 
-        frameCounter++;
-        if (!screenshotPath.empty() && frameCounter >= 25) {
-            TakeScreenshot(screenshotPath.c_str());
-            break;
+            Camera2D viewportCam{};
+            viewportCam.offset = {static_cast<float>(destX), static_cast<float>(destY)};
+            viewportCam.target = {0.0f, 0.0f};
+            viewportCam.rotation = 0.0f;
+            viewportCam.zoom = scale;
+
+            BeginDrawing();
+            ClearBackground({18, 22, 30, 255});
+            BeginScissorMode(destX, destY, destW, destH);
+            if (sceneManager.CurrentSceneUses3D()) {
+                sceneManager.Draw3D(inputManager);
+            }
+            BeginMode2D(viewportCam);
+            sceneManager.Draw(inputManager);
+            EndMode2D();
+            EndScissorMode();
+            EndDrawing();
+
+            frameCounter++;
+            if (!screenshotPath.empty() && frameCounter >= 25) {
+                TakeScreenshot(screenshotPath.c_str());
+                break;
+            }
         }
     }
 
     trp::AudioManager::Shutdown();
-    trp::Fighter3DRenderer::Shutdown();
     trp::UIHelper::ShutdownFonts();
     CloseWindow();
     return 0;

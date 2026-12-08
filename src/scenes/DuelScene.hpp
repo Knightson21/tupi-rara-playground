@@ -3,7 +3,6 @@
 #include "core/ParticleSystem.hpp"
 #include "core/Scene.hpp"
 #include "games/duel/DuelLogic.hpp"
-#include "graphics/Fighter3DRenderer.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -13,57 +12,94 @@ namespace trp {
 class DuelScene : public Scene {
 public:
     DuelScene();
+    ~DuelScene() override;
 
     void OnEnter(SceneManager& manager) override;
     void Reset() override;
     void Update(float dt, const InputManager& input, SceneManager& manager) override;
+    bool Uses3D() const override { return true; }
+    void Draw3D(const InputManager& input) const override;
     void Draw(const InputManager& input) const override;
 
-    bool CanPauseNow() const override { return !sim_.IsMatchOver(); }
+    bool CanPauseNow() const override { return phase_ == DuelPhase::Fighting && !sim_.IsMatchOver(); }
+    void QuickStartFight() { StartFightWithSelectedMechas(); }
 
 private:
-    struct ComicPop {
-        Vector3 worldPos{0.0f, 0.0f, 0.0f};
-        std::string text;
-        Color color{WHITE};
-        float life = 0.0f;
-        float maxLife = 0.58f;
+    enum class DuelPhase {
+        CharacterSelect,
+        Fighting
     };
 
+    struct Spark3D {
+        Vector3 pos{0.0f, 1.0f, 0.0f};
+        Vector3 vel{0.0f, 0.0f, 0.0f};
+        Color color{WHITE};
+        float radius = 0.14f;
+        float life = 0.0f;
+        float maxLife = 0.35f;
+    };
+
+    struct CalloutBanner {
+        std::string text;
+        Color color{WHITE};
+        int side = 0; // -1 left (P1), +1 right (P2), 0 center
+        float life = 0.0f;
+        float maxLife = 0.95f;
+    };
+
+    void Init3DResources();
+    void Unload3DResources();
+    void DrawLitSphere(Vector3 pos, float radius, Color col) const;
+    void DrawLitLimb(Vector3 a, Vector3 b, float radius, Color col) const;
+    void DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const;
+
+    void UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager);
+    void StartFightWithSelectedMechas();
     void ProcessEvents();
-    void UpdateTekkenCamera(float dt);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
-    void DrawSunsetSkyBackdrop() const;
-    void DrawFighterIndicators3DProjected(const Camera3D& cam, int viewW, int viewH) const;
-    void DrawComicPops(const Camera3D& cam, int viewW, int viewH) const;
-    void DrawTekkenHUD(const InputManager& input) const;
+    // 3D Rendering
+    void Draw3DSelectStage() const;
+    void Draw3DFightStage() const;
+    void Draw3DArenaEnvironment() const;
+    void DrawMechaRobot3D(const duel::FighterState& f, bool altPalette) const;
+    void DrawMechaPreview3D(duel::MechaId mecha, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
+
+    // 2D Fighting HUD & UI Overlays
+    void DrawCharacterSelectUI(const InputManager& input) const;
+    void DrawFightingHUD(const InputManager& input) const;
+    void DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac, bool drainRightToLeft,
+                             bool lowRage, Color accent) const;
     void DrawMatchOverOverlay() const;
+
+    DuelPhase phase_ = DuelPhase::CharacterSelect;
+    std::array<int, PLAYER_COUNT> selectIndex_{0, 1};
+    std::array<bool, PLAYER_COUNT> selectReady_{false, false};
+    float selectLockDelay_ = 0.0f;
 
     duel::DuelSimulation sim_;
     ParticleSystem particles_;
-    std::vector<Spark3D> sparks3D_;
-    std::vector<ComicPop> pops_;
+    std::vector<Spark3D> sparks3d_;
+    std::vector<CalloutBanner> callouts_;
 
-    // Smooth Tekken-style 3D dynamic camera state
-    Camera3D cam3D_{};
-    Vector3 camTargetSmooth_{0.0f, 1.35f, 0.0f};
-    float camDistSmooth_ = 15.8f;
-    float camYawSmooth_ = 0.0f;
+    // Cached 3D smooth toon-lit meshes
+    bool resourcesReady_ = false;
+    Shader defaultShader_{};
+    Shader toonShader_{};
+    Model sphereModel_{};
+    Model cylModel_{};
 
-    // Delayed Tekken yellow-white HP damage drain trails & combo counters
-    std::array<float, PLAYER_COUNT> trailHp_{duel::MAX_HP, duel::MAX_HP};
-    std::array<int, PLAYER_COUNT> comboCount_{0, 0};
-    std::array<float, PLAYER_COUNT> comboBannerTimer_{0.0f, 0.0f};
+    // Smooth 3D camera state
+    Vector3 camPos_{0.0f, 3.1f, 8.2f};
+    Vector3 camTarget_{0.0f, 1.25f, 0.0f};
 
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
-    float hitZoomKick_ = 0.0f;
     float confettiTimer_ = 0.0f;
-    float endInputGuard_ = 0.0f;
+    float inputGuard_ = 0.0f;
     bool resultRecorded_ = false;
-    int endSelection_ = 0;
+    int endSelection_ = 0; // 0=Rematch, 1=Ganti Robot, 2=Playground
 };
 
 } // namespace trp

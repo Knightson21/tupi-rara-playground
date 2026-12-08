@@ -32,7 +32,6 @@ set(SOURCES
     src/core/ParticleSystem.cpp
     src/graphics/CharacterRenderer.cpp
     src/graphics/CowRenderer.cpp
-    src/graphics/Fighter3DRenderer.cpp
     src/graphics/PlaygroundMapRenderer.cpp
     src/graphics/UIHelper.cpp
     src/games/adusapi/AduSapiLogic.cpp

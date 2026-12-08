@@ -163,6 +163,16 @@ void SceneManager::UpdatePauseMenu(const InputManager& input) {
     }
 }
 
+bool SceneManager::CurrentSceneUses3D() const {
+    return currentScene_ && currentScene_->Uses3D();
+}
+
+void SceneManager::Draw3D(const InputManager& input) const {
+    if (currentScene_ && currentScene_->Uses3D()) {
+        currentScene_->Draw3D(input);
+    }
+}
+
 void SceneManager::Draw(const InputManager& input) const {
     if (currentScene_) {
         currentScene_->Draw(input);

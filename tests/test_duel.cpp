@@ -23,93 +23,178 @@ void Expect(bool cond, const std::string& name) {
     }
 }
 
-void TestMeleeGuardAndSpecials() {
-    DuelSimulation sim;
-    sim.ResetMatch();
-
-    // Place fighters face-to-face
-    auto& tupi = sim.GetFighterMutable(PlayerId::Tupi);
-    auto& rara = sim.GetFighterMutable(PlayerId::Rara);
-    tupi.rect.x = 500.0f;
-    tupi.facing = 1.0f;
-    rara.rect.x = 550.0f;
-    rara.facing = -1.0f;
-
-    // 1. Unblocked melee hit deals 10 dmg
-    DuelCommand atkCmd;
-    atkCmd.attackPressed = true;
-    sim.Update(1.0f / 60.0f, atkCmd, {});
-    Expect(std::fabs(sim.GetFighter(PlayerId::Rara).hp - 90.0f) < 0.1f,
-           "Unblocked melee attack deals 10 damage");
-
-    // Wait hitstun & attack cooldown
-    for (int i = 0; i < 30; ++i) sim.Update(1.0f / 60.0f, {}, {});
-
-    // 2. Blocking reduces damage by 75% (chip damage ~2.5)
-    sim.GetFighterMutable(PlayerId::Tupi).rect.x = 500.0f;
-    sim.GetFighterMutable(PlayerId::Rara).rect.x = 550.0f;
-    float hpBeforeBlock = sim.GetFighter(PlayerId::Rara).hp;
-    DuelCommand blockCmd;
-    blockCmd.blockHeld = true;
-    sim.Update(1.0f / 60.0f, atkCmd, blockCmd);
-    float dmgBlocked = hpBeforeBlock - sim.GetFighter(PlayerId::Rara).hp;
-    Expect(dmgBlocked > 1.5f && dmgBlocked < 4.0f,
-           "Holding Down blocks attack and reduces damage to ~25% chip");
-
-    // 3. Rara's Star Ribbon Wave projectile hits Tupi from range
-    sim.ResetMatch();
-    sim.GetFighterMutable(PlayerId::Tupi).rect.x = 400.0f;
-    sim.GetFighterMutable(PlayerId::Rara).rect.x = 650.0f;
-    sim.GetFighterMutable(PlayerId::Rara).facing = -1.0f;
-    DuelCommand specialCmd;
-    specialCmd.specialPressed = true;
-    sim.Update(1.0f / 60.0f, {}, specialCmd);
-    Expect(!sim.GetProjectiles().empty(), "Rara special spawns Star Ribbon Wave projectile");
-
-    for (int i = 0; i < 40; ++i) sim.Update(1.0f / 60.0f, {}, {});
-    Expect(sim.GetFighter(PlayerId::Tupi).hp < 85.0f,
-           "Rara Star Ribbon Wave projectile travels and damages Tupi");
-
-    // 4. Tupi's Blazing Fox Dash hits Rara
-    sim.ResetMatch();
-    sim.GetFighterMutable(PlayerId::Tupi).rect.x = 420.0f;
-    sim.GetFighterMutable(PlayerId::Tupi).facing = 1.0f;
-    sim.GetFighterMutable(PlayerId::Rara).rect.x = 540.0f;
-    sim.Update(1.0f / 60.0f, specialCmd, {});
-    for (int i = 0; i < 20; ++i) sim.Update(1.0f / 60.0f, {}, {});
-    Expect(sim.GetFighter(PlayerId::Rara).hp <= 80.0f,
-           "Tupi Blazing Fox Dash lunges forward and deals special damage");
+void Step(DuelSimulation& sim, int frames, const DuelCommand& c1 = {}, const DuelCommand& c2 = {}) {
+    for (int i = 0; i < frames; ++i) {
+        DuelCommand p1 = c1;
+        DuelCommand p2 = c2;
+        if (i > 0) {
+            p1.punchPressed = false;
+            p1.kickPressed = false;
+            p1.throwPressed = false;
+            p1.sidestepUp = false;
+            p2.punchPressed = false;
+            p2.kickPressed = false;
+            p2.throwPressed = false;
+            p2.sidestepUp = false;
+        }
+        sim.Update(1.0f / 60.0f, p1, p2);
+    }
 }
 
-void TestBestOfThreeRoundsAndKO() {
-    DuelSimulation sim;
-    sim.ResetMatch();
+void TestFourDistinctMechaRosters() {
+    const auto& tupi = DuelSimulation::GetProfile(MechaId::MechaTupi);
+    const auto& rara = DuelSimulation::GetProfile(MechaId::MechaRara);
+    const auto& sapi = DuelSimulation::GetProfile(MechaId::MechaSapi);
+    const auto& kastil = DuelSimulation::GetProfile(MechaId::MechaKastil);
 
-    // KO Rara in Round 1
+    Expect(rara.walkSpeed > tupi.walkSpeed && sapi.maxHp > tupi.maxHp && kastil.maxHp > rara.maxHp,
+           "All 4 Mecha fighters have distinct HP and speed profiles");
+
+    MoveDef tupiFwdP = DuelSimulation::GetMove(MechaId::MechaTupi, MoveId::ForwardPunch);
+    MoveDef raraFwdK = DuelSimulation::GetMove(MechaId::MechaRara, MoveId::ForwardKick);
+    MoveDef sapiFwdP = DuelSimulation::GetMove(MechaId::MechaSapi, MoveId::ForwardPunch);
+    MoveDef kastilJab4 = DuelSimulation::GetMove(MechaId::MechaKastil, MoveId::Jab4);
+
+    Expect(tupiFwdP.launchVelY > 6.0f && raraFwdK.launchVelY > 6.0f &&
+           sapiFwdP.damage >= 24.0f && sapiFwdP.wallSplat && kastilJab4.id == MoveId::Jab4,
+           "Each Mecha has unique Tekken 4 signature movesets (Launchers, Deathfist, 4-hit rush)");
+}
+
+void TestHighMidLowGuardAndThrow() {
+    DuelSimulation sim;
+    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+
+    // Position fighters in close melee range (1.3m apart)
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
+
+    // 1. Standing back-guard blocks High Jab cleanly!
+    DuelCommand jab;
+    jab.punchPressed = true;
+    DuelCommand standGuard;
+    standGuard.moveX = 1.0f; // P2 walks right (away from P1) -> active standing guard
+    Step(sim, 14, jab, standGuard);
+    Expect(std::fabs(sim.GetFighter(PlayerId::Rara).hp - sim.GetFighter(PlayerId::Rara).maxHp) < 0.1f,
+           "Standing guard blocks High Jab cleanly with 0 damage");
+
+    // Let stun/recovery clear
+    Step(sim, 30);
+
+    // 2. Low Sweep breaks Standing Guard!
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
+    DuelCommand lowSweep;
+    lowSweep.crouchHeld = true;
+    lowSweep.kickPressed = true;
+    float hpBeforeLow = sim.GetFighter(PlayerId::Rara).hp;
+    Step(sim, 18, lowSweep, standGuard);
+    Expect(sim.GetFighter(PlayerId::Rara).hp < hpBeforeLow - 8.0f,
+           "Tekken Low Sweep breaks standing guard and deals damage");
+    Expect(sim.GetFighter(PlayerId::Rara).trailHp > sim.GetFighter(PlayerId::Rara).hp,
+           "Trailing damage HP bar lags smoothly behind real HP on clean hit");
+
+    // 3. Crouching blocks Low Sweep!
+    Step(sim, 40);
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
+    float hpBeforeCrouchBlock = sim.GetFighter(PlayerId::Rara).hp;
+    DuelCommand crouchGuard;
+    crouchGuard.crouchHeld = true;
+    Step(sim, 18, lowSweep, crouchGuard);
+    Expect(std::fabs(sim.GetFighter(PlayerId::Rara).hp - hpBeforeCrouchBlock) < 0.1f,
+           "Crouching Low Guard blocks Low Sweep cleanly");
+
+    // 4. Throw breaks Standing Guard!
+    Step(sim, 35);
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
+    float hpBeforeThrow = sim.GetFighter(PlayerId::Rara).hp;
+    DuelCommand grab;
+    grab.throwPressed = true;
+    Step(sim, 18, grab, standGuard);
+    Expect(sim.GetFighter(PlayerId::Rara).hp <= hpBeforeThrow - 18.0f,
+           "Tekken Throw (P+K) breaks standing guard for heavy slam damage");
+}
+
+void TestLauncherAirJuggleAndWallSplat() {
+    DuelSimulation sim;
+    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaSapi);
+
+    // Put Rara walking forward (unguarded) in front of Tupi
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
+
+    DuelCommand launcher;
+    launcher.moveX = 1.0f; // Forward + Punch = Electric Fox Fist Launcher!
+    launcher.punchPressed = true;
+    DuelCommand walkIn;
+    walkIn.moveX = -1.0f; // P2 walks forward (not guarding)
+
+    bool sawAirborne = false;
+    for (int f = 0; f < 30; ++f) {
+        DuelCommand c1 = (f == 0) ? launcher : DuelCommand{};
+        sim.Update(1.0f / 60.0f, c1, walkIn);
+        if (sim.GetFighter(PlayerId::Rara).state == FighterActionState::Airborne &&
+            sim.GetFighter(PlayerId::Rara).pos.y > 0.35f) {
+            sawAirborne = true;
+        }
+    }
+    Expect(sawAirborne, "Forward+Punch Launcher pops opponent cleanly into air for juggle combos");
+
+    // Test Tekken 4 Wall Splat with Mecha-Sapi's Deathfist near right arena wall!
+    sim.SetMechaSelection(MechaId::MechaSapi, MechaId::MechaTupi);
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {ARENA_RADIUS - 2.0f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {ARENA_RADIUS - 0.85f, 0.0f, 0.0f};
+
+    bool sawWallSplat = false;
+    for (int f = 0; f < 45; ++f) {
+        DuelCommand c1 = (f == 0) ? launcher : DuelCommand{};
+        sim.Update(1.0f / 60.0f, c1, walkIn);
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == DuelEventType::WallSplat) sawWallSplat = true;
+        }
+    }
+    Expect(sawWallSplat, "Heavy knockback into 3D arena edge triggers Tekken 4 Wall Splat");
+}
+
+void TestSidestepAndBestOfThreeRounds() {
+    DuelSimulation sim;
+    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+
+    // Test 3D Sidestep moves fighter along Z depth axis
+    DuelCommand ss;
+    ss.sidestepUp = true;
+    float zBefore = sim.GetFighter(PlayerId::Tupi).pos.z;
+    Step(sim, 12, ss, {});
+    Expect(std::fabs(sim.GetFighter(PlayerId::Tupi).pos.z - zBefore) > 0.5f,
+           "Up press executes smooth 3D Sidestep moving into 3D arena depth");
+
+    // Best-of-3 rounds KO progression
+    sim.ResetMatch();
     sim.GetFighterMutable(PlayerId::Rara).hp = 0.0f;
     sim.Update(1.0f / 60.0f, {}, {});
-    Expect(sim.IsRoundOver() && !sim.IsMatchOver() && sim.GetRoundsWon(PlayerId::Tupi) == 1,
-           "KO in Round 1 awards round to Tupi without ending Best-of-3 match");
+    Expect(sim.IsRoundOver() && !sim.IsMatchOver() && sim.GetRoundsWon(PlayerId::Tupi) == 1 && sim.WasPerfectRound(),
+           "KO in Round 1 awards Perfect round to Tupi without ending Best-of-3 match");
 
-    // Advance transition into Round 2
-    for (int i = 0; i < 140; ++i) sim.Update(1.0f / 60.0f, {}, {});
+    Step(sim, 150);
     Expect(sim.GetRoundNumber() == 2 && !sim.IsRoundOver() &&
-           std::fabs(sim.GetFighter(PlayerId::Rara).hp - MAX_HP) < 0.1f,
-           "Round 2 starts with full HP");
+           std::fabs(sim.GetFighter(PlayerId::Rara).hp - sim.GetFighter(PlayerId::Rara).maxHp) < 0.1f,
+           "Round 2 resets positions and restores full HP");
 
-    // KO Rara again in Round 2 -> Match Over!
     sim.GetFighterMutable(PlayerId::Rara).hp = 0.0f;
     sim.Update(1.0f / 60.0f, {}, {});
     Expect(sim.IsMatchOver() && sim.GetMatchWinner() == PlayerId::Tupi &&
            sim.GetRoundsWon(PlayerId::Tupi) == 2,
-           "Winning 2 rounds wins the Best-of-3 Duel Taman match");
+           "Winning 2 rounds crowns Match Winner");
 }
 
 } // namespace
 
 int main() {
-    TestMeleeGuardAndSpecials();
-    TestBestOfThreeRoundsAndKO();
+    TestFourDistinctMechaRosters();
+    TestHighMidLowGuardAndThrow();
+    TestLauncherAirJuggleAndWallSplat();
+    TestSidestepAndBestOfThreeRounds();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

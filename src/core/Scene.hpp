@@ -39,6 +39,8 @@ public:
     virtual void Reset() {}
 
     virtual void Update(float dt, const InputManager& input, SceneManager& manager) = 0;
+    virtual bool Uses3D() const { return false; }
+    virtual void Draw3D(const InputManager& input) const { (void)input; }
     virtual void Draw(const InputManager& input) const = 0;
 
     // Hub does not use the mini-game pause menu; all mini-games do

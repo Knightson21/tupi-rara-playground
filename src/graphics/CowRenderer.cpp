@@ -386,7 +386,7 @@ void DrawPremiumCow(const CowDrawParams& p) {
 
     // 9. Crisp hand-inked Weight Sticker Badge (when weightBadge > 0)
     if (p.weightBadge > 0) {
-        char wBuf[8];
+        char wBuf[16];
         std::snprintf(wBuf, sizeof(wBuf), "%d", p.weightBadge);
         Vector2 badgePos{c.x - dir * 2.0f, c.y - bodyH * 0.16f};
         DrawInkCircle(badgePos, 9.8f, p.teamPrimary, 2.2f);

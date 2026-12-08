@@ -31,6 +31,8 @@ public:
     bool IsExitRequested() const { return exitRequested_; }
 
     void Update(float dt, const InputManager& input);
+    bool CurrentSceneUses3D() const;
+    void Draw3D(const InputManager& input) const;
     void Draw(const InputManager& input) const;
 
     SceneType GetCurrentSceneType() const { return currentType_; }

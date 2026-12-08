@@ -5,7 +5,6 @@
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
-#include "rlgl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,109 +13,229 @@ namespace trp {
 
 using namespace duel;
 
+namespace {
+    Vector3 Add3(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+    Vector3 Scale3(Vector3 v, float s) { return {v.x * s, v.y * s, v.z * s}; }
+
+    Color AltColor(Color c, bool alt) {
+        if (!alt) return c;
+        // Crisp 2P rival palette tint for mirror matches
+        return Color{
+            static_cast<unsigned char>(std::clamp(static_cast<int>(c.b) * 7 / 10 + 48, 0, 255)),
+            static_cast<unsigned char>(std::clamp(static_cast<int>(c.g) * 8 / 10 + 28, 0, 255)),
+            static_cast<unsigned char>(std::clamp(static_cast<int>(c.r) * 9 / 10 + 30, 0, 255)),
+            c.a
+        };
+    }
+
+    // Smooth limb pose helper (local robot space: fwd = forward, rgt = right, up = Y)
+    Vector3 LocalToWorld(Vector3 origin, Vector3 fwd, Vector3 rgt, float f, float r, float u) {
+        return {
+            origin.x + fwd.x * f + rgt.x * r,
+            origin.y + u,
+            origin.z + fwd.z * f + rgt.z * r
+        };
+    }
+
+    constexpr const char* TOON_VS_330 = R"(
+#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+uniform mat4 mvp;
+uniform mat4 matModel;
+out vec3 fragNormal;
+void main() {
+    fragNormal = normalize(mat3(matModel) * vertexNormal);
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)";
+
+    constexpr const char* TOON_FS_330 = R"(
+#version 330
+in vec3 fragNormal;
+uniform vec4 colDiffuse;
+out vec4 finalColor;
+void main() {
+    vec3 n = normalize(fragNormal);
+    vec3 lightDir = normalize(vec3(0.45, 0.82, 0.55));
+    float ndl = dot(n, lightDir);
+    // Smooth painterly cartoon shading with soft sunlit highlight + warm shadow fill
+    float lit = 0.56 + 0.44 * smoothstep(-0.25, 0.85, ndl);
+    float spec = pow(max(dot(n, normalize(lightDir + vec3(0.0, 0.25, 0.95))), 0.0), 18.0) * 0.22;
+    vec3 shadeTint = mix(vec3(0.84, 0.86, 0.96), vec3(1.04, 1.02, 0.98), clamp(ndl * 0.5 + 0.5, 0.0, 1.0));
+    vec3 rgb = colDiffuse.rgb * lit * shadeTint + vec3(spec);
+    finalColor = vec4(clamp(rgb, 0.0, 1.0), colDiffuse.a);
+}
+)";
+}
+
 DuelScene::DuelScene() {
+    Init3DResources();
     Reset();
+}
+
+DuelScene::~DuelScene() {
+    Unload3DResources();
+}
+
+void DuelScene::Init3DResources() {
+    if (resourcesReady_) return;
+    toonShader_ = LoadShaderFromMemory(TOON_VS_330, TOON_FS_330);
+    sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 18, 18));
+    cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 16));
+    defaultShader_ = sphereModel_.materials[0].shader;
+    if (toonShader_.id > 0) {
+        sphereModel_.materials[0].shader = toonShader_;
+        cylModel_.materials[0].shader = toonShader_;
+    }
+    resourcesReady_ = true;
+}
+
+void DuelScene::Unload3DResources() {
+    if (!resourcesReady_) return;
+    if (IsWindowReady()) {
+        // Restore default shader before UnloadModel so shared toonShader_ is unloaded exactly once
+        sphereModel_.materials[0].shader = defaultShader_;
+        cylModel_.materials[0].shader = defaultShader_;
+        UnloadModel(sphereModel_);
+        UnloadModel(cylModel_);
+        if (toonShader_.id > 0) {
+            UnloadShader(toonShader_);
+        }
+    }
+    resourcesReady_ = false;
+}
+
+void DuelScene::DrawLitSphere(Vector3 pos, float radius, Color col) const {
+    if (!resourcesReady_) {
+        DrawSphere(pos, radius, col);
+        return;
+    }
+    DrawModelEx(sphereModel_, pos, {0.0f, 1.0f, 0.0f}, 0.0f, {radius, radius, radius}, col);
+}
+
+void DuelScene::DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const {
+    if (!resourcesReady_) {
+        DrawCylinder(basePos, radius, radius, height, 16, col);
+        return;
+    }
+    DrawModelEx(cylModel_, basePos, {0.0f, 1.0f, 0.0f}, 0.0f, {radius, height, radius}, col);
+}
+
+void DuelScene::DrawLitLimb(Vector3 a, Vector3 b, float radius, Color col) const {
+    if (!resourcesReady_) {
+        DrawCylinderEx(a, b, radius, radius, 12, col);
+        return;
+    }
+    Vector3 d{b.x - a.x, b.y - a.y, b.z - a.z};
+    float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (len < 0.001f) return;
+
+    Vector3 dir{d.x / len, d.y / len, d.z / len};
+    // GenMeshCylinder extends from y=0 to y=1 along +Y; compute rotation axis from +Y to dir
+    Vector3 axis{dir.z, 0.0f, -dir.x}; // cross((0,1,0), dir) = (dir.z, 0, -dir.x)
+    float axisLen = std::sqrt(axis.x * axis.x + axis.z * axis.z);
+    float angleDeg = std::acos(std::clamp(dir.y, -1.0f, 1.0f)) * RAD2DEG;
+    if (axisLen < 0.0005f) {
+        axis = {1.0f, 0.0f, 0.0f};
+        angleDeg = (dir.y >= 0.0f) ? 0.0f : 180.0f;
+    } else {
+        axis.x /= axisLen;
+        axis.z /= axisLen;
+    }
+    DrawModelEx(cylModel_, a, axis, angleDeg, {radius, len, radius}, col);
 }
 
 void DuelScene::OnEnter(SceneManager& manager) {
     (void)manager;
-    Reset();
+    phase_ = DuelPhase::CharacterSelect;
+    selectReady_ = {false, false};
+    selectLockDelay_ = 0.0f;
+    inputGuard_ = 0.30f;
+    sparks3d_.clear();
+    callouts_.clear();
+    particles_.Clear();
 }
 
 void DuelScene::Reset() {
-    sim_.ResetMatch();
+    if (phase_ == DuelPhase::Fighting) {
+        StartFightWithSelectedMechas();
+    } else {
+        selectIndex_ = {0, 1};
+        selectReady_ = {false, false};
+        selectLockDelay_ = 0.0f;
+        inputGuard_ = 0.30f;
+    }
+}
+
+void DuelScene::StartFightWithSelectedMechas() {
+    phase_ = DuelPhase::Fighting;
+    sim_.SetMechaSelection(static_cast<MechaId>(selectIndex_[0]),
+                           static_cast<MechaId>(selectIndex_[1]));
     particles_.Clear();
-    sparks3D_.clear();
-    pops_.clear();
-
-    camTargetSmooth_ = {0.0f, 1.45f, 0.0f};
-    camDistSmooth_ = 16.5f;
-    camYawSmooth_ = 0.0f;
-
-    cam3D_.position = {0.0f, 4.4f, 16.5f};
-    cam3D_.target = camTargetSmooth_;
-    cam3D_.up = {0.0f, 1.0f, 0.0f};
-    cam3D_.fovy = 36.0f;
-    cam3D_.projection = CAMERA_PERSPECTIVE;
-
-    trailHp_ = {MAX_HP, MAX_HP};
-    comboCount_ = {0, 0};
-    comboBannerTimer_ = {0.0f, 0.0f};
-
-    visualTime_ = 0.0f;
+    sparks3d_.clear();
+    callouts_.clear();
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
-    hitZoomKick_ = 0.0f;
     confettiTimer_ = 0.0f;
-    endInputGuard_ = 0.45f;
+    inputGuard_ = 0.35f;
     resultRecorded_ = false;
     endSelection_ = 0;
+    camPos_ = {0.0f, 3.0f, 8.2f};
+    camTarget_ = {0.0f, 1.25f, 0.0f};
 }
 
 void DuelScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     visualTime_ += dt;
     shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
-    hitZoomKick_ = std::max(0.0f, hitZoomKick_ - dt * 4.5f);
     particles_.Update(dt);
 
-    // Update 3D hit sparks & shockwave rings
-    for (auto it = sparks3D_.begin(); it != sparks3D_.end();) {
+    // Update 3D hit sparks
+    for (auto it = sparks3d_.begin(); it != sparks3d_.end();) {
         it->life -= dt;
+        it->pos.x += it->vel.x * dt;
+        it->pos.y += it->vel.y * dt;
+        it->pos.z += it->vel.z * dt;
+        it->vel.y -= 9.8f * dt;
         if (it->life <= 0.0f) {
-            it = sparks3D_.erase(it);
-        } else {
-            if (!it->isRing) {
-                it->pos.x += it->vel.x * dt;
-                it->pos.y += it->vel.y * dt;
-                it->pos.z += it->vel.z * dt;
-                it->vel.y -= 9.5f * dt;
-            }
-            ++it;
-        }
-    }
-
-    // Update floating 3D-projected comic callouts
-    for (auto it = pops_.begin(); it != pops_.end();) {
-        it->life -= dt;
-        it->worldPos.y += 1.25f * dt;
-        if (it->life <= 0.0f) {
-            it = pops_.erase(it);
+            it = sparks3d_.erase(it);
         } else {
             ++it;
         }
     }
 
-    // Delayed Tekken yellow damage drain trail + combo banner decay
-    for (int i = 0; i < PLAYER_COUNT; ++i) {
-        float curHp = sim_.GetFighter(static_cast<PlayerId>(i)).hp;
-        if (curHp > trailHp_[i]) {
-            trailHp_[i] = curHp;
-        } else if (trailHp_[i] > curHp) {
-            trailHp_[i] = std::max(curHp, trailHp_[i] - dt * 28.0f);
+    // Update 2D callout banners
+    for (auto it = callouts_.begin(); it != callouts_.end();) {
+        it->life -= dt;
+        if (it->life <= 0.0f) {
+            it = callouts_.erase(it);
+        } else {
+            ++it;
         }
-        comboBannerTimer_[i] = std::max(0.0f, comboBannerTimer_[i] - dt);
-        if (comboBannerTimer_[i] <= 0.0f) {
-            comboCount_[i] = 0;
-        }
+    }
+
+    if (inputGuard_ > 0.0f) {
+        inputGuard_ = std::max(0.0f, inputGuard_ - dt);
+        return;
+    }
+
+    if (phase_ == DuelPhase::CharacterSelect) {
+        UpdateCharacterSelect(dt, input, manager);
+        return;
     }
 
     if (sim_.IsMatchOver()) {
         if (!resultRecorded_) {
             manager.RecordDuelWin(sim_.GetMatchWinner());
             resultRecorded_ = true;
-            endInputGuard_ = 0.45f;
+            inputGuard_ = 0.40f;
         }
         confettiTimer_ -= dt;
         if (confettiTimer_ <= 0.0f) {
             Color cols[4] = {Palette::UI_GOLD, Palette::TUPI_PRIMARY, Palette::RARA_PRIMARY, Palette::UI_GREEN};
             Vector2 pos{static_cast<float>(GetRandomValue(220, SCREEN_WIDTH - 220)), 110.0f};
-            particles_.EmitBurst(pos, cols[GetRandomValue(0, 3)], 7, 50.0f, 170.0f, 4.0f, 7.5f, 1.1f, ParticleShape::Square);
+            particles_.EmitBurst(pos, cols[GetRandomValue(0, 3)], 7, 50.0f, 175.0f, 4.0f, 7.5f, 1.1f, ParticleShape::Square);
             confettiTimer_ = 0.22f;
-        }
-        UpdateTekkenCamera(dt);
-        if (endInputGuard_ > 0.0f) {
-            endInputGuard_ = std::max(0.0f, endInputGuard_ - dt);
-            return;
         }
         UpdateEndMenu(input, manager);
         return;
@@ -126,451 +245,909 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         const auto& s = input.GetState(pid);
         DuelCommand cmd;
         cmd.moveX = s.move.x;
-        cmd.jumpPressed = s.upPressed;
-        cmd.blockHeld = (s.move.y > 0.45f);
-        cmd.attackPressed = s.action1Pressed;
-        cmd.specialPressed = s.action2Pressed;
+        cmd.sidestepUp = s.upPressed;
+        cmd.crouchHeld = (s.move.y > 0.48f);
+        // Detect simultaneous P + K (Throw!)
+        bool bothPressed = (s.action1Pressed && s.action2Down) || (s.action2Pressed && s.action1Down);
+        if (bothPressed) {
+            cmd.throwPressed = true;
+        } else {
+            cmd.punchPressed = s.action1Pressed;
+            cmd.kickPressed = s.action2Pressed;
+        }
         return cmd;
     };
 
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
-    UpdateTekkenCamera(dt);
 
-    // Emit fiery 3D sparks during Tupi's Blazing Fox Dash!
-    const auto& tupi = sim_.GetFighter(PlayerId::Tupi);
-    if (tupi.dashTimer > 0.0f) {
-        Vector3 w = Fighter3DRenderer::SimPosToWorld3D(tupi.rect.x + tupi.rect.width * 0.5f,
-                                                       tupi.rect.y + tupi.rect.height * 0.5f);
-        Spark3D sp;
-        sp.pos = w;
-        sp.vel = {static_cast<float>(GetRandomValue(-20, 20)) * 0.1f,
-                  static_cast<float>(GetRandomValue(10, 35)) * 0.1f,
-                  static_cast<float>(GetRandomValue(-20, 20)) * 0.1f};
-        sp.color = (GetRandomValue(0, 1) == 0) ? Palette::TUPI_PRIMARY : Palette::UI_GOLD;
-        sp.size = 0.16f;
-        sp.maxLife = 0.28f;
-        sp.life = sp.maxLife;
-        sparks3D_.push_back(sp);
-    }
+    // Smooth Tekken 4 dynamic 3D side-orbiting camera!
+    const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
+    const auto& f1 = sim_.GetFighter(PlayerId::Rara);
+    Vector3 mid{
+        (f0.pos.x + f1.pos.x) * 0.5f,
+        1.18f + (f0.pos.y + f1.pos.y) * 0.35f,
+        (f0.pos.z + f1.pos.z) * 0.5f
+    };
+    float sep = std::sqrt((f1.pos.x - f0.pos.x) * (f1.pos.x - f0.pos.x) +
+                          (f1.pos.z - f0.pos.z) * (f1.pos.z - f0.pos.z));
+    float camDist = std::clamp(5.6f + sep * 0.72f, 6.2f, 9.6f);
+    float camYaw = sim_.GetArenaCameraYaw();
+    // Side vector perpendicular to lineDir (so P0 stays on left, P1 on right!)
+    Vector3 sideDir{-std::sin(camYaw), 0.0f, std::cos(camYaw)};
+
+    Vector3 desiredPos{
+        mid.x + sideDir.x * camDist,
+        2.55f + sep * 0.12f,
+        mid.z + sideDir.z * camDist
+    };
+
+    float smooth = std::min(1.0f, dt * 8.5f);
+    camPos_.x += (desiredPos.x - camPos_.x) * smooth;
+    camPos_.y += (desiredPos.y - camPos_.y) * smooth;
+    camPos_.z += (desiredPos.z - camPos_.z) * smooth;
+    camTarget_.x += (mid.x - camTarget_.x) * smooth;
+    camTarget_.y += (mid.y - camTarget_.y) * smooth;
+    camTarget_.z += (mid.z - camTarget_.z) * smooth;
 }
 
-void DuelScene::UpdateTekkenCamera(float dt) {
-    const auto& p1 = sim_.GetFighter(PlayerId::Tupi);
-    const auto& p2 = sim_.GetFighter(PlayerId::Rara);
-
-    Vector3 w1 = Fighter3DRenderer::SimPosToWorld3D(p1.rect.x + p1.rect.width * 0.5f, p1.rect.y + p1.rect.height * 0.5f);
-    Vector3 w2 = Fighter3DRenderer::SimPosToWorld3D(p2.rect.x + p2.rect.width * 0.5f, p2.rect.y + p2.rect.height * 0.5f);
-
-    Vector3 mid{(w1.x + w2.x) * 0.5f, std::max(1.35f, (w1.y + w2.y) * 0.42f + 0.65f), 0.0f};
-    float sepX = std::fabs(w1.x - w2.x);
-    float sepY = std::fabs(w1.y - w2.y);
-
-    // Dynamic Tekken camera distance: tight & dramatic in melee, wide & clear across stage!
-    float targetDist = std::clamp(11.6f + sepX * 0.62f + sepY * 0.75f, 12.6f, 20.5f) - hitZoomKick_ * 0.9f;
-
-    // Subtle Tekken dramatic oblique yaw orbit following the stage balance
-    float targetYaw = std::clamp(-mid.x * 0.022f, -0.18f, 0.18f) + std::sin(visualTime_ * 0.55f) * 0.03f;
-
-    // On round KO / victory, zoom dramatically closer onto the winner!
-    if (sim_.IsRoundOver() || sim_.IsMatchOver()) {
-        const auto& winF = sim_.GetFighter(sim_.IsMatchOver() ? sim_.GetMatchWinner() : sim_.GetRoundWinner());
-        Vector3 winW = Fighter3DRenderer::SimPosToWorld3D(winF.rect.x + winF.rect.width * 0.5f,
-                                                          winF.rect.y + winF.rect.height * 0.5f);
-        mid = {winW.x * 0.65f, std::max(1.25f, winW.y + 0.45f), 0.0f};
-        targetDist = 11.2f;
-        targetYaw = std::sin(visualTime_ * 0.8f) * 0.24f;
+void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager) {
+    if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        manager.RequestSceneChange(SceneType::Hub);
+        return;
     }
 
-    float lerpRate = std::min(1.0f, dt * 6.5f);
-    camTargetSmooth_.x += (mid.x - camTargetSmooth_.x) * lerpRate;
-    camTargetSmooth_.y += (mid.y - camTargetSmooth_.y) * lerpRate;
-    camDistSmooth_ += (targetDist - camDistSmooth_) * lerpRate;
-    camYawSmooth_ += (targetYaw - camYawSmooth_) * lerpRate;
-
-    float shakeX = 0.0f;
-    float shakeY = 0.0f;
-    if (shakeTimer_ > 0.0f) {
-        float mag = shakeIntensity_ * 0.035f * (shakeTimer_ / 0.25f);
-        shakeX = std::sin(visualTime_ * 74.0f) * mag;
-        shakeY = std::cos(visualTime_ * 88.0f) * mag;
+    if (selectReady_[0] && selectReady_[1]) {
+        selectLockDelay_ += dt;
+        if (selectLockDelay_ >= 0.65f) {
+            StartFightWithSelectedMechas();
+        }
+        return;
     }
 
-    float camElevation = 2.45f + (camDistSmooth_ - 12.6f) * 0.14f;
-    cam3D_.target = {camTargetSmooth_.x + shakeX * 0.5f, camTargetSmooth_.y + shakeY * 0.5f, 0.0f};
-    cam3D_.position = {
-        camTargetSmooth_.x + std::sin(camYawSmooth_) * camDistSmooth_ + shakeX,
-        camElevation + camTargetSmooth_.y * 0.30f + shakeY,
-        std::cos(camYawSmooth_) * camDistSmooth_
-    };
+    for (int i = 0; i < PLAYER_COUNT; ++i) {
+        const auto& s = input.GetState(static_cast<PlayerId>(i));
+        if (!selectReady_[i]) {
+            if (s.leftPressed || s.upPressed) {
+                selectIndex_[i] = (selectIndex_[i] + MECHA_COUNT - 1) % MECHA_COUNT;
+                AudioManager::PlaySfx(SfxType::UiMove);
+            }
+            if (s.rightPressed || s.downPressed) {
+                selectIndex_[i] = (selectIndex_[i] + 1) % MECHA_COUNT;
+                AudioManager::PlaySfx(SfxType::UiMove);
+            }
+            if (s.action1Pressed) {
+                selectReady_[i] = true;
+                AudioManager::PlaySfx(SfxType::UiConfirm);
+            }
+        } else if (s.action2Pressed) {
+            selectReady_[i] = false;
+            selectLockDelay_ = 0.0f;
+            AudioManager::PlaySfx(SfxType::UiBack);
+        }
+    }
+
+    // Pressing Enter/Space on keyboard quickly locks both in for fast testing
+    if (IsKeyPressed(KEY_ENTER)) {
+        selectReady_[0] = true;
+        selectReady_[1] = true;
+        AudioManager::PlaySfx(SfxType::AttractionEnter);
+    }
 }
 
 void DuelScene::ProcessEvents() {
-    auto spawnBurst3D = [&](Vector3 wPos, Color col, int count, float speed, bool withRing) {
+    auto spawnSparks = [&](Vector3 origin, Color col, int count, float speed) {
         for (int i = 0; i < count; ++i) {
-            Spark3D sp;
-            sp.pos = wPos;
             float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
-            float elev = static_cast<float>(GetRandomValue(-30, 75)) * DEG2RAD;
-            float spd = speed * (0.55f + static_cast<float>(GetRandomValue(0, 100)) * 0.008f);
-            sp.vel = {std::cos(a) * std::cos(elev) * spd,
-                      std::sin(elev) * spd + 1.8f,
-                      std::sin(a) * std::cos(elev) * spd};
-            sp.color = (i % 3 == 0) ? WHITE : col;
-            sp.size = 0.10f + static_cast<float>(GetRandomValue(0, 10)) * 0.012f;
-            sp.maxLife = 0.32f + static_cast<float>(GetRandomValue(0, 20)) * 0.01f;
+            float el = static_cast<float>(GetRandomValue(-20, 75)) * DEG2RAD;
+            float spd = speed * (0.55f + static_cast<float>(GetRandomValue(0, 100)) / 120.0f);
+            Spark3D sp;
+            sp.pos = origin;
+            sp.vel = {std::cos(a) * std::cos(el) * spd, std::sin(el) * spd + 1.4f, std::sin(a) * std::cos(el) * spd};
+            sp.color = col;
+            sp.radius = 0.09f + static_cast<float>(GetRandomValue(0, 10)) * 0.008f;
+            sp.maxLife = 0.34f;
             sp.life = sp.maxLife;
-            sparks3D_.push_back(sp);
-        }
-        if (withRing) {
-            Spark3D ring;
-            ring.pos = wPos;
-            ring.color = col;
-            ring.isRing = true;
-            ring.startRadius = 0.25f;
-            ring.endRadius = 1.85f;
-            ring.maxLife = 0.26f;
-            ring.life = ring.maxLife;
-            sparks3D_.push_back(ring);
+            sparks3d_.push_back(sp);
         }
     };
 
     for (const auto& ev : sim_.GetFrameEvents()) {
-        Vector3 wPos = Fighter3DRenderer::SimPosToWorld3D(ev.pos.x, ev.pos.y, 0.0f);
+        int side = (ev.actor == PlayerId::Tupi) ? -1 : 1;
         switch (ev.type) {
-            case DuelEventType::HitLanded: {
-                int atkIdx = static_cast<int>(ev.actor);
-                comboCount_[atkIdx]++;
-                comboBannerTimer_[atkIdx] = 1.35f;
+            case DuelEventType::HitLanded:
+                spawnSparks(ev.pos, Palette::UI_GOLD, 10, 4.8f);
+                AudioManager::PlaySfx(SfxType::UiMove);
+                shakeTimer_ = 0.10f;
+                shakeIntensity_ = 0.14f;
+                break;
 
-                Color col = (ev.actor == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-                spawnBurst3D(wPos, Palette::UI_GOLD, ev.value >= 16 ? 16 : 10, ev.value >= 16 ? 6.5f : 4.5f, true);
-                spawnBurst3D(wPos, col, 6, 4.0f, false);
+            case DuelEventType::CounterHit:
+                spawnSparks(ev.pos, {255, 86, 62, 255}, 18, 6.2f);
+                AudioManager::PlaySfx(SfxType::UiConfirm);
+                shakeTimer_ = 0.22f;
+                shakeIntensity_ = 0.28f;
+                callouts_.push_back({"COUNTER HIT!", {255, 96, 64, 255}, side, 0.95f, 0.95f});
+                break;
 
-                shakeTimer_ = (ev.value >= 16) ? 0.24f : 0.12f;
-                shakeIntensity_ = (ev.value >= 16) ? 9.5f : 4.5f;
-                hitZoomKick_ = (ev.value >= 16) ? 1.0f : 0.45f;
+            case DuelEventType::LauncherHit:
+                spawnSparks(ev.pos, {76, 224, 255, 255}, 18, 6.5f);
+                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                shakeTimer_ = 0.20f;
+                shakeIntensity_ = 0.26f;
+                callouts_.push_back({"LAUNCHER!", {96, 230, 255, 255}, side, 0.95f, 0.95f});
+                break;
 
-                ComicPop pop;
-                pop.worldPos = {wPos.x, wPos.y + 0.85f, 0.0f};
-                pop.text = (ev.value >= 20) ? "SUPER HIT!" : (ev.value >= 16 ? "CRITICAL!" : "POW!");
-                pop.color = (ev.value >= 16) ? Palette::UI_GOLD : WHITE;
-                pop.life = 0.58f;
-                pop.maxLife = 0.58f;
-                pops_.push_back(pop);
+            case DuelEventType::LowHit:
+                spawnSparks(ev.pos, Palette::UI_AMBER, 12, 4.5f);
+                AudioManager::PlaySfx(SfxType::UiMove);
+                shakeTimer_ = 0.12f;
+                shakeIntensity_ = 0.16f;
+                callouts_.push_back({"LOW!", Palette::UI_AMBER, side, 0.75f, 0.75f});
                 break;
-            }
-            case DuelEventType::HitBlocked: {
-                spawnBurst3D(wPos, {108, 224, 255, 255}, 8, 3.8f, true);
-                ComicPop pop;
-                pop.worldPos = {wPos.x, wPos.y + 0.80f, 0.0f};
-                pop.text = "GUARD!";
-                pop.color = {120, 228, 255, 255};
-                pop.life = 0.48f;
-                pop.maxLife = 0.48f;
-                pops_.push_back(pop);
+
+            case DuelEventType::ThrowLanded:
+                spawnSparks(ev.pos, Palette::RARA_PRIMARY, 20, 6.0f);
+                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                shakeTimer_ = 0.24f;
+                shakeIntensity_ = 0.30f;
+                callouts_.push_back({ev.label, Palette::UI_GOLD, side, 1.05f, 1.05f});
                 break;
-            }
-            case DuelEventType::SpecialUsed: {
-                Color col = (ev.actor == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_ACCENT;
-                spawnBurst3D(wPos, col, 14, 5.2f, true);
+
+            case DuelEventType::HitBlocked:
+                spawnSparks(ev.pos, {112, 212, 255, 255}, 8, 3.6f);
+                AudioManager::PlaySfx(SfxType::AttractionHover);
                 break;
-            }
-            case DuelEventType::PowerupCollected: {
-                Color col = (ev.value == 1) ? Palette::UI_GREEN : Palette::UI_GOLD;
-                spawnBurst3D(wPos, col, 14, 4.8f, true);
-                ComicPop pop;
-                pop.worldPos = {wPos.x, wPos.y + 0.85f, 0.0f};
-                pop.text = (ev.value == 1) ? "+18 HP!" : "RAGE FULL!";
-                pop.color = col;
-                pop.life = 0.72f;
-                pop.maxLife = 0.72f;
-                pops_.push_back(pop);
+
+            case DuelEventType::WallSplat:
+                spawnSparks(ev.pos, {255, 130, 48, 255}, 22, 6.8f);
+                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                shakeTimer_ = 0.28f;
+                shakeIntensity_ = 0.34f;
+                callouts_.push_back({"WALL SPLAT!", {255, 168, 56, 255}, side, 1.15f, 1.15f});
                 break;
-            }
+
+            case DuelEventType::SidestepEvade:
+                spawnSparks(ev.pos, Palette::UI_GREEN, 8, 3.4f);
+                AudioManager::PlaySfx(SfxType::Hop);
+                callouts_.push_back({"3D SIDESTEP!", Palette::UI_GREEN, side, 0.75f, 0.75f});
+                break;
+
             case DuelEventType::RoundEnded:
-                shakeTimer_ = 0.34f;
-                shakeIntensity_ = 11.5f;
-                hitZoomKick_ = 1.25f;
-                spawnBurst3D(wPos, Palette::UI_GOLD, 24, 7.5f, true);
+                spawnSparks(ev.pos, Palette::UI_GOLD, 26, 7.2f);
+                AudioManager::PlaySfx(SfxType::AttractionEnter);
+                shakeTimer_ = 0.32f;
+                shakeIntensity_ = 0.36f;
                 break;
+
             case DuelEventType::MatchEnded:
-                spawnBurst3D(wPos, Palette::UI_GOLD, 32, 8.5f, true);
+                AudioManager::PlaySfx(SfxType::AttractionEnter);
                 break;
         }
     }
 }
 
 void DuelScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
-    if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
-        input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
-        endSelection_ = 1 - endSelection_;
+    constexpr int count = 3;
+    if (input.IsAnyUpPressed() || input.IsAnyLeftPressed()) {
+        endSelection_ = (endSelection_ + count - 1) % count;
+        AudioManager::PlaySfx(SfxType::UiMove);
+    }
+    if (input.IsAnyDownPressed() || input.IsAnyRightPressed()) {
+        endSelection_ = (endSelection_ + 1) % count;
+        AudioManager::PlaySfx(SfxType::UiMove);
     }
 
     if (input.IsAnyConfirmPressed()) {
+        AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
-            Reset();
+            StartFightWithSelectedMechas();
+        } else if (endSelection_ == 1) {
+            phase_ = DuelPhase::CharacterSelect;
+            selectReady_ = {false, false};
+            selectLockDelay_ = 0.0f;
+            inputGuard_ = 0.30f;
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
+        AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
     }
 }
 
-void DuelScene::DrawSunsetSkyBackdrop() const {
-    // Rich Tekken sunset temple sky gradient (deep twilight indigo -> warm amber sunset horizon!)
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 430, {42, 68, 134, 255}, {252, 148, 92, 255});
-    DrawRectangleGradientV(0, 430, SCREEN_WIDTH, SCREEN_HEIGHT - 430, {252, 148, 92, 255}, {122, 62, 68, 255});
+// ============================================================================
+// 3D RENDERING PASS (Full Hardware 4x MSAA, Smooth Articulated 3D Robots!)
+// ============================================================================
 
-    // Dramatic glowing golden sunset sun behind the 3D Torii gate
-    Vector2 sun{SCREEN_WIDTH * 0.5f, 254.0f};
-    DrawCircleV(sun, 132.0f, ColorAlpha({255, 224, 134, 255}, 0.22f));
-    DrawCircleV(sun, 94.0f, ColorAlpha({255, 236, 164, 255}, 0.40f));
-    DrawCircleV(sun, 66.0f, {255, 244, 198, 255});
-
-    // Soft layered sunset clouds drifting lazily
-    for (int i = 0; i < 4; ++i) {
-        float cx = std::fmod(i * 340.0f + visualTime_ * (8.0f + i * 2.5f), SCREEN_WIDTH + 240.0f) - 120.0f;
-        float cy = 128.0f + (i % 2) * 44.0f;
-        DrawEllipse(static_cast<int>(cx), static_cast<int>(cy), 96.0f, 18.0f, ColorAlpha({255, 214, 174, 255}, 0.34f));
-        DrawEllipse(static_cast<int>(cx + 38.0f), static_cast<int>(cy - 8.0f), 64.0f, 15.0f, ColorAlpha({255, 232, 202, 255}, 0.32f));
+void DuelScene::Draw3D(const InputManager& input) const {
+    (void)input;
+    // Paint sunlit cartoon park sky gradient cleanly behind 3D world
+    int w = GetScreenWidth();
+    int h = GetScreenHeight();
+    if (phase_ == DuelPhase::CharacterSelect) {
+        DrawRectangleGradientV(0, 0, w, h, {38, 62, 108, 255}, {20, 30, 52, 255});
+        Draw3DSelectStage();
+    } else {
+        DrawRectangleGradientV(0, 0, w, h, {86, 178, 252, 255}, {255, 220, 168, 255});
+        Draw3DFightStage();
     }
-
-    // Distant silhouetted misty mountain ridge framing the sunset temple vista
-    DrawTriangle({-40, 440}, {260, 290}, {560, 440}, ColorAlpha({88, 62, 92, 255}, 0.55f));
-    DrawTriangle({340, 440}, {640, 272}, {940, 440}, ColorAlpha({76, 54, 86, 255}, 0.62f));
-    DrawTriangle({720, 440}, {1040, 298}, {1340, 440}, ColorAlpha({88, 62, 92, 255}, 0.55f));
 }
 
-void DuelScene::Draw(const InputManager& input) const {
-    // Compute exact 16:9 viewport matching main.cpp so 3D and 2D align identically at 720p, 1080p, or resized windows
-    int winW = GetScreenWidth();
-    int winH = GetScreenHeight();
-    float scale = std::min(static_cast<float>(winW) / static_cast<float>(SCREEN_WIDTH),
-                           static_cast<float>(winH) / static_cast<float>(SCREEN_HEIGHT));
-    int destW = static_cast<int>(SCREEN_WIDTH * scale);
-    int destH = static_cast<int>(SCREEN_HEIGHT * scale);
-    int destX = (winW - destW) / 2;
-    int destY = (winH - destH) / 2;
+void DuelScene::Draw3DSelectStage() const {
+    Camera3D cam{};
+    cam.position = {0.0f, 2.38f, 9.35f};
+    cam.target = {0.0f, 1.18f, 0.0f};
+    cam.up = {0.0f, 1.0f, 0.0f};
+    cam.fovy = 38.0f;
+    cam.projection = CAMERA_PERSPECTIVE;
 
-    Camera2D viewportCam{};
-    viewportCam.offset = {static_cast<float>(destX), static_cast<float>(destY)};
-    viewportCam.target = {0.0f, 0.0f};
-    viewportCam.rotation = 0.0f;
-    viewportCam.zoom = scale;
+    BeginMode3D(cam);
 
-    // 1. Draw vibrant 2D sunset temple sky backdrop inside active 1280x720 virtual 2D mode
-    DrawSunsetSkyBackdrop();
+    // Stage floor & dual glowing rotating mecha display pedestals framed between banner and stat cards
+    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {36, 52, 82, 255});
 
-    // 2. Switch cleanly into native 3D Tekken perspective mode!
-    EndMode2D();
-    float dpiX = static_cast<float>(GetRenderWidth()) / static_cast<float>(std::max(1, winW));
-    float dpiY = static_cast<float>(GetRenderHeight()) / static_cast<float>(std::max(1, winH));
-    rlViewport(static_cast<int>(destX * dpiX),
-               static_cast<int>((winH - destY - destH) * dpiY),
-               static_cast<int>(destW * dpiX),
-               static_cast<int>(destH * dpiY));
+    auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
+        DrawLitCylinder({c.x, c.y - 0.22f, c.z}, 1.38f, 0.22f, {58, 76, 112, 255});
+        DrawLitCylinder({c.x, c.y, c.z}, 1.18f, 0.08f, locked ? Palette::UI_GOLD : accent);
+    };
+    drawPedestal({-2.55f, 0.68f, 0.4f}, Palette::TUPI_PRIMARY, selectReady_[0]);
+    drawPedestal({+2.55f, 0.68f, 0.4f}, Palette::RARA_PRIMARY, selectReady_[1]);
 
-    BeginMode3D(cam3D_);
-    Fighter3DRenderer::BeginLit3DFrame(cam3D_);
-    Fighter3DRenderer::DrawTekken3DStage(sim_.GetPlatforms(), visualTime_);
+    bool mirror = (selectIndex_[0] == selectIndex_[1]);
+    DrawMechaPreview3D(static_cast<MechaId>(selectIndex_[0]), {-2.55f, 0.76f, 0.4f},
+                       0.32f + std::sin(visualTime_ * 1.1f) * 0.42f, visualTime_, false, selectReady_[0]);
+    DrawMechaPreview3D(static_cast<MechaId>(selectIndex_[1]), {+2.55f, 0.76f, 0.4f},
+                       PI - 0.32f - std::sin(visualTime_ * 1.1f) * 0.42f, visualTime_ + 0.7f, mirror, selectReady_[1]);
 
-    for (const auto& pu : sim_.GetPowerups()) {
-        Fighter3DRenderer::Draw3DPowerup(pu, visualTime_);
-    }
-
-    bool roundOver = sim_.IsRoundOver();
-    PlayerId rWin = sim_.GetRoundWinner();
-    Fighter3DRenderer::Draw3DFighter(sim_.GetFighter(PlayerId::Tupi), roundOver && rWin == PlayerId::Tupi, visualTime_);
-    Fighter3DRenderer::Draw3DFighter(sim_.GetFighter(PlayerId::Rara), roundOver && rWin == PlayerId::Rara, visualTime_);
-
-    for (const auto& proj : sim_.GetProjectiles()) {
-        Fighter3DRenderer::Draw3DProjectile(proj, visualTime_);
-    }
-
-    Fighter3DRenderer::Draw3DSparksAndPetals(sparks3D_, visualTime_);
     EndMode3D();
+}
 
-    // Restore full framebuffer viewport & 1280x720 virtual 2D mode for crisp Tekken HUD & overlays
-    rlViewport(0, 0, GetRenderWidth(), GetRenderHeight());
-    BeginMode2D(viewportCam);
+void DuelScene::Draw3DFightStage() const {
+    Camera3D cam{};
+    cam.position = camPos_;
+    cam.target = camTarget_;
+    cam.up = {0.0f, 1.0f, 0.0f};
+    cam.fovy = 40.0f;
+    cam.projection = CAMERA_PERSPECTIVE;
 
-    DrawFighterIndicators3DProjected(cam3D_, destW, destH);
-    DrawComicPops(cam3D_, destW, destH);
+    if (shakeTimer_ > 0.0f) {
+        float s = shakeIntensity_ * (shakeTimer_ / 0.28f);
+        cam.position.x += std::sin(visualTime_ * 78.0f) * s;
+        cam.position.y += std::cos(visualTime_ * 92.0f) * s;
+    }
+
+    BeginMode3D(cam);
+
+    Draw3DArenaEnvironment();
+
+    const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
+    const auto& f1 = sim_.GetFighter(PlayerId::Rara);
+    bool mirror = (f0.mecha == f1.mecha);
+
+    DrawMechaRobot3D(f0, false);
+    DrawMechaRobot3D(f1, mirror);
+
+    // 3D Impact Spark Particles!
+    for (const auto& sp : sparks3d_) {
+        float alpha = std::clamp(sp.life / sp.maxLife, 0.0f, 1.0f);
+        DrawSphere(sp.pos, sp.radius * alpha, ColorAlpha(sp.color, alpha));
+    }
+
+    EndMode3D();
+}
+
+void DuelScene::Draw3DArenaEnvironment() const {
+    // Lush sunlit park meadow extending beyond the battle arena
+    DrawLitCylinder({0.0f, -0.35f, 0.0f}, 24.0f, 0.30f, {96, 184, 72, 255});
+
+    // Main circular 3D Tekken-style wooden/stone battle arena floor
+    DrawLitCylinder({0.0f, -0.18f, 0.0f}, ARENA_RADIUS + 0.38f, 0.20f, Palette::WOOD_DARK);
+    DrawCylinder({0.0f, -0.02f, 0.0f}, ARENA_RADIUS, ARENA_RADIUS, 0.04f, 36, {226, 192, 140, 255});
+    DrawCylinder({0.0f, 0.022f, 0.0f}, ARENA_RADIUS - 0.35f, ARENA_RADIUS - 0.35f, 0.01f, 36, {242, 214, 166, 255});
+    DrawCylinder({0.0f, 0.032f, 0.0f}, 1.35f, 1.35f, 0.01f, 28, {218, 168, 96, 255});
+    DrawCylinder({0.0f, 0.038f, 0.0f}, 0.92f, 0.92f, 0.01f, 28, {246, 224, 180, 255});
+
+    // Compute camera-facing direction so we cleanly hide foreground pillars/rails blocking the view!
+    Vector3 camDir{camPos_.x - camTarget_.x, 0.0f, camPos_.z - camTarget_.z};
+    float camLen = std::sqrt(camDir.x * camDir.x + camDir.z * camDir.z);
+    if (camLen > 0.001f) {
+        camDir.x /= camLen;
+        camDir.z /= camLen;
+    }
+
+    // 8 Physical 3D Dojo Arena Walls & Lantern Pillars (Tekken 4 Wall-Splat boundary!)
+    constexpr int sides = 8;
+    for (int i = 0; i < sides; ++i) {
+        float a0 = (static_cast<float>(i) / sides) * 2.0f * PI;
+        float a1 = (static_cast<float>(i + 1) / sides) * 2.0f * PI;
+        Vector3 p0{std::cos(a0) * ARENA_RADIUS, 0.0f, std::sin(a0) * ARENA_RADIUS};
+        Vector3 p1{std::cos(a1) * ARENA_RADIUS, 0.0f, std::sin(a1) * ARENA_RADIUS};
+        Vector3 midWall{(p0.x + p1.x) * 0.5f, 0.0f, (p0.z + p1.z) * 0.5f};
+
+        float p0Dot = (p0.x * camDir.x + p0.z * camDir.z) / ARENA_RADIUS;
+        float segDot = (midWall.x * camDir.x + midWall.z * camDir.z) / ARENA_RADIUS;
+
+        // Only draw pillars & upper rails that are NOT directly blocking the camera lens!
+        if (p0Dot < 0.52f) {
+            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.22f, 1.85f, Palette::WOOD_MID);
+            DrawLitSphere({p0.x, 1.92f, p0.z}, 0.26f, Palette::UI_GOLD);
+        } else {
+            // Subtle low curb stub on camera side so arena edge remains clear without blocking fighters
+            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.20f, 0.26f, Palette::WOOD_MID);
+        }
+
+        if (segDot < 0.42f) {
+            DrawLitLimb({p0.x, 0.45f, p0.z}, {p1.x, 0.45f, p1.z}, 0.08f, Palette::WOOD_LIGHT);
+            DrawLitLimb({p0.x, 1.05f, p0.z}, {p1.x, 1.05f, p1.z}, 0.08f, Palette::WOOD_LIGHT);
+            DrawLitLimb({p0.x, 1.48f, p0.z}, {p1.x, 1.48f, p1.z}, 0.06f,
+                        (i % 2 == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY);
+        }
+    }
+
+    // Lush toon-lit 3D cartoon park trees encircling the outdoor arena!
+    for (int i = 0; i < 10; ++i) {
+        float ang = (static_cast<float>(i) / 10.0f) * 2.0f * PI + 0.25f;
+        float dist = 9.4f + (i % 2) * 1.6f;
+        Vector3 base{std::cos(ang) * dist, -0.05f, std::sin(ang) * dist};
+        float treeDot = (base.x * camDir.x + base.z * camDir.z) / dist;
+        if (treeDot > 0.55f) continue; // Keep camera sightline crystal clear!
+
+        DrawLitCylinder(base, 0.40f, 2.3f, Palette::WOOD_MID);
+        DrawLitSphere({base.x, 2.75f, base.z}, 1.45f, {74, 166, 68, 255});
+        DrawLitSphere({base.x + 0.65f, 2.35f, base.z + 0.4f}, 1.05f, {88, 184, 76, 255});
+        DrawLitSphere({base.x - 0.65f, 2.40f, base.z - 0.35f}, 1.00f, {64, 152, 64, 255});
+    }
+}
+
+void DuelScene::DrawMechaPreview3D(MechaId mecha, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const {
+    FighterState preview{};
+    preview.mecha = mecha;
+    preview.pos = pos;
+    preview.facingYaw = yaw;
+    preview.animTime = time;
+    preview.state = locked ? FighterActionState::Victory : FighterActionState::Idle;
+    DrawMechaRobot3D(preview, altPalette);
+}
+
+void DuelScene::DrawMechaRobot3D(const FighterState& f, bool altPalette) const {
+    const auto& prof = DuelSimulation::GetProfile(f.mecha);
+    Color primary   = AltColor(prof.armorPrimary, altPalette);
+    Color secondary = prof.armorSecondary;
+    Color energy    = AltColor(prof.energyColor, altPalette);
+    Color jointCol  = {58, 66, 82, 255};
+    Color darkTrim  = {42, 34, 48, 255};
+
+    if (f.hitFlashTimer > 0.04f) {
+        primary = WHITE;
+        secondary = WHITE;
+    }
+
+    // Contact ground shadow directly under robot
+    float shadowScale = std::clamp(1.0f - f.pos.y * 0.18f, 0.45f, 1.0f);
+    DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.66f * shadowScale, 0.66f * shadowScale, 0.008f, 20,
+                 ColorAlpha(BLACK, 0.36f * shadowScale));
+
+    Vector3 fwd{std::cos(f.facingYaw), 0.0f, std::sin(f.facingYaw)};
+    Vector3 rgt{-fwd.z, 0.0f, fwd.x};
+
+    float bodyW = (f.mecha == MechaId::MechaSapi || f.mecha == MechaId::MechaKastil) ? 1.14f : 0.98f;
+    float heightScale = (f.mecha == MechaId::MechaRara) ? 0.96f : (f.mecha == MechaId::MechaSapi ? 1.08f : 1.02f);
+
+    float breath = std::sin(f.animTime * 4.2f) * 0.035f;
+    float walkCycle = std::sin(f.animTime * 11.0f);
+
+    float hipY = 0.86f * heightScale + breath;
+    float torsoLean = 0.0f;
+    float torsoTwist = 0.0f;
+
+    Vector3 lHandOff{0.46f, -0.34f, 1.24f};
+    Vector3 rHandOff{0.34f,  0.38f, 1.18f};
+    Vector3 lFootOff{0.18f, -0.26f, 0.08f};
+    Vector3 rFootOff{-0.20f, 0.26f, 0.08f};
+
+    if (f.state == FighterActionState::WalkForward || f.state == FighterActionState::WalkBack) {
+        float dir = (f.state == FighterActionState::WalkForward) ? 1.0f : -1.0f;
+        hipY += std::fabs(walkCycle) * 0.05f;
+        lFootOff.x = walkCycle * 0.34f * dir;
+        rFootOff.x = -walkCycle * 0.34f * dir;
+        lFootOff.z = 0.08f + std::max(0.0f, walkCycle * dir) * 0.14f;
+        rFootOff.z = 0.08f + std::max(0.0f, -walkCycle * dir) * 0.14f;
+        torsoLean = 0.12f * dir;
+    } else if (f.state == FighterActionState::Crouch) {
+        hipY = 0.56f * heightScale;
+        lHandOff = {0.42f, -0.28f, 0.88f};
+        rHandOff = {0.38f,  0.28f, 0.88f};
+        lFootOff = {0.26f, -0.32f, 0.08f};
+        rFootOff = {-0.24f, 0.32f, 0.08f};
+    } else if (f.state == FighterActionState::Sidestep) {
+        torsoLean = 0.18f;
+        hipY -= 0.08f;
+    } else if (f.state == FighterActionState::BlockStun) {
+        torsoLean = -0.18f;
+        lHandOff = {0.48f, -0.18f, 1.32f};
+        rHandOff = {0.48f,  0.18f, 1.32f};
+    } else if (f.state == FighterActionState::HitStun || f.state == FighterActionState::WallSplat) {
+        torsoLean = -0.34f;
+        lHandOff = {-0.15f, -0.52f, 1.38f};
+        rHandOff = {-0.15f,  0.52f, 1.38f};
+    } else if (f.state == FighterActionState::Airborne) {
+        float spin = std::sin(f.animTime * 10.0f);
+        torsoLean = -0.45f;
+        lHandOff = {-0.20f, -0.55f, 1.45f + spin * 0.15f};
+        rHandOff = {-0.20f,  0.55f, 1.45f - spin * 0.15f};
+        lFootOff = {0.35f, -0.26f, 0.35f};
+        rFootOff = {0.20f,  0.26f, 0.25f};
+    } else if (f.state == FighterActionState::Knockdown) {
+        hipY = 0.26f;
+        torsoLean = -0.85f;
+        lHandOff = {-0.75f, -0.42f, 0.22f};
+        rHandOff = {-0.75f,  0.42f, 0.22f};
+        lFootOff = {0.65f, -0.24f, 0.12f};
+        rFootOff = {0.65f,  0.24f, 0.12f};
+    } else if (f.state == FighterActionState::Victory) {
+        float pump = std::fabs(std::sin(f.animTime * 6.5f)) * 0.22f;
+        hipY += pump * 0.5f;
+        lHandOff = {0.20f, -0.48f, 1.82f + pump};
+        rHandOff = {0.20f,  0.48f, 1.82f + pump};
+    } else if (f.state == FighterActionState::Attacking) {
+        const auto& mv = f.currentMove;
+        float ext = 0.0f;
+        if (f.moveTimer < mv.startup) {
+            ext = -0.35f * (f.moveTimer / std::max(0.01f, mv.startup));
+        } else if (f.moveTimer <= mv.startup + mv.active) {
+            ext = 1.0f;
+        } else {
+            float recT = (f.moveTimer - mv.startup - mv.active) / std::max(0.01f, mv.recovery);
+            ext = std::max(0.0f, 1.0f - recT);
+        }
+
+        switch (mv.anim) {
+            case MoveAnimStyle::LeftJab:
+                lHandOff = {0.42f + ext * 0.92f, -0.12f, 1.32f};
+                torsoTwist = ext * 0.25f;
+                break;
+            case MoveAnimStyle::RightStraight:
+                rHandOff = {0.38f + ext * 1.08f, 0.10f, 1.30f};
+                torsoLean = ext * 0.25f;
+                torsoTwist = -ext * 0.35f;
+                break;
+            case MoveAnimStyle::UppercutLaunch:
+                rHandOff = {0.45f + ext * 0.65f, 0.14f, 1.00f + ext * 0.95f};
+                torsoLean = ext * 0.18f;
+                break;
+            case MoveAnimStyle::SpinBackfist:
+                rHandOff = {0.35f + ext * 0.98f, -0.18f + ext * 0.45f, 1.32f};
+                torsoTwist = ext * 0.55f;
+                break;
+            case MoveAnimStyle::FrontKick:
+                rFootOff = {0.20f + ext * 1.15f, 0.12f, 0.15f + ext * 0.92f};
+                torsoLean = -ext * 0.22f;
+                break;
+            case MoveAnimStyle::HighKick:
+                rFootOff = {0.15f + ext * 1.08f, 0.18f, 0.20f + ext * 1.38f};
+                torsoLean = -ext * 0.32f;
+                break;
+            case MoveAnimStyle::LowSweepKick:
+                hipY = 0.54f * heightScale;
+                rFootOff = {0.25f + ext * 1.22f, 0.15f, 0.14f};
+                lHandOff = {-0.10f, -0.45f, 0.72f};
+                break;
+            case MoveAnimStyle::ShoulderRam:
+                torsoLean = ext * 0.48f;
+                lHandOff = {0.65f + ext * 0.35f, -0.20f, 1.18f};
+                rHandOff = {0.10f, 0.42f, 1.05f};
+                break;
+            case MoveAnimStyle::OverheadSlam:
+                lHandOff = {0.45f + ext * 0.75f, -0.16f, 1.85f - ext * 0.85f};
+                rHandOff = {0.45f + ext * 0.75f,  0.16f, 1.85f - ext * 0.85f};
+                torsoLean = ext * 0.32f;
+                break;
+            case MoveAnimStyle::ShieldBash:
+                lHandOff = {0.50f + ext * 0.95f, -0.18f, 1.26f};
+                rHandOff = {0.50f + ext * 0.95f,  0.18f, 1.26f};
+                torsoLean = ext * 0.28f;
+                break;
+            case MoveAnimStyle::ThrowSlam:
+                lHandOff = {0.55f + ext * 0.65f, -0.25f, 1.35f + ext * 0.35f};
+                rHandOff = {0.55f + ext * 0.65f,  0.25f, 1.35f + ext * 0.35f};
+                break;
+            default: break;
+        }
+    }
+
+    Vector3 origin = f.pos;
+    Vector3 pelvis = LocalToWorld(origin, fwd, rgt, 0.0f, 0.0f, hipY);
+    Vector3 chest  = LocalToWorld(origin, fwd, rgt, torsoLean * 0.55f, 0.0f, hipY + 0.44f * heightScale);
+    Vector3 head   = LocalToWorld(origin, fwd, rgt, torsoLean * 0.78f, 0.0f, hipY + 0.86f * heightScale);
+
+    // 1. Articulated Toon-Lit 3D Legs & Armored Boots
+    Vector3 lHip = LocalToWorld(pelvis, fwd, rgt, 0.0f, -0.20f * bodyW, -0.05f);
+    Vector3 rHip = LocalToWorld(pelvis, fwd, rgt, 0.0f,  0.20f * bodyW, -0.05f);
+    Vector3 lFoot = LocalToWorld(origin, fwd, rgt, lFootOff.x, lFootOff.y, lFootOff.z);
+    Vector3 rFoot = LocalToWorld(origin, fwd, rgt, rFootOff.x, rFootOff.y, rFootOff.z);
+    Vector3 lKnee = Add3(Scale3(Add3(lHip, lFoot), 0.5f), Scale3(fwd, 0.14f));
+    Vector3 rKnee = Add3(Scale3(Add3(rHip, rFoot), 0.5f), Scale3(fwd, 0.14f));
+
+    DrawLitLimb(lHip, lKnee, 0.11f * bodyW, secondary);
+    DrawLitLimb(lKnee, lFoot, 0.12f * bodyW, primary);
+    DrawLitSphere(lKnee, 0.11f, jointCol);
+    DrawLitSphere(lFoot, 0.15f * bodyW, darkTrim);
+
+    DrawLitLimb(rHip, rKnee, 0.11f * bodyW, secondary);
+    DrawLitLimb(rKnee, rFoot, 0.12f * bodyW, primary);
+    DrawLitSphere(rKnee, 0.11f, jointCol);
+    DrawLitSphere(rFoot, 0.15f * bodyW, darkTrim);
+
+    // 2. Sculpted Toon-Lit 3D Mecha Pelvis & Torso Armor + Glowing Reactor Core!
+    DrawLitSphere(pelvis, 0.25f * bodyW, jointCol);
+    DrawLitLimb(pelvis, chest, 0.30f * bodyW, primary);
+    DrawLitSphere(chest, 0.35f * bodyW, primary);
+    // Chest armor bezel + bright protruding glowing reactor core
+    DrawLitSphere(LocalToWorld(chest, fwd, rgt, 0.29f * bodyW, 0.0f, 0.02f), 0.15f * bodyW, darkTrim);
+    DrawSphere(LocalToWorld(chest, fwd, rgt, 0.38f * bodyW, 0.0f, 0.02f), 0.105f * bodyW, energy);
+
+    // 3. Articulated Toon-Lit 3D Arms, Shoulder Pauldrons & Oversized Fighting Gauntlets!
+    Vector3 lSh = LocalToWorld(chest, fwd, rgt, -torsoTwist * 0.2f, -0.40f * bodyW, 0.06f);
+    Vector3 rSh = LocalToWorld(chest, fwd, rgt,  torsoTwist * 0.2f,  0.40f * bodyW, 0.06f);
+    Vector3 lHand = LocalToWorld(origin, fwd, rgt, lHandOff.x, lHandOff.y, lHandOff.z * heightScale);
+    Vector3 rHand = LocalToWorld(origin, fwd, rgt, rHandOff.x, rHandOff.y, rHandOff.z * heightScale);
+    Vector3 lElb = Add3(Scale3(Add3(lSh, lHand), 0.5f), Scale3(rgt, -0.14f));
+    Vector3 rElb = Add3(Scale3(Add3(rSh, rHand), 0.5f), Scale3(rgt,  0.14f));
+
+    DrawLitSphere(lSh, 0.19f * bodyW, primary);
+    DrawLitSphere(rSh, 0.19f * bodyW, primary);
+    DrawLitLimb(lSh, lElb, 0.095f * bodyW, jointCol);
+    DrawLitLimb(lElb, lHand, 0.115f * bodyW, secondary);
+    DrawLitLimb(rSh, rElb, 0.095f * bodyW, jointCol);
+    DrawLitLimb(rElb, rHand, 0.115f * bodyW, secondary);
+
+    float fistR = (f.mecha == MechaId::MechaSapi || f.mecha == MechaId::MechaKastil) ? 0.22f : 0.17f;
+    DrawLitSphere(lHand, fistR, (f.mecha == MechaId::MechaKastil) ? secondary : primary);
+    DrawLitSphere(rHand, fistR, (f.mecha == MechaId::MechaKastil) ? secondary : primary);
+
+    if (f.mecha == MechaId::MechaKastil) {
+        DrawLitSphere(LocalToWorld(lHand, fwd, rgt, 0.08f, -0.10f, 0.0f), 0.22f, primary);
+        DrawLitSphere(LocalToWorld(rHand, fwd, rgt, 0.08f,  0.10f, 0.0f), 0.22f, primary);
+    }
+
+    if (f.state == FighterActionState::Attacking &&
+        f.moveTimer >= f.currentMove.startup &&
+        f.moveTimer <= f.currentMove.startup + f.currentMove.active + 0.05f) {
+        Vector3 auraPos = (f.currentMove.anim == MoveAnimStyle::FrontKick ||
+                           f.currentMove.anim == MoveAnimStyle::HighKick ||
+                           f.currentMove.anim == MoveAnimStyle::LowSweepKick)
+                              ? rFoot
+                              : ((f.currentMove.anim == MoveAnimStyle::LeftJab) ? lHand : rHand);
+        DrawSphere(auraPos, 0.30f, ColorAlpha(energy, 0.58f));
+    }
+
+    // 4. Expressive Tupi-Rara Styled Toon-Lit 3D Mecha Head + Glowing Visor + Unique Features!
+    DrawLitSphere(head, 0.30f, primary);
+    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.20f, 0.0f, -0.07f), 0.17f, secondary);
+    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.22f, -0.11f, 0.05f), 0.075f, darkTrim);
+    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.22f,  0.11f, 0.05f), 0.075f, darkTrim);
+    DrawSphere(LocalToWorld(head, fwd, rgt, 0.27f, -0.11f, 0.06f), 0.048f, energy);
+    DrawSphere(LocalToWorld(head, fwd, rgt, 0.27f,  0.11f, 0.06f), 0.048f, energy);
+
+    if (f.mecha == MechaId::MechaTupi) {
+        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f, -0.16f, 0.20f),
+                       LocalToWorld(head, fwd, rgt, 0.04f, -0.26f, 0.54f), 0.11f, 0.02f, 10, primary);
+        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f,  0.16f, 0.20f),
+                       LocalToWorld(head, fwd, rgt, 0.04f,  0.26f, 0.54f), 0.11f, 0.02f, 10, primary);
+        float wag = std::sin(f.animTime * 6.0f) * 0.18f;
+        Vector3 tBase = LocalToWorld(pelvis, fwd, rgt, -0.25f, 0.0f, 0.05f);
+        Vector3 tMid  = LocalToWorld(pelvis, fwd, rgt, -0.62f, wag, 0.28f);
+        Vector3 tTip  = LocalToWorld(pelvis, fwd, rgt, -0.82f, wag * 1.4f, 0.55f);
+        DrawLitLimb(tBase, tMid, 0.15f, primary);
+        DrawLitSphere(tTip, 0.18f, secondary);
+    } else if (f.mecha == MechaId::MechaRara) {
+        float eBob = std::sin(f.animTime * 5.0f) * 0.05f;
+        DrawLitLimb(LocalToWorld(head, fwd, rgt, -0.02f, -0.14f, 0.22f),
+                    LocalToWorld(head, fwd, rgt, -0.06f, -0.18f, 0.72f + eBob), 0.085f, primary);
+        DrawLitLimb(LocalToWorld(head, fwd, rgt, -0.02f,  0.14f, 0.22f),
+                    LocalToWorld(head, fwd, rgt, -0.06f,  0.18f, 0.72f - eBob), 0.085f, primary);
+        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.06f, 0.14f, 0.28f), 0.09f, energy);
+        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.06f, 0.26f, 0.28f), 0.09f, energy);
+        DrawLitSphere(LocalToWorld(pelvis, fwd, rgt, -0.32f, 0.0f, 0.04f), 0.16f, secondary);
+    } else if (f.mecha == MechaId::MechaSapi) {
+        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f, -0.22f, 0.16f),
+                       LocalToWorld(head, fwd, rgt, 0.12f, -0.44f, 0.46f), 0.09f, 0.02f, 10, Palette::UI_GOLD);
+        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f,  0.22f, 0.16f),
+                       LocalToWorld(head, fwd, rgt, 0.12f,  0.44f, 0.46f), 0.09f, 0.02f, 10, Palette::UI_GOLD);
+        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.24f, 0.0f, -0.09f), 0.18f, {255, 174, 194, 255});
+        DrawLitSphere(LocalToWorld(chest, fwd, rgt, -0.12f, -0.24f, 0.08f), 0.18f, secondary);
+    } else if (f.mecha == MechaId::MechaKastil) {
+        DrawLitCylinder({head.x, head.y + 0.24f, head.z}, 0.28f, 0.14f, Palette::UI_GOLD);
+        DrawLitLimb(LocalToWorld(head, fwd, rgt, 0.0f, 0.0f, 0.34f),
+                    LocalToWorld(head, fwd, rgt, -0.26f, 0.0f, 0.62f), 0.07f, Palette::UI_RED);
+    }
+
+    if (f.state == FighterActionState::BlockStun) {
+        DrawSphere(LocalToWorld(chest, fwd, rgt, 0.52f, 0.0f, 0.05f), 0.56f, ColorAlpha({104, 214, 255, 255}, 0.42f));
+    }
+}
+
+// ============================================================================
+// 2D FIGHTING HUD, CHARACTER SELECT & VICTORY OVERLAY
+// ============================================================================
+
+void DuelScene::Draw(const InputManager& input) const {
+    if (phase_ == DuelPhase::CharacterSelect) {
+        DrawCharacterSelectUI(input);
+        return;
+    }
+
     particles_.Draw();
 
-    // Dramatic Tekken center Round / K.O. banners
-    if (sim_.IsRoundOver() && !sim_.IsMatchOver()) {
-        const char* winTxt = (sim_.GetRoundWinner() == PlayerId::Tupi) ? "K.O.! TUPI WINS!" : "K.O.! RARA WINS!";
-        Color col = (sim_.GetRoundWinner() == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-        UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 240.0f}, 92.0f, 140.0f, 12, visualTime_ * 28.0f,
-                                     ColorAlpha(Palette::UI_GOLD, 0.36f), ColorAlpha(col, 0.42f));
-        UIHelper::DrawCenteredOutlinedText(winTxt, SCREEN_WIDTH / 2, 220, 42, Palette::UI_GOLD, Palette::INK, 3);
-    } else if (sim_.GetRoundBannerTimer() > 0.01f && !sim_.IsMatchOver()) {
-        char buf[36];
-        std::snprintf(buf, sizeof(buf), "ROUND %d  -  FIGHT!", sim_.GetRoundNumber());
-        UIHelper::DrawCenteredOutlinedText(buf, SCREEN_WIDTH / 2, 214, 42, Palette::UI_GOLD, Palette::INK, 3);
+    // Floating side callouts (COUNTER!, LAUNCHER!, WALL SPLAT!, LOW!, 3D SIDESTEP!)
+    for (const auto& c : callouts_) {
+        float alpha = std::clamp(c.life / c.maxLife, 0.0f, 1.0f);
+        float rise = (1.0f - alpha) * 28.0f;
+        int x = (c.side < 0) ? 260 : (c.side > 0 ? SCREEN_WIDTH - 260 : SCREEN_WIDTH / 2);
+        UIHelper::DrawCenteredOutlinedText(c.text.c_str(), x, static_cast<int>(196.0f - rise),
+                                           28, ColorAlpha(c.color, alpha), ColorAlpha(Palette::INK, alpha), 3);
     }
 
-    DrawTekkenHUD(input);
+    // Classic Tekken-style Round Start / K.O. / PERFECT! Center Callouts!
+    if (sim_.IsRoundOver() && !sim_.IsMatchOver()) {
+        const char* bigTxt = sim_.WasPerfectRound() ? "PERFECT!!" : "K.O.!!";
+        const char* subTxt = (sim_.GetRoundWinner() == PlayerId::Tupi) ? "RONDE UNTUK TUPI!" : "RONDE UNTUK RARA!";
+        Color winCol = (sim_.GetRoundWinner() == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
+        UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 290.0f}, 86.0f, 134.0f, 12, visualTime_ * 28.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.36f), ColorAlpha(winCol, 0.36f));
+        UIHelper::DrawCenteredOutlinedText(bigTxt, SCREEN_WIDTH / 2, 244, 62, Palette::UI_GOLD, Palette::INK, 4);
+        UIHelper::DrawCenteredOutlinedText(subTxt, SCREEN_WIDTH / 2, 316, 26, WHITE, Palette::INK, 2);
+    } else if (sim_.GetRoundBannerTimer() > 0.01f && !sim_.IsMatchOver()) {
+        float t = sim_.GetRoundBannerTimer();
+        char rBuf[32];
+        std::snprintf(rBuf, sizeof(rBuf), "ROUND %d", sim_.GetRoundNumber());
+        const char* msg = (t > 0.55f) ? rBuf : "FIGHT!!";
+        UIHelper::DrawCenteredOutlinedText(msg, SCREEN_WIDTH / 2, 256, (t > 0.55f) ? 54 : 66,
+                                           (t > 0.55f) ? WHITE : Palette::UI_GOLD, Palette::INK, 4);
+    }
+
+    DrawFightingHUD(input);
 
     if (sim_.IsMatchOver()) {
         DrawMatchOverOverlay();
     }
 }
 
-void DuelScene::DrawFighterIndicators3DProjected(const Camera3D& cam, int viewW, int viewH) const {
-    for (int i = 0; i < PLAYER_COUNT; ++i) {
-        PlayerId pid = static_cast<PlayerId>(i);
-        const auto& f = sim_.GetFighter(pid);
-        float headLift = (pid == PlayerId::Rara) ? 86.0f : 72.0f;
-        Vector3 headTop = Fighter3DRenderer::SimPosToWorld3D(f.rect.x + f.rect.width * 0.5f,
-                                                             f.rect.y - headLift, 0.0f);
-        Vector2 pt = Fighter3DRenderer::World3DToVirtual2D(headTop, cam, viewW, viewH);
-        Color col = (pid == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-        const char* label = (pid == PlayerId::Tupi) ? "P1 TUPI" : "P2 RARA";
+void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
+    // Top Wooden Banner
+    Rectangle header{270.0f, 10.0f, 740.0f, 72.0f};
+    UIHelper::DrawWoodBanner(header, 0.24f);
+    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - PILIH ROBOT", SCREEN_WIDTH / 2, 18, 30, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Tupi & Rara mengendalikan robot tarung 3D! Pilih robot & tekan Aksi 1 (F / K / A) untuk Siap.",
+                                       SCREEN_WIDTH / 2, 54, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
-        // Sleek floating arcade overhead marker triangle + pill
-        DrawTriangle({pt.x, pt.y + 8.0f}, {pt.x + 6.0f, pt.y}, {pt.x - 6.0f, pt.y}, col);
-        Rectangle pill{pt.x - 32.0f, pt.y - 20.0f, 64.0f, 18.0f};
-        DrawRectangleRounded(pill, 0.6f, 6, ColorAlpha(Palette::UI_PANEL, 0.84f));
-        DrawRectangleRoundedLinesEx(pill, 0.6f, 6, 1.6f, col);
-        UIHelper::DrawCenteredOutlinedText(label, static_cast<int>(pt.x), static_cast<int>(pill.y + 3.0f),
-                                           11, WHITE, Palette::INK, 1);
-    }
-}
+    // Center "VS" Starburst Emblem between the two live 3D rotating robots!
+    UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 260.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
+                                 Palette::UI_GOLD, Palette::INK);
+    UIHelper::DrawCenteredOutlinedText("VS", SCREEN_WIDTH / 2, 240, 38, WHITE, Palette::INK, 3);
 
-void DuelScene::DrawComicPops(const Camera3D& cam, int viewW, int viewH) const {
-    for (const auto& pop : pops_) {
-        Vector2 pt = Fighter3DRenderer::World3DToVirtual2D(pop.worldPos, cam, viewW, viewH);
-        float alpha = std::clamp(pop.life / pop.maxLife, 0.0f, 1.0f);
-        UIHelper::DrawCenteredOutlinedText(pop.text.c_str(), static_cast<int>(pt.x), static_cast<int>(pt.y),
-                                           24, ColorAlpha(pop.color, alpha), ColorAlpha(Palette::INK, alpha), 2);
-    }
-}
+    // P1 & P2 Selected Robot Info Cards (below their live 3D pedestals)
+    auto drawInfoCard = [&](int idx, Rectangle r) {
+        const bool isTupi = (idx == 0);
+        const Color accent = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
+        const auto& prof = DuelSimulation::GetProfile(static_cast<MechaId>(selectIndex_[idx]));
+        bool ready = selectReady_[idx];
 
-void DuelScene::DrawTekkenHUD(const InputManager& input) const {
-    // Sleek translucent metallic Tekken top combat HUD header
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 102, ColorAlpha({14, 18, 30, 255}, 0.88f), ColorAlpha({14, 18, 30, 255}, 0.0f));
+        UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.92f), ready ? Palette::UI_GREEN : accent, 0.14f, 3.0f);
 
-    auto drawTekkenBar = [&](Rectangle r, float hpRatio, float trailRatio, Color fillA, Color fillB, bool drainToRight) {
-        // Metallic beveled outer frame
-        DrawRectangleRounded({r.x - 3.0f, r.y - 3.0f, r.width + 6.0f, r.height + 6.0f}, 0.25f, 8, Palette::INK);
-        DrawRectangleRounded(r, 0.22f, 8, {36, 26, 40, 245});
+        // Pilot Portrait + Name
+        CharacterRenderer::DrawPortrait(static_cast<PlayerId>(idx), {r.x + 34.0f, r.y + 30.0f}, 18.0f);
+        std::string title = std::string(isTupi ? "P1 TUPI - " : "P2 RARA - ") + prof.name;
+        UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 12.0f),
+                                   20, accent, Palette::INK, 1);
+        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 38.0f), 13, Palette::UI_TEXT);
 
-        float innerX = r.x + 3.0f;
-        float innerY = r.y + 3.0f;
-        float innerW = r.width - 6.0f;
-        float innerH = r.height - 6.0f;
+        // Stat bars (Power / Speed / Defense)
+        auto drawStatRow = [&](const char* lbl, int val, float y, Color col) {
+            UIHelper::DrawTextSmooth(lbl, static_cast<int>(r.x + 18.0f), static_cast<int>(y), 13, Palette::UI_MUTED);
+            for (int b = 0; b < 5; ++b) {
+                Rectangle seg{r.x + 96.0f + b * 36.0f, y + 1.0f, 30.0f, 12.0f};
+                DrawRectangleRounded(seg, 0.4f, 4, (b < val) ? col : Color{42, 52, 72, 255});
+                DrawRectangleRoundedLinesEx(seg, 0.4f, 4, 1.4f, Palette::INK);
+            }
+        };
+        drawStatRow("POWER",   prof.statPower,   r.y + 66.0f, {252, 112, 74, 255});
+        drawStatRow("SPEED",   prof.statSpeed,   r.y + 88.0f, {74, 206, 252, 255});
+        drawStatRow("DEFENSE", prof.statDefense, r.y + 110.0f, {92, 224, 126, 255});
 
-        float trW = innerW * std::clamp(trailRatio, 0.0f, 1.0f);
-        float hpW = innerW * std::clamp(hpRatio, 0.0f, 1.0f);
+        // Signature move callout
+        Rectangle sigBox{r.x + 16.0f, r.y + 136.0f, r.width - 32.0f, 34.0f};
+        DrawRectangleRounded(sigBox, 0.35f, 6, ColorAlpha(prof.energyColor, 0.22f));
+        DrawRectangleRoundedLinesEx(sigBox, 0.35f, 6, 1.6f, prof.energyColor);
+        UIHelper::DrawCenteredOutlinedText(prof.signatureMove, static_cast<int>(r.x + r.width * 0.5f),
+                                           static_cast<int>(sigBox.y + 9.0f), 14, WHITE, Palette::INK, 1);
 
-        // Delayed yellow-crimson Tekken damage trail
-        if (trW > 1.0f) {
-            float tx = drainToRight ? (innerX + innerW - trW) : innerX;
-            DrawRectangleRounded({tx, innerY, trW, innerH}, 0.2f, 6, {255, 212, 68, 255});
+        // Ready badge
+        Rectangle readyBar{r.x + 16.0f, r.y + r.height - 40.0f, r.width - 32.0f, 28.0f};
+        if (ready) {
+            UIHelper::DrawGlossyRect(readyBar, {88, 224, 112, 255}, {46, 162, 68, 255}, WHITE, 0.5f, 1.8f);
+            UIHelper::DrawCenteredOutlinedText("SIAP BERTARUNG! (Aksi 2: Batal)", static_cast<int>(r.x + r.width * 0.5f),
+                                               static_cast<int>(readyBar.y + 6.0f), 14, WHITE, Palette::INK, 1);
+        } else {
+            const auto& st = input.GetState(static_cast<PlayerId>(idx));
+            const char* hint = st.gamepadConnected
+                ? "Kiri/Kanan: Ganti Robot  |  Tombol A: PILIH"
+                : (isTupi ? "A/D: Ganti Robot  |  F: PILIH" : "Panah: Ganti Robot  |  K: PILIH");
+            UIHelper::DrawCenteredText(hint, static_cast<int>(r.x + r.width * 0.5f),
+                                       static_cast<int>(readyBar.y + 6.0f), 13, Palette::UI_GOLD);
         }
-        // Live health bar gradient
-        if (hpW > 1.0f) {
-            float hx = drainToRight ? (innerX + innerW - hpW) : innerX;
-            DrawRectangleGradientH(static_cast<int>(hx), static_cast<int>(innerY),
-                                   static_cast<int>(hpW), static_cast<int>(innerH), fillA, fillB);
-            // Glossy top specular strip
-            DrawRectangle(static_cast<int>(hx + 2), static_cast<int>(innerY + 2),
-                          std::max(0, static_cast<int>(hpW - 4)), static_cast<int>(innerH * 0.30f),
-                          ColorAlpha(WHITE, 0.30f));
-        }
-        DrawRectangleRoundedLinesEx(r, 0.22f, 8, 2.4f, Palette::UI_GOLD);
     };
 
-    const auto& p1 = sim_.GetFighter(PlayerId::Tupi);
-    const auto& p2 = sim_.GetFighter(PlayerId::Rara);
+    drawInfoCard(0, {36.0f, 434.0f, 412.0f, 226.0f});
+    drawInfoCard(1, {SCREEN_WIDTH - 448.0f, 434.0f, 412.0f, 226.0f});
 
-    // P1 TUPI (Left -> fills toward left edge, drains toward center like Tekken!)
-    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {48.0f, 48.0f}, 26.0f);
-    UIHelper::DrawOutlinedText("TUPI", 86, 10, 20, Palette::TUPI_PRIMARY, Palette::INK, 2);
-    drawTekkenBar({84.0f, 34.0f, 476.0f, 26.0f}, p1.hp / MAX_HP, trailHp_[0] / MAX_HP,
-                  {255, 168, 48, 255}, {238, 76, 36, 255}, true);
-    char hp1[20];
-    std::snprintf(hp1, sizeof(hp1), "%d", static_cast<int>(std::ceil(p1.hp)));
-    UIHelper::DrawOutlinedText(hp1, 94, 38, 16, WHITE, Palette::INK, 1);
-
-    // P1 RAGE / SPECIAL BAR
-    float sp1 = 1.0f - (p1.specialCooldown / SPECIAL_COOLDOWN);
-    UIHelper::DrawProgressBar({84.0f, 66.0f, 252.0f, 16.0f}, sp1,
-                              (sp1 >= 0.99f) ? Palette::UI_GOLD : Palette::TUPI_ACCENT,
-                              {26, 34, 52, 235}, WHITE, (sp1 >= 0.99f) ? "FOX DASH SIAP! (Aksi 2)" : "Mengisi Jurus...");
-    // P1 Round Win Gems
-    for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
-        bool won = r < sim_.GetRoundsWon(PlayerId::Tupi);
-        Vector2 c{540.0f - r * 28.0f, 18.0f};
-        UIHelper::DrawComicStarburst(c, 5.5f, 11.0f, 5, 0.0f, won ? Palette::UI_GOLD : Color{62, 70, 88, 255}, Palette::INK);
+    // Center 4-Robot Roster Strip
+    float slotW = 80.0f;
+    float gap = 10.0f;
+    float stripW = MECHA_COUNT * slotW + (MECHA_COUNT - 1) * gap;
+    float stripX = (SCREEN_WIDTH - stripW) * 0.5f;
+    float stripY = 514.0f;
+    for (int m = 0; m < MECHA_COUNT; ++m) {
+        const auto& prof = DuelSimulation::GetProfile(static_cast<MechaId>(m));
+        Rectangle slot{stripX + m * (slotW + gap), stripY, slotW, 88.0f};
+        bool p1On = (selectIndex_[0] == m);
+        bool p2On = (selectIndex_[1] == m);
+        Color rim = (p1On && p2On) ? Palette::UI_GOLD : (p1On ? Palette::TUPI_PRIMARY : (p2On ? Palette::RARA_PRIMARY : Palette::UI_BORDER));
+        UIHelper::DrawPanel(slot, ColorAlpha(prof.armorPrimary, 0.35f), rim, 0.22f, (p1On || p2On) ? 3.2f : 1.6f);
+        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 20.0f, Palette::INK);
+        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 17.0f, prof.armorPrimary);
+        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 8.0f, prof.energyColor);
+        UIHelper::DrawCenteredOutlinedText(prof.codename, static_cast<int>(slot.x + slot.width * 0.5f),
+                                           static_cast<int>(slot.y + 62.0f), 11, WHITE, Palette::INK, 1);
+        if (p1On) {
+            DrawCircleV({slot.x + 14.0f, slot.y + 12.0f}, 9.0f, Palette::TUPI_PRIMARY);
+            UIHelper::DrawCenteredText("1", static_cast<int>(slot.x + 14.0f), static_cast<int>(slot.y + 7.0f), 11, WHITE);
+        }
+        if (p2On) {
+            DrawCircleV({slot.x + slot.width - 14.0f, slot.y + 12.0f}, 9.0f, Palette::RARA_PRIMARY);
+            UIHelper::DrawCenteredText("2", static_cast<int>(slot.x + slot.width - 14.0f), static_cast<int>(slot.y + 7.0f), 11, WHITE);
+        }
     }
 
-    // P2 RARA (Right -> drains toward center!)
-    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 48.0f}, 26.0f);
-    int rNameW = UIHelper::MeasureTextSmooth("RARA", 20);
-    UIHelper::DrawOutlinedText("RARA", SCREEN_WIDTH - 86 - rNameW, 10, 20, Palette::RARA_PRIMARY, Palette::INK, 2);
-    drawTekkenBar({SCREEN_WIDTH - 560.0f, 34.0f, 476.0f, 26.0f}, p2.hp / MAX_HP, trailHp_[1] / MAX_HP,
-                  {224, 52, 134, 255}, {255, 132, 194, 255}, false);
-    char hp2[20];
-    std::snprintf(hp2, sizeof(hp2), "%d", static_cast<int>(std::ceil(p2.hp)));
-    int hp2W = UIHelper::MeasureTextSmooth(hp2, 16);
-    UIHelper::DrawOutlinedText(hp2, SCREEN_WIDTH - 94 - hp2W, 38, 16, WHITE, Palette::INK, 1);
+    // Bottom footer bar
+    DrawRectangle(0, SCREEN_HEIGHT - 40, SCREEN_WIDTH, 40, ColorAlpha(Palette::UI_PANEL, 0.94f));
+    UIHelper::DrawCenteredText("Pilih Robot (Tupi: A/D+F  |  Rara: Panah+K  |  Enter: Langsung Mulai  |  Esc: Kembali ke Taman)",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 27, 13, Palette::UI_TEXT);
+}
 
-    float sp2 = 1.0f - (p2.specialCooldown / SPECIAL_COOLDOWN);
-    UIHelper::DrawProgressBar({SCREEN_WIDTH - 336.0f, 66.0f, 252.0f, 16.0f}, sp2,
-                              (sp2 >= 0.99f) ? Palette::UI_GOLD : Palette::RARA_ACCENT,
-                              {26, 34, 52, 235}, WHITE, (sp2 >= 0.99f) ? "STAR WAVE SIAP! (Aksi 2)" : "Mengisi Jurus...");
-    for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
-        bool won = r < sim_.GetRoundsWon(PlayerId::Rara);
-        Vector2 c{SCREEN_WIDTH - 540.0f + r * 28.0f, 18.0f};
-        UIHelper::DrawComicStarburst(c, 5.5f, 11.0f, 5, 0.0f, won ? Palette::UI_GOLD : Color{62, 70, 88, 255}, Palette::INK);
+void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac,
+                                    bool drainRightToLeft, bool lowRage, Color accent) const {
+    float hp = std::clamp(hpFrac, 0.0f, 1.0f);
+    float tr = std::clamp(trailFrac, hp, 1.0f);
+
+    // Outer fighting-game dark beveled frame + metallic rim
+    DrawRectangleRounded({rect.x - 4.0f, rect.y - 4.0f, rect.width + 8.0f, rect.height + 8.0f}, 0.28f, 10, Palette::INK);
+    DrawRectangleRounded({rect.x - 2.0f, rect.y - 2.0f, rect.width + 4.0f, rect.height + 4.0f}, 0.28f, 10,
+                         lowRage ? Palette::UI_RED : Color{216, 224, 238, 255});
+    DrawRectangleRounded(rect, 0.24f, 10, {28, 24, 34, 255});
+
+    // Helper to compute inner bar rect draining toward center (authentic Tekken 4 look!)
+    auto subRect = [&](float frac) {
+        float w = (rect.width - 6.0f) * frac;
+        float x = drainRightToLeft ? (rect.x + rect.width - 3.0f - w) : (rect.x + 3.0f);
+        return Rectangle{x, rect.y + 3.0f, std::max(0.0f, w), rect.height - 6.0f};
+    };
+
+    // 1. Smooth trailing crimson-red damage bar
+    if (tr > 0.004f) {
+        Rectangle trR = subRect(tr);
+        DrawRectangleRounded(trR, 0.22f, 8, {226, 46, 56, 255});
     }
 
-    // Iconic Center Tekken Timer Medallion!
-    Rectangle timerBox{SCREEN_WIDTH * 0.5f - 54.0f, 8.0f, 108.0f, 74.0f};
-    UIHelper::DrawPanel(timerBox, {26, 30, 48, 248}, Palette::UI_GOLD, 0.28f, 3.0f);
-    char rBuf[24], tBuf[16];
+    // 2. Active health fill (vibrant emerald -> amber -> flashing rage crimson!)
+    if (hp > 0.004f) {
+        Rectangle hpR = subRect(hp);
+        Color topCol = {98, 234, 92, 255};
+        Color botCol = {42, 176, 62, 255};
+        if (hp < 0.25f) {
+            float flash = 0.5f + 0.5f * std::sin(visualTime_ * 14.0f);
+            topCol = ColorLerp({255, 86, 66, 255}, Palette::UI_GOLD, flash * 0.45f);
+            botCol = {196, 36, 42, 255};
+        } else if (hp < 0.50f) {
+            topCol = {255, 214, 62, 255};
+            botCol = {232, 138, 28, 255};
+        }
+        DrawRectangleRounded(hpR, 0.22f, 8, botCol);
+        DrawRectangleRounded({hpR.x, hpR.y, hpR.width, hpR.height * 0.52f}, 0.22f, 8, topCol);
+        // Gloss highlight line
+        if (hpR.width > 12.0f) {
+            DrawRectangleRounded({hpR.x + 4.0f, hpR.y + 2.0f, hpR.width - 8.0f, 5.0f}, 0.6f, 6, ColorAlpha(WHITE, 0.42f));
+        }
+    }
+
+    // Subtle 25% / 50% / 75% fighting-game tick marks
+    for (int t = 1; t <= 3; ++t) {
+        float tx = rect.x + rect.width * (static_cast<float>(t) * 0.25f);
+        DrawLineEx({tx, rect.y + 3.0f}, {tx, rect.y + rect.height - 3.0f}, 1.5f, ColorAlpha(Palette::INK, 0.35f));
+    }
+
+    // Subtle team accent underline
+    DrawLineEx({rect.x + 6.0f, rect.y + rect.height + 5.0f}, {rect.x + rect.width - 6.0f, rect.y + rect.height + 5.0f},
+               3.0f, accent);
+}
+
+void DuelScene::DrawFightingHUD(const InputManager& input) const {
+    const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
+    const auto& f1 = sim_.GetFighter(PlayerId::Rara);
+    const auto& p0 = DuelSimulation::GetProfile(f0.mecha);
+    const auto& p1 = DuelSimulation::GetProfile(f1.mecha);
+
+    // Subtle dark gradient header vignette (keeps 3D stage airy & cinematic like Tekken 4!)
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 118, ColorAlpha({14, 18, 28, 255}, 0.78f), ColorAlpha(BLACK, 0.0f));
+
+    // Classic Fighting-Game Center 99s Timer Medallion
+    Rectangle timerBox{SCREEN_WIDTH * 0.5f - 52.0f, 12.0f, 104.0f, 76.0f};
+    UIHelper::DrawWoodBanner(timerBox, 0.30f);
+    char rBuf[20], tBuf[16];
     std::snprintf(rBuf, sizeof(rBuf), "ROUND %d", sim_.GetRoundNumber());
     std::snprintf(tBuf, sizeof(tBuf), "%02d", static_cast<int>(std::ceil(sim_.GetRoundTimer())));
-    UIHelper::DrawCenteredOutlinedText(rBuf, SCREEN_WIDTH / 2, 15, 13, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawCenteredOutlinedText(tBuf, SCREEN_WIDTH / 2, 34, 34, WHITE, Palette::INK, 2);
+    UIHelper::DrawCenteredOutlinedText(rBuf, SCREEN_WIDTH / 2, 18, 13, Palette::UI_GOLD, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText(tBuf, SCREEN_WIDTH / 2, 36, 36, WHITE, Palette::INK, 2);
 
-    // Side Tekken COMBO HITS! callouts
-    if (comboCount_[0] >= 2 && comboBannerTimer_[0] > 0.0f) {
-        char cBuf[24];
-        std::snprintf(cBuf, sizeof(cBuf), "%d HITS!", comboCount_[0]);
-        UIHelper::DrawOutlinedText(cBuf, 34, 118, 30, Palette::UI_GOLD, Palette::INK, 2);
-        UIHelper::DrawOutlinedText("COMBO!", 36, 150, 16, Palette::TUPI_PRIMARY, Palette::INK, 1);
-    }
-    if (comboCount_[1] >= 2 && comboBannerTimer_[1] > 0.0f) {
-        char cBuf[24];
-        std::snprintf(cBuf, sizeof(cBuf), "%d HITS!", comboCount_[1]);
-        int cw = UIHelper::MeasureTextSmooth(cBuf, 30);
-        UIHelper::DrawOutlinedText(cBuf, SCREEN_WIDTH - 34 - cw, 118, 30, Palette::UI_GOLD, Palette::INK, 2);
-        int cw2 = UIHelper::MeasureTextSmooth("COMBO!", 16);
-        UIHelper::DrawOutlinedText("COMBO!", SCREEN_WIDTH - 36 - cw2, 150, 16, Palette::RARA_PRIMARY, Palette::INK, 1);
+    // P1 Symmetrical Fighting Health Bar (drains left -> right toward center timer!)
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {48.0f, 48.0f}, 26.0f);
+    std::string p1Title = std::string("TUPI - ") + p0.name;
+    UIHelper::DrawOutlinedText(p1Title.c_str(), 88, 12, 18, Palette::TUPI_PRIMARY, Palette::INK, 2);
+    DrawTekkenHealthBar({88.0f, 38.0f, 484.0f, 28.0f}, f0.hp / f0.maxHp, f0.trailHp / f0.maxHp,
+                        true, (f0.hp / f0.maxHp) < 0.25f, Palette::TUPI_PRIMARY);
+    // P1 Round Win Orbs
+    for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
+        bool won = r < sim_.GetRoundsWon(PlayerId::Tupi);
+        Vector2 c{554.0f - r * 30.0f, 80.0f};
+        DrawCircleV(c, 10.5f, Palette::INK);
+        DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
     }
 
-    // Bottom arcade controls strip
-    DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha({14, 18, 30, 255}, 0.92f));
-    DrawLineEx({0.0f, SCREEN_HEIGHT - 44.0f}, {static_cast<float>(SCREEN_WIDTH), SCREEN_HEIGHT - 44.0f}, 2.0f, ColorAlpha(Palette::UI_GOLD, 0.55f));
+    // P2 Symmetrical Fighting Health Bar (drains right -> left toward center timer!)
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 48.0f}, 26.0f);
+    std::string p2Title = std::string(p1.name) + " - RARA";
+    int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 18);
+    UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 88 - p2W, 12, 18, Palette::RARA_PRIMARY, Palette::INK, 2);
+    DrawTekkenHealthBar({SCREEN_WIDTH - 572.0f, 38.0f, 484.0f, 28.0f}, f1.hp / f1.maxHp, f1.trailHp / f1.maxHp,
+                        false, (f1.hp / f1.maxHp) < 0.25f, Palette::RARA_PRIMARY);
+    // P2 Round Win Orbs
+    for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
+        bool won = r < sim_.GetRoundsWon(PlayerId::Rara);
+        Vector2 c{SCREEN_WIDTH - 554.0f + r * 30.0f, 80.0f};
+        DrawCircleV(c, 10.5f, Palette::INK);
+        DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
+    }
+
+    // Dynamic Fighting-Game Combo Counters!
+    auto drawComboCounter = [&](const FighterState& f, int x, Color accent) {
+        if (f.comboHits >= 2 && f.comboDisplayTimer > 0.01f) {
+            char hitBuf[24], dmgBuf[32];
+            std::snprintf(hitBuf, sizeof(hitBuf), "%d HITS!", f.comboHits);
+            std::snprintf(dmgBuf, sizeof(dmgBuf), "%d DAMAGE", f.comboDamage);
+            UIHelper::DrawCenteredOutlinedText(hitBuf, x, 118, 34, Palette::UI_GOLD, Palette::INK, 3);
+            UIHelper::DrawCenteredOutlinedText(dmgBuf, x, 154, 16, accent, Palette::INK, 2);
+        }
+    };
+    drawComboCounter(f0, 170, Palette::TUPI_SECONDARY);
+    drawComboCounter(f1, SCREEN_WIDTH - 170, Palette::RARA_SECONDARY);
+
+    // Bottom Tekken 4 Moveset Quick-Guide Strip
+    DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.90f));
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
     std::string h1 = s1.gamepadConnected
-        ? "P1 [GP0]: Kiri/Kanan | Atas: Lompat | Bawah: Tangkis | A: 3-Hit Combo | X: Fox Dash"
-        : "P1 [KB]: A/D Jalan | W: Lompat | S: Tangkis | F: 3-Hit Combo | G: Fox Dash";
+        ? "P1 [GP0]: Maju/Mundur(Guard) | Atas: 3D Sidestep | Bawah: Low Guard | A: Pukul | X: Tendang | A+X: Banting"
+        : "P1 [KB]: A/D Jalan(Guard) | W: 3D Sidestep | S: Jongkok | F: Pukul | G: Tendang | F+G: Banting";
     std::string h2 = s2.gamepadConnected
-        ? "P2 [GP1]: Kiri/Kanan | Atas: Lompat | Bawah: Tangkis | A: 3-Hit Combo | X: Star Wave"
-        : "P2 [KB]: Panah Jalan | Atas: Lompat | Bawah: Tangkis | K: 3-Hit Combo | L: Star Wave";
-    UIHelper::DrawTextSmooth(h1.c_str(), 18, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
-    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 13);
-    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("DUEL TAMAN 3D - Best of 3 Ronde (Double Jump + 3-Hit Tekken Combo)  |  Start/Esc: Jeda",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 17, 12, Palette::UI_MUTED);
+        ? "P2 [GP1]: Maju/Mundur(Guard) | Atas: 3D Sidestep | Bawah: Low Guard | A: Pukul | X: Tendang | A+X: Banting"
+        : "P2 [KB]: Panah Jalan | Atas: 3D Sidestep | Bawah: Jongkok | K: Pukul | L: Tendang | K+L: Banting";
+    UIHelper::DrawTextSmooth(h1.c_str(), 18, SCREEN_HEIGHT - 38, 12, Palette::TUPI_SECONDARY);
+    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 12);
+    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 38, 12, Palette::RARA_SECONDARY);
+    UIHelper::DrawCenteredText("Kombo: P-P-P  |  P-P-K  |  K-K  |  Maju+P / Maju+K (Launcher/Wall Splat!)  |  Bawah+K (Low Sweep)  |  Start/Esc: Jeda",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 18, 12, Palette::UI_GOLD);
 }
 
 void DuelScene::DrawMatchOverOverlay() const {
@@ -578,39 +1155,41 @@ void DuelScene::DrawMatchOverOverlay() const {
 
     bool tupiWon = (sim_.GetMatchWinner() == PlayerId::Tupi);
     Color winColor = tupiWon ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
+    const auto& winFighter = sim_.GetFighter(sim_.GetMatchWinner());
+    const auto& winProf = DuelSimulation::GetProfile(winFighter.mecha);
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 110.0f, 640.0f, 500.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 88.0f, 660.0f, 544.0f};
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, winColor, 0.10f, 3.5f);
 
-    UIHelper::DrawTrophyIcon({modal.x + 56.0f, 152.0f}, 1.25f, Palette::UI_GOLD);
-    UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 152.0f}, 1.25f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
 
-    UIHelper::DrawCenteredTextShadow(tupiWon ? "TUPI JUARA DUEL 3D!" : "RARA JUARA DUEL 3D!",
-                                     SCREEN_WIDTH / 2, 136, 30, Palette::UI_GOLD);
+    std::string winHead = std::string(tupiWon ? "TUPI (" : "RARA (") + winProf.name + ") JUARA!";
+    UIHelper::DrawCenteredOutlinedText(winHead.c_str(), SCREEN_WIDTH / 2, 114, 28, Palette::UI_GOLD, Palette::INK, 3);
     char scoreSub[64];
     std::snprintf(scoreSub, sizeof(scoreSub), "Skor Ronde: Tupi %d - %d Rara",
                   sim_.GetRoundsWon(PlayerId::Tupi), sim_.GetRoundsWon(PlayerId::Rara));
-    UIHelper::DrawCenteredText(scoreSub, SCREEN_WIDTH / 2, 180, 18, winColor);
+    UIHelper::DrawCenteredText(scoreSub, SCREEN_WIDTH / 2, 154, 18, winColor);
 
     CharacterVisualState winVS;
-    winVS.pos = {SCREEN_WIDTH * 0.5f, 304.0f};
+    winVS.pos = {SCREEN_WIDTH * 0.5f, 272.0f};
     winVS.facing = {0.0f, 1.0f};
     winVS.walkPhase = visualTime_;
-    winVS.hopHeight = std::fabs(std::sin(visualTime_ * 6.0f)) * 18.0f;
+    winVS.hopHeight = std::fabs(std::sin(visualTime_ * 6.0f)) * 16.0f;
     winVS.emoteTimer = 1.0f;
-    winVS.scale = 1.38f;
+    winVS.scale = 1.32f;
     winVS.showNameTag = false;
     CharacterRenderer::DrawCharacter(sim_.GetMatchWinner(), winVS);
 
-    char tHits[16], rHits[16];
-    std::snprintf(tHits, sizeof(tHits), "%d", sim_.GetFighter(PlayerId::Tupi).hitsLanded);
-    std::snprintf(rHits, sizeof(rHits), "%d", sim_.GetFighter(PlayerId::Rara).hitsLanded);
-    UIHelper::DrawStatPill({modal.x + 100.0f, 342.0f, 200.0f, 48.0f}, "PUKULAN TUPI", tHits, Palette::TUPI_PRIMARY);
-    UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 342.0f, 200.0f, 48.0f}, "PUKULAN RARA", rHits, Palette::RARA_PRIMARY);
+    char tCmb[16], rCmb[16];
+    std::snprintf(tCmb, sizeof(tCmb), "%d Hit", sim_.GetFighter(PlayerId::Tupi).maxCombo);
+    std::snprintf(rCmb, sizeof(rCmb), "%d Hit", sim_.GetFighter(PlayerId::Rara).maxCombo);
+    UIHelper::DrawStatPill({modal.x + 100.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO TUPI", tCmb, Palette::TUPI_PRIMARY);
+    UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO RARA", rCmb, Palette::RARA_PRIMARY);
 
-    const char* opts[2] = {"Tanding Ulang", "Kembali ke Playground"};
-    for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
+    const char* opts[3] = {"Tanding Ulang", "Ganti Robot", "Kembali ke Playground"};
+    for (int i = 0; i < 3; ++i) {
+        Rectangle btn{modal.x + 115.0f, 376.0f + i * 64.0f, modal.width - 230.0f, 50.0f};
         UIHelper::DrawMenuButton(btn, opts[i], i == endSelection_, winColor, visualTime_);
     }
 
