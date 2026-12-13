@@ -64,6 +64,15 @@ namespace {
     }};
 }
 
+const char* GetArenaName(ArenaTheme theme) {
+    switch (theme) {
+        case ArenaTheme::DojoTaman:    return "DOJO TAMAN";
+        case ArenaTheme::AtapKastil:   return "ATAP KASTIL";
+        case ArenaTheme::PantaiSunset: return "PANTAI SUNSET";
+    }
+    return "DOJO TAMAN";
+}
+
 const MechaProfile& DuelSimulation::GetProfile(MechaId id) {
     int idx = std::clamp(static_cast<int>(id), 0, MECHA_COUNT - 1);
     return PROFILES[idx];
@@ -85,6 +94,7 @@ MoveDef DuelSimulation::GetMove(MechaId mecha, MoveId move) {
                 case MoveId::LowSweep:     return {move, "Hell Fox Sweep",     HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.14f, 0.10f, 0.28f, 13.0f, 2.10f, 2.6f, 2.8f, 0.0f, true,  false};
                 case MoveId::BackStrike:   return {move, "Counter Palm",       HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.12f, 0.09f, 0.24f, 14.0f, 1.95f, 1.6f, 4.6f, 0.0f, true,  true};
                 case MoveId::Throw:        return {move, "Ippon Fox Throw",    HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.11f, 0.09f, 0.30f, 20.0f, 1.75f, 1.2f, 4.5f, 3.2f, true,  true};
+                case MoveId::RageArt:      return {move, "RAGE ART: ELECTRO NOVA!", HitLevel::Mid, MoveAnimStyle::UppercutLaunch, 0.14f, 0.14f, 0.34f, 32.0f, 2.45f, 4.4f, 6.4f, 7.6f, true, true};
                 default: break;
             }
             break;
@@ -104,6 +114,7 @@ MoveDef DuelSimulation::GetMove(MechaId mecha, MoveId move) {
                 case MoveId::LowSweep:     return {move, "Ballerina Sweep",    HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.12f, 0.10f, 0.25f, 12.0f, 2.25f, 2.8f, 2.4f, 0.0f, true,  false};
                 case MoveId::BackStrike:   return {move, "Backflip Crescent",  HitLevel::Mid,   MoveAnimStyle::HighKick,       0.12f, 0.10f, 0.24f, 14.0f, 2.10f, 1.8f, 4.8f, 0.0f, true,  true};
                 case MoveId::Throw:        return {move, "Hurricanrana Flip",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.10f, 0.09f, 0.28f, 19.0f, 1.75f, 1.5f, 4.8f, 3.6f, true,  true};
+                case MoveId::RageArt:      return {move, "RAGE ART: SAKURA TEMPEST!", HitLevel::Mid, MoveAnimStyle::HighKick, 0.13f, 0.14f, 0.34f, 31.0f, 2.50f, 4.8f, 6.2f, 7.8f, true, true};
                 default: break;
             }
             break;
@@ -122,6 +133,7 @@ MoveDef DuelSimulation::GetMove(MechaId mecha, MoveId move) {
                 case MoveId::LowSweep:     return {move, "Earthquake Stomp",   HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.16f, 0.11f, 0.30f, 16.0f, 2.20f, 2.2f, 3.2f, 0.0f, true,  false};
                 case MoveId::BackStrike:   return {move, "Demolition Launch!", HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.15f, 0.10f, 0.28f, 18.0f, 2.05f, 2.0f, 2.2f, 7.2f, true,  false};
                 case MoveId::Throw:        return {move, "GIANT SWING SLAM!",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.12f, 0.10f, 0.34f, 26.0f, 1.88f, 1.4f, 6.2f, 3.8f, true,  true};
+                case MoveId::RageArt:      return {move, "RAGE ART: RODEO METEOR!", HitLevel::Mid, MoveAnimStyle::OverheadSlam, 0.16f, 0.15f, 0.36f, 36.0f, 2.55f, 4.5f, 7.6f, 7.2f, true, true};
                 default: break;
             }
             break;
@@ -141,6 +153,7 @@ MoveDef DuelSimulation::GetMove(MechaId mecha, MoveId move) {
                 case MoveId::LowSweep:     return {move, "Castle Low Sweep",   HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.14f, 0.10f, 0.27f, 14.0f, 2.20f, 2.2f, 2.8f, 0.0f, true,  false};
                 case MoveId::BackStrike:   return {move, "Counter Shield Hook",HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.12f, 0.09f, 0.24f, 16.0f, 2.10f, 1.8f, 5.2f, 0.0f, true,  true};
                 case MoveId::Throw:        return {move, "Tower Driver Slam",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.12f, 0.10f, 0.32f, 22.0f, 1.82f, 1.2f, 5.0f, 3.4f, true,  true};
+                case MoveId::RageArt:      return {move, "RAGE ART: AEGIS JUDGMENT!", HitLevel::Mid, MoveAnimStyle::ShieldBash, 0.15f, 0.14f, 0.35f, 34.0f, 2.50f, 4.6f, 7.2f, 7.4f, true, true};
                 default: break;
             }
             break;
@@ -327,8 +340,10 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
 }
 
 MoveId DuelSimulation::ChooseMove(const FighterState& f, const DuelCommand& cmd, float forwardInput) const {
-    (void)f;
     if (cmd.throwPressed) {
+        if (f.IsInRage()) {
+            return MoveId::RageArt;
+        }
         return MoveId::Throw;
     }
 
@@ -363,6 +378,18 @@ void DuelSimulation::StartMove(FighterState& f, MoveId moveId, Vector3 dirToOpp)
     f.isGuardActive = false;
     f.vel.x = dirToOpp.x * mv.lungeSpeed;
     f.vel.z = dirToOpp.z * mv.lungeSpeed;
+
+    if (moveId == MoveId::RageArt) {
+        f.rageArtUsed = true;
+        hitstopTimer_ = 0.14f;
+        DuelEvent ev;
+        ev.type = DuelEventType::RageArtUsed;
+        ev.pos = {f.pos.x, 1.4f, f.pos.z};
+        ev.actor = f.player;
+        ev.value = static_cast<int>(mv.damage);
+        ev.label = mv.name;
+        frameEvents_.push_back(ev);
+    }
 }
 
 void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Vector3 toOpp, Vector3 sidestepAxis) {
@@ -601,7 +628,7 @@ void DuelSimulation::ResolveAttacks() {
         }
 
         if (blocked) {
-            float chip = (mv.wallSplat || mv.damage >= 18.0f) ? 2.0f : 0.0f;
+            float chip = (mv.id == MoveId::RageArt) ? 10.0f : ((mv.wallSplat || mv.damage >= 18.0f) ? 2.0f : 0.0f);
             if (chip > 0.0f) {
                 vic.hp = std::max(1.0f, vic.hp - chip); // Chip never KOs
                 vic.trailHoldTimer = 0.25f;

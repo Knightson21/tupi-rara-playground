@@ -170,6 +170,7 @@ void DuelScene::Reset() {
 
 void DuelScene::StartFightWithSelectedMechas() {
     phase_ = DuelPhase::Fighting;
+    sim_.SetArena(selectedArena_);
     sim_.SetMechaSelection(static_cast<MechaId>(selectIndex_[0]),
                            static_cast<MechaId>(selectIndex_[1]));
     particles_.Clear();
@@ -183,6 +184,17 @@ void DuelScene::StartFightWithSelectedMechas() {
     endSelection_ = 0;
     camPos_ = {0.0f, 3.0f, 8.2f};
     camTarget_ = {0.0f, 1.25f, 0.0f};
+}
+
+void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage) {
+    selectedArena_ = arena;
+    StartFightWithSelectedMechas();
+    if (demoRage) {
+        auto& f0 = sim_.GetFighterMutable(PlayerId::Tupi);
+        f0.hp = f0.maxHp * 0.24f;
+        f0.trailHp = f0.maxHp * 0.42f;
+        f0.trailHoldTimer = 1.2f;
+    }
 }
 
 void DuelScene::Update(float dt, const InputManager& input, SceneManager& manager) {
@@ -356,6 +368,22 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
             AudioManager::PlaySfx(selectReady_[i] ? SfxType::UiConfirm : SfxType::UiBack);
         }
     }
+    // 3-Arena selector buttons cleanly centered above the 4-robot roster strip
+    if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_E)) {
+        selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + 1) % ARENA_COUNT);
+        AudioManager::PlaySfx(SfxType::UiMove);
+    } else if (IsKeyPressed(KEY_Q)) {
+        selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + ARENA_COUNT - 1) % ARENA_COUNT);
+        AudioManager::PlaySfx(SfxType::UiMove);
+    }
+    for (int a = 0; a < ARENA_COUNT; ++a) {
+        Rectangle aBtn{462.0f + a * 120.0f, 456.0f, 114.0f, 38.0f};
+        if (input.IsMouseClicked(aBtn)) {
+            selectedArena_ = static_cast<ArenaTheme>(a);
+            AudioManager::PlaySfx(SfxType::UiMove);
+        }
+    }
+
     Rectangle vsHit{SCREEN_WIDTH * 0.5f - 54.0f, 206.0f, 108.0f, 108.0f};
     if (IsKeyPressed(KEY_ENTER) || input.IsMouseClicked(vsHit)) {
         selectReady_[0] = true;
@@ -421,6 +449,16 @@ void DuelScene::ProcessEvents() {
                 shakeTimer_ = 0.24f;
                 shakeIntensity_ = 0.30f;
                 callouts_.push_back({ev.label, Palette::UI_GOLD, side, 1.05f, 1.05f});
+                break;
+
+            case DuelEventType::RageArtUsed:
+                spawnSparks(ev.pos, Palette::UI_RED, 22, 7.6f);
+                spawnSparks(ev.pos, Palette::UI_GOLD, 16, 6.4f);
+                AudioManager::PlaySfx(SfxType::FightBell);
+                AudioManager::PlaySfx(SfxType::FightHitHeavy);
+                shakeTimer_ = 0.34f;
+                shakeIntensity_ = 0.38f;
+                callouts_.push_back({ev.label, Palette::UI_RED, 0, 1.35f, 1.35f});
                 break;
 
             case DuelEventType::HitBlocked:
@@ -502,14 +540,30 @@ void DuelScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) 
 
 void DuelScene::Draw3D(const InputManager& input) const {
     (void)input;
-    // Paint sunlit cartoon park sky gradient cleanly behind 3D world
     int w = GetScreenWidth();
     int h = GetScreenHeight();
     if (phase_ == DuelPhase::CharacterSelect) {
         DrawRectangleGradientV(0, 0, w, h, {38, 62, 108, 255}, {20, 30, 52, 255});
         Draw3DSelectStage();
     } else {
-        DrawRectangleGradientV(0, 0, w, h, {86, 178, 252, 255}, {255, 220, 168, 255});
+        ArenaTheme arena = sim_.GetArena();
+        if (arena == ArenaTheme::AtapKastil) {
+            DrawRectangleGradientV(0, 0, w, h, {24, 28, 66, 255}, {92, 64, 128, 255});
+            // Glowing full twilight moon on horizon
+            DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.085f,
+                       ColorAlpha({255, 246, 206, 255}, 0.25f));
+            DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.055f,
+                       {255, 248, 214, 255});
+        } else if (arena == ArenaTheme::PantaiSunset) {
+            DrawRectangleGradientV(0, 0, w, h, {128, 52, 118, 255}, {255, 152, 66, 255});
+            // Giant glowing tropical sunset sun!
+            DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.145f,
+                       ColorAlpha({255, 214, 88, 255}, 0.35f));
+            DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.095f,
+                       {255, 224, 104, 255});
+        } else {
+            DrawRectangleGradientV(0, 0, w, h, {86, 178, 252, 255}, {255, 220, 168, 255});
+        }
         Draw3DFightStage();
     }
 }
@@ -524,7 +578,6 @@ void DuelScene::Draw3DSelectStage() const {
 
     BeginMode3D(cam);
 
-    // Stage floor & dual glowing rotating mecha display pedestals framed between banner and stat cards
     DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {36, 52, 82, 255});
 
     auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
@@ -568,7 +621,6 @@ void DuelScene::Draw3DFightStage() const {
     DrawMechaRobot3D(f0, false);
     DrawMechaRobot3D(f1, mirror);
 
-    // 3D Impact Spark Particles!
     for (const auto& sp : sparks3d_) {
         float alpha = std::clamp(sp.life / sp.maxLife, 0.0f, 1.0f);
         DrawSphere(sp.pos, sp.radius * alpha, ColorAlpha(sp.color, alpha));
@@ -578,17 +630,55 @@ void DuelScene::Draw3DFightStage() const {
 }
 
 void DuelScene::Draw3DArenaEnvironment() const {
-    // Lush sunlit park meadow extending beyond the battle arena
-    DrawLitCylinder({0.0f, -0.35f, 0.0f}, 24.0f, 0.30f, {96, 184, 72, 255});
+    ArenaTheme arena = sim_.GetArena();
 
-    // Main circular 3D Tekken-style wooden/stone battle arena floor
-    DrawLitCylinder({0.0f, -0.18f, 0.0f}, ARENA_RADIUS + 0.38f, 0.20f, Palette::WOOD_DARK);
-    DrawCylinder({0.0f, -0.02f, 0.0f}, ARENA_RADIUS, ARENA_RADIUS, 0.04f, 36, {226, 192, 140, 255});
-    DrawCylinder({0.0f, 0.022f, 0.0f}, ARENA_RADIUS - 0.35f, ARENA_RADIUS - 0.35f, 0.01f, 36, {242, 214, 166, 255});
-    DrawCylinder({0.0f, 0.032f, 0.0f}, 1.35f, 1.35f, 0.01f, 28, {218, 168, 96, 255});
-    DrawCylinder({0.0f, 0.038f, 0.0f}, 0.92f, 0.92f, 0.01f, 28, {246, 224, 180, 255});
+    // Theme palettes
+    Color outerGround = {96, 184, 72, 255};
+    Color rimCol      = Palette::WOOD_DARK;
+    Color floorOuter  = {226, 192, 140, 255};
+    Color floorInner  = {242, 214, 166, 255};
+    Color centerRing  = {218, 168, 96, 255};
+    Color centerCore  = {246, 224, 180, 255};
+    Color pillarCol   = Palette::WOOD_MID;
+    Color orbCol      = Palette::UI_GOLD;
+    Color railCol     = Palette::WOOD_LIGHT;
 
-    // Compute camera-facing direction so we cleanly hide foreground pillars/rails blocking the view!
+    if (arena == ArenaTheme::AtapKastil) {
+        outerGround = {44, 52, 78, 255};
+        rimCol      = {74, 82, 102, 255};
+        floorOuter  = {122, 134, 158, 255};
+        floorInner  = {148, 160, 184, 255};
+        centerRing  = {84, 118, 196, 255};
+        centerCore  = {174, 188, 212, 255};
+        pillarCol   = {96, 106, 128, 255};
+        orbCol      = {92, 218, 255, 255};
+        railCol     = {134, 144, 166, 255};
+    } else if (arena == ArenaTheme::PantaiSunset) {
+        outerGround = {46, 162, 206, 255}; // Sparkling turquoise sunset ocean!
+        rimCol      = {146, 86, 42, 255};
+        floorOuter  = {222, 164, 96, 255}; // Warm boardwalk wood
+        floorInner  = {248, 208, 138, 255}; // Golden beach sand deck
+        centerRing  = {242, 114, 68, 255};
+        centerCore  = {255, 224, 154, 255};
+        pillarCol   = {168, 114, 56, 255};
+        orbCol      = {255, 138, 44, 255}; // Tiki torch flame!
+        railCol     = {208, 156, 86, 255};
+    }
+
+    // Outer ground / ocean / castle vista
+    DrawLitCylinder({0.0f, -0.35f, 0.0f}, 24.0f, 0.30f, outerGround);
+    if (arena == ArenaTheme::PantaiSunset) {
+        // Sandy island beach apron around the circular boardwalk pier
+        DrawCylinder({0.0f, -0.22f, 0.0f}, 8.8f, 9.2f, 0.14f, 36, {244, 210, 146, 255});
+    }
+
+    // Main circular 3D Tekken-style battle arena floor
+    DrawLitCylinder({0.0f, -0.18f, 0.0f}, ARENA_RADIUS + 0.38f, 0.20f, rimCol);
+    DrawCylinder({0.0f, -0.02f, 0.0f}, ARENA_RADIUS, ARENA_RADIUS, 0.04f, 36, floorOuter);
+    DrawCylinder({0.0f, 0.022f, 0.0f}, ARENA_RADIUS - 0.35f, ARENA_RADIUS - 0.35f, 0.01f, 36, floorInner);
+    DrawCylinder({0.0f, 0.032f, 0.0f}, 1.35f, 1.35f, 0.01f, 28, centerRing);
+    DrawCylinder({0.0f, 0.038f, 0.0f}, 0.92f, 0.92f, 0.01f, 28, centerCore);
+
     Vector3 camDir{camPos_.x - camTarget_.x, 0.0f, camPos_.z - camTarget_.z};
     float camLen = std::sqrt(camDir.x * camDir.x + camDir.z * camDir.z);
     if (camLen > 0.001f) {
@@ -596,7 +686,7 @@ void DuelScene::Draw3DArenaEnvironment() const {
         camDir.z /= camLen;
     }
 
-    // 8 Physical 3D Dojo Arena Walls & Lantern Pillars (Tekken 4 Wall-Splat boundary!)
+    // 8 Physical 3D Arena Walls & Theme Pillars (Wall-Splat boundary!)
     constexpr int sides = 8;
     for (int i = 0; i < sides; ++i) {
         float a0 = (static_cast<float>(i) / sides) * 2.0f * PI;
@@ -608,35 +698,54 @@ void DuelScene::Draw3DArenaEnvironment() const {
         float p0Dot = (p0.x * camDir.x + p0.z * camDir.z) / ARENA_RADIUS;
         float segDot = (midWall.x * camDir.x + midWall.z * camDir.z) / ARENA_RADIUS;
 
-        // Only draw pillars & upper rails that are NOT directly blocking the camera lens!
         if (p0Dot < 0.52f) {
-            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.22f, 1.85f, Palette::WOOD_MID);
-            DrawLitSphere({p0.x, 1.92f, p0.z}, 0.26f, Palette::UI_GOLD);
+            DrawLitCylinder({p0.x, 0.0f, p0.z}, arena == ArenaTheme::AtapKastil ? 0.30f : 0.22f,
+                            arena == ArenaTheme::AtapKastil ? 2.05f : 1.85f, pillarCol);
+            float flicker = (arena == ArenaTheme::PantaiSunset) ? (0.26f + 0.04f * std::sin(visualTime_ * 14.0f + i)) : 0.26f;
+            DrawLitSphere({p0.x, arena == ArenaTheme::AtapKastil ? 2.18f : 1.92f, p0.z}, flicker, orbCol);
         } else {
-            // Subtle low curb stub on camera side so arena edge remains clear without blocking fighters
-            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.20f, 0.26f, Palette::WOOD_MID);
+            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.20f, 0.26f, pillarCol);
         }
 
         if (segDot < 0.42f) {
-            DrawLitLimb({p0.x, 0.45f, p0.z}, {p1.x, 0.45f, p1.z}, 0.08f, Palette::WOOD_LIGHT);
-            DrawLitLimb({p0.x, 1.05f, p0.z}, {p1.x, 1.05f, p1.z}, 0.08f, Palette::WOOD_LIGHT);
-            DrawLitLimb({p0.x, 1.48f, p0.z}, {p1.x, 1.48f, p1.z}, 0.06f,
-                        (i % 2 == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY);
+            DrawLitLimb({p0.x, 0.45f, p0.z}, {p1.x, 0.45f, p1.z}, 0.08f, railCol);
+            DrawLitLimb({p0.x, 1.05f, p0.z}, {p1.x, 1.05f, p1.z}, 0.08f, railCol);
+            Color bannerRail = (arena == ArenaTheme::AtapKastil)
+                ? ((i % 2 == 0) ? Palette::UI_GOLD : Color{216, 52, 74, 255})
+                : ((i % 2 == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY);
+            DrawLitLimb({p0.x, 1.48f, p0.z}, {p1.x, 1.48f, p1.z}, 0.06f, bannerRail);
         }
     }
 
-    // Lush toon-lit 3D cartoon park trees encircling the outdoor arena!
+    // Surrounding Theme Scenery (Park Trees / Castle Towers / Tropical Palm Trees!)
     for (int i = 0; i < 10; ++i) {
         float ang = (static_cast<float>(i) / 10.0f) * 2.0f * PI + 0.25f;
         float dist = 9.4f + (i % 2) * 1.6f;
         Vector3 base{std::cos(ang) * dist, -0.05f, std::sin(ang) * dist};
         float treeDot = (base.x * camDir.x + base.z * camDir.z) / dist;
-        if (treeDot > 0.55f) continue; // Keep camera sightline crystal clear!
+        if (treeDot > 0.55f) continue;
 
-        DrawLitCylinder(base, 0.40f, 2.3f, Palette::WOOD_MID);
-        DrawLitSphere({base.x, 2.75f, base.z}, 1.45f, {74, 166, 68, 255});
-        DrawLitSphere({base.x + 0.65f, 2.35f, base.z + 0.4f}, 1.05f, {88, 184, 76, 255});
-        DrawLitSphere({base.x - 0.65f, 2.40f, base.z - 0.35f}, 1.00f, {64, 152, 64, 255});
+        if (arena == ArenaTheme::AtapKastil) {
+            // Distant medieval stone castle spires with glowing royal roofs!
+            DrawLitCylinder(base, 0.85f, 3.6f + (i % 3) * 0.7f, {78, 86, 112, 255});
+            DrawLitSphere({base.x, 3.7f + (i % 3) * 0.7f, base.z}, 0.98f,
+                          (i % 2 == 0) ? Color{64, 124, 212, 255} : Color{186, 54, 88, 255});
+        } else if (arena == ArenaTheme::PantaiSunset) {
+            // Leaning tropical cartoon palm trees!
+            Vector3 top{base.x * 0.94f, 3.2f, base.z * 0.94f};
+            DrawLitLimb(base, top, 0.24f, {168, 112, 62, 255});
+            for (int fr = 0; fr < 4; ++fr) {
+                float fa = fr * PI * 0.5f + ang;
+                DrawLitSphere({top.x + std::cos(fa) * 0.95f, top.y - 0.12f, top.z + std::sin(fa) * 0.95f},
+                              0.68f, {58, 168, 72, 255});
+            }
+            DrawLitSphere({top.x, top.y + 0.25f, top.z}, 0.52f, {82, 188, 78, 255});
+        } else {
+            DrawLitCylinder(base, 0.40f, 2.3f, Palette::WOOD_MID);
+            DrawLitSphere({base.x, 2.75f, base.z}, 1.45f, {74, 166, 68, 255});
+            DrawLitSphere({base.x + 0.65f, 2.35f, base.z + 0.4f}, 1.05f, {88, 184, 76, 255});
+            DrawLitSphere({base.x - 0.65f, 2.40f, base.z - 0.35f}, 1.00f, {64, 152, 64, 255});
+        }
     }
 }
 
@@ -661,6 +770,15 @@ void DuelScene::DrawMechaRobot3D(const FighterState& f, bool altPalette) const {
     if (f.hitFlashTimer > 0.04f) {
         primary = WHITE;
         secondary = WHITE;
+    }
+
+    // Pulsing 3D Fiery Crimson-Gold Rage Aura when HP <= 30%!
+    if (f.IsInRage()) {
+        float pulse = 0.88f + 0.18f * std::sin(visualTime_ * 14.0f);
+        DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.92f * pulse, 0.92f * pulse, 0.03f, 24,
+                     ColorAlpha(Palette::UI_RED, 0.55f));
+        DrawCylinder({f.pos.x, 0.07f, f.pos.z}, 0.72f * pulse, 0.72f * pulse, 0.04f, 24,
+                     ColorAlpha(Palette::UI_GOLD, 0.65f));
     }
 
     // Contact ground shadow directly under robot
@@ -1022,6 +1140,20 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     drawInfoCard(0, {36.0f, 434.0f, 412.0f, 226.0f});
     drawInfoCard(1, {SCREEN_WIDTH - 448.0f, 434.0f, 412.0f, 226.0f});
 
+    // 3-Arena Picker Strip cleanly centered above the 4-Robot Roster Strip!
+    UIHelper::DrawCenteredText("PILIH ARENA 3D (Tab / Klik):", SCREEN_WIDTH / 2, 437, 12, Palette::UI_GOLD);
+    const char* arenaShort[ARENA_COUNT] = {"DOJO TAMAN", "ATAP KASTIL", "PANTAI SUNSET"};
+    const Color arenaCols[ARENA_COUNT] = {{88, 188, 82, 255}, {116, 134, 212, 255}, {252, 146, 64, 255}};
+    for (int a = 0; a < ARENA_COUNT; ++a) {
+        Rectangle aBtn{462.0f + a * 120.0f, 456.0f, 114.0f, 38.0f};
+        bool sel = (static_cast<int>(selectedArena_) == a);
+        bool hov = input.IsMouseHovered(aBtn);
+        Color bg = sel ? ColorBrightness(arenaCols[a], -0.15f) : (hov ? Color{54, 68, 96, 240} : Color{32, 42, 62, 235});
+        UIHelper::DrawPanel(aBtn, bg, sel ? Palette::UI_GOLD : ColorAlpha(arenaCols[a], 0.55f), 0.30f, sel ? 2.8f : 1.5f);
+        UIHelper::DrawCenteredOutlinedText(arenaShort[a], static_cast<int>(aBtn.x + aBtn.width * 0.5f),
+                                           static_cast<int>(aBtn.y + 12.0f), 11, WHITE, Palette::INK, 1);
+    }
+
     // Center 4-Robot Roster Strip
     float slotW = 80.0f;
     float gap = 10.0f;
@@ -1052,7 +1184,7 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
 
     // Bottom footer bar
     DrawRectangle(0, SCREEN_HEIGHT - 40, SCREEN_WIDTH, 40, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Pilih Robot (Tupi: A/D+F  |  Rara: Panah+K  |  Enter: Langsung Mulai  |  Esc: Kembali ke Taman)",
+    UIHelper::DrawCenteredText("Pilih Robot (Tupi: A/D+F | Rara: Panah+K)  |  Tab/Klik: Ganti Arena 3D  |  Enter: Mulai  |  Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 27, 13, Palette::UI_TEXT);
 }
 
@@ -1135,13 +1267,21 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     std::string p1Title = std::string("TUPI - ") + p0.name;
     UIHelper::DrawOutlinedText(p1Title.c_str(), 88, 12, 18, Palette::TUPI_PRIMARY, Palette::INK, 2);
     DrawTekkenHealthBar({88.0f, 38.0f, 484.0f, 28.0f}, f0.hp / f0.maxHp, f0.trailHp / f0.maxHp,
-                        true, (f0.hp / f0.maxHp) < 0.25f, Palette::TUPI_PRIMARY);
+                        true, f0.IsInRage(), Palette::TUPI_PRIMARY);
     // P1 Round Win Orbs
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Tupi);
         Vector2 c{554.0f - r * 30.0f, 80.0f};
         DrawCircleV(c, 10.5f, Palette::INK);
         DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
+    }
+    if (f0.IsInRage()) {
+        float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
+        Rectangle rPill{88.0f, 74.0f, 216.0f, 24.0f};
+        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
+        DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
+        UIHelper::DrawCenteredOutlinedText("RAGE ART SIAP! (F+G)", static_cast<int>(rPill.x + rPill.width * 0.5f),
+                                           static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
     }
 
     // P2 Symmetrical Fighting Health Bar (drains right -> left toward center timer!)
@@ -1150,7 +1290,7 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 18);
     UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 88 - p2W, 12, 18, Palette::RARA_PRIMARY, Palette::INK, 2);
     DrawTekkenHealthBar({SCREEN_WIDTH - 572.0f, 38.0f, 484.0f, 28.0f}, f1.hp / f1.maxHp, f1.trailHp / f1.maxHp,
-                        false, (f1.hp / f1.maxHp) < 0.25f, Palette::RARA_PRIMARY);
+                        false, f1.IsInRage(), Palette::RARA_PRIMARY);
     // P2 Round Win Orbs
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Rara);
@@ -1158,6 +1298,17 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
         DrawCircleV(c, 10.5f, Palette::INK);
         DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
     }
+    if (f1.IsInRage()) {
+        float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
+        Rectangle rPill{SCREEN_WIDTH - 304.0f, 74.0f, 216.0f, 24.0f};
+        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
+        DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
+        UIHelper::DrawCenteredOutlinedText("RAGE ART SIAP! (K+L)", static_cast<int>(rPill.x + rPill.width * 0.5f),
+                                           static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
+    }
+
+    // Subtle Arena name pill underneath center timer
+    UIHelper::DrawCenteredOutlinedText(GetArenaName(sim_.GetArena()), SCREEN_WIDTH / 2, 92, 11, Palette::UI_GOLD, Palette::INK, 1);
 
     // Dynamic Fighting-Game Combo Counters!
     auto drawComboCounter = [&](const FighterState& f, int x, Color accent) {

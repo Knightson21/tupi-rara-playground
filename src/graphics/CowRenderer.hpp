@@ -9,7 +9,9 @@ enum class CowSizeClass {
     Small,
     Medium,
     Large,
-    HubRodeo
+    HubRodeo,
+    Rocket,
+    Golden
 };
 
 struct CowDrawParams {

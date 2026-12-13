@@ -22,7 +22,7 @@ public:
     void Draw(const InputManager& input) const override;
 
     bool CanPauseNow() const override { return phase_ == DuelPhase::Fighting && !sim_.IsMatchOver(); }
-    void QuickStartFight() { StartFightWithSelectedMechas(); }
+    void QuickStartFight(duel::ArenaTheme arena = duel::ArenaTheme::DojoTaman, bool demoRage = false);
 
 private:
     enum class DuelPhase {
@@ -75,6 +75,7 @@ private:
     DuelPhase phase_ = DuelPhase::CharacterSelect;
     std::array<int, PLAYER_COUNT> selectIndex_{0, 1};
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
+    duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;
     float selectLockDelay_ = 0.0f;
 
     duel::DuelSimulation sim_;

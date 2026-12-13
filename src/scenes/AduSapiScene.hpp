@@ -23,6 +23,8 @@ public:
     bool SupportsPause() const override { return true; }
     bool CanPauseNow() const override { return !sim_.IsGameOver(); }
 
+    void QuickShowcaseDemo();
+
 private:
     struct FloatingText {
         Vector2 pos{0.0f, 0.0f};
@@ -61,6 +63,7 @@ private:
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
     float clashSparkTimer_ = 0.0f;
+    float suddenDeathBannerTimer_ = 0.0f;
     float confettiTimer_ = 0.0f;
     float endInputGuard_ = 0.0f;
     bool resultRecorded_ = false;

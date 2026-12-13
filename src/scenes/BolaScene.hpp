@@ -3,6 +3,7 @@
 #include "core/ParticleSystem.hpp"
 #include "core/Scene.hpp"
 #include "games/bola/BolaLogic.hpp"
+#include <string>
 
 namespace trp {
 
@@ -16,6 +17,7 @@ public:
     void Draw(const InputManager& input) const override;
 
     bool CanPauseNow() const override { return !sim_.IsMatchOver(); }
+    void QuickShowcaseDemo();
 
 private:
     void ProcessEvents();
@@ -23,6 +25,7 @@ private:
 
     void DrawStadiumField() const;
     void DrawGoals() const;
+    void DrawFieldPowerUp() const;
     void DrawBall() const;
     void DrawPlayers() const;
     void DrawHUD(const InputManager& input) const;
@@ -33,6 +36,9 @@ private:
 
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
+    float powerUpBannerTimer_ = 0.0f;
+    std::string powerUpBannerText_;
+    Color powerUpBannerColor_ = Palette::UI_GOLD;
     float confettiTimer_ = 0.0f;
     float endInputGuard_ = 0.0f;
     bool resultRecorded_ = false;

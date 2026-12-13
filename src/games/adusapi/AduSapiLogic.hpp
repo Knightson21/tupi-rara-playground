@@ -18,6 +18,7 @@ constexpr float LANE_TOP_Y = 166.0f;
 constexpr float LANE_HEIGHT = 96.0f;
 
 constexpr float SPAWN_COOLDOWN = 0.70f;
+constexpr float SUDDEN_DEATH_TIME = 75.0f;
 constexpr float BOOST_COOLDOWN = 8.0f;
 constexpr float BOOST_DURATION = 3.0f;
 constexpr int BOOST_WEIGHT_BONUS = 3;
@@ -26,7 +27,9 @@ constexpr float BOOST_SPEED_MULT = 1.35f;
 enum class CowType : int {
     Small = 0,
     Medium = 1,
-    Large = 2
+    Large = 2,
+    Rocket = 3,
+    Golden = 4
 };
 
 struct CowSpec {
@@ -85,7 +88,8 @@ enum class SimEventType {
     CowSpawned,
     GoalBreached,
     CowEjected,
-    BoostActivated
+    BoostActivated,
+    SuddenDeathStarted
 };
 
 struct SimEvent {
@@ -125,6 +129,9 @@ public:
     bool IsGameOver() const { return gameOver_; }
     PlayerId GetWinner() const { return winner_; }
     float GetMatchTime() const { return matchTime_; }
+    bool IsSuddenDeath() const { return suddenDeath_; }
+    float GetCurrentSpawnCooldownMax() const { return suddenDeath_ ? (SPAWN_COOLDOWN * 0.5f) : SPAWN_COOLDOWN; }
+    void SetMatchTime(float sec) { matchTime_ = sec; }
 
     static float GetLaneCenterY(int lane);
 
@@ -142,6 +149,7 @@ private:
     int nextCowId_ = 1;
     uint32_t rngState_ = 0x12345678u;
     float matchTime_ = 0.0f;
+    bool suddenDeath_ = false;
     bool gameOver_ = false;
     PlayerId winner_ = PlayerId::Tupi;
 };

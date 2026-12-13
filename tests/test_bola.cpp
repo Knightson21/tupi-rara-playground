@@ -96,12 +96,37 @@ void TestGoldenGoalTiebreaker() {
            "Scoring in Golden Goal wins the match immediately");
 }
 
+void TestFieldPowerUps() {
+    BolaSimulation sim;
+    sim.ResetMatch();
+
+    // 1. Giant Ball expands ball radius to 1.8x
+    sim.SpawnPowerUpDirect(PowerUpType::GiantBall, sim.GetPlayer(PlayerId::Tupi).pos);
+    sim.Update(1.0f / 60.0f, {}, {});
+    Expect(!sim.GetFieldPowerUp().active && sim.GetCurrentBallRadius() > BALL_RADIUS * 1.7f,
+           "Picking up GiantBall expands soccer ball radius to 1.8x");
+
+    // 2. Turbo Boots boosts collector speed
+    sim.SpawnPowerUpDirect(PowerUpType::TurboBoots, sim.GetPlayer(PlayerId::Tupi).pos);
+    sim.Update(1.0f / 60.0f, {}, {});
+    Expect(sim.GetPlayer(PlayerId::Tupi).turboTimer > 6.0f,
+           "Picking up TurboBoots activates speed boost timer on collector");
+
+    // 3. Ice Freeze freezes the OPPONENT (Rara)
+    sim.SpawnPowerUpDirect(PowerUpType::IceFreeze, sim.GetPlayer(PlayerId::Tupi).pos);
+    sim.Update(1.0f / 60.0f, {}, {});
+    Expect(sim.GetPlayer(PlayerId::Rara).freezeTimer > 2.5f &&
+           sim.GetPlayer(PlayerId::Tupi).freezeTimer <= 0.0f,
+           "Picking up IceFreeze freezes the opponent without affecting collector");
+}
+
 } // namespace
 
 int main() {
     TestPowerKickDashAndGoal();
     TestFiveGoalsWinsMatch();
     TestGoldenGoalTiebreaker();
+    TestFieldPowerUps();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

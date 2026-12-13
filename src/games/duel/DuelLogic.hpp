@@ -15,6 +15,16 @@ constexpr float GRAVITY_3D = 18.5f;
 constexpr int ROUNDS_TO_WIN = 2; // Best of 3
 constexpr float ROUND_TIME_LIMIT = 99.0f;
 constexpr int MECHA_COUNT = 4;
+constexpr int ARENA_COUNT = 3;
+constexpr float RAGE_HP_THRESHOLD = 0.30f;
+
+enum class ArenaTheme : int {
+    DojoTaman = 0,
+    AtapKastil = 1,
+    PantaiSunset = 2
+};
+
+const char* GetArenaName(ArenaTheme theme);
 
 enum class MechaId : int {
     MechaTupi = 0,   // Kitsune-01: Mishima karate rushdown + Electric Launcher
@@ -60,7 +70,8 @@ enum class MoveId : int {
     CrouchPunch,
     LowSweep,
     BackStrike,
-    Throw
+    Throw,
+    RageArt
 };
 
 struct MoveDef {
@@ -103,7 +114,7 @@ struct DuelCommand {
     bool crouchHeld = false;    // Down held -> Crouch / Low Guard
     bool punchPressed = false;  // Action 1 (F / K / A)
     bool kickPressed = false;   // Action 2 (G / L / X)
-    bool throwPressed = false;  // Simultaneous P + K
+    bool throwPressed = false;  // Simultaneous P + K (triggers Rage Art when HP <= 30%!)
 };
 
 enum class FighterActionState {
@@ -133,6 +144,11 @@ struct FighterState {
     float maxHp = 100.0f;
     float trailHp = 100.0f;      // Classic fighting-game smooth red/yellow damage drain bar
     float trailHoldTimer = 0.0f;
+    bool rageArtUsed = false;
+
+    bool IsInRage() const {
+        return !rageArtUsed && hp > 0.0f && (hp <= maxHp * RAGE_HP_THRESHOLD);
+    }
 
     FighterActionState state = FighterActionState::Idle;
 
@@ -172,6 +188,7 @@ enum class DuelEventType {
     LauncherHit,
     LowHit,
     ThrowLanded,
+    RageArtUsed,
     HitBlocked,
     WallSplat,
     SidestepEvade,
@@ -195,6 +212,8 @@ public:
     static MoveDef GetMove(MechaId mecha, MoveId move);
 
     void SetMechaSelection(MechaId p1Mecha, MechaId p2Mecha);
+    void SetArena(ArenaTheme arena) { arenaTheme_ = arena; }
+    ArenaTheme GetArena() const { return arenaTheme_; }
     void ResetMatch();
     void StartRound();
     void Update(float dt, const DuelCommand& p1Cmd, const DuelCommand& p2Cmd);
@@ -223,6 +242,7 @@ private:
     void ApplyCleanHit(int atkIdx, int vicIdx, const MoveDef& mv, bool counterHit, Vector3 hitPos);
     void FinishRound(PlayerId winner);
 
+    ArenaTheme arenaTheme_ = ArenaTheme::DojoTaman;
     std::array<MechaId, PLAYER_COUNT> selectedMechas_{MechaId::MechaTupi, MechaId::MechaRara};
     std::array<FighterState, PLAYER_COUNT> fighters_{};
     std::array<int, PLAYER_COUNT> roundsWon_{0, 0};

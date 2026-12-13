@@ -105,36 +105,58 @@ void DrawPremiumLeg(Vector2 hip, float strideX, float legW, float legH, Color fu
 
 void DrawPremiumCow(const CowDrawParams& p) {
     const float dir = (p.dir >= 0.0f) ? 1.0f : -1.0f;
-    const bool isRodeo = (p.sizeClass == CowSizeClass::HubRodeo);
-    const bool isSmall = (p.sizeClass == CowSizeClass::Small);
-    const bool isLarge = (p.sizeClass == CowSizeClass::Large);
+    const bool isRodeo  = (p.sizeClass == CowSizeClass::HubRodeo);
+    const bool isSmall  = (p.sizeClass == CowSizeClass::Small);
+    const bool isLarge  = (p.sizeClass == CowSizeClass::Large);
+    const bool isRocket = (p.sizeClass == CowSizeClass::Rocket);
+    const bool isGolden = (p.sizeClass == CowSizeClass::Golden);
+    const bool isHeavy  = isLarge || isGolden;
 
-    const float ink = isLarge ? 3.0f : (isRodeo ? 2.4f : 2.6f);
+    const float ink = isHeavy ? 3.0f : (isRodeo ? 2.4f : 2.6f);
 
     float squash = isRodeo ? 0.0f : std::sin(p.animPhase * 2.0f) * (p.isClashing ? 0.035f : 0.055f);
     float bodyW = isRodeo ? 62.0f : (p.halfWidth * 1.76f * (1.0f + squash));
-    float bodyH = isRodeo ? 38.0f : ((isSmall ? 29.0f : (isLarge ? 52.0f : 39.0f)) * (1.0f - squash * 0.55f));
+    float bodyH = isRodeo ? 38.0f : ((isSmall ? 29.0f : (isHeavy ? 51.0f : (isRocket ? 34.0f : 39.0f))) * (1.0f - squash * 0.55f));
 
-    float bob = isRodeo ? 0.0f : (std::fabs(std::sin(p.animPhase)) * (p.isClashing ? 2.8f : 5.2f));
+    float bob = isRodeo ? 0.0f : (std::fabs(std::sin(p.animPhase)) * (p.isClashing ? 2.8f : (isRocket ? 3.2f : 5.2f)));
     float jitterX = p.isBeingPushed ? std::sin(p.elapsedTime * 45.0f + p.idSeed) * 2.2f : 0.0f;
     Vector2 c{p.pos.x + jitterX, p.pos.y - bob};
 
-    // Warm hand-painted ivory-cream fur palette
-    Color furLight = isLarge ? Color{255, 248, 232, 255} : Color{255, 253, 247, 255};
-    Color furMid   = isLarge ? Color{248, 236, 214, 255} : Color{250, 244, 234, 255};
-    Color furShade = isLarge ? Color{216, 194, 166, 255} : Color{224, 210, 194, 255};
+    // Warm hand-painted ivory-cream fur palette (or shimmering Gold for Sapi Emas!)
+    Color furLight = isGolden ? Color{255, 248, 174, 255}
+                   : (isLarge ? Color{255, 248, 232, 255} : Color{255, 253, 247, 255});
+    Color furMid   = isGolden ? Color{252, 212, 68, 255}
+                   : (isLarge ? Color{248, 236, 214, 255} : Color{250, 244, 234, 255});
+    Color furShade = isGolden ? Color{212, 154, 28, 255}
+                   : (isLarge ? Color{216, 194, 166, 255} : Color{224, 210, 194, 255});
+    Color spotCol  = isGolden ? Color{176, 114, 18, 255} : p.spotColor;
 
-    // 1. Boost golden comic aura & motion wind lines behind cow
-    if (p.boosted) {
+    // 1. Boost / Golden comic aura & motion wind lines behind cow
+    if (p.boosted || isGolden) {
         float pulse = 1.0f + 0.14f * std::sin(p.elapsedTime * 18.0f + p.idSeed);
         UIHelper::DrawComicStarburst({c.x, c.y - 3.0f}, p.halfWidth * 0.88f * pulse, p.halfWidth * 1.32f * pulse,
                                      10, p.elapsedTime * 88.0f * dir,
-                                     ColorAlpha(Palette::UI_GOLD, 0.38f), ColorAlpha(Palette::UI_GOLD, 0.16f));
-        for (int s = -1; s <= 1; ++s) {
-            float ly = c.y - 4.0f + s * (bodyH * 0.28f);
-            DrawLineEx({c.x - dir * (p.halfWidth + 5.0f), ly},
-                       {c.x - dir * (p.halfWidth + 26.0f), ly}, 3.2f, Palette::UI_GOLD);
+                                     ColorAlpha(Palette::UI_GOLD, isGolden ? 0.44f : 0.38f),
+                                     ColorAlpha(Palette::UI_GOLD, 0.16f));
+        if (p.boosted) {
+            for (int s = -1; s <= 1; ++s) {
+                float ly = c.y - 4.0f + s * (bodyH * 0.28f);
+                DrawLineEx({c.x - dir * (p.halfWidth + 5.0f), ly},
+                           {c.x - dir * (p.halfWidth + 26.0f), ly}, 3.2f, Palette::UI_GOLD);
+            }
         }
+    }
+
+    // 1b. Rocket thruster flame plume trailing behind Sapi Roket!
+    if (isRocket) {
+        float flicker = 1.0f + 0.25f * std::sin(p.elapsedTime * 38.0f + p.idSeed);
+        Vector2 nozzle{c.x - dir * (bodyW * 0.48f), c.y - bodyH * 0.26f};
+        DrawSafeTri({nozzle.x, nozzle.y - 9.0f}, {nozzle.x, nozzle.y + 9.0f},
+                    {nozzle.x - dir * (30.0f * flicker), nozzle.y}, {255, 86, 36, 255});
+        DrawSafeTri({nozzle.x, nozzle.y - 5.5f}, {nozzle.x, nozzle.y + 5.5f},
+                    {nozzle.x - dir * (20.0f * flicker), nozzle.y}, {255, 214, 54, 255});
+        DrawSafeTri({nozzle.x, nozzle.y - 2.8f}, {nozzle.x, nozzle.y + 2.8f},
+                    {nozzle.x - dir * (11.0f * flicker), nozzle.y}, WHITE);
     }
 
     // 2. Ground contact shadow (skipped for rodeo cow since PlaygroundMapRenderer draws platform shadow)
@@ -198,10 +220,10 @@ void DrawPremiumCow(const CowDrawParams& p) {
     }
 
     // Organic hand-painted cow blotches!
-    DrawOrganicSpot({c.x - dir * bodyW * 0.24f, c.y - bodyH * 0.14f}, bodyW * 0.14f, bodyH * 0.24f, p.spotColor, dir);
-    DrawOrganicSpot({c.x + dir * bodyW * 0.06f, c.y + bodyH * 0.06f}, bodyW * 0.11f, bodyH * 0.18f, p.spotColor, -dir);
-    if (isLarge) {
-        DrawOrganicSpot({c.x - dir * bodyW * 0.05f, c.y - bodyH * 0.26f}, bodyW * 0.10f, bodyH * 0.14f, p.spotColor, dir);
+    DrawOrganicSpot({c.x - dir * bodyW * 0.24f, c.y - bodyH * 0.14f}, bodyW * 0.14f, bodyH * 0.24f, spotCol, dir);
+    DrawOrganicSpot({c.x + dir * bodyW * 0.06f, c.y + bodyH * 0.06f}, bodyW * 0.11f, bodyH * 0.18f, spotCol, -dir);
+    if (isHeavy) {
+        DrawOrganicSpot({c.x - dir * bodyW * 0.05f, c.y - bodyH * 0.26f}, bodyW * 0.10f, bodyH * 0.14f, spotCol, dir);
     }
 
     // 6. Foreground galloping legs
@@ -222,21 +244,35 @@ void DrawPremiumCow(const CowDrawParams& p) {
         DrawSafeTri({nk.x, nk.y - 10.0f}, {nk.x + dir * 10.0f, nk.y + 2.0f}, {nk.x - dir * 5.0f, nk.y + 9.0f}, Palette::UI_RED);
         DrawLineEx({nk.x, nk.y - 10.0f}, {nk.x - dir * 5.0f, nk.y + 9.0f}, 1.8f, Palette::INK);
         DrawLineEx({nk.x + dir * 10.0f, nk.y + 2.0f}, {nk.x - dir * 5.0f, nk.y + 9.0f}, 1.8f, Palette::INK);
-    } else if (isLarge) {
+    } else if (isRocket) {
+        // Sleek Red Turbo Rocket Booster strapped onto the cow's back!
+        Rectangle strap{c.x - 4.0f, c.y - bodyH * 0.48f, 8.0f, bodyH * 0.92f};
+        DrawRectangleRounded(strap, 0.4f, 4, {68, 76, 92, 255});
+        DrawRectangleRoundedLinesEx(strap, 0.4f, 4, 1.8f, Palette::INK);
+
+        Rectangle pod{c.x - dir * (bodyW * 0.18f) - 14.0f, c.y - bodyH * 0.62f, 28.0f, 14.0f};
+        DrawRectangleRounded(pod, 0.48f, 6, {236, 56, 66, 255});
+        DrawRectangleRounded({pod.x + 3.0f, pod.y + 2.0f, pod.width - 6.0f, 4.5f}, 0.5f, 4, ColorAlpha(WHITE, 0.35f));
+        DrawRectangleRoundedLinesEx(pod, 0.48f, 6, 2.2f, Palette::INK);
+        // Nose cone on rocket pod
+        Vector2 noseBase{dir > 0 ? (pod.x + pod.width) : pod.x, pod.y + pod.height * 0.5f};
+        DrawSafeTri({noseBase.x, pod.y}, {noseBase.x, pod.y + pod.height},
+                    {noseBase.x + dir * 9.0f, noseBase.y}, Palette::UI_GOLD);
+    } else if (isHeavy) {
         // Billowing Champion Hero Cape + gold-trimmed saddle blanket!
         float capeWave = std::sin(p.elapsedTime * 11.0f + p.idSeed) * 4.5f;
         Vector2 c1{c.x - dir * bodyW * 0.12f, c.y - bodyH * 0.50f};
         Vector2 c2{c.x - dir * bodyW * 0.68f, c.y - bodyH * 0.22f + capeWave};
         Vector2 c3{c.x - dir * bodyW * 0.54f, c.y + bodyH * 0.12f + capeWave * 0.7f};
+        Color capeCol = isGolden ? Color{216, 46, 76, 255} : p.teamPrimary;
         DrawLineEx(c1, c2, 5.4f, Palette::INK);
         DrawLineEx(c2, c3, 5.4f, Palette::INK);
         DrawLineEx(c1, c3, 4.0f, Palette::INK);
-        DrawSafeTri(c1, c2, c3, p.teamPrimary);
-        // Inner cape sunlit fold
-        DrawSafeTri(c1, {c2.x + dir * 8.0f, c2.y + 3.0f}, {c3.x + dir * 8.0f, c3.y - 4.0f}, ColorBrightness(p.teamPrimary, 0.18f));
+        DrawSafeTri(c1, c2, c3, capeCol);
+        DrawSafeTri(c1, {c2.x + dir * 8.0f, c2.y + 3.0f}, {c3.x + dir * 8.0f, c3.y - 4.0f}, ColorBrightness(capeCol, 0.18f));
 
         Rectangle saddle{c.x - bodyW * 0.26f, c.y - bodyH * 0.52f, bodyW * 0.52f, bodyH * 0.58f};
-        DrawRectangleRounded(saddle, 0.36f, 6, p.teamPrimary);
+        DrawRectangleRounded(saddle, 0.36f, 6, capeCol);
         DrawRectangleRoundedLinesEx(saddle, 0.36f, 6, 2.4f, Palette::UI_GOLD);
         DrawRectangleRoundedLinesEx({saddle.x - 1.5f, saddle.y - 1.5f, saddle.width + 3.0f, saddle.height + 3.0f},
                                     0.38f, 6, 1.8f, Palette::INK);
@@ -262,19 +298,19 @@ void DrawPremiumCow(const CowDrawParams& p) {
     }
 
     // 8. Oversized Hand-Drawn Expressive Cartoon Head!
-    float hs = isSmall ? 0.86f : (isLarge ? 1.26f : (isRodeo ? 1.06f : 1.04f));
+    float hs = isSmall ? 0.86f : (isHeavy ? 1.24f : (isRodeo ? 1.06f : (isRocket ? 0.98f : 1.04f)));
     float headPushY = p.isClashing ? 4.0f : -3.5f;
     Vector2 head{c.x + dir * (bodyW * 0.43f), c.y - bodyH * 0.15f + headPushY};
 
     // Far-side horn & far ear (behind cranium for 3D storybook feel!)
-    Color hornCol = isLarge ? Palette::UI_GOLD : Color{246, 224, 174, 255};
-    Color hornHi  = isLarge ? Color{255, 244, 168, 255} : WHITE;
-    float hornReach = isSmall ? 9.0f : (isLarge ? 21.0f : 14.5f);
+    Color hornCol = isHeavy ? Palette::UI_GOLD : Color{246, 224, 174, 255};
+    Color hornHi  = isHeavy ? Color{255, 244, 168, 255} : WHITE;
+    float hornReach = isSmall ? 9.0f : (isHeavy ? 21.0f : 14.5f);
     DrawCurvedHorn(
         {head.x + dir * 2.0f * hs, head.y - 10.5f * hs},
         {head.x + dir * (hornReach * 0.72f), head.y - 12.5f * hs},
-        {head.x + dir * (hornReach * 1.05f), head.y - (15.5f + hornReach * 0.45f) * (isLarge ? 0.9f : 1.0f)},
-        (isLarge ? 7.0f : 5.2f) * hs, hornCol, hornHi, ink * 0.82f
+        {head.x + dir * (hornReach * 1.05f), head.y - (15.5f + hornReach * 0.45f) * (isHeavy ? 0.9f : 1.0f)},
+        (isHeavy ? 7.0f : 5.2f) * hs, hornCol, hornHi, ink * 0.82f
     );
 
     // Expressive floppy cow ear (back-tilted with blush pink inner ear fold!)
@@ -284,61 +320,67 @@ void DrawPremiumCow(const CowDrawParams& p) {
     DrawEllipse(static_cast<int>(ear.x - dir * 0.8f * hs), static_cast<int>(ear.y + 0.6f * hs),
                 5.4f * hs, 2.3f * hs, {255, 176, 196, 255});
 
-    // Plump hand-drawn cartoon cranium (slightly wider cheeks + subtle top highlight)
+    // Plump hand-drawn cartoon cranium
     DrawInkEllipse(head.x, head.y, 14.2f * hs, 13.4f * hs, furMid, ink);
     DrawEllipse(static_cast<int>(head.x - dir * 2.5f * hs), static_cast<int>(head.y - 5.5f * hs),
                 7.5f * hs, 4.2f * hs, furLight);
 
     // Cute forehead spot patch on upper brow
-    DrawCircleV({head.x - dir * 4.5f * hs, head.y - 5.5f * hs}, 5.8f * hs, p.spotColor);
+    DrawCircleV({head.x - dir * 4.5f * hs, head.y - 5.5f * hs}, 5.8f * hs, spotCol);
 
     // Near-side curved horn curving proudly upward!
     DrawCurvedHorn(
         {head.x - dir * 4.5f * hs, head.y - 10.5f * hs},
-        {head.x - dir * 1.5f * hs, head.y - (16.0f + hornReach * 0.25f) * (isLarge ? 0.9f : 1.0f)},
-        {head.x + dir * (hornReach * 0.62f), head.y - (16.5f + hornReach * 0.55f) * (isLarge ? 0.92f : 1.0f)},
-        (isLarge ? 7.6f : 5.6f) * hs, hornCol, hornHi, ink * 0.85f
+        {head.x - dir * 1.5f * hs, head.y - (16.0f + hornReach * 0.25f) * (isHeavy ? 0.9f : 1.0f)},
+        {head.x + dir * (hornReach * 0.62f), head.y - (16.5f + hornReach * 0.55f) * (isHeavy ? 0.92f : 1.0f)},
+        (isHeavy ? 7.6f : 5.6f) * hs, hornCol, hornHi, ink * 0.85f
     );
 
-    // Adorable fluffy hair forelock tuft between the horns!
-    Vector2 fBase{head.x + dir * 1.0f * hs, head.y - 12.0f * hs};
-    Vector2 fTip1{fBase.x + dir * 5.0f * hs, fBase.y - 6.5f * hs};
-    Vector2 fTip2{fBase.x - dir * 2.5f * hs, fBase.y - 7.5f * hs};
-    DrawLineEx(fBase, fTip1, 4.6f * hs, Palette::INK);
-    DrawLineEx(fBase, fTip2, 4.6f * hs, Palette::INK);
-    DrawLineEx(fBase, fTip1, 2.6f * hs, p.spotColor);
-    DrawLineEx(fBase, fTip2, 2.6f * hs, p.spotColor);
+    // Royal Crown on Sapi Emas OR fluffy hair tuft!
+    if (isGolden) {
+        Vector2 cr{head.x - dir * 1.0f * hs, head.y - 12.5f * hs};
+        DrawSafeTri({cr.x - 10.0f, cr.y}, {cr.x - 7.0f, cr.y - 12.0f}, {cr.x - 2.0f, cr.y}, Palette::UI_GOLD);
+        DrawSafeTri({cr.x - 4.0f, cr.y}, {cr.x, cr.y - 15.5f}, {cr.x + 4.0f, cr.y}, Palette::UI_GOLD);
+        DrawSafeTri({cr.x + 2.0f, cr.y}, {cr.x + 7.0f, cr.y - 12.0f}, {cr.x + 10.0f, cr.y}, Palette::UI_GOLD);
+        Rectangle crBase{cr.x - 10.5f, cr.y - 3.0f, 21.0f, 6.5f};
+        DrawRectangleRounded(crBase, 0.35f, 4, Palette::UI_GOLD);
+        DrawRectangleRoundedLinesEx(crBase, 0.35f, 4, 1.8f, Palette::INK);
+        DrawCircleV({cr.x, cr.y + 0.2f}, 2.4f, Palette::UI_RED);
+    } else {
+        Vector2 fBase{head.x + dir * 1.0f * hs, head.y - 12.0f * hs};
+        Vector2 fTip1{fBase.x + dir * 5.0f * hs, fBase.y - 6.5f * hs};
+        Vector2 fTip2{fBase.x - dir * 2.5f * hs, fBase.y - 7.5f * hs};
+        DrawLineEx(fBase, fTip1, 4.6f * hs, Palette::INK);
+        DrawLineEx(fBase, fTip2, 4.6f * hs, Palette::INK);
+        DrawLineEx(fBase, fTip1, 2.6f * hs, spotCol);
+        DrawLineEx(fBase, fTip2, 2.6f * hs, spotCol);
+    }
 
     // Velvety plump hand-drawn rose-pink muzzle!
     Vector2 muzzle{head.x + dir * 9.6f * hs, head.y + 4.8f * hs};
     DrawInkEllipse(muzzle.x, muzzle.y, 9.8f * hs, 7.2f * hs, {255, 182, 200, 255}, ink * 0.92f);
-    // Warm lower muzzle cel-shadow + glossy nose-bridge highlight
     DrawEllipse(static_cast<int>(muzzle.x), static_cast<int>(muzzle.y + 2.6f * hs),
                 8.2f * hs, 3.8f * hs, ColorAlpha({232, 128, 156, 255}, 0.55f));
     DrawEllipse(static_cast<int>(muzzle.x - dir * 1.5f * hs), static_cast<int>(muzzle.y - 3.2f * hs),
                 4.8f * hs, 2.0f * hs, ColorAlpha(WHITE, 0.45f));
-    // Cute slanted bean nostrils
     DrawEllipse(static_cast<int>(muzzle.x + dir * 3.8f * hs), static_cast<int>(muzzle.y - 0.8f * hs),
                 2.2f * hs, 1.5f * hs, Palette::INK);
     DrawEllipse(static_cast<int>(muzzle.x - dir * 2.2f * hs), static_cast<int>(muzzle.y - 0.4f * hs),
                 1.9f * hs, 1.4f * hs, Palette::INK);
 
-    // Expressive cartoon mouth!
     if (isSmall && !p.isBeingPushed) {
-        // Cheeky happy tongue sticking out on Sapi Kecil!
         DrawInkCircle({muzzle.x + dir * 4.2f * hs, muzzle.y + 5.2f * hs}, 3.2f * hs, {255, 102, 134, 255}, 1.5f);
         DrawLineEx({muzzle.x + dir * 4.2f * hs, muzzle.y + 3.4f * hs},
                    {muzzle.x + dir * 4.2f * hs, muzzle.y + 6.4f * hs}, 1.2f, ColorAlpha(Palette::INK, 0.55f));
     } else if (!p.isClashing && !p.isBeingPushed) {
-        // Warm friendly curved smile
         DrawLineEx({muzzle.x - dir * 2.0f * hs, muzzle.y + 3.8f * hs},
                    {muzzle.x + dir * 3.5f * hs, muzzle.y + 4.8f * hs}, 1.8f, Palette::INK);
         DrawLineEx({muzzle.x + dir * 3.5f * hs, muzzle.y + 4.8f * hs},
                    {muzzle.x + dir * 6.2f * hs, muzzle.y + 2.8f * hs}, 1.8f, Palette::INK);
     }
 
-    // Gleaming brass bull nose ring + curling cartoon snort steam on Sapi Besar!
-    if (isLarge) {
+    // Gleaming brass bull nose ring + snort steam on Sapi Besar & Sapi Emas!
+    if (isHeavy) {
         Vector2 ring{muzzle.x + dir * 4.8f * hs, muzzle.y + 5.4f * hs};
         DrawCircleLinesV(ring, 5.6f, Palette::INK);
         DrawCircleLinesV(ring, 4.6f, Palette::UI_GOLD);
@@ -346,37 +388,37 @@ void DrawPremiumCow(const CowDrawParams& p) {
         float puff = std::fmod(p.elapsedTime * 2.2f + p.idSeed, 1.0f);
         if (puff < 0.68f) {
             Vector2 snort{muzzle.x + dir * (11.0f + puff * 20.0f), muzzle.y - puff * 14.0f};
-            DrawCircleV(snort, 4.2f + puff * 5.2f, ColorAlpha(WHITE, (0.68f - puff)));
-            DrawCircleV({snort.x - dir * 3.5f, snort.y + 2.5f}, 2.8f + puff * 3.0f, ColorAlpha(WHITE, (0.55f - puff * 0.8f)));
+            DrawCircleV(snort, 4.2f + puff * 5.2f, ColorAlpha(isGolden ? Palette::UI_GOLD : WHITE, (0.68f - puff)));
         }
     }
 
-    // Big glossy anime-storybook cartoon eye with dual sparkle catchlights!
+    // Glossy cartoon eye (or sleek aviator goggles on Sapi Roket!)
     Vector2 eye{head.x + dir * 4.2f * hs, head.y - 3.6f * hs};
-    DrawInkEllipse(eye.x, eye.y, 4.6f * hs, 5.2f * hs, WHITE, 1.5f * hs);
-    // Warm glossy iris & deep pupil
-    Color iris = isLarge ? Color{156, 62, 32, 255} : Color{118, 64, 42, 255};
-    DrawEllipse(static_cast<int>(eye.x + dir * 1.1f * hs), static_cast<int>(eye.y + 0.3f * hs),
-                3.2f * hs, 3.8f * hs, iris);
-    DrawCircleV({eye.x + dir * 1.2f * hs, eye.y + 0.2f * hs}, 2.2f * hs, Palette::INK);
-    // Dual crisp white specular sparkles
-    DrawCircleV({eye.x - dir * 0.2f * hs, eye.y - 1.7f * hs}, 1.5f * hs, WHITE);
-    DrawCircleV({eye.x + dir * 2.0f * hs, eye.y + 1.5f * hs}, 0.8f * hs, WHITE);
+    if (isRocket) {
+        DrawLineEx({head.x - dir * 13.0f * hs, eye.y}, {eye.x, eye.y}, 4.0f, Palette::INK);
+        DrawInkCircle(eye, 5.6f * hs, {82, 212, 255, 255}, 2.0f * hs);
+        DrawCircleV({eye.x - dir * 1.4f * hs, eye.y - 1.6f * hs}, 1.8f * hs, WHITE);
+    } else {
+        DrawInkEllipse(eye.x, eye.y, 4.6f * hs, 5.2f * hs, WHITE, 1.5f * hs);
+        Color iris = isHeavy ? Color{156, 62, 32, 255} : Color{118, 64, 42, 255};
+        DrawEllipse(static_cast<int>(eye.x + dir * 1.1f * hs), static_cast<int>(eye.y + 0.3f * hs),
+                    3.2f * hs, 3.8f * hs, iris);
+        DrawCircleV({eye.x + dir * 1.2f * hs, eye.y + 0.2f * hs}, 2.2f * hs, Palette::INK);
+        DrawCircleV({eye.x - dir * 0.2f * hs, eye.y - 1.7f * hs}, 1.5f * hs, WHITE);
+        DrawCircleV({eye.x + dir * 2.0f * hs, eye.y + 1.5f * hs}, 0.8f * hs, WHITE);
+    }
 
-    // Soft rosy cheek blush beneath eye
     DrawEllipse(static_cast<int>(eye.x - dir * 2.5f * hs), static_cast<int>(eye.y + 5.6f * hs),
                 3.6f * hs, 2.0f * hs, ColorAlpha({255, 128, 158, 255}, 0.55f));
 
-    // Expressive eyebrow (fierce V-brow on Bull/clash, cheerful arch on friendly trot!)
-    if ((p.isClashing && !p.isBeingPushed) || isLarge) {
+    if ((p.isClashing && !p.isBeingPushed) || isHeavy) {
         DrawLineEx({eye.x - dir * 4.6f * hs, eye.y - 7.0f * hs},
                    {eye.x + dir * 5.2f * hs, eye.y - 3.2f * hs}, 2.9f, Palette::INK);
-    } else if (!p.isBeingPushed) {
+    } else if (!p.isBeingPushed && !isRocket) {
         DrawLineEx({eye.x - dir * 3.2f * hs, eye.y - 6.8f * hs},
                    {eye.x + dir * 3.0f * hs, eye.y - 7.4f * hs}, 2.0f, Palette::INK);
     }
 
-    // Comic anime sweat-drop flying off brow when pushed backward!
     if (p.isBeingPushed) {
         Vector2 sw{head.x - dir * 5.5f * hs, head.y - 14.5f * hs};
         DrawSafeTri({sw.x, sw.y - 6.0f}, {sw.x - 4.0f, sw.y + 1.0f}, {sw.x + 4.0f, sw.y + 1.0f}, Palette::INK);
@@ -384,12 +426,13 @@ void DrawPremiumCow(const CowDrawParams& p) {
         DrawCircleV({sw.x - 1.0f, sw.y}, 1.2f, WHITE);
     }
 
-    // 9. Crisp hand-inked Weight Sticker Badge (when weightBadge > 0)
+    // 9. Crisp hand-inked Weight Sticker Badge
     if (p.weightBadge > 0) {
         char wBuf[16];
         std::snprintf(wBuf, sizeof(wBuf), "%d", p.weightBadge);
         Vector2 badgePos{c.x - dir * 2.0f, c.y - bodyH * 0.16f};
-        DrawInkCircle(badgePos, 9.8f, p.teamPrimary, 2.2f);
+        Color badgeBg = isGolden ? Palette::UI_GOLD : (isRocket ? Color{236, 62, 68, 255} : p.teamPrimary);
+        DrawInkCircle(badgePos, 9.8f, badgeBg, 2.2f);
         DrawCircleLinesV(badgePos, 8.2f, ColorAlpha(WHITE, 0.55f));
         UIHelper::DrawCenteredOutlinedText(wBuf, static_cast<int>(badgePos.x), static_cast<int>(badgePos.y - 6.5f),
                                            14, WHITE, Palette::INK, 1);
@@ -397,22 +440,28 @@ void DrawPremiumCow(const CowDrawParams& p) {
 }
 
 void DrawPremiumCowPortrait(Vector2 center, CowSizeClass sizeClass, Color teamPrimary, Color spotColor, float scale) {
-    bool isLarge = (sizeClass == CowSizeClass::Large);
-    bool isSmall = (sizeClass == CowSizeClass::Small);
-    float r = (isSmall ? 13.5f : (isLarge ? 19.5f : 16.5f)) * scale;
-    float hMul = isLarge ? 1.28f : (isSmall ? 0.72f : 1.0f);
-    Color hornCol = isLarge ? Palette::UI_GOLD : Color{246, 224, 174, 255};
-    Color hornHi = isLarge ? Color{255, 244, 168, 255} : WHITE;
+    bool isLarge  = (sizeClass == CowSizeClass::Large);
+    bool isSmall  = (sizeClass == CowSizeClass::Small);
+    bool isRocket = (sizeClass == CowSizeClass::Rocket);
+    bool isGolden = (sizeClass == CowSizeClass::Golden);
+    bool isHeavy  = isLarge || isGolden;
 
-    // Floppy ears with blush pink inner folds
-    DrawInkEllipse(center.x - r * 1.22f, center.y - r * 0.20f, r * 0.44f, r * 0.24f, {252, 246, 236, 255}, 1.8f);
+    float r = (isSmall ? 13.5f : (isHeavy ? 19.0f : 16.5f)) * scale;
+    float hMul = isHeavy ? 1.24f : (isSmall ? 0.72f : 1.0f);
+    Color hornCol = isHeavy ? Palette::UI_GOLD : Color{246, 224, 174, 255};
+    Color hornHi  = isHeavy ? Color{255, 244, 168, 255} : WHITE;
+    Color faceCol = isGolden ? Color{252, 214, 72, 255} : Color{255, 252, 246, 255};
+    Color sCol    = isGolden ? Color{176, 114, 18, 255} : spotColor;
+
+    // Floppy ears
+    DrawInkEllipse(center.x - r * 1.22f, center.y - r * 0.20f, r * 0.44f, r * 0.24f, faceCol, 1.8f);
     DrawEllipse(static_cast<int>(center.x - r * 1.22f), static_cast<int>(center.y - r * 0.18f),
                 r * 0.26f, r * 0.12f, {255, 176, 196, 255});
-    DrawInkEllipse(center.x + r * 1.22f, center.y - r * 0.20f, r * 0.44f, r * 0.24f, {252, 246, 236, 255}, 1.8f);
+    DrawInkEllipse(center.x + r * 1.22f, center.y - r * 0.20f, r * 0.44f, r * 0.24f, faceCol, 1.8f);
     DrawEllipse(static_cast<int>(center.x + r * 1.22f), static_cast<int>(center.y - r * 0.18f),
                 r * 0.26f, r * 0.12f, {255, 176, 196, 255});
 
-    // Curved cartoon horns
+    // Curved horns
     DrawCurvedHorn({center.x - r * 0.55f, center.y - r * 0.62f},
                    {center.x - r * 1.05f * hMul, center.y - r * 0.72f},
                    {center.x - r * 1.10f * hMul, center.y - r * 1.22f * hMul},
@@ -422,31 +471,44 @@ void DrawPremiumCowPortrait(Vector2 center, CowSizeClass sizeClass, Color teamPr
                    {center.x + r * 1.10f * hMul, center.y - r * 1.22f * hMul},
                    r * 0.28f, hornCol, hornHi, 1.5f);
 
-    // Plump hand-drawn cow face + team rim + organic spot
-    DrawInkEllipse(center.x, center.y, r * 1.08f, r * 0.90f, {255, 252, 246, 255}, 2.2f);
-    DrawEllipseLines(static_cast<int>(center.x), static_cast<int>(center.y), r * 0.98f, r * 0.80f, ColorAlpha(teamPrimary, 0.75f));
-    DrawOrganicSpot({center.x - r * 0.44f, center.y - r * 0.30f}, r * 0.30f, r * 0.24f, spotColor, 1.0f);
+    // Face + team rim + spot
+    DrawInkEllipse(center.x, center.y, r * 1.08f, r * 0.90f, faceCol, 2.2f);
+    DrawEllipseLines(static_cast<int>(center.x), static_cast<int>(center.y), r * 0.98f, r * 0.80f,
+                     ColorAlpha(isGolden ? Palette::UI_GOLD : (isRocket ? Palette::UI_RED : teamPrimary), 0.85f));
+    DrawOrganicSpot({center.x - r * 0.44f, center.y - r * 0.30f}, r * 0.30f, r * 0.24f, sCol, 1.0f);
 
-    // Cute forehead tuft
-    DrawLineEx({center.x, center.y - r * 0.82f}, {center.x - r * 0.18f, center.y - r * 1.12f}, 2.6f, Palette::INK);
-    DrawLineEx({center.x, center.y - r * 0.82f}, {center.x + r * 0.16f, center.y - r * 1.08f}, 2.6f, Palette::INK);
+    if (isGolden) {
+        // Mini golden crown
+        DrawSafeTri({center.x - r * 0.45f, center.y - r * 0.80f},
+                    {center.x, center.y - r * 1.38f},
+                    {center.x + r * 0.45f, center.y - r * 0.80f}, Palette::UI_GOLD);
+        DrawCircleV({center.x, center.y - r * 0.92f}, r * 0.14f, Palette::UI_RED);
+    } else {
+        DrawLineEx({center.x, center.y - r * 0.82f}, {center.x - r * 0.18f, center.y - r * 1.12f}, 2.6f, Palette::INK);
+        DrawLineEx({center.x, center.y - r * 0.82f}, {center.x + r * 0.16f, center.y - r * 1.08f}, 2.6f, Palette::INK);
+    }
 
-    // Glossy storybook eyes
     float ex = r * 0.38f;
     float ey = -r * 0.10f;
-    auto drawEye = [&](float cx) {
-        DrawInkEllipse(cx, center.y + ey, std::max(2.6f, r * 0.22f), std::max(3.0f, r * 0.26f), WHITE, 1.2f);
-        DrawCircleV({cx, center.y + ey + 0.5f}, std::max(1.8f, r * 0.15f), Palette::INK);
-        DrawCircleV({cx - r * 0.06f, center.y + ey - r * 0.08f}, std::max(0.9f, r * 0.07f), WHITE);
-    };
-    drawEye(center.x - ex);
-    drawEye(center.x + ex);
+    if (isRocket) {
+        // Aviator goggles on Rocket Cow portrait!
+        DrawLineEx({center.x - r * 0.85f, center.y + ey}, {center.x + r * 0.85f, center.y + ey}, 2.6f, Palette::INK);
+        DrawInkCircle({center.x - ex, center.y + ey}, r * 0.28f, {82, 212, 255, 255}, 1.4f);
+        DrawInkCircle({center.x + ex, center.y + ey}, r * 0.28f, {82, 212, 255, 255}, 1.4f);
+    } else {
+        auto drawEye = [&](float cx) {
+            DrawInkEllipse(cx, center.y + ey, std::max(2.6f, r * 0.22f), std::max(3.0f, r * 0.26f), WHITE, 1.2f);
+            DrawCircleV({cx, center.y + ey + 0.5f}, std::max(1.8f, r * 0.15f), Palette::INK);
+            DrawCircleV({cx - r * 0.06f, center.y + ey - r * 0.08f}, std::max(0.9f, r * 0.07f), WHITE);
+        };
+        drawEye(center.x - ex);
+        drawEye(center.x + ex);
+    }
 
-    // Velvety pink snout + nostrils
     DrawInkEllipse(center.x, center.y + r * 0.42f, r * 0.82f, r * 0.48f, {255, 180, 198, 255}, 1.8f);
     DrawCircleV({center.x - r * 0.26f, center.y + r * 0.38f}, std::max(1.3f, r * 0.09f), Palette::INK);
     DrawCircleV({center.x + r * 0.26f, center.y + r * 0.38f}, std::max(1.3f, r * 0.09f), Palette::INK);
-    if (isLarge) {
+    if (isHeavy) {
         DrawCircleLinesV({center.x, center.y + r * 0.64f}, r * 0.24f, Palette::UI_GOLD);
     }
 }

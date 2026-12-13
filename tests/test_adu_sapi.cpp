@@ -202,6 +202,33 @@ void TestNoOverlapInvariant() {
     Expect(!overlapped, "No cow overlap or tunneling across 5-second multi-cow lane battle");
 }
 
+void TestRocketGoldenAndSuddenDeath() {
+    AduSapiSimulation sim(99);
+
+    // 1. Sapi Roket is much faster than Sapi Kecil
+    const auto& rocketSpec = GetCowSpec(CowType::Rocket);
+    const auto& smallSpec = GetCowSpec(CowType::Small);
+    Expect(rocketSpec.baseSpeed > smallSpec.baseSpeed * 1.5f && rocketSpec.weight == 2,
+           "Sapi Roket has ultra-high speed and weight 2");
+
+    // 2. Sapi Emas (weight 5) pushes back Sapi Besar (weight 4)!
+    int gId = sim.SpawnCowDirect(PlayerId::Tupi, CowType::Golden, 1, 560.0f);
+    int lId = sim.SpawnCowDirect(PlayerId::Rara, CowType::Large, 1, 660.0f);
+    StepSeconds(sim, 0.8f);
+    const CowEntity* g = FindCow(sim, gId);
+    const CowEntity* l = FindCow(sim, lId);
+    Expect(g && l && g->velX > 0.0f && l->velX > 0.0f,
+           "Sapi Emas (weight 5) overpowers and pushes back Sapi Besar (weight 4)");
+
+    // 3. Sudden Death triggers after 75s and halves spawn cooldown!
+    Expect(!sim.IsSuddenDeath(), "Match starts outside Sudden Death");
+    sim.SetMatchTime(SUDDEN_DEATH_TIME - 0.05f);
+    StepSeconds(sim, 0.1f);
+    Expect(sim.IsSuddenDeath(), "Reaching 75s triggers Sudden Death");
+    Expect(std::fabs(sim.GetCurrentSpawnCooldownMax() - SPAWN_COOLDOWN * 0.5f) < 0.01f,
+           "Sudden Death doubles cow spawn rate (0.5x cooldown)");
+}
+
 } // namespace
 
 int main() {
@@ -213,6 +240,7 @@ int main() {
     TestGoalBreachDamageAndVictory();
     TestPushedDefenderEjectedWithoutSelfDamage();
     TestNoOverlapInvariant();
+    TestRocketGoldenAndSuddenDeath();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

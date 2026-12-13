@@ -6,6 +6,7 @@
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/CowRenderer.hpp"
 #include "graphics/UIHelper.hpp"
+#include "rlgl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -13,6 +14,21 @@
 namespace trp {
 
 using namespace adusapi;
+
+namespace {
+
+CowSizeClass MapCowTypeToClass(CowType type) {
+    switch (type) {
+        case CowType::Small:  return CowSizeClass::Small;
+        case CowType::Medium: return CowSizeClass::Medium;
+        case CowType::Large:  return CowSizeClass::Large;
+        case CowType::Rocket: return CowSizeClass::Rocket;
+        case CowType::Golden: return CowSizeClass::Golden;
+    }
+    return CowSizeClass::Medium;
+}
+
+} // namespace
 
 AduSapiScene::AduSapiScene() {
     Reset();
@@ -39,10 +55,28 @@ void AduSapiScene::Reset() {
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
     clashSparkTimer_ = 0.0f;
+    suddenDeathBannerTimer_ = 0.0f;
     confettiTimer_ = 0.0f;
     endInputGuard_ = 0.45f;
     resultRecorded_ = false;
     victorySelection_ = 0;
+}
+
+void AduSapiScene::QuickShowcaseDemo() {
+    Reset();
+    sim_.SetMatchTime(SUDDEN_DEATH_TIME + 0.5f);
+    sim_.GetPlayerMutable(PlayerId::Tupi).currentCow = CowType::Rocket;
+    sim_.GetPlayerMutable(PlayerId::Tupi).nextCow = CowType::Golden;
+    sim_.GetPlayerMutable(PlayerId::Rara).currentCow = CowType::Golden;
+    sim_.GetPlayerMutable(PlayerId::Rara).nextCow = CowType::Rocket;
+
+    sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Rocket, 0, 380.0f);
+    sim_.SpawnCowDirect(PlayerId::Rara, CowType::Medium, 0, 820.0f);
+    sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Golden, 2, 580.0f);
+    sim_.SpawnCowDirect(PlayerId::Rara, CowType::Large, 2, 665.0f);
+    sim_.SpawnCowDirect(PlayerId::Rara, CowType::Rocket, 4, 860.0f);
+    sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Small, 4, 340.0f);
+    suddenDeathBannerTimer_ = 2.6f;
 }
 
 void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& manager) {
@@ -51,6 +85,9 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
 
     if (shakeTimer_ > 0.0f) {
         shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
+    }
+    if (suddenDeathBannerTimer_ > 0.0f) {
+        suddenDeathBannerTimer_ = std::max(0.0f, suddenDeathBannerTimer_ - dt);
     }
 
     // Update floating texts
@@ -128,6 +165,21 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
     sim_.Update(dt);
     ProcessSimEvents();
 
+    // Trail particles for Sapi Roket & Sapi Emas
+    if (std::fmod(elapsedTime_, 0.08f) < dt) {
+        for (const auto& cow : sim_.GetCows()) {
+            float laneY = AduSapiSimulation::GetLaneCenterY(cow.lane);
+            float dir = (cow.owner == PlayerId::Tupi) ? 1.0f : -1.0f;
+            if (cow.type == CowType::Rocket) {
+                particles_.EmitBurst({cow.x - dir * cow.halfWidth, laneY - 2.0f},
+                                     {255, 146, 48, 255}, 2, 20.0f, 70.0f, 3.0f, 5.5f, 0.22f, ParticleShape::Circle);
+            } else if (cow.type == CowType::Golden) {
+                particles_.EmitBurst({cow.x, laneY - 12.0f},
+                                     Palette::UI_GOLD, 2, 18.0f, 55.0f, 2.5f, 5.0f, 0.35f, ParticleShape::Star);
+            }
+        }
+    }
+
     // Emit clash dust/sparks on active pushing collisions
     clashSparkTimer_ -= dt;
     if (clashSparkTimer_ <= 0.0f && !sim_.GetActiveClashes().empty()) {
@@ -157,6 +209,10 @@ void AduSapiScene::ProcessSimEvents() {
                     AudioManager::PlaySfx(SfxType::CowMooSmall);
                 } else if (ev.cowType == CowType::Medium) {
                     AudioManager::PlaySfx(SfxType::CowMooMedium);
+                } else if (ev.cowType == CowType::Rocket) {
+                    AudioManager::PlaySfx(SfxType::PlayerDash);
+                } else if (ev.cowType == CowType::Golden) {
+                    AudioManager::PlaySfx(SfxType::LevelUp);
                 } else {
                     AudioManager::PlaySfx(SfxType::CowMooLarge);
                 }
@@ -172,13 +228,13 @@ void AduSapiScene::ProcessSimEvents() {
                 ft.vel = {0.0f, -72.0f};
                 ft.text = "-" + std::to_string(ev.value) + " HP!";
                 ft.color = Palette::UI_RED;
-                ft.fontSize = (ev.value >= 35) ? 30 : 24;
+                ft.fontSize = (ev.value >= 30) ? 30 : 24;
                 ft.maxLife = 1.0f;
                 ft.life = ft.maxLife;
                 floatingTexts_.push_back(ft);
 
-                shakeTimer_ = (ev.value >= 35) ? 0.32f : 0.20f;
-                shakeIntensity_ = (ev.value >= 35) ? 9.0f : 5.5f;
+                shakeTimer_ = (ev.value >= 30) ? 0.32f : 0.20f;
+                shakeIntensity_ = (ev.value >= 30) ? 9.0f : 5.5f;
                 break;
             }
 
@@ -203,6 +259,13 @@ void AduSapiScene::ProcessSimEvents() {
                 floatingTexts_.push_back(ft);
                 break;
             }
+
+            case SimEventType::SuddenDeathStarted:
+                suddenDeathBannerTimer_ = 3.2f;
+                shakeTimer_ = 0.26f;
+                shakeIntensity_ = 6.5f;
+                AudioManager::PlaySfx(SfxType::FightBell);
+                break;
         }
     }
 }
@@ -242,7 +305,7 @@ void AduSapiScene::UpdateVictoryMenu(const InputManager& input, SceneManager& ma
 void AduSapiScene::Draw(const InputManager& input) const {
     ClearBackground({34, 46, 54, 255});
 
-    // Subtle camera shake offset on heavy barn impact
+    // Subtle camera shake offset on heavy barn impact (preserves outer 16:9 viewport scaling!)
     Vector2 shakeOffset{0.0f, 0.0f};
     if (shakeTimer_ > 0.0f) {
         float mag = shakeIntensity_ * (shakeTimer_ / 0.32f);
@@ -250,14 +313,10 @@ void AduSapiScene::Draw(const InputManager& input) const {
         shakeOffset.y = static_cast<float>(GetRandomValue(-100, 100)) / 100.0f * mag;
     }
 
-    Camera2D cam{};
-    cam.offset = shakeOffset;
-    cam.zoom = 1.0f;
-
-    BeginMode2D(cam);
+    rlPushMatrix();
+    rlTranslatef(shakeOffset.x, shakeOffset.y, 0.0f);
     DrawArena();
 
-    // Draw cows sorted by lane (top to bottom) so overlap looks layered cleanly
     bool tupiBoosted = sim_.GetPlayer(PlayerId::Tupi).boostTimer > 0.0f;
     bool raraBoosted = sim_.GetPlayer(PlayerId::Rara).boostTimer > 0.0f;
     for (int lane = 0; lane < LANE_COUNT; ++lane) {
@@ -273,9 +332,21 @@ void AduSapiScene::Draw(const InputManager& input) const {
     particles_.Draw();
     DrawClashBadges();
     DrawFloatingTexts();
-    EndMode2D();
+    rlPopMatrix();
 
     DrawHUD(input);
+
+    if (suddenDeathBannerTimer_ > 0.0f && !sim_.IsGameOver()) {
+        float a = std::min(1.0f, suddenDeathBannerTimer_ * 1.5f);
+        Rectangle sdBox{SCREEN_WIDTH * 0.5f - 250.0f, LANE_TOP_Y + 12.0f, 500.0f, 58.0f};
+        DrawRectangleRounded(sdBox, 0.25f, 8, ColorAlpha({48, 16, 22, 255}, 0.92f * a));
+        DrawRectangleRoundedLinesEx(sdBox, 0.25f, 8, 2.8f, ColorAlpha(Palette::UI_GOLD, a));
+        UIHelper::DrawCenteredOutlinedText("SUDDEN DEATH! COOLDOWN 2x CEPAT!", SCREEN_WIDTH / 2,
+                                           static_cast<int>(sdBox.y + 8.0f), 22, ColorAlpha(Palette::UI_RED, a),
+                                           ColorAlpha(Palette::INK, a), 2);
+        UIHelper::DrawCenteredText("Kirim sapi lebih cepat & Boost terisi 1.5x lebih kencang!",
+                                   SCREEN_WIDTH / 2, static_cast<int>(sdBox.y + 34.0f), 13, ColorAlpha(Palette::UI_GOLD, a));
+    }
 
     if (sim_.IsGameOver()) {
         DrawVictoryOverlay();
@@ -407,8 +478,7 @@ void AduSapiScene::DrawCow(const CowEntity& cow, bool boosted) const {
     params.pos = {cow.x, AduSapiSimulation::GetLaneCenterY(cow.lane) + 5.0f};
     params.halfWidth = cow.halfWidth;
     params.dir = isTupi ? 1.0f : -1.0f;
-    params.sizeClass = (cow.type == CowType::Small) ? CowSizeClass::Small
-                     : (cow.type == CowType::Medium ? CowSizeClass::Medium : CowSizeClass::Large);
+    params.sizeClass = MapCowTypeToClass(cow.type);
     params.teamPrimary = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     params.teamAccent  = isTupi ? Palette::TUPI_ACCENT : Palette::RARA_ACCENT;
     params.spotColor   = isTupi ? Color{102, 54, 34, 255} : Color{82, 42, 74, 255};
@@ -426,9 +496,7 @@ void AduSapiScene::DrawMiniCowIcon(Vector2 center, CowType type, PlayerId owner,
     bool isTupi = (owner == PlayerId::Tupi);
     Color teamCol = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     Color spotCol = isTupi ? Color{102, 54, 34, 255} : Color{82, 42, 74, 255};
-    CowSizeClass sc = (type == CowType::Small) ? CowSizeClass::Small
-                    : (type == CowType::Medium ? CowSizeClass::Medium : CowSizeClass::Large);
-    CowRenderer::DrawPremiumCowPortrait(center, sc, teamCol, spotCol, scale);
+    CowRenderer::DrawPremiumCowPortrait(center, MapCowTypeToClass(type), teamCol, spotCol, scale);
 }
 
 void AduSapiScene::DrawClashBadges() const {
@@ -498,14 +566,20 @@ void AduSapiScene::DrawHUD(const InputManager& input) const {
 
     // Center title & match timer
     Rectangle centerBox{556.0f, 12.0f, 168.0f, 136.0f};
-    UIHelper::DrawPanel(centerBox, Palette::UI_PANEL, ColorAlpha(Palette::UI_GOLD, 0.75f), 0.18f, 2.0f);
-    UIHelper::DrawCenteredTextShadow("ADU SAPI", SCREEN_WIDTH / 2, 24, 24, Palette::UI_GOLD);
-    UIHelper::DrawCenteredText("5 JALUR", SCREEN_WIDTH / 2, 52, 13, Palette::UI_MUTED);
+    bool isSD = sim_.IsSuddenDeath();
+    UIHelper::DrawPanel(centerBox, isSD ? Color{64, 22, 30, 245} : Palette::UI_PANEL,
+                        isSD ? Palette::UI_RED : ColorAlpha(Palette::UI_GOLD, 0.75f), 0.18f, isSD ? 2.8f : 2.0f);
+    UIHelper::DrawCenteredTextShadow("ADU SAPI", SCREEN_WIDTH / 2, 22, 23, Palette::UI_GOLD);
+    if (isSD) {
+        UIHelper::DrawCenteredText("SUDDEN DEATH 2x!", SCREEN_WIDTH / 2, 49, 13, Palette::UI_RED);
+    } else {
+        UIHelper::DrawCenteredText("5 JALUR", SCREEN_WIDTH / 2, 50, 13, Palette::UI_MUTED);
+    }
 
     int totalSec = static_cast<int>(sim_.GetMatchTime());
     char timerBuf[16];
     std::snprintf(timerBuf, sizeof(timerBuf), "%02d:%02d", totalSec / 60, totalSec % 60);
-    UIHelper::DrawCenteredText(timerBuf, SCREEN_WIDTH / 2, 74, 28, WHITE);
+    UIHelper::DrawCenteredText(timerBuf, SCREEN_WIDTH / 2, 72, 28, isSD ? Palette::UI_GOLD : WHITE);
 
     UIHelper::DrawCenteredText("Start/Esc: Jeda", SCREEN_WIDTH / 2, 118, 12, Palette::UI_MUTED);
 
@@ -584,7 +658,7 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
     UIHelper::DrawTextSmooth(statBuf, static_cast<int>(curBox.x + 74), static_cast<int>(curBox.y + 43), 13, Palette::UI_GOLD);
 
     // Spawn cooldown mini-bar inside Current Cow Box
-    float spawnReady = 1.0f - (p.spawnCooldown / SPAWN_COOLDOWN);
+    float spawnReady = 1.0f - (p.spawnCooldown / std::max(0.01f, sim_.GetCurrentSpawnCooldownMax()));
     Rectangle cdBar{curBox.x + 74.0f, curBox.y + 64.0f, curBox.width - 84.0f, 10.0f};
     UIHelper::DrawProgressBar(cdBar, spawnReady, (p.spawnCooldown <= 0.0f) ? Palette::UI_GREEN : Palette::UI_AMBER,
                               {20, 26, 36, 220}, ColorAlpha(WHITE, 0.35f));

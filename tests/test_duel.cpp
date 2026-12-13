@@ -188,6 +188,43 @@ void TestSidestepAndBestOfThreeRounds() {
            "Winning 2 rounds crowns Match Winner");
 }
 
+void TestArenasAndRageArt() {
+    DuelSimulation sim;
+    sim.SetArena(ArenaTheme::PantaiSunset);
+    Expect(sim.GetArena() == ArenaTheme::PantaiSunset &&
+           std::string(GetArenaName(ArenaTheme::AtapKastil)) == "ATAP KASTIL",
+           "DuelSimulation supports selecting all 3 3D Arenas");
+
+    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+    auto& p1 = sim.GetFighterMutable(PlayerId::Tupi);
+    auto& p2 = sim.GetFighterMutable(PlayerId::Rara);
+    p1.pos = {-0.75f, 0.0f, 0.0f};
+    p2.pos = {+0.75f, 0.0f, 0.0f};
+
+    // Drop P1 HP below 30% -> Rage activates!
+    p1.hp = p1.maxHp * 0.25f;
+    Expect(p1.IsInRage(), "Fighter enters Rage mode when HP drops to or below 30%");
+
+    // Press P+K while in Rage against an unguarded walking opponent -> triggers Rage Art once per round!
+    DuelCommand rageCmd;
+    rageCmd.throwPressed = true;
+    DuelCommand walkIn;
+    walkIn.moveX = -1.0f;
+    float p2HpBefore = p2.hp;
+    bool sawRageEvent = false;
+    for (int f = 0; f < 40; ++f) {
+        DuelCommand c1 = (f == 0) ? rageCmd : DuelCommand{};
+        sim.Update(1.0f / 60.0f, c1, walkIn);
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == DuelEventType::RageArtUsed) sawRageEvent = true;
+        }
+    }
+    Expect(sawRageEvent && !p1.IsInRage() && p1.rageArtUsed,
+           "P+K in Rage executes character-specific Rage Art and consumes Rage for the round");
+    Expect(p2.hp <= p2HpBefore - 28.0f,
+           "Clean Rage Art hit deals massive super damage (>= 28 dmg)");
+}
+
 } // namespace
 
 int main() {
@@ -195,6 +232,7 @@ int main() {
     TestHighMidLowGuardAndThrow();
     TestLauncherAirJuggleAndWallSplat();
     TestSidestepAndBestOfThreeRounds();
+    TestArenasAndRageArt();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

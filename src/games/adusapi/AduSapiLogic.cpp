@@ -9,10 +9,12 @@ namespace trp {
 namespace adusapi {
 
 namespace {
-    constexpr CowSpec COW_SPECS[3] = {
+    constexpr CowSpec COW_SPECS[5] = {
         {CowType::Small,  "Sapi Kecil",  175.0f, 23.0f, 1, 10},
         {CowType::Medium, "Sapi Sedang", 122.0f, 31.0f, 2, 20},
-        {CowType::Large,  "Sapi Besar",   80.0f, 41.0f, 4, 35}
+        {CowType::Large,  "Sapi Besar",   80.0f, 41.0f, 4, 35},
+        {CowType::Rocket, "Sapi Roket",  315.0f, 27.0f, 2, 18},
+        {CowType::Golden, "Sapi Emas",   112.0f, 40.0f, 5, 30}
     };
 
     constexpr float CONTACT_EPS = 2.5f;
@@ -30,7 +32,7 @@ namespace {
 }
 
 const CowSpec& GetCowSpec(CowType type) {
-    int idx = std::clamp(static_cast<int>(type), 0, 2);
+    int idx = std::clamp(static_cast<int>(type), 0, 4);
     return COW_SPECS[idx];
 }
 
@@ -54,6 +56,7 @@ void AduSapiSimulation::Reset(uint32_t rngSeed) {
     frameEvents_.clear();
     nextCowId_ = 1;
     matchTime_ = 0.0f;
+    suddenDeath_ = false;
     gameOver_ = false;
     winner_ = PlayerId::Tupi;
 
@@ -67,11 +70,13 @@ void AduSapiSimulation::Reset(uint32_t rngSeed) {
 }
 
 CowType AduSapiSimulation::RollRandomCow() {
-    // Weighted random: 42% Small, 38% Medium, 20% Large
+    // Weighted random: 34% Small, 31% Medium, 16% Large, 11% Rocket, 8% Golden
     uint32_t r = XorShift32(rngState_) % 100;
-    if (r < 42) return CowType::Small;
-    if (r < 80) return CowType::Medium;
-    return CowType::Large;
+    if (r < 34) return CowType::Small;
+    if (r < 65) return CowType::Medium;
+    if (r < 81) return CowType::Large;
+    if (r < 92) return CowType::Rocket;
+    return CowType::Golden;
 }
 
 void AduSapiSimulation::MoveLaneSelection(PlayerId player, int delta) {
@@ -110,7 +115,7 @@ bool AduSapiSimulation::TrySpawnCow(PlayerId player) {
 
     SpawnCowDirect(player, p.currentCow, lane, spawnX);
     p.cowsSent++;
-    p.spawnCooldown = SPAWN_COOLDOWN;
+    p.spawnCooldown = GetCurrentSpawnCooldownMax();
 
     // Advance queue
     p.currentCow = p.nextCow;
@@ -173,11 +178,20 @@ void AduSapiSimulation::Update(float dt) {
     }
 
     matchTime_ += dt;
+    if (!suddenDeath_ && matchTime_ >= SUDDEN_DEATH_TIME) {
+        suddenDeath_ = true;
+        SimEvent sd;
+        sd.type = SimEventType::SuddenDeathStarted;
+        sd.x = (LANE_LEFT_X + LANE_RIGHT_X) * 0.5f;
+        sd.lane = 2;
+        frameEvents_.push_back(sd);
+    }
 
+    float boostCdRate = suddenDeath_ ? 1.5f : 1.0f;
     for (auto& p : players_) {
         p.spawnCooldown = std::max(0.0f, p.spawnCooldown - dt);
         p.boostTimer = std::max(0.0f, p.boostTimer - dt);
-        p.boostCooldown = std::max(0.0f, p.boostCooldown - dt);
+        p.boostCooldown = std::max(0.0f, p.boostCooldown - dt * boostCdRate);
     }
 
     // Use 2 sub-steps per frame for rock-solid contact detection and zero tunneling

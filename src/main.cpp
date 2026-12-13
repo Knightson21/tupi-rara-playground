@@ -47,6 +47,9 @@ int main(int argc, char** argv) {
     int initW = trp::SCREEN_WIDTH;
     int initH = trp::SCREEN_HEIGHT;
     bool duelInstantFight = false;
+    bool duelSunsetDemo = false;
+    bool aduSapiDemo = false;
+    bool bolaDemo = false;
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
@@ -57,6 +60,14 @@ int main(int argc, char** argv) {
             startScene = trp::SceneType::Hub;
         } else if (std::strcmp(argv[i], "--adusapi") == 0) {
             startScene = trp::SceneType::AduSapi;
+        } else if (std::strcmp(argv[i], "--adusapidemo") == 0) {
+            startScene = trp::SceneType::AduSapi;
+            aduSapiDemo = true;
+        } else if (std::strcmp(argv[i], "--bola") == 0) {
+            startScene = trp::SceneType::BolaTaman;
+        } else if (std::strcmp(argv[i], "--bolademo") == 0) {
+            startScene = trp::SceneType::BolaTaman;
+            bolaDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
@@ -77,6 +88,9 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--duelfight") == 0) {
             startScene = trp::SceneType::DuelTaman;
             duelInstantFight = true;
+        } else if (std::strcmp(argv[i], "--duelsunset") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelSunsetDemo = true;
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -109,25 +123,37 @@ int main(int argc, char** argv) {
         trp::SceneManager sceneManager;
         sceneManager.LoadStats(trp::SaveManager::Get().stats);
 
+        auto aduSapiScenePtr = std::make_unique<trp::AduSapiScene>();
+        trp::AduSapiScene* aduSapiRaw = aduSapiScenePtr.get();
         auto duelScenePtr = std::make_unique<trp::DuelScene>();
         trp::DuelScene* duelRaw = duelScenePtr.get();
         auto labirinScenePtr = std::make_unique<trp::LabirinScene>();
         trp::LabirinScene* labirinRaw = labirinScenePtr.get();
         auto bentengScenePtr = std::make_unique<trp::BentengScene>();
         trp::BentengScene* bentengRaw = bentengScenePtr.get();
+        auto bolaScenePtr = std::make_unique<trp::BolaScene>();
+        trp::BolaScene* bolaRaw = bolaScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
-        sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
+        sceneManager.RegisterScene(trp::SceneType::AduSapi, std::move(aduSapiScenePtr));
         sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::move(bentengScenePtr));
         sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::move(labirinScenePtr));
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
-        sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
+        sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::move(bolaScenePtr));
         sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
 
         sceneManager.SetInitialScene(startScene);
-        if (duelInstantFight) {
+        if (aduSapiDemo) {
+            aduSapiRaw->QuickShowcaseDemo();
+        }
+        if (duelSunsetDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::PantaiSunset, true);
+        } else if (duelInstantFight) {
             duelRaw->QuickStartFight();
+        }
+        if (bolaDemo) {
+            bolaRaw->QuickShowcaseDemo();
         }
         if (labirinQuickLevel >= 0) {
             labirinRaw->QuickStartLevel(labirinQuickLevel);

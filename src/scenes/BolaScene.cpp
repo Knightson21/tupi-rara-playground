@@ -5,6 +5,7 @@
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
+#include "rlgl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -27,15 +28,31 @@ void BolaScene::Reset() {
     particles_.Clear();
     visualTime_ = 0.0f;
     shakeTimer_ = 0.0f;
+    powerUpBannerTimer_ = 0.0f;
+    powerUpBannerText_.clear();
     confettiTimer_ = 0.0f;
     endInputGuard_ = 0.45f;
     resultRecorded_ = false;
     endSelection_ = 0;
 }
 
+void BolaScene::QuickShowcaseDemo() {
+    Reset();
+    // Activate Giant Ball + Turbo Boots on Tupi + Ice Freeze on Rara + active orb on field!
+    sim_.SpawnPowerUpDirect(PowerUpType::GiantBall, sim_.GetPlayer(PlayerId::Tupi).pos);
+    sim_.Update(1.0f / 60.0f, {}, {});
+    sim_.GetPlayerMutable(PlayerId::Tupi).turboTimer = 6.5f;
+    sim_.GetPlayerMutable(PlayerId::Rara).freezeTimer = 2.8f;
+    sim_.SpawnPowerUpDirect(PowerUpType::TurboBoots, {FIELD_CENTER_X, FIELD_CENTER_Y - 125.0f});
+    powerUpBannerText_ = "TUPI DAPAT: BOLA RAKSASA!";
+    powerUpBannerColor_ = {196, 118, 255, 255};
+    powerUpBannerTimer_ = 2.6f;
+}
+
 void BolaScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     visualTime_ += dt;
     shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
+    powerUpBannerTimer_ = std::max(0.0f, powerUpBannerTimer_ - dt);
     particles_.Update(dt);
 
     if (sim_.IsMatchOver()) {
@@ -72,7 +89,6 @@ void BolaScene::Update(float dt, const InputManager& input, SceneManager& manage
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
 
-    // Sparkling trail when ball is power-kicked
     const auto& ball = sim_.GetBall();
     if (ball.powerGlow > 0.1f) {
         Color trailCol = (ball.lastTouch == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
@@ -85,6 +101,9 @@ void BolaScene::Update(float dt, const InputManager& input, SceneManager& manage
             const auto& pl = sim_.GetPlayer(pid);
             if (pl.isMoving) {
                 CharacterRenderer::EmitTrailParticle(particles_, pid, pl.pos, visualTime_);
+            }
+            if (pl.turboTimer > 0.0f) {
+                particles_.EmitBurst(pl.pos, Palette::UI_GOLD, 2, 15.0f, 60.0f, 2.5f, 4.5f, 0.25f, ParticleShape::Star);
             }
         }
     }
@@ -118,6 +137,21 @@ void BolaScene::ProcessEvents() {
             case BolaEventType::MatchEnded:
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 34, 80.0f, 280.0f, 5.0f, 10.0f, 0.9f, ParticleShape::Star);
                 break;
+            case BolaEventType::PowerUpSpawned:
+                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 8.0f, 48.0f, 0.4f);
+                AudioManager::PlaySfx(SfxType::KeyChime);
+                break;
+            case BolaEventType::PowerUpCollected: {
+                Color pCol = (ev.powerUp == PowerUpType::GiantBall) ? Color{196, 118, 255, 255}
+                           : (ev.powerUp == PowerUpType::TurboBoots ? Palette::UI_GOLD : Color{92, 224, 255, 255});
+                particles_.EmitBurst(ev.pos, pCol, 20, 50.0f, 190.0f, 3.5f, 7.5f, 0.55f, ParticleShape::Star);
+                particles_.EmitRing(ev.pos, pCol, 10.0f, 64.0f, 0.4f);
+                AudioManager::PlaySfx(SfxType::LevelUp);
+                powerUpBannerText_ = std::string(ev.actor == PlayerId::Tupi ? "TUPI DAPAT: " : "RARA DAPAT: ") + GetPowerUpName(ev.powerUp);
+                powerUpBannerColor_ = pCol;
+                powerUpBannerTimer_ = 2.4f;
+                break;
+            }
         }
     }
 }
@@ -155,24 +189,33 @@ void BolaScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) 
 }
 
 void BolaScene::Draw(const InputManager& input) const {
-    Camera2D cam{};
-    cam.zoom = 1.0f;
+    Vector2 shakeOffset{0.0f, 0.0f};
     if (shakeTimer_ > 0.0f) {
-        cam.offset = {
+        shakeOffset = {
             std::sin(visualTime_ * 78.0f) * 6.5f * (shakeTimer_ / 0.28f),
             std::cos(visualTime_ * 92.0f) * 6.5f * (shakeTimer_ / 0.28f)
         };
     }
 
-    BeginMode2D(cam);
+    rlPushMatrix();
+    rlTranslatef(shakeOffset.x, shakeOffset.y, 0.0f);
     DrawStadiumField();
     DrawGoals();
+    DrawFieldPowerUp();
     particles_.Draw();
     DrawBall();
     DrawPlayers();
-    EndMode2D();
+    rlPopMatrix();
 
-    // Big comic GOOOL! celebration banner
+    if (powerUpBannerTimer_ > 0.0f && !sim_.IsGoalCelebration() && !sim_.IsMatchOver()) {
+        float a = std::min(1.0f, powerUpBannerTimer_ * 1.6f);
+        Rectangle bRect{SCREEN_WIDTH * 0.5f - 210.0f, FIELD_TOP + 10.0f, 420.0f, 40.0f};
+        DrawRectangleRounded(bRect, 0.45f, 8, ColorAlpha(Palette::UI_PANEL, 0.90f * a));
+        DrawRectangleRoundedLinesEx(bRect, 0.45f, 8, 2.5f, ColorAlpha(powerUpBannerColor_, a));
+        UIHelper::DrawCenteredOutlinedText(powerUpBannerText_.c_str(), SCREEN_WIDTH / 2, static_cast<int>(bRect.y + 9.0f),
+                                           20, ColorAlpha(powerUpBannerColor_, a), ColorAlpha(Palette::INK, a), 2);
+    }
+
     if (sim_.IsGoalCelebration() && !sim_.IsMatchOver()) {
         bool tupiScored = (sim_.GetLastScorer() == PlayerId::Tupi);
         Color col = tupiScored ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
@@ -193,10 +236,8 @@ void BolaScene::Draw(const InputManager& input) const {
 }
 
 void BolaScene::DrawStadiumField() const {
-    // Lush park grass outer border
     ClearBackground({64, 134, 58, 255});
 
-    // Striped vibrant soccer pitch
     Rectangle pitch{FIELD_LEFT, FIELD_TOP, FIELD_RIGHT - FIELD_LEFT, FIELD_BOTTOM - FIELD_TOP};
     int stripes = 10;
     float stripeW = pitch.width / static_cast<float>(stripes);
@@ -206,7 +247,6 @@ void BolaScene::DrawStadiumField() const {
                       static_cast<int>(stripeW) + 1, static_cast<int>(pitch.height), c);
     }
 
-    // Crisp white pitch chalk markings
     Color chalk = ColorAlpha(WHITE, 0.85f);
     DrawRectangleLinesEx(pitch, 4.0f, chalk);
     DrawLineEx({FIELD_CENTER_X, FIELD_TOP}, {FIELD_CENTER_X, FIELD_BOTTOM}, 4.0f, chalk);
@@ -214,13 +254,11 @@ void BolaScene::DrawStadiumField() const {
     DrawCircleLinesV({FIELD_CENTER_X, FIELD_CENTER_Y}, 82.0f, chalk);
     DrawCircleV({FIELD_CENTER_X, FIELD_CENTER_Y}, 7.0f, chalk);
 
-    // Penalty boxes
     Rectangle leftBox{FIELD_LEFT, FIELD_CENTER_Y - 140.0f, 128.0f, 280.0f};
     Rectangle rightBox{FIELD_RIGHT - 128.0f, FIELD_CENTER_Y - 140.0f, 128.0f, 280.0f};
     DrawRectangleLinesEx(leftBox, 3.5f, chalk);
     DrawRectangleLinesEx(rightBox, 3.5f, chalk);
 
-    // Wooden fence trim around top & bottom of stadium
     DrawRectangleRounded({FIELD_LEFT - 12.0f, FIELD_TOP - 10.0f, pitch.width + 24.0f, 10.0f}, 0.5f, 4, Palette::WOOD_LIGHT);
     DrawRectangleRoundedLinesEx({FIELD_LEFT - 12.0f, FIELD_TOP - 10.0f, pitch.width + 24.0f, 10.0f}, 0.5f, 4, 2.0f, Palette::INK);
     DrawRectangleRounded({FIELD_LEFT - 12.0f, FIELD_BOTTOM, pitch.width + 24.0f, 10.0f}, 0.5f, 4, Palette::WOOD_LIGHT);
@@ -230,7 +268,6 @@ void BolaScene::DrawStadiumField() const {
 void BolaScene::DrawGoals() const {
     auto drawGoal = [&](Rectangle r, Color teamColor) {
         DrawRectangleRounded(r, 0.12f, 4, ColorAlpha(teamColor, 0.22f));
-        // Net grid lines
         Color net = ColorAlpha(WHITE, 0.42f);
         for (float x = r.x + 12.0f; x < r.x + r.width; x += 14.0f) {
             DrawLineEx({x, r.y}, {x, r.y + r.height}, 1.5f, net);
@@ -242,11 +279,9 @@ void BolaScene::DrawGoals() const {
         DrawRectangleRoundedLinesEx(r, 0.12f, 4, 2.5f, WHITE);
     };
 
-    // Left goal (Tupi defends) & Right goal (Rara defends)
     drawGoal({FIELD_LEFT - GOAL_DEPTH, GOAL_TOP, GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP}, Palette::TUPI_PRIMARY);
     drawGoal({FIELD_RIGHT, GOAL_TOP, GOAL_DEPTH, GOAL_BOTTOM - GOAL_TOP}, Palette::RARA_PRIMARY);
 
-    // Chunky goal posts
     Vector2 posts[4] = {
         {FIELD_LEFT, GOAL_TOP}, {FIELD_LEFT, GOAL_BOTTOM},
         {FIELD_RIGHT, GOAL_TOP}, {FIELD_RIGHT, GOAL_BOTTOM}
@@ -257,34 +292,67 @@ void BolaScene::DrawGoals() const {
     }
 }
 
+void BolaScene::DrawFieldPowerUp() const {
+    const auto& pu = sim_.GetFieldPowerUp();
+    if (!pu.active) return;
+
+    float bob = std::sin(visualTime_ * 5.5f) * 5.0f;
+    Vector2 c{pu.pos.x, pu.pos.y + bob};
+    Color col = (pu.type == PowerUpType::GiantBall) ? Color{196, 118, 255, 255}
+              : (pu.type == PowerUpType::TurboBoots ? Palette::UI_GOLD : Color{92, 224, 255, 255});
+
+    DrawEllipse(static_cast<int>(pu.pos.x), static_cast<int>(pu.pos.y + 22.0f), 20.0f, 8.0f, ColorAlpha(Palette::INK, 0.28f));
+    UIHelper::DrawComicStarburst(c, 22.0f, 32.0f + std::sin(visualTime_ * 8.0f) * 3.0f, 8, visualTime_ * 50.0f,
+                                 ColorAlpha(col, 0.45f), ColorAlpha(WHITE, 0.35f));
+    DrawCircleV(c, 21.0f, Palette::INK);
+    DrawCircleV(c, 18.0f, col);
+    DrawCircleV({c.x - 5.0f, c.y - 6.0f}, 5.5f, ColorAlpha(WHITE, 0.45f));
+
+    // Crisp cartoon power-up emblem inside orb
+    if (pu.type == PowerUpType::GiantBall) {
+        DrawCircleV(c, 10.5f, WHITE);
+        DrawPoly(c, 5, 5.2f, visualTime_ * 90.0f, Palette::INK);
+    } else if (pu.type == PowerUpType::TurboBoots) {
+        DrawTriangle({c.x + 2.0f, c.y - 11.0f}, {c.x - 7.0f, c.y + 1.0f}, {c.x + 1.0f, c.y + 1.0f}, WHITE);
+        DrawTriangle({c.x - 2.0f, c.y + 11.0f}, {c.x + 7.0f, c.y - 1.0f}, {c.x - 1.0f, c.y - 1.0f}, WHITE);
+    } else {
+        for (int k = 0; k < 3; ++k) {
+            float a = k * (PI / 3.0f);
+            DrawLineEx({c.x - std::cos(a) * 11.0f, c.y - std::sin(a) * 11.0f},
+                       {c.x + std::cos(a) * 11.0f, c.y + std::sin(a) * 11.0f}, 3.2f, WHITE);
+        }
+    }
+
+    UIHelper::DrawCenteredOutlinedText(GetPowerUpName(pu.type), static_cast<int>(c.x),
+                                       static_cast<int>(c.y - 36.0f), 12, WHITE, Palette::INK, 1);
+}
+
 void BolaScene::DrawBall() const {
     const auto& b = sim_.GetBall();
+    float r = sim_.GetCurrentBallRadius();
+    bool isGiant = (sim_.GetGiantBallTimer() > 0.0f);
 
-    // Ground shadow
-    DrawEllipse(static_cast<int>(b.pos.x + 3.0f), static_cast<int>(b.pos.y + 12.0f),
-                BALL_RADIUS * 0.95f, BALL_RADIUS * 0.45f, ColorAlpha(Palette::INK, 0.30f));
+    DrawEllipse(static_cast<int>(b.pos.x + 3.0f), static_cast<int>(b.pos.y + r * 0.68f),
+                r * 0.95f, r * 0.45f, ColorAlpha(Palette::INK, 0.30f));
 
-    // Power-kick golden starburst halo
-    if (b.powerGlow > 0.05f) {
-        UIHelper::DrawComicStarburst(b.pos, BALL_RADIUS * 0.9f, BALL_RADIUS * (1.5f + b.powerGlow * 0.5f),
-                                     8, visualTime_ * 180.0f, ColorAlpha(Palette::UI_GOLD, b.powerGlow * 0.7f),
-                                     ColorAlpha(Palette::TUPI_PRIMARY, b.powerGlow * 0.5f));
+    if (b.powerGlow > 0.05f || isGiant) {
+        Color halo = isGiant ? Color{196, 118, 255, 255} : Palette::UI_GOLD;
+        UIHelper::DrawComicStarburst(b.pos, r * 0.95f, r * (1.42f + b.powerGlow * 0.45f),
+                                     8, visualTime_ * 180.0f, ColorAlpha(halo, isGiant ? 0.48f : b.powerGlow * 0.7f),
+                                     ColorAlpha(Palette::UI_GOLD, 0.35f));
     }
 
-    // Classic cartoon soccer ball with spinning pentagon patches
-    DrawCircleV(b.pos, BALL_RADIUS + 2.5f, Palette::INK);
-    DrawCircleV(b.pos, BALL_RADIUS, WHITE);
+    DrawCircleV(b.pos, r + 2.6f, Palette::INK);
+    DrawCircleV(b.pos, r, WHITE);
 
-    // Center & orbiting dark soccer patches
-    DrawPoly(b.pos, 5, BALL_RADIUS * 0.42f, b.spinAngle, {42, 46, 56, 255});
+    DrawPoly(b.pos, 5, r * 0.42f, b.spinAngle, {42, 46, 56, 255});
     for (int i = 0; i < 5; ++i) {
         float ang = (b.spinAngle + i * 72.0f) * DEG2RAD;
-        Vector2 p{b.pos.x + std::cos(ang) * BALL_RADIUS * 0.78f,
-                  b.pos.y + std::sin(ang) * BALL_RADIUS * 0.78f};
-        DrawCircleV(p, BALL_RADIUS * 0.24f, {42, 46, 56, 255});
+        Vector2 p{b.pos.x + std::cos(ang) * r * 0.78f,
+                  b.pos.y + std::sin(ang) * r * 0.78f};
+        DrawCircleV(p, r * 0.24f, {42, 46, 56, 255});
     }
-    // Gloss highlight
-    DrawCircleV({b.pos.x - 5.5f, b.pos.y - 6.0f}, 4.5f, ColorAlpha(WHITE, 0.65f));
+    DrawCircleV({b.pos.x - r * 0.30f, b.pos.y - r * 0.33f}, r * 0.25f, ColorAlpha(WHITE, 0.65f));
 }
 
 void BolaScene::DrawPlayers() const {
@@ -298,7 +366,11 @@ void BolaScene::DrawPlayers() const {
         const auto& p = sim_.GetPlayer(pid);
         Color teamCol = (pid == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
 
-        // Team floor ring + kick range indicator when close to ball
+        if (p.turboTimer > 0.0f) {
+            UIHelper::DrawComicStarburst({p.pos.x, p.pos.y + 4.0f}, 24.0f, 34.0f, 8, visualTime_ * 140.0f,
+                                         ColorAlpha(Palette::UI_GOLD, 0.55f), ColorAlpha(teamCol, 0.35f));
+        }
+
         DrawEllipseLines(static_cast<int>(p.pos.x), static_cast<int>(p.pos.y + 4.0f),
                          24.0f, 11.0f, ColorAlpha(teamCol, 0.75f));
 
@@ -316,6 +388,20 @@ void BolaScene::DrawPlayers() const {
         vs.scale = 0.96f;
         vs.showNameTag = true;
         CharacterRenderer::DrawCharacter(pid, vs);
+
+        // Cartoon translucent Ice Cube encasing frozen player!
+        if (p.freezeTimer > 0.0f) {
+            Rectangle iceBox{p.pos.x - 28.0f, p.pos.y - 44.0f, 56.0f, 60.0f};
+            DrawRectangleRounded(iceBox, 0.18f, 6, ColorAlpha({120, 226, 255, 255}, 0.52f));
+            DrawLineEx({iceBox.x + 8.0f, iceBox.y + 12.0f}, {iceBox.x + 22.0f, iceBox.y + 4.0f}, 3.5f, ColorAlpha(WHITE, 0.75f));
+            DrawLineEx({iceBox.x + 12.0f, iceBox.y + 24.0f}, {iceBox.x + 32.0f, iceBox.y + 8.0f}, 2.2f, ColorAlpha(WHITE, 0.65f));
+            DrawRectangleRoundedLinesEx(iceBox, 0.18f, 6, 3.0f, {212, 248, 255, 255});
+            UIHelper::DrawCenteredOutlinedText("BEKU!", static_cast<int>(p.pos.x),
+                                               static_cast<int>(p.pos.y - 78.0f), 14, {146, 236, 255, 255}, Palette::INK, 1);
+        } else if (p.turboTimer > 0.0f) {
+            UIHelper::DrawCenteredOutlinedText("TURBO!", static_cast<int>(p.pos.x),
+                                               static_cast<int>(p.pos.y - 78.0f), 13, Palette::UI_GOLD, Palette::INK, 1);
+        }
     }
 }
 
