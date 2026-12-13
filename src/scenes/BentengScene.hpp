@@ -22,6 +22,10 @@ public:
     bool SupportsPause() const override { return true; }
     bool CanPauseNow() const override { return sim_.GetPhase() == benteng::MatchPhase::Playing; }
 
+    // Visual QA helpers (used by CLI flags)
+    void QuickStartWave(int wave);
+    void QuickOpenShop();
+
 private:
     struct FloatingText {
         Vector2 pos{0.0f, 0.0f};
@@ -34,20 +38,31 @@ private:
     };
 
     void ProcessSimEvents();
+    void UpdateWeaponSelectMouse(const InputManager& input, SceneManager& manager);
+    void UpdateShopMouse(const InputManager& input);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
     void DrawArena() const;
     void DrawFortress() const;
-    void DrawExpGems() const;
+    void DrawMaterialGems() const;
     void DrawEnemies() const;
     void DrawEnemy(const benteng::EnemyEntity& e) const;
+    void DrawMeleeSlashes() const;
     void DrawProjectiles() const;
     void DrawHeroes() const;
+    void DrawHeroWeapons(const benteng::HeroState& h) const;
     void DrawFloatingTexts() const;
     void DrawHUD(const InputManager& input) const;
-    void DrawUpgradeOverlay() const;
-    void DrawUpgradeIcon(benteng::UpgradeType type, Vector2 center, Color accent) const;
-    void DrawEndOverlay() const;
+    void DrawBossBar() const;
+    void DrawWaveBanner() const;
+
+    void DrawWeaponSelectOverlay(const InputManager& input) const;
+    void DrawShopOverlay(const InputManager& input) const;
+    void DrawEndOverlay(const InputManager& input) const;
+
+    static void DrawWeaponIcon(benteng::WeaponType type, Vector2 center, float scale, float angleRad, Color accent);
+    static void DrawPassiveIcon(benteng::ShopOfferKind kind, Vector2 center, float scale, Color accent);
+    static void DrawWrappedText(const char* text, float x, float y, float maxWidth, int fontSize, Color color);
 
     benteng::BentengSimulation sim_;
     ParticleSystem particles_;
@@ -57,11 +72,15 @@ private:
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
     float confettiTimer_ = 0.0f;
-    float upgradeInputGuard_ = 0.0f;
+    float menuInputGuard_ = 0.0f;
     float endInputGuard_ = 0.0f;
+    float waveBannerTimer_ = 0.0f;
+    std::string waveBannerTitle_;
+    std::string waveBannerSub_;
+    Color waveBannerColor_ = Palette::UI_GOLD;
     bool resultRecorded_ = false;
-    benteng::MatchPhase prevPhase_ = benteng::MatchPhase::Playing;
-    int endSelection_ = 0; // 0 = Main Lagi, 1 = Kembali ke Playground
+    benteng::MatchPhase prevPhase_ = benteng::MatchPhase::WeaponSelect;
+    int endSelection_ = 0;
 };
 
 } // namespace trp

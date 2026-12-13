@@ -48,6 +48,8 @@ int main(int argc, char** argv) {
     int initH = trp::SCREEN_HEIGHT;
     bool duelInstantFight = false;
     int labirinQuickLevel = -1;
+    int bentengQuickWave = -1;
+    bool bentengQuickShop = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshotPath = argv[++i];
@@ -57,6 +59,14 @@ int main(int argc, char** argv) {
             startScene = trp::SceneType::AduSapi;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
+        } else if (std::strcmp(argv[i], "--benteng") == 0) {
+            startScene = trp::SceneType::PertahankanBenteng;
+        } else if (std::strcmp(argv[i], "--bentengwave") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::PertahankanBenteng;
+            bentengQuickWave = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--bentengshop") == 0) {
+            startScene = trp::SceneType::PertahankanBenteng;
+            bentengQuickShop = true;
         } else if (std::strcmp(argv[i], "--labirin") == 0) {
             startScene = trp::SceneType::KaburLabirin;
         } else if (std::strcmp(argv[i], "--labirinlevel") == 0 && i + 1 < argc) {
@@ -103,11 +113,13 @@ int main(int argc, char** argv) {
         trp::DuelScene* duelRaw = duelScenePtr.get();
         auto labirinScenePtr = std::make_unique<trp::LabirinScene>();
         trp::LabirinScene* labirinRaw = labirinScenePtr.get();
+        auto bentengScenePtr = std::make_unique<trp::BentengScene>();
+        trp::BentengScene* bentengRaw = bentengScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
         sceneManager.RegisterScene(trp::SceneType::AduSapi, std::make_unique<trp::AduSapiScene>());
-        sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::make_unique<trp::BentengScene>());
+        sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::move(bentengScenePtr));
         sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::move(labirinScenePtr));
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::make_unique<trp::BolaScene>());
@@ -119,6 +131,11 @@ int main(int argc, char** argv) {
         }
         if (labirinQuickLevel >= 0) {
             labirinRaw->QuickStartLevel(labirinQuickLevel);
+        }
+        if (bentengQuickWave > 0) {
+            bentengRaw->QuickStartWave(bentengQuickWave);
+        } else if (bentengQuickShop) {
+            bentengRaw->QuickOpenShop();
         }
 
         int frameCounter = 0;

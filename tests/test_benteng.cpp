@@ -32,136 +32,266 @@ void StepSeconds(BentengSimulation& sim, float seconds,
     }
 }
 
-void TestAutoAttackAndExpDrop() {
-    BentengSimulation sim(42);
-    sim.SetAutoSpawnEnabled(false);
+void TestPreRunWeaponSelectFlow() {
+    BentengSimulation sim(11);
+    sim.ResetToWeaponSelect(11);
+    Expect(sim.GetPhase() == MatchPhase::WeaponSelect, "ResetToWeaponSelect starts in WeaponSelect phase");
 
-    // Place a Swarm enemy close to Tupi
-    Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
-    sim.SpawnEnemyDirect(EnemyType::Swarm, {tupiPos.x - 140.0f, tupiPos.y});
-
-    StepSeconds(sim, 1.5f);
-    Expect(sim.GetEnemies().empty(), "Auto-attack kills nearby Swarm enemy automatically");
-    Expect(sim.GetTotalKills() == 1, "Kill counter increments to 1");
-    Expect(!sim.GetExpGems().empty() || sim.GetTeamExp() > 0, "Defeated enemy drops EXP gem");
-}
-
-void TestExpLevelUpAndDualPlayerUpgrades() {
-    BentengSimulation sim(100);
-    sim.SetAutoSpawnEnabled(false);
-
-    // Drop enough EXP directly on Tupi to fill level 1 bar (8 EXP)
-    Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
-    sim.SpawnExpGemDirect(tupiPos, 8);
-    sim.Update(1.0f / 60.0f, {}, {});
-
-    Expect(sim.GetPhase() == MatchPhase::UpgradeSelection, "Full EXP bar pauses game for Upgrade Selection");
-    Expect(sim.GetTeamLevel() == 2, "Team level increases to 2");
-
-    // Verify 3 distinct cards exist
-    const auto& cards = sim.GetUpgradeChoices();
-    bool allDistinct = (cards[0].type != cards[1].type) &&
-                       (cards[1].type != cards[2].type) &&
-                       (cards[0].type != cards[2].type);
-    Expect(allDistinct, "Upgrade modal presents 3 distinct upgrade cards");
-
-    // P1 moves cursor right and confirms; game must stay paused until P2 also confirms
+    // P1 moves cursor right to StarSMG (1), then right to BubbleShotgun (2) and confirms
     HeroCommand p1Right; p1Right.rightPressed = true;
     sim.Update(1.0f / 60.0f, p1Right, {});
-    Expect(sim.GetHero(PlayerId::Tupi).cardCursor == 1, "P1 can move upgrade card cursor independently");
+    sim.Update(1.0f / 60.0f, p1Right, {});
+    Expect(sim.GetHero(PlayerId::Tupi).weaponSelectCursor == 2, "P1 moves weapon selector cursor independently");
 
-    HeroCommand p1Confirm; p1Confirm.confirmPressed = true;
-    sim.Update(1.0f / 60.0f, p1Confirm, {});
-    Expect(sim.GetPhase() == MatchPhase::UpgradeSelection, "Game remains paused waiting for P2 confirmation");
+    HeroCommand confirm; confirm.confirmPressed = true;
+    sim.Update(1.0f / 60.0f, confirm, {});
+    Expect(sim.GetPhase() == MatchPhase::WeaponSelect && sim.GetHero(PlayerId::Tupi).weaponSelectReady,
+           "Game waits for P2 ready after P1 readies up");
 
-    // P2 confirms its chosen card -> game resumes!
-    HeroCommand p2Confirm; p2Confirm.confirmPressed = true;
-    sim.Update(1.0f / 60.0f, {}, p2Confirm);
-    Expect(sim.GetPhase() == MatchPhase::Playing, "Game resumes immediately once both players confirm");
+    // P2 selects FortHammer (5) and confirms -> transitions into Wave 1 Playing!
+    sim.GetHeroMutable(PlayerId::Rara).weaponSelectCursor = static_cast<int>(WeaponType::FortHammer);
+    sim.Update(1.0f / 60.0f, {}, confirm);
+    Expect(sim.GetPhase() == MatchPhase::Playing && sim.GetCurrentWave() == 1,
+           "Both players ready starts Wave 1 Playing immediately");
+    Expect(sim.GetHero(PlayerId::Tupi).weapons.size() == 1 &&
+           sim.GetHero(PlayerId::Tupi).weapons[0].type == WeaponType::BubbleShotgun,
+           "P1 receives chosen BubbleShotgun starter weapon");
+    Expect(sim.GetHero(PlayerId::Rara).weapons.size() == 1 &&
+           sim.GetHero(PlayerId::Rara).weapons[0].type == WeaponType::FortHammer,
+           "P2 receives chosen FortHammer starter weapon");
 }
 
-void TestDashAndFortressRepair() {
-    BentengSimulation sim(55);
+void TestAllSixWeaponsAndMaterialDrop() {
+    // 1. Slingshot ranged attack & material drop
+    {
+        BentengSimulation sim(42);
+        sim.Reset(42, WeaponType::Slingshot, WeaponType::StarSMG);
+        sim.SetAutoSpawnEnabled(false);
+        Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
+        sim.SpawnEnemyDirect(EnemyType::Swarm, {tupiPos.x - 140.0f, tupiPos.y});
+        StepSeconds(sim, 1.4f);
+        Expect(sim.GetEnemies().empty(), "Slingshot auto-attack eliminates nearby Swarm enemy");
+        Expect(sim.GetTotalKills() == 1, "Kill counter increments to 1");
+        Expect(!sim.GetMaterialGems().empty() || sim.GetHero(PlayerId::Tupi).materials > 0,
+               "Defeated enemy drops green Material gem");
+    }
+
+    // 2. BubbleShotgun spawns 5-pellet spread
+    {
+        BentengSimulation sim(43);
+        sim.Reset(43, WeaponType::BubbleShotgun, WeaponType::StarSMG);
+        sim.SetAutoSpawnEnabled(false);
+        Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
+        sim.SpawnEnemyDirect(EnemyType::Brute, {tupiPos.x - 160.0f, tupiPos.y});
+        int maxProj = 0;
+        for (int i = 0; i < 40; ++i) {
+            sim.Update(1.0f / 60.0f, {}, {});
+            if (static_cast<int>(sim.GetProjectiles().size()) > maxProj) {
+                maxProj = static_cast<int>(sim.GetProjectiles().size());
+            }
+        }
+        Expect(maxProj >= 5, "BubbleShotgun fires 5-pellet spread volley");
+    }
+
+    // 3. WoodSword & FortHammer melee slash & shockwave
+    {
+        BentengSimulation sim(44);
+        sim.Reset(44, WeaponType::WoodSword, WeaponType::FortHammer);
+        sim.SetAutoSpawnEnabled(false);
+        Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
+        Vector2 raraPos = sim.GetHero(PlayerId::Rara).pos;
+        sim.SpawnEnemyDirect(EnemyType::Swarm, {tupiPos.x - 75.0f, tupiPos.y});
+        sim.SpawnEnemyDirect(EnemyType::Swarm, {raraPos.x + 75.0f, raraPos.y});
+        bool sawSlash = false;
+        for (int i = 0; i < 55; ++i) {
+            sim.Update(1.0f / 60.0f, {}, {});
+            if (!sim.GetMeleeSlashes().empty()) sawSlash = true;
+        }
+        Expect(sawSlash, "WoodSword and FortHammer emit visible MeleeSlashEffect arcs");
+        Expect(sim.GetTotalKills() == 2, "Melee weapons kill enemies within reach");
+    }
+
+    // 4. ZapWand piercing bolt hits multiple lined-up enemies
+    {
+        BentengSimulation sim(45);
+        sim.Reset(45, WeaponType::ZapWand, WeaponType::Slingshot);
+        sim.SetAutoSpawnEnabled(false);
+        Vector2 tupiPos = sim.GetHero(PlayerId::Tupi).pos;
+        sim.SpawnEnemyDirect(EnemyType::Brute, {tupiPos.x - 140.0f, tupiPos.y});
+        sim.SpawnEnemyDirect(EnemyType::Brute, {tupiPos.x - 220.0f, tupiPos.y});
+        StepSeconds(sim, 0.8f);
+        bool bothDamaged = true;
+        for (const auto& e : sim.GetEnemies()) {
+            if (e.hp >= e.maxHp) bothDamaged = false;
+        }
+        Expect(bothDamaged, "ZapWand piercing lightning damages multiple enemies in a line");
+    }
+}
+
+void TestWeaponAutoMergeAndSlotCap() {
+    BentengSimulation sim(50);
+    sim.Reset(50, WeaponType::Slingshot, WeaponType::StarSMG);
+    auto& p1 = sim.GetHeroMutable(PlayerId::Tupi);
+
+    // Identical Tier 1 + Tier 1 auto-merges into Tier 2 in the SAME slot!
+    Expect(sim.AddOrMergeWeapon(p1, WeaponType::Slingshot, 1), "Adding duplicate Tier 1 Slingshot succeeds");
+    Expect(p1.weapons.size() == 1 && p1.weapons[0].tier == 2,
+           "Two Tier 1 Slingshots auto-merge into Tier 2 without consuming extra slot");
+
+    // Fill remaining 3 slots with distinct weapons up to MAX_WEAPON_SLOTS (4)
+    Expect(sim.AddOrMergeWeapon(p1, WeaponType::WoodSword, 1), "Slot 2 accepts WoodSword");
+    Expect(sim.AddOrMergeWeapon(p1, WeaponType::ZapWand, 1), "Slot 3 accepts ZapWand");
+    Expect(sim.AddOrMergeWeapon(p1, WeaponType::FortHammer, 1), "Slot 4 accepts FortHammer");
+    Expect(static_cast<int>(p1.weapons.size()) == MAX_WEAPON_SLOTS, "Hero holds up to 4 orbiting weapons");
+
+    // 5th distinct weapon must be rejected when full
+    Expect(!sim.CanAcquireWeapon(p1, WeaponType::BubbleShotgun, 1),
+           "Full 4-slot hero cannot add a 5th non-merging weapon");
+    // But a matching weapon that auto-merges MUST still be allowed even at 4/4 slots!
+    Expect(sim.CanAcquireWeapon(p1, WeaponType::WoodSword, 1),
+           "Full 4-slot hero CAN still buy a matching weapon that triggers Tier merge");
+    Expect(sim.AddOrMergeWeapon(p1, WeaponType::WoodSword, 1) && p1.weapons[1].tier == 2,
+           "Auto-merge succeeds even when all 4 weapon slots are full");
+}
+
+void TestWaveClearShopBuyRerollAndNextWave() {
+    BentengSimulation sim(66);
+    sim.Reset(66, WeaponType::Slingshot, WeaponType::StarSMG);
     sim.SetAutoSpawnEnabled(false);
 
-    // Test Dash (Action 1)
+    // Give both players Materials and finish Wave 1 timer
+    sim.GetHeroMutable(PlayerId::Tupi).materials = 60;
+    sim.GetHeroMutable(PlayerId::Rara).materials = 60;
+    sim.SetWaveTimeRemaining(0.05f);
+    StepSeconds(sim, 0.2f);
+
+    Expect(sim.GetPhase() == MatchPhase::Shop, "Finishing Wave 1 transitions into Inter-Wave Shop");
+
+    // Buy a weapon offer (slot 0) and a passive item offer (slot 2)
+    int matBefore = sim.GetHero(PlayerId::Tupi).materials;
+    Expect(sim.BuyShopOffer(PlayerId::Tupi, 0), "P1 can purchase weapon offer in Shop");
+    Expect(sim.GetHero(PlayerId::Tupi).materials < matBefore, "Buying offer deducts Material wallet");
+    Expect(sim.BuyShopOffer(PlayerId::Tupi, 2), "P1 can purchase passive item offer in Shop");
+    Expect(!sim.BuyShopOffer(PlayerId::Tupi, 2), "Already-purchased offer cannot be bought twice");
+
+    // Reroll shop
+    int rerollBefore = sim.GetHero(PlayerId::Rara).rerollCost;
+    Expect(sim.RerollShop(PlayerId::Rara), "P2 can Reroll shop offers with Materials");
+    Expect(sim.GetHero(PlayerId::Rara).rerollCost > rerollBefore, "Reroll cost escalates after rerolling");
+
+    // Ready both players -> launches Wave 2!
+    sim.SetShopReady(PlayerId::Tupi, true);
+    Expect(sim.GetPhase() == MatchPhase::Shop, "Shop waits until both players are Ready");
+    sim.SetShopReady(PlayerId::Rara, true);
+    Expect(sim.GetPhase() == MatchPhase::Playing && sim.GetCurrentWave() == 2,
+           "Both players ready launches Wave 2");
+}
+
+void TestSpitterBossVictoryAndEndlessMode() {
+    // 1. Spitter shoots crimson EnemyProjectile orbs
+    {
+        BentengSimulation sim(81);
+        sim.Reset(81, WeaponType::WoodSword, WeaponType::WoodSword);
+        sim.SetAutoSpawnEnabled(false);
+        sim.SpawnEnemyDirect(EnemyType::Spitter, {FORTRESS_POS.x, ARENA_TOP + 60.0f});
+        bool sawEnemyProj = false;
+        for (int i = 0; i < 160; ++i) {
+            sim.Update(1.0f / 60.0f, {}, {});
+            if (!sim.GetEnemyProjectiles().empty()) {
+                sawEnemyProj = true;
+                break;
+            }
+        }
+        Expect(sawEnemyProj, "Spitter enemy fires ranged crimson EnemyProjectile orbs");
+    }
+
+    // 2. Wave 6 spawns Boss Siege King; defeating Boss triggers Victory; Endless Mode continues to Wave 7+
+    {
+        BentengSimulation sim(82);
+        sim.Reset(82, WeaponType::FortHammer, WeaponType::ZapWand);
+        sim.JumpToWave(TARGET_WAVES);
+        const EnemyEntity* boss = sim.GetActiveBoss();
+        Expect(boss != nullptr && boss->type == EnemyType::Boss, "Wave 6 spawns Siege King Boss");
+
+        // Defeat the Boss by placing it right beside boosted heroes
+        sim.SetAutoSpawnEnabled(false);
+        sim.GetHeroMutable(PlayerId::Tupi).damageMult = 40.0f;
+        sim.GetHeroMutable(PlayerId::Rara).damageMult = 40.0f;
+        sim.GetHeroMutable(PlayerId::Tupi).pos = {boss->pos.x - 45.0f, boss->pos.y};
+        sim.GetHeroMutable(PlayerId::Rara).pos = {boss->pos.x + 45.0f, boss->pos.y};
+        StepSeconds(sim, 2.5f);
+
+        Expect(sim.GetPhase() == MatchPhase::Victory, "Defeating Wave 6 Boss triggers Victory!");
+
+        // Continue into Endless Mode -> enters Shop then launches Wave 7!
+        sim.ContinueEndlessMode();
+        Expect(sim.IsEndlessMode() && sim.GetPhase() == MatchPhase::Shop,
+               "ContinueEndlessMode activates Endless Mode and opens pre-Wave 7 Shop");
+        sim.SetShopReady(PlayerId::Tupi, true);
+        sim.SetShopReady(PlayerId::Rara, true);
+        Expect(sim.GetPhase() == MatchPhase::Playing && sim.GetCurrentWave() == 7,
+               "Endless Mode smoothly advances to Wave 7");
+    }
+}
+
+void TestDashRepairReviveAndDefeat() {
+    BentengSimulation sim(55);
+    sim.Reset(55, WeaponType::Slingshot, WeaponType::FortHammer);
+    sim.SetAutoSpawnEnabled(false);
+
+    // Dash
     float startX = sim.GetHero(PlayerId::Tupi).pos.x;
     HeroCommand dashCmd;
     dashCmd.move = {-1.0f, 0.0f};
     dashCmd.dashPressed = true;
     sim.Update(1.0f / 60.0f, dashCmd, {});
-    Expect(sim.GetHero(PlayerId::Tupi).dashTimer > 0.0f, "Dash activates on Action 1");
-    Expect(sim.GetHero(PlayerId::Tupi).dashCooldown > 1.5f, "Dash sets cooldown");
-    Expect(sim.GetHero(PlayerId::Tupi).invulnTimer > 0.0f, "Dash grants brief invulnerability frames");
+    Expect(sim.GetHero(PlayerId::Tupi).dashTimer > 0.0f && sim.GetHero(PlayerId::Tupi).invulnTimer > 0.0f,
+           "Dash activates with invulnerability frames");
     StepSeconds(sim, 0.2f);
-    Expect(sim.GetHero(PlayerId::Tupi).pos.x < startX - 80.0f, "Dash propels hero quickly in movement direction");
+    Expect(sim.GetHero(PlayerId::Tupi).pos.x < startX - 80.0f, "Dash propels hero quickly");
 
-    // Test Fortress Repair (Action 2 near Fortress)
+    // FortHammer bonus repair near Fortress (+35% faster than base!)
     sim.SetFortressHp(120.0f);
-    // Rara starts at FORTRESS_POS.x + 104 which is within REPAIR_RADIUS (118)
     HeroCommand repairCmd;
     repairCmd.repairHeld = true;
     StepSeconds(sim, 1.0f, {}, repairCmd);
-    Expect(sim.GetFortressHp() > 135.0f && sim.GetFortressHp() <= FORTRESS_MAX_HP,
-           "Holding Action 2 near Fortress repairs Fortress HP");
-}
+    Expect(sim.GetFortressHp() > 143.0f, "Holding Action 2 with FortHammer repairs Fortress with +35% speed bonus");
 
-void TestReviveMechanic() {
-    BentengSimulation sim(77);
-    sim.SetAutoSpawnEnabled(false);
-
-    // Down Tupi and move Rara right next to Tupi
+    // Revive downed teammate
     auto& tupi = sim.GetHeroMutable(PlayerId::Tupi);
     auto& rara = sim.GetHeroMutable(PlayerId::Rara);
     tupi.hp = 0.0f;
     tupi.downed = true;
-    rara.pos = {tupi.pos.x + 30.0f, tupi.pos.y};
+    rara.pos = {tupi.pos.x + 28.0f, tupi.pos.y};
+    StepSeconds(sim, 2.6f);
+    Expect(!tupi.downed && tupi.hp > 40.0f, "Standing near downed partner revives them");
 
-    StepSeconds(sim, 1.2f);
-    Expect(tupi.downed && tupi.beingRevived && tupi.reviveProgress > 1.0f,
-           "Standing near downed partner builds revive progress");
+    // Defeat when Fortress HP hits 0
+    sim.SetFortressHp(0.0f);
+    sim.Update(1.0f / 60.0f, {}, {});
+    Expect(sim.GetPhase() == MatchPhase::Defeat && sim.GetDefeatReason() == DefeatReason::FortressDestroyed,
+           "Fortress reaching 0 HP triggers Defeat (FortressDestroyed)");
 
-    StepSeconds(sim, 1.5f);
-    Expect(!tupi.downed && tupi.hp > 50.0f,
-           "Downed partner revives after 2.5 seconds of proximity");
-}
-
-void TestVictoryAndDefeatConditions() {
-    // 1. Victory after surviving 120 seconds
-    BentengSimulation simWin(1);
-    simWin.SetAutoSpawnEnabled(false);
-    simWin.SetElapsedTime(119.5f);
-    StepSeconds(simWin, 0.8f);
-    Expect(simWin.GetPhase() == MatchPhase::Victory, "Surviving 120 seconds triggers Victory");
-
-    // 2. Defeat when Fortress HP reaches 0
-    BentengSimulation simFort(2);
-    simFort.SetAutoSpawnEnabled(false);
-    simFort.SetFortressHp(0.0f);
-    simFort.Update(1.0f / 60.0f, {}, {});
-    Expect(simFort.GetPhase() == MatchPhase::Defeat &&
-           simFort.GetDefeatReason() == DefeatReason::FortressDestroyed,
-           "Fortress HP reaching 0 triggers Defeat (FortressDestroyed)");
-
-    // 3. Defeat when both players are downed simultaneously
-    BentengSimulation simDown(3);
+    // Defeat when both players downed
+    BentengSimulation simDown(56);
+    simDown.Reset(56);
     simDown.SetAutoSpawnEnabled(false);
     simDown.GetHeroMutable(PlayerId::Tupi).downed = true;
     simDown.GetHeroMutable(PlayerId::Rara).downed = true;
     simDown.Update(1.0f / 60.0f, {}, {});
-    Expect(simDown.GetPhase() == MatchPhase::Defeat &&
-           simDown.GetDefeatReason() == DefeatReason::BothPlayersDowned,
+    Expect(simDown.GetPhase() == MatchPhase::Defeat && simDown.GetDefeatReason() == DefeatReason::BothPlayersDowned,
            "Both players downed simultaneously triggers Defeat (BothPlayersDowned)");
 }
 
 } // namespace
 
 int main() {
-    TestAutoAttackAndExpDrop();
-    TestExpLevelUpAndDualPlayerUpgrades();
-    TestDashAndFortressRepair();
-    TestReviveMechanic();
-    TestVictoryAndDefeatConditions();
+    TestPreRunWeaponSelectFlow();
+    TestAllSixWeaponsAndMaterialDrop();
+    TestWeaponAutoMergeAndSlotCap();
+    TestWaveClearShopBuyRerollAndNextWave();
+    TestSpitterBossVictoryAndEndlessMode();
+    TestDashRepairReviveAndDefeat();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
