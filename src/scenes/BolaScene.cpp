@@ -452,15 +452,15 @@ void BolaScene::DrawHUD(const InputManager& input) const {
     const auto& in1 = input.GetState(PlayerId::Tupi);
     const auto& in2 = input.GetState(PlayerId::Rara);
     std::string h1 = in1.gamepadConnected
-        ? "P1 [GP0]: Gerak 8 Arah | A: Tendang Keras | X: Sprint Dash"
+        ? ("P1 " + in1.controllerTag + ": Gerak 8 Arah | [X]: Tendang Keras | [Kotak]: Sprint Dash")
         : "P1 [KB]: WASD Gerak | F: Tendang Keras | G: Sprint Dash";
     std::string h2 = in2.gamepadConnected
-        ? "P2 [GP1]: Gerak 8 Arah | A: Tendang Keras | X: Sprint Dash"
+        ? ("P2 " + in2.controllerTag + ": Gerak 8 Arah | [X]: Tendang Keras | [Kotak]: Sprint Dash")
         : "P2 [KB]: Panah Gerak | K: Tendang Keras | L: Sprint Dash";
     UIHelper::DrawTextSmooth(h1.c_str(), 22, SCREEN_HEIGHT - 36, 13, Palette::TUPI_SECONDARY);
     int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 13);
     UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 22 - w2, SCREEN_HEIGHT - 36, 13, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Tupi jaga gawang KIRI  |  Rara jaga gawang KANAN  |  Start/Esc: Jeda",
+    UIHelper::DrawCenteredText("Tupi jaga gawang KIRI  |  Rara jaga gawang KANAN  |  START/OPTIONS/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 17, 12, Palette::UI_MUTED);
 }
 

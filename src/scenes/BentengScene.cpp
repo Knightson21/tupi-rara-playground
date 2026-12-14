@@ -1319,16 +1319,16 @@ void BentengScene::DrawHUD(const InputManager& input) const {
     const auto& p1 = input.GetState(PlayerId::Tupi);
     const auto& p2 = input.GetState(PlayerId::Rara);
     std::string p1Hint = p1.gamepadConnected
-        ? "P1 [GP0]: Gerak | A: Dash | X (dekat Benteng): Repair"
+        ? ("P1 " + p1.controllerTag + ": Gerak | [X]: Dash | [Kotak] (dekat Benteng): Repair")
         : "P1 [KB]: WASD Gerak | F: Dash | G (dekat Benteng): Repair";
     std::string p2Hint = p2.gamepadConnected
-        ? "P2 [GP1]: Gerak | A: Dash | X (dekat Benteng): Repair"
+        ? ("P2 " + p2.controllerTag + ": Gerak | [X]: Dash | [Kotak] (dekat Benteng): Repair")
         : "P2 [KB]: Panah Gerak | K: Dash | L (dekat Benteng): Repair";
 
     UIHelper::DrawTextSmooth(p1Hint.c_str(), 22, SCREEN_HEIGHT - 44, 14, Palette::TUPI_SECONDARY);
     int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
     UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 22 - p2W, SCREEN_HEIGHT - 44, 14, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("4 Slot Senjata Auto-Attack | Kumpulkan Material hijau untuk Toko Antar-Wave | Esc: Jeda",
+    UIHelper::DrawCenteredText("4 Slot Senjata Auto-Attack | Kumpulkan Material hijau untuk Toko Antar-Wave | START/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 22, 13, Palette::UI_MUTED);
 }
 
@@ -1445,15 +1445,15 @@ void BentengScene::DrawWeaponSelectOverlay(const InputManager& input) const {
         UIHelper::DrawGlossyRect(readyBtn, btnTop, btnBot,
                                  h.weaponSelectReady ? Palette::UI_GOLD : WHITE, 0.30f, 2.5f);
         const char* readyLabel = h.weaponSelectReady
-            ? "[SIAP!] Menunggu Rekan... (Klik / Aksi 2: Batal)"
-            : (p == 0 ? "SIAP BERTEMPUR!  (Tekan F / A / Klik)" : "SIAP BERTEMPUR!  (Tekan K / A / Klik)");
+            ? "[SIAP!] Menunggu Rekan... (Klik / [Kotak] / G-L: Batal)"
+            : (p == 0 ? "SIAP BERTEMPUR!  (Tekan F / [X] / Klik)" : "SIAP BERTEMPUR!  (Tekan K / [X] / Klik)");
         UIHelper::DrawCenteredOutlinedText(readyLabel, static_cast<int>(readyBtn.x + readyBtn.width * 0.5f),
                                            static_cast<int>(readyBtn.y + 16.0f), 17, WHITE, Palette::INK, 2);
 
         // Panel micro hint
         const char* ctrlHint = (p == 0)
-            ? "P1: WASD Pilih Senjata  |  F: Siap  |  G: Batal"
-            : "P2: Panah Pilih Senjata  |  K: Siap  |  L: Batal";
+            ? "P1: D-Pad/WASD Pilih Senjata  |  [X]/F: Siap  |  [Kotak]/G: Batal"
+            : "P2: D-Pad/Panah Pilih Senjata  |  [X]/K: Siap  |  [Kotak]/L: Batal";
         UIHelper::DrawCenteredText(ctrlHint, static_cast<int>(panel.x + panel.width * 0.5f),
                                    static_cast<int>(panel.y + panel.height - 24.0f), 12, Palette::UI_MUTED);
     }

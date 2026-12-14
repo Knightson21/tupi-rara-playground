@@ -470,14 +470,24 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         const auto& s = input.GetState(pid);
         DuelCommand cmd;
         cmd.moveX = s.move.x;
-        cmd.sidestepUp = s.upPressed;
+        cmd.sidestepUp = s.upPressed || s.l1Pressed;
         cmd.crouchHeld = (s.move.y > 0.48f);
-        bool bothPressed = (s.action1Pressed && s.action2Down) || (s.action2Pressed && s.action1Down);
-        if (bothPressed) {
+
+        // Authentic PlayStation Tekken layout: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, R1 / P+K = Banting / Rage Art!
+        bool psPunchPressed = s.psSquarePressed || s.psTrianglePressed;
+        bool psPunchDown    = s.psSquareDown    || s.psTriangleDown;
+        bool psKickPressed  = s.psCrossPressed  || s.psCirclePressed;
+        bool psKickDown     = s.psCrossDown     || s.psCircleDown;
+        bool psThrow        = s.r1Pressed || (psPunchPressed && psKickDown) || (psKickPressed && psPunchDown);
+
+        // Keyboard fallback preserved 100%: F/K = Pukul, G/L = Tendang, F+G / K+L = Banting / Rage Art
+        bool kbThrow = (s.kbAction1Pressed && s.kbAction2Down) || (s.kbAction2Pressed && s.kbAction1Down);
+
+        if (psThrow || kbThrow) {
             cmd.throwPressed = true;
         } else {
-            cmd.punchPressed = s.action1Pressed;
-            cmd.kickPressed = s.action2Pressed;
+            cmd.punchPressed = psPunchPressed || s.kbAction1Pressed;
+            cmd.kickPressed  = psKickPressed  || s.kbAction2Pressed;
         }
         return cmd;
     };
@@ -540,7 +550,18 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
 }
 
 void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager) {
-    if (input.IsAnyPausePressed() || input.IsAnyCancelPressed()) {
+    // Allow locked player to unready with [Bulat]/Circle before backing out to Hub
+    bool anyUnready = false;
+    for (int i = 0; i < PLAYER_COUNT; ++i) {
+        const auto& s = input.GetState(static_cast<PlayerId>(i));
+        if (selectReady_[i] && (s.psCirclePressed || s.action2Pressed)) {
+            selectReady_[i] = false;
+            selectLockDelay_ = 0.0f;
+            anyUnready = true;
+            AudioManager::PlaySfx(SfxType::UiBack);
+        }
+    }
+    if (!anyUnready && (input.IsAnyPausePressed() || input.IsAnyCancelPressed())) {
         AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
         return;
@@ -578,10 +599,6 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
                 selectReady_[i] = true;
                 AudioManager::PlaySfx(SfxType::UiConfirm);
             }
-        } else if (s.action2Pressed) {
-            selectReady_[i] = false;
-            selectLockDelay_ = 0.0f;
-            AudioManager::PlaySfx(SfxType::UiBack);
         }
     }
 
@@ -619,11 +636,15 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // 3-Arena selector buttons cleanly centered above the 7x2 roster grid
-    if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_E)) {
+    // 3-Arena selector buttons (Keyboard Tab/Q/E + PlayStation L1/R1 + Mouse Click!)
+    bool arenaNext = IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_E) ||
+                     input.GetState(PlayerId::Tupi).r1Pressed || input.GetState(PlayerId::Rara).r1Pressed;
+    bool arenaPrev = IsKeyPressed(KEY_Q) ||
+                     input.GetState(PlayerId::Tupi).l1Pressed || input.GetState(PlayerId::Rara).l1Pressed;
+    if (arenaNext) {
         selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + 1) % ARENA_COUNT);
         AudioManager::PlaySfx(SfxType::UiMove);
-    } else if (IsKeyPressed(KEY_Q)) {
+    } else if (arenaPrev) {
         selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + ARENA_COUNT - 1) % ARENA_COUNT);
         AudioManager::PlaySfx(SfxType::UiMove);
     }
@@ -2036,7 +2057,7 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     Rectangle header{220.0f, 10.0f, 840.0f, 72.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
     UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - 14 PETARUNG TEKKEN", SCREEN_WIDTH / 2, 18, 28, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! A/D/W/S atau Panah: Pilih  |  Aksi 1 (F / K / A): Siap.",
+    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! D-Pad/WASD/Panah: Pilih  |  F / K / [X]: Siap.",
                                        SCREEN_WIDTH / 2, 54, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
     UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 248.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
@@ -2083,14 +2104,17 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
                                            static_cast<int>(sigBox.y + 11.0f), 11, WHITE, Palette::INK, 1);
 
         Rectangle readyBar{r.x + 12.0f, r.y + r.height - 40.0f, r.width - 24.0f, 28.0f};
+        const auto& st = input.GetState(static_cast<PlayerId>(idx));
         if (ready) {
             UIHelper::DrawGlossyRect(readyBar, {88, 224, 112, 255}, {46, 162, 68, 255}, WHITE, 0.5f, 1.8f);
-            UIHelper::DrawCenteredOutlinedText("SIAP BERTARUNG! (Aksi 2: Batal)", static_cast<int>(r.x + r.width * 0.5f),
+            const char* cancelHint = st.gamepadConnected
+                ? "SIAP BERTARUNG! ([Bulat]/[Kotak]: Batal)"
+                : (isTupi ? "SIAP BERTARUNG! (G: Batal)" : "SIAP BERTARUNG! (L: Batal)");
+            UIHelper::DrawCenteredOutlinedText(cancelHint, static_cast<int>(r.x + r.width * 0.5f),
                                                static_cast<int>(readyBar.y + 6.0f), 12, WHITE, Palette::INK, 1);
         } else {
-            const auto& st = input.GetState(static_cast<PlayerId>(idx));
             const char* hint = st.gamepadConnected
-                ? "D-Pad: Pilih 14 Petarung  |  A: SIAP"
+                ? "D-Pad: Pilih 14 Petarung  |  [X]: SIAP"
                 : (isTupi ? "WASD: Pilih Petarung  |  F: SIAP" : "Panah: Pilih Petarung  |  K: SIAP");
             UIHelper::DrawCenteredText(hint, static_cast<int>(r.x + r.width * 0.5f),
                                        static_cast<int>(readyBar.y + 6.0f), 12, Palette::UI_GOLD);
@@ -2101,7 +2125,7 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     drawInfoCard(1, {SCREEN_WIDTH - 374.0f, 434.0f, 352.0f, 232.0f});
 
     // 3-Arena Picker Strip cleanly centered above the 14-Fighter 7x2 Roster Grid!
-    UIHelper::DrawCenteredText("PILIH ARENA 3D (Tab / Klik):", SCREEN_WIDTH / 2, 432, 11, Palette::UI_GOLD);
+    UIHelper::DrawCenteredText("PILIH ARENA 3D (L1/R1 / Tab / Klik):", SCREEN_WIDTH / 2, 432, 11, Palette::UI_GOLD);
     const char* arenaShort[ARENA_COUNT] = {"DOJO TAMAN", "ATAP KASTIL", "PANTAI SUNSET"};
     const Color arenaCols[ARENA_COUNT] = {{88, 188, 82, 255}, {116, 134, 212, 255}, {252, 146, 64, 255}};
     for (int a = 0; a < ARENA_COUNT; ++a) {
@@ -2193,7 +2217,7 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     }
 
     DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("14 Petarung Tekken 3D (WASD+F / Panah+K / Klik)  |  Tab: Ganti Arena  |  Enter: Mulai  |  Esc: Kembali",
+    UIHelper::DrawCenteredText("14 Petarung Tekken 3D (Stik PS3/PS4 D-Pad+[X] / WASD+F / Panah+K)  |  L1/R1/Tab: Arena  |  [Bulat]/Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 25, 13, Palette::UI_TEXT);
 }
 
@@ -2251,6 +2275,8 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
     const auto& p0 = DuelSimulation::GetProfile(f0.fighter);
     const auto& p1 = DuelSimulation::GetProfile(f1.fighter);
+    const auto& s1 = input.GetState(PlayerId::Tupi);
+    const auto& s2 = input.GetState(PlayerId::Rara);
 
     DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 118, ColorAlpha({14, 18, 28, 255}, 0.78f), ColorAlpha(BLACK, 0.0f));
 
@@ -2276,11 +2302,12 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     }
     if (f0.IsInRage()) {
         float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
-        Rectangle rPill{88.0f, 74.0f, 216.0f, 24.0f};
+        Rectangle rPill{88.0f, 74.0f, 236.0f, 24.0f};
         DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
         DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
-        UIHelper::DrawCenteredOutlinedText("RAGE ART SIAP! (F+G)", static_cast<int>(rPill.x + rPill.width * 0.5f),
-                                           static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
+        const char* p1RageTxt = s1.gamepadConnected ? "RAGE ART SIAP! (R1 / Kotak+X)" : "RAGE ART SIAP! (F+G)";
+        UIHelper::DrawCenteredOutlinedText(p1RageTxt, static_cast<int>(rPill.x + rPill.width * 0.5f),
+                                           static_cast<int>(rPill.y + 5.0f), 11, WHITE, Palette::INK, 1);
     }
 
     // P2 Tekken Health Bar (Chosen Human Fighter < Coach Rara!)
@@ -2298,11 +2325,12 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     }
     if (f1.IsInRage()) {
         float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
-        Rectangle rPill{SCREEN_WIDTH - 304.0f, 74.0f, 216.0f, 24.0f};
+        Rectangle rPill{SCREEN_WIDTH - 324.0f, 74.0f, 236.0f, 24.0f};
         DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
         DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
-        UIHelper::DrawCenteredOutlinedText("RAGE ART SIAP! (K+L)", static_cast<int>(rPill.x + rPill.width * 0.5f),
-                                           static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
+        const char* p2RageTxt = s2.gamepadConnected ? "RAGE ART SIAP! (R1 / Kotak+X)" : "RAGE ART SIAP! (K+L)";
+        UIHelper::DrawCenteredOutlinedText(p2RageTxt, static_cast<int>(rPill.x + rPill.width * 0.5f),
+                                           static_cast<int>(rPill.y + 5.0f), 11, WHITE, Palette::INK, 1);
     }
 
     UIHelper::DrawCenteredOutlinedText(GetArenaName(sim_.GetArena()), SCREEN_WIDTH / 2, 92, 11, Palette::UI_GOLD, Palette::INK, 1);
@@ -2320,19 +2348,17 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     drawComboCounter(f1, SCREEN_WIDTH - 170, Palette::RARA_SECONDARY);
 
     DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.90f));
-    const auto& s1 = input.GetState(PlayerId::Tupi);
-    const auto& s2 = input.GetState(PlayerId::Rara);
     std::string h1 = s1.gamepadConnected
-        ? "P1 [GP0]: Maju/Mundur(Guard) | Atas: 3D Sidestep | Bawah: Low Guard | A: Pukul | X: Tendang | A+X: Banting"
+        ? ("P1 " + s1.controllerTag + ": Guard | L1: Sidestep | [Kotak]/[Segitiga]: Pukul | [X]/[Bulat]: Tendang | R1: Banting")
         : "P1 [KB]: A/D Jalan(Guard) | W: 3D Sidestep | S: Jongkok | F: Pukul | G: Tendang | F+G: Banting";
     std::string h2 = s2.gamepadConnected
-        ? "P2 [GP1]: Maju/Mundur(Guard) | Atas: 3D Sidestep | Bawah: Low Guard | A: Pukul | X: Tendang | A+X: Banting"
+        ? ("P2 " + s2.controllerTag + ": Guard | L1: Sidestep | [Kotak]/[Segitiga]: Pukul | [X]/[Bulat]: Tendang | R1: Banting")
         : "P2 [KB]: Panah Jalan | Atas: 3D Sidestep | Bawah: Jongkok | K: Pukul | L: Tendang | K+L: Banting";
-    UIHelper::DrawTextSmooth(h1.c_str(), 18, SCREEN_HEIGHT - 38, 12, Palette::TUPI_SECONDARY);
-    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 12);
-    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 38, 12, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Kombo: P-P-P / K-K-K-K  |  Sidestep+P/K (Counter!)  |  Maju+P/K (Launcher/Chainsaw!)  |  Bawah+K (Low Slide/Sweep)",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 18, 12, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth(h1.c_str(), 16, SCREEN_HEIGHT - 38, 11, Palette::TUPI_SECONDARY);
+    int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 11);
+    UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 16 - w2, SCREEN_HEIGHT - 38, 11, Palette::RARA_SECONDARY);
+    UIHelper::DrawCenteredText("Kombo: P-P-P / K-K-K-K  |  Sidestep+P/K (Counter!)  |  Maju+P/K (Launcher/Chainsaw!)  |  Bawah+K (Low Sweep)  |  START/Esc: Jeda",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 18, 11, Palette::UI_GOLD);
 }
 
 void DuelScene::DrawMatchOverOverlay() const {

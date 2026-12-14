@@ -328,8 +328,8 @@ void RumahScene::DrawWardrobePanel(int idx, Rectangle panel, const PlayerInputSt
     CharacterRenderer::DrawCharacter(pid, vs);
 
     // Randomize pill inside top-right of stage
-    const char* randHint = input.gamepadConnected ? "X: Acak" : (isTupi ? "G: Acak" : "L: Acak");
-    Rectangle randPill{stage.x + stage.width - 96.0f, stage.y + 10.0f, 86.0f, 26.0f};
+    const char* randHint = input.gamepadConnected ? "[Kotak]: Acak" : (isTupi ? "G: Acak" : "L: Acak");
+    Rectangle randPill{stage.x + stage.width - 114.0f, stage.y + 10.0f, 104.0f, 26.0f};
     UIHelper::DrawGlossyRect(randPill, {255, 198, 56, 255}, {214, 138, 24, 255}, WHITE, 0.5f, 1.5f);
     UIHelper::DrawCenteredOutlinedText(randHint, static_cast<int>(randPill.x + randPill.width * 0.5f),
                                        static_cast<int>(randPill.y + 6.0f), 13, WHITE, Palette::INK, 1);

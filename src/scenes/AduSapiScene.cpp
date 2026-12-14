@@ -590,10 +590,10 @@ void AduSapiScene::DrawHUD(const InputManager& input) const {
     UIHelper::DrawPanel(footer, Palette::UI_PANEL, Palette::UI_BORDER, 0.35f, 1.5f);
 
     std::string p1Hint = p1.gamepadConnected
-        ? "P1 TUPI [GP0]: Atas/Bawah Jalur | A Kirim Sapi | X Boost (+3 Bobot)"
+        ? ("P1 TUPI " + p1.controllerTag + ": D-Pad/Analog Jalur | [X] Kirim Sapi | [Kotak] Boost")
         : "P1 TUPI [KB]: W/S Jalur | F Kirim Sapi | G Boost (+3 Bobot)";
     std::string p2Hint = p2.gamepadConnected
-        ? "P2 RARA [GP1]: Atas/Bawah Jalur | A Kirim Sapi | X Boost (+3 Bobot)"
+        ? ("P2 RARA " + p2.controllerTag + ": D-Pad/Analog Jalur | [X] Kirim Sapi | [Kotak] Boost")
         : "P2 RARA [KB]: Atas/Bawah Jalur | K Kirim Sapi | L Boost (+3 Bobot)";
 
     UIHelper::DrawTextSmooth(p1Hint.c_str(), 32, SCREEN_HEIGHT - 42, 14, Palette::TUPI_SECONDARY);

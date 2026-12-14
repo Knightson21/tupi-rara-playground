@@ -235,22 +235,14 @@ void ZombieScene::Update(float dt, const InputManager& input, SceneManager& mana
         cmd.attackPressed = s.action2Pressed;
 
         if (isP1) {
-            cmd.prevSeedPressed = IsKeyPressed(KEY_Q);
-            cmd.nextSeedPressed = IsKeyPressed(KEY_E);
+            cmd.prevSeedPressed = IsKeyPressed(KEY_Q) || s.l1Pressed;
+            cmd.nextSeedPressed = IsKeyPressed(KEY_E) || s.r1Pressed;
             for (int k = 0; k < PLANT_COUNT; ++k) {
                 if (IsKeyPressed(KEY_ONE + k)) cmd.directSelectSeed = k;
             }
-            if (s.gamepadConnected) {
-                if (IsGamepadButtonPressed(s.gamepadIndex, GAMEPAD_BUTTON_LEFT_TRIGGER_1)) cmd.prevSeedPressed = true;
-                if (IsGamepadButtonPressed(s.gamepadIndex, GAMEPAD_BUTTON_RIGHT_TRIGGER_1)) cmd.nextSeedPressed = true;
-            }
         } else {
-            cmd.prevSeedPressed = IsKeyPressed(KEY_U) || IsKeyPressed(KEY_COMMA);
-            cmd.nextSeedPressed = IsKeyPressed(KEY_O) || IsKeyPressed(KEY_PERIOD);
-            if (s.gamepadConnected) {
-                if (IsGamepadButtonPressed(s.gamepadIndex, GAMEPAD_BUTTON_LEFT_TRIGGER_1)) cmd.prevSeedPressed = true;
-                if (IsGamepadButtonPressed(s.gamepadIndex, GAMEPAD_BUTTON_RIGHT_TRIGGER_1)) cmd.nextSeedPressed = true;
-            }
+            cmd.prevSeedPressed = IsKeyPressed(KEY_U) || IsKeyPressed(KEY_COMMA) || s.l1Pressed;
+            cmd.nextSeedPressed = IsKeyPressed(KEY_O) || IsKeyPressed(KEY_PERIOD) || s.r1Pressed;
         }
         return cmd;
     };
@@ -610,7 +602,7 @@ void ZombieScene::DrawModeSelect(const InputManager& input) const {
 
     // Bottom Helper Strip
     DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Kiri / Kanan atau Mouse: Pilih Mode  |  Klik / F / K / A / Enter: Mulai  |  Esc: Kembali ke Taman",
+    UIHelper::DrawCenteredText("D-Pad / Kiri-Kanan / Mouse: Pilih Mode  |  Klik / F / K / [X] / Enter: Mulai  |  [Bulat]/Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 29, 13, Palette::UI_TEXT);
 }
 
@@ -1219,15 +1211,15 @@ void ZombieScene::DrawHUD(const InputManager& input) const {
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
     std::string h1 = s1.gamepadConnected
-        ? "P1 TUPI [GP0]: Gerak | LB/RB: Pilih Bibit | A: Tanam | X: Hantam Sekop!"
+        ? ("P1 TUPI " + s1.controllerTag + ": Gerak | L1/R1: Bibit | [X]: Tanam | [Kotak]: Sekop!")
         : "P1 TUPI [KB]: WASD Gerak | Q/E (1-6): Bibit | F: Tanam | G: Hantam Sekop!";
     std::string h2 = s2.gamepadConnected
-        ? "P2 RARA [GP1]: Gerak | LB/RB: Pilih Bibit | A: Tanam | X: Lempar Wortel!"
+        ? ("P2 RARA " + s2.controllerTag + ": Gerak | L1/R1: Bibit | [X]: Tanam | [Kotak]: Wortel!")
         : "P2 RARA [KB]: Panah Gerak | U/O: Bibit | K: Tanam | L: Lempar Wortel!";
     UIHelper::DrawTextSmooth(h1.c_str(), 20, SCREEN_HEIGHT - 48, 13, Palette::TUPI_SECONDARY);
     int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 13);
     UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 20 - w2, SCREEN_HEIGHT - 48, 13, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Jalan dekat Matahari (atau Klik Mouse) untuk panen Sun!  |  5 Mesin Pemotong Rumput siap siaga  |  Esc: Jeda",
+    UIHelper::DrawCenteredText("Jalan dekat Matahari (atau Klik Mouse) untuk panen Sun!  |  5 Mesin Pemotong Rumput siap siaga  |  START/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 22, 13, Palette::UI_GOLD);
 }
 

@@ -313,19 +313,21 @@ void MainMenuScene::Draw(const InputManager& input) const {
                                        static_cast<int>(f11Badge.y + 10.0f), 14, WHITE, Palette::INK, 1);
 
     // Top-left live P1 & P2 controller pill
-    Rectangle pBadge{20.0f, 18.0f, 212.0f, 64.0f};
+    Rectangle pBadge{20.0f, 18.0f, 246.0f, 64.0f};
     UIHelper::DrawPanel(pBadge, ColorAlpha(Palette::UI_PANEL, 0.88f), Palette::UI_GOLD, 0.24f, 2.2f);
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {44.0f, 36.0f}, 11.0f);
-    UIHelper::DrawTextSmooth(s1.gamepadConnected ? "P1 TUPI: Gamepad" : "P1 TUPI: Keyboard", 64, 29, 13, Palette::TUPI_SECONDARY);
+    std::string p1BadgeTxt = s1.gamepadConnected ? ("P1 TUPI: " + s1.statusLabel) : "P1 TUPI: Keyboard";
+    UIHelper::DrawTextSmooth(p1BadgeTxt.c_str(), 64, 29, 13, Palette::TUPI_SECONDARY);
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {44.0f, 64.0f}, 11.0f);
-    UIHelper::DrawTextSmooth(s2.gamepadConnected ? "P2 RARA: Gamepad" : "P2 RARA: Keyboard", 64, 57, 13, Palette::RARA_SECONDARY);
+    std::string p2BadgeTxt = s2.gamepadConnected ? ("P2 RARA: " + s2.statusLabel) : "P2 RARA: Keyboard";
+    UIHelper::DrawTextSmooth(p2BadgeTxt.c_str(), 64, 57, 13, Palette::RARA_SECONDARY);
 
     // Bottom navigation helper ribbon
-    Rectangle bottomBar{SCREEN_WIDTH * 0.5f - 330.0f, SCREEN_HEIGHT - 44.0f, 660.0f, 32.0f};
+    Rectangle bottomBar{SCREEN_WIDTH * 0.5f - 360.0f, SCREEN_HEIGHT - 44.0f, 720.0f, 32.0f};
     UIHelper::DrawPanel(bottomBar, ColorAlpha(Palette::UI_PANEL, 0.88f), {92, 206, 244, 200}, 0.45f, 1.8f);
-    UIHelper::DrawCenteredText("Mouse / Keyboard / Gamepad!  |  Klik atau Atas/Bawah: Pilih  |  A/F/K/Enter: Konfirmasi",
+    UIHelper::DrawCenteredText("Stik PS3/PS4 / Keyboard / Mouse!  |  D-Pad/Atas-Bawah: Pilih  |  [X]/F/K/Enter: Konfirmasi",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 34, 13, Palette::UI_TEXT);
 
     if (activePanel_ == SubPanel::Settings) {
@@ -665,23 +667,23 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
     UIHelper::DrawTextSmooth("Keyboard : W / A / S / D (Gerak)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 70.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("Aksi 1   : F  (Lompat / Masuk / Serang)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 98.0f), 15, Palette::UI_GREEN);
     UIHelper::DrawTextSmooth("Aksi 2   : G  (Jurus / Dash / Sapa)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 126.0f), 15, Palette::UI_AMBER);
-    UIHelper::DrawTextSmooth("Gamepad 0: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 158.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("Stik PS3/PS4: Analog/D-Pad + [X] Aksi 1 + [Kotak] Aksi 2", static_cast<int>(p1Card.x + 16.0f), static_cast<int>(p1Card.y + 158.0f), 12, Palette::UI_MUTED);
 
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {p2Card.x + 36.0f, p2Card.y + 34.0f}, 18.0f);
     UIHelper::DrawOutlinedText("PLAYER 2 - RARA", static_cast<int>(p2Card.x + 64.0f), static_cast<int>(p2Card.y + 22.0f), 20, Palette::RARA_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("Keyboard : Tombol Panah (Gerak)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 70.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("Aksi 1   : K  (Lompat / Masuk / Serang)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 98.0f), 15, Palette::TUPI_ACCENT);
     UIHelper::DrawTextSmooth("Aksi 2   : L  (Jurus / Dash / Sapa)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 126.0f), 15, Palette::RARA_PRIMARY);
-    UIHelper::DrawTextSmooth("Gamepad 1: Analog/D-Pad + A (Aksi 1) + X (Aksi 2)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 158.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("Stik PS3/PS4: Analog/D-Pad + [X] Aksi 1 + [Kotak] Aksi 2", static_cast<int>(p2Card.x + 16.0f), static_cast<int>(p2Card.y + 158.0f), 12, Palette::UI_MUTED);
 
     // Playground Exploration Guide
     Rectangle guideBox{modal.x + 28.0f, modal.y + 288.0f, modal.width - 56.0f, 166.0f};
     UIHelper::DrawPanel(guideBox, {34, 48, 70, 240}, Palette::UI_GOLD, 0.14f, 2.0f);
     UIHelper::DrawOutlinedText("MENJELAJAHI TAMAN BERMAIN:", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 14.0f), 18, Palette::UI_GOLD, Palette::INK, 1);
     UIHelper::DrawTextSmooth("1. Gerakkan Tupi & Rara bebas mengelilingi taman bermain untuk mendekati 7 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
-    UIHelper::DrawTextSmooth("2. Saat dekat wahana, wahana akan bereaksi & menampilkan papan nama + petunjuk masuk.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 15, WHITE);
-    UIHelper::DrawTextSmooth("3. Tekan Aksi 1 (F / K / A) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
-    UIHelper::DrawTextSmooth("4. Kunjungi Rumah Tupi & Rara untuk mengganti Topi, Kostum & Aksesoris kapan saja!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 15, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth("2. Stik PS3 (base USB/Wireless) & PS4 (DS4) otomatis terdeteksi! Tekan START/OPTIONS untuk Jeda.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("3. Tekan Aksi 1 (F / K / [X]) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
+    UIHelper::DrawTextSmooth("4. Di Duel 3D Tekken: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, L1 = Sidestep, R1 = Banting/Rage!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 14, Palette::RARA_SECONDARY);
 
     Rectangle closeBtn{modal.x + 210.0f, modal.y + modal.height - 80.0f, modal.width - 420.0f, 50.0f};
     UIHelper::DrawMenuButton(closeBtn, "MENGERTI!", true, Palette::UI_GREEN, elapsedTime_);
@@ -698,7 +700,7 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 68.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.17.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
+    UIHelper::DrawCenteredText("Versi 2.18.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 102.0f), 15, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 136.0f, modal.width - 64.0f, 286.0f};

@@ -129,6 +129,7 @@ int main(int argc, char** argv) {
     // Native 4x Hardware MSAA + High-DPI rendering directly to display backbuffer (ZERO low-res FBO pixelation!)
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(initW, initH, trp::WINDOW_TITLE);
+    trp::InputManager::RegisterPlayStationMappings();
     SetWindowMinSize(640, 360);
     SetTargetFPS(trp::TARGET_FPS);
     // Keep ESC available for menus and pause instead of immediately closing the app

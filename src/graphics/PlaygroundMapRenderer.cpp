@@ -1905,10 +1905,10 @@ void PlaygroundMapRenderer::DrawExpandedPromptCard(const AttractionRenderInfo& a
     if (bothNear || attr.activationTimer > 0.01f) {
         float progress = attr.activationTimer / HUB_ZONE_ACTIVATION_TIME;
         char buf[40];
-        std::snprintf(buf, sizeof(buf), "F/K/A: MAIN! (%.1fs)", std::max(0.0f, HUB_ZONE_ACTIVATION_TIME - attr.activationTimer));
+        std::snprintf(buf, sizeof(buf), "F/K/[X]: MAIN! (%.1fs)", std::max(0.0f, HUB_ZONE_ACTIVATION_TIME - attr.activationTimer));
         UIHelper::DrawProgressBar(bar, progress, Palette::UI_GREEN, {28, 38, 52, 255}, WHITE, buf);
     } else {
-        const char* prompt = attr.p1Near ? "F / A: MAIN SEKARANG!" : "K / A: MAIN SEKARANG!";
+        const char* prompt = attr.p1Near ? "F / [X]: MAIN SEKARANG!" : "K / [X]: MAIN SEKARANG!";
         UIHelper::DrawGlossyRect(bar, {96, 212, 78, 255}, {52, 156, 44, 255}, WHITE, 0.55f, 1.4f);
         UIHelper::DrawCenteredOutlinedText(prompt, static_cast<int>(board.x + board.width * 0.5f),
                                            static_cast<int>(bar.y + 4.0f), 12, WHITE, Palette::INK, 1);

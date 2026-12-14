@@ -699,7 +699,7 @@ void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     UIHelper::DrawPanel(midHint, ColorAlpha(Palette::UI_PANEL, 0.90f), {92, 212, 246, 220}, 0.42f, 2.0f);
     UIHelper::DrawCenteredOutlinedText("Aksi 1: Masuk Wahana / Trofi / Lompat   |   Aksi 2: Sapa & Bintang",
                                        SCREEN_WIDTH / 2, SCREEN_HEIGHT - 51, 13, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawCenteredText("Gamepad 0 (Tupi) & Gamepad 1 (Rara) otomatis + Keyboard & Mouse aktif",
+    UIHelper::DrawCenteredText("Stik PS3 / PS4 (P1 & P2) otomatis + Keyboard & Mouse aktif",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 32, 12, Palette::UI_MUTED);
 }
 

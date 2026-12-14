@@ -250,7 +250,7 @@ void DrawControllerStatusCard(Rectangle rect, PlayerId player, const PlayerInput
     DrawOutlinedText(name, static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 8), 18, accent, Palette::INK, 1);
 
     // Connection status badge on top-right
-    std::string statusText = state.gamepadConnected ? "Connected" : "Keyboard Mode";
+    std::string statusText = state.gamepadConnected ? state.statusLabel : "Keyboard Mode";
     int statusW = MeasureTextSmooth(statusText.c_str(), 13) + 24;
     Rectangle pill{rect.x + rect.width - statusW - 10.0f, rect.y + 7.0f, static_cast<float>(statusW), 22.0f};
     DrawRectangleRounded(pill, 0.55f, 8, ColorAlpha(statusColor, 0.18f));
@@ -260,7 +260,7 @@ void DrawControllerStatusCard(Rectangle rect, PlayerId player, const PlayerInput
 
     // Device / control hint line
     std::string subLine = state.gamepadConnected
-        ? ("GP" + std::to_string(state.gamepadIndex) + ": " + state.gamepadName)
+        ? (state.controllerTag + " " + state.gamepadName)
         : ("Kontrol: " + state.controlHint);
     DrawTextSmooth(subLine.c_str(), static_cast<int>(rect.x + 16), static_cast<int>(rect.y + 32), 13, Palette::UI_TEXT);
 
@@ -279,8 +279,8 @@ void DrawControllerStatusCard(Rectangle rect, PlayerId player, const PlayerInput
                                  12, WHITE, Palette::INK, 1);
     };
 
-    const char* a1Label = state.gamepadConnected ? "Aksi 1 (A)" : (isTupi ? "Aksi 1 (F)" : "Aksi 1 (K)");
-    const char* a2Label = state.gamepadConnected ? "Aksi 2 (X)" : (isTupi ? "Aksi 2 (G)" : "Aksi 2 (L)");
+    const char* a1Label = state.gamepadConnected ? "Aksi 1 [X]" : (isTupi ? "Aksi 1 (F)" : "Aksi 1 (K)");
+    const char* a2Label = state.gamepadConnected ? "Aksi 2 [Kotak]" : (isTupi ? "Aksi 2 (G)" : "Aksi 2 (L)");
 
     // GERAK chip (slate-blue idle -> bright sky-blue when moving)
     drawChip(rect.x + 14.0f, 70.0f, "GERAK", moving,

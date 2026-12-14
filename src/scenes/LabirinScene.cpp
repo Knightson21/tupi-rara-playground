@@ -565,7 +565,7 @@ void LabirinScene::DrawLevelSelect(const InputManager& input) const {
 
     // Bottom helper bar
     DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Panah / WASD / Mouse: Pilih Stage (1-15)  |  Klik / F / K / A / Enter: Mulai  |  Esc: Kembali ke Taman",
+    UIHelper::DrawCenteredText("D-Pad / WASD / Panah / Mouse: Pilih Stage (1-15)  |  Klik / F / K / [X] / Enter: Mulai  |  [Bulat]/Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 29, 13, Palette::UI_TEXT);
 }
 
@@ -1057,16 +1057,16 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
     const auto& p1 = input.GetState(PlayerId::Tupi);
     const auto& p2 = input.GetState(PlayerId::Rara);
     std::string p1Hint = p1.gamepadConnected
-        ? "P1 [GP0]: Jalan | A: Lompat | X: Tarik Kotak / Tuas"
+        ? ("P1 " + p1.controllerTag + ": Jalan | [X]: Lompat | [Kotak]: Tarik Kotak / Tuas")
         : "P1 [KB]: A/D Jalan | F: Lompat | G: Tarik Kotak / Tuas";
     std::string p2Hint = p2.gamepadConnected
-        ? "P2 [GP1]: Jalan | A: Lompat | X: Tarik Kotak / Tuas"
+        ? ("P2 " + p2.controllerTag + ": Jalan | [X]: Lompat | [Kotak]: Tarik Kotak / Tuas")
         : "P2 [KB]: Panah Jalan | K: Lompat | L: Tarik Kotak / Tuas";
 
     UIHelper::DrawTextSmooth(p1Hint.c_str(), 24, SCREEN_HEIGHT - 34, 14, Palette::TUPI_SECONDARY);
     int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
     UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 24 - p2W, SCREEN_HEIGHT - 34, 14, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Saling Injak | Kotak & Tombol 2P | Tab/Klik Stage: Pilih Stage | Esc: Jeda",
+    UIHelper::DrawCenteredText("Saling Injak | Kotak & Tombol 2P | Tab/Klik Stage: Pilih Stage | START/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 16, 12, Palette::UI_MUTED);
 }
 

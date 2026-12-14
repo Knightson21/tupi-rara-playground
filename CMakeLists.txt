@@ -60,6 +60,7 @@ add_executable(${PROJECT_NAME} ${SOURCES})
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${raylib_SOURCE_DIR}/src/external/glfw/include
 )
 
 target_link_libraries(${PROJECT_NAME} PRIVATE raylib)
@@ -197,4 +198,19 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_save PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME SaveManagerTests COMMAND test_save)
+
+    add_executable(test_input_ps
+        tests/test_input_ps.cpp
+        src/core/InputManager.cpp
+    )
+    target_include_directories(test_input_ps PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src/external/glfw/include
+    )
+    target_link_libraries(test_input_ps PRIVATE raylib)
+    if(NOT WIN32)
+        target_compile_options(test_input_ps PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME PlayStationInputTests COMMAND test_input_ps)
 endif()
