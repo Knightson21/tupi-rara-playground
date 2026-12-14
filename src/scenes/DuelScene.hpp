@@ -30,11 +30,13 @@ public:
                          bool demoAction = false,
                          duel::MoveId p1DemoMove = duel::MoveId::ForwardPunch,
                          duel::MoveId p2DemoMove = duel::MoveId::ForwardPunch);
+    void QuickStartInspect(duel::FighterId fighter);
 
 private:
     enum class DuelPhase {
         CharacterSelect,
-        Fighting
+        Fighting,
+        Inspection
     };
 
     struct Spark3D {
@@ -76,6 +78,7 @@ private:
     // 3D Rendering
     void Draw3DSelectStage() const;
     void Draw3DFightStage() const;
+    void Draw3DInspectStage() const;
     void Draw3DArenaEnvironment() const;
     void DrawHumanFighter3D(const duel::FighterState& f, bool altPalette, bool showPreviewChainsaws = false) const;
     void DrawFighterPreview3D(duel::FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
@@ -83,11 +86,14 @@ private:
     // 2D Fighting HUD & UI Overlays
     void DrawCharacterSelectUI(const InputManager& input) const;
     void DrawFightingHUD(const InputManager& input) const;
+    void DrawInspectUI() const;
     void DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac, bool drainRightToLeft,
                              bool lowRage, Color accent) const;
     void DrawMatchOverOverlay() const;
 
     DuelPhase phase_ = DuelPhase::CharacterSelect;
+    duel::FighterId inspectFighter_ = duel::FighterId::Ryuji;
+    mutable bool inspectLogged_ = false;
     std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // Defaults to Ryuji (Mishima) vs Alina (Alisa-style!)
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
     duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;

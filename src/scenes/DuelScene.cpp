@@ -334,10 +334,26 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
     }
 }
 
+void DuelScene::QuickStartInspect(FighterId fighter) {
+    Reset();
+    phase_ = DuelPhase::Inspection;
+    inspectFighter_ = fighter;
+    inspectLogged_ = false;
+    demoActionFreeze_ = true;
+}
+
 void DuelScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     visualTime_ += dt;
     shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
     particles_.Update(dt);
+
+    if (phase_ == DuelPhase::Inspection) {
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            phase_ = DuelPhase::CharacterSelect;
+            demoActionFreeze_ = false;
+        }
+        return;
+    }
 
     if (demoActionFreeze_) {
         return;
@@ -711,6 +727,10 @@ void DuelScene::Draw3D(const InputManager& input) const {
     (void)input;
     int w = GetScreenWidth();
     int h = GetScreenHeight();
+    if (phase_ == DuelPhase::Inspection) {
+        Draw3DInspectStage();
+        return;
+    }
     if (phase_ == DuelPhase::CharacterSelect) {
         DrawRectangleGradientV(0, 0, w, h, {30, 46, 86, 255}, {16, 22, 42, 255});
         Draw3DSelectStage();
@@ -735,35 +755,172 @@ void DuelScene::Draw3D(const InputManager& input) const {
     }
 }
 
+void DuelScene::Draw3DInspectStage() const {
+    int w = GetScreenWidth();
+    int h = GetScreenHeight();
+    DrawRectangleGradientV(0, 0, w, h, {74, 78, 86, 255}, {44, 48, 56, 255});
+
+    struct ViewSpec {
+        float camDist;
+        float camHeight;
+        float targetY;
+        float fovy;
+        float fighterYaw;
+        bool showChainsaws;
+    };
+    // 6 Neutral Studio Audit Views:
+    // Row 0: Front (0 deg), Three-Quarter (38 deg), Side Profile (90 deg)
+    // Row 1: Back (180 deg), Facial & Hair Close-Up, Torso/Hands/Materials Close-Up
+    const ViewSpec views[6] = {
+        {3.75f, 1.08f, 0.96f, 34.0f, PI * 0.5f,          false}, // 0: Front
+        {3.75f, 1.08f, 0.96f, 34.0f, PI * 0.5f - 0.66f,  false}, // 1: Three-Quarter
+        {3.75f, 1.08f, 0.96f, 34.0f, 0.0f,               false}, // 2: Side Profile
+        {3.75f, 1.08f, 0.96f, 34.0f, -PI * 0.5f,         false}, // 3: Back View
+        {1.05f, 1.62f, 1.58f, 28.0f, PI * 0.5f - 0.24f,  false}, // 4: Facial & Hair Close-Up
+        {1.85f, 1.24f, 1.10f, 30.0f, PI * 0.5f - 0.42f,  true}   // 5: Torso/Hands/Materials Close-Up
+    };
+
+    int cellW = w / 3;
+    int cellH = (h - 56) / 2; // Leave crisp 56px bottom telemetry bar
+    StageLightingRig studioRig = DuelPBRRenderer::GetNeutralStudioRig();
+
+    for (int idx = 0; idx < 6; ++idx) {
+        int col = idx % 3;
+        int row = idx / 3;
+        int vx = col * cellW;
+        int vyTop = row * cellH;
+        // OpenGL viewport Y is bottom-up
+        int vyGL = h - (vyTop + cellH);
+
+        rlDrawRenderBatchActive();
+        rlViewport(vx, vyGL, cellW, cellH);
+        BeginScissorMode(vx, vyTop, cellW, cellH);
+
+        Camera3D cam{};
+        cam.position = {0.0f, views[idx].camHeight, views[idx].camDist};
+        cam.target   = {0.0f, views[idx].targetY, 0.0f};
+        cam.up       = {0.0f, 1.0f, 0.0f};
+        cam.fovy     = views[idx].fovy;
+        cam.projection = CAMERA_PERSPECTIVE;
+
+        pbr_.BeginStage(cam, studioRig);
+
+        BeginMode3D(cam);
+        // Clean neutral matte studio floor disc + subtle grid lines
+        pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.90f, 0.05f));
+        DrawLitCylinder({0.0f, -0.06f, 0.0f}, 1.35f, 0.06f, {92, 96, 104, 255});
+        DrawGrid(10, 0.5f);
+
+        FighterState f{};
+        f.fighter = inspectFighter_;
+        f.pos = {0.0f, 0.0f, 0.0f};
+        f.facingYaw = views[idx].fighterYaw;
+        f.animTime = 0.45f; // Stable neutral breathing phase for clean inspection
+        f.state = FighterActionState::Idle;
+        DrawHumanFighter3D(f, false, views[idx].showChainsaws && (inspectFighter_ == FighterId::Alina));
+        EndMode3D();
+
+        EndScissorMode();
+    }
+
+    // Restore full window viewport for 2D overlay labels!
+    rlDrawRenderBatchActive();
+    rlViewport(0, 0, w, h);
+
+    // Log exact telemetry once to stdout for Phase 2.5 audit report
+    if (!inspectLogged_) {
+        inspectLogged_ = true;
+        if (const HDFighterRig* rig = hdModels_.GetModel(inspectFighter_)) {
+            HDModelStats st = rig->GetStats();
+            std::printf("[AUDIT_TELEMETRY] Fighter=%s Verts=%d Tris=%d SubMeshes=%d SkinMs=%.3f PBRUniforms=%d/%d\n",
+                        DuelSimulation::GetProfile(inspectFighter_).name,
+                        st.vertexCount, st.triangleCount, st.subMeshCount, st.lastSkinMs,
+                        pbr_.CountBoundUniforms(), DuelPBRRenderer::TOTAL_CUSTOM_UNIFORMS);
+            std::fflush(stdout);
+        }
+    }
+}
+
 void DuelScene::Draw3DSelectStage() const {
     Camera3D cam{};
-    cam.position = {0.0f, 2.22f, 8.65f};
-    cam.target = {0.0f, 1.24f, 0.0f};
+    cam.position = {0.0f, 2.20f, 8.55f};
+    cam.target = {0.0f, 1.32f, 0.0f};
     cam.up = {0.0f, 1.0f, 0.0f};
-    cam.fovy = 36.0f;
+    cam.fovy = 35.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
     pbr_.BeginStage(cam, DuelPBRRenderer::GetSelectStageRig());
+    pbr_.SetImpactLight({0.0f, 2.6f, -1.8f}, {255, 198, 120, 255}, 2.4f);
 
     BeginMode3D(cam);
 
-    // Stage floor & brushed-metal spot-lit tournament pedestals
-    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.82f, 0.08f));
-    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {22, 28, 48, 255});
+    // 1. Tiered Obsidian-Slate Tournament Hall Floor + Brushed Gold Center Inlay Ring!
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.72f, 0.08f));
+    DrawLitCylinder({0.0f, 0.24f, 0.0f}, 14.0f, 0.22f, {20, 25, 42, 255});
+    pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.32f, 0.85f));
+    DrawLitCylinder({0.0f, 0.46f, -0.4f}, 5.2f, 0.025f, {168, 134, 62, 255});
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.08f));
+    DrawLitCylinder({0.0f, 0.485f, -0.4f}, 4.88f, 0.020f, {26, 33, 54, 255});
 
+    // 2. Background Architectural Tournament Hall Columns, Crossbeams & Warm Glowing Lanterns!
+    const float colX[4] = {-6.2f, -3.5f, 3.5f, 6.2f};
+    const float colZ[4] = {-3.6f, -4.8f, -4.8f, -3.6f};
+    for (int i = 0; i < 4; ++i) {
+        // Stone plinth base
+        pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.86f, 0.06f));
+        DrawLitCylinder({colX[i], 0.45f, colZ[i]}, 0.56f, 0.55f, {48, 56, 78, 255});
+        // Tall dark-lacquer architectural dojo pillar
+        pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.38f));
+        DrawLitCylinder({colX[i], 0.98f, colZ[i]}, 0.36f, 5.4f, {42, 34, 48, 255});
+        // Brushed gold collar band
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.24f, 0.92f));
+        DrawLitCylinder({colX[i], 1.15f, colZ[i]}, 0.40f, 0.14f, {218, 174, 76, 255});
+        DrawLitCylinder({colX[i], 4.05f, colZ[i]}, 0.40f, 0.14f, {218, 174, 76, 255});
+        // Warm glowing paper tournament lantern suspended in front of each column!
+        Vector3 lPos{colX[i] * 0.88f, 3.25f + std::sin(visualTime_ * 1.8f + i) * 0.04f, colZ[i] + 0.65f};
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.25f, 0.88f));
+        DrawLitCylinder({lPos.x, lPos.y + 0.30f, lPos.z}, 0.14f, 0.08f, {36, 38, 48, 255});
+        DrawLitCylinder({lPos.x, lPos.y - 0.34f, lPos.z}, 0.14f, 0.08f, {36, 38, 48, 255});
+        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.9f));
+        DrawLitSphere(lPos, 0.24f, {255, 188, 92, 255});
+    }
+    // Grand Tournament Torii/Archway lintel spanning behind the fighters!
+    pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.42f));
+    DrawLitBox({0.0f, 4.45f, -4.8f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f},
+               8.4f, 0.36f, 0.38f, {136, 32, 42, 255});
+    pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.26f, 0.90f));
+    DrawLitBox({0.0f, 4.72f, -4.8f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f},
+               9.0f, 0.48f, 0.16f, {36, 42, 62, 255});
+
+    // 3. Sculpted Multi-Tier Metallic Character Presentation Pedestals + Glowing Energy Trim!
     auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
-        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.28f, 0.80f));
-        DrawLitCylinder({c.x, c.y - 0.22f, c.z}, 1.38f, 0.22f, {52, 68, 104, 255});
-        pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.24f));
-        DrawLitCylinder({c.x, c.y, c.z}, 1.18f, 0.08f, locked ? Palette::UI_GOLD : accent);
+        Color rimGlow = locked ? Palette::UI_GOLD : accent;
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.26f, 0.88f));
+        DrawLitCylinder({c.x, c.y - 0.24f, c.z}, 1.44f, 0.16f, {42, 52, 78, 255});
+        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(locked ? 2.1f : 1.5f));
+        DrawLitCylinder({c.x, c.y - 0.08f, c.z}, 1.28f, 0.055f, rimGlow);
+        pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.38f));
+        DrawLitCylinder({c.x, c.y - 0.02f, c.z}, 1.20f, 0.08f, {36, 44, 68, 255});
+        // Grounded soft contact shadow under fighter
+        DrawCylinder({c.x, c.y + 0.065f, c.z}, 0.56f, 0.56f, 0.006f, 20, ColorAlpha(BLACK, 0.42f));
     };
     drawPedestal({-2.35f, 0.68f, 0.45f}, Palette::TUPI_PRIMARY, selectReady_[0]);
     drawPedestal({+2.35f, 0.68f, 0.45f}, Palette::RARA_PRIMARY, selectReady_[1]);
 
+    // 4. Subtle Floating Golden Tournament Dust Motes / Embers
+    pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.8f));
+    for (int m = 0; m < 14; ++m) {
+        float fm = static_cast<float>(m);
+        float mx = std::sin(fm * 2.3f + visualTime_ * 0.35f) * 4.8f;
+        float my = 0.9f + std::fmod(fm * 0.47f + visualTime_ * 0.28f, 3.2f);
+        float mz = -1.6f + std::cos(fm * 1.7f) * 2.2f;
+        DrawSphere({mx, my, mz}, 0.024f, ColorAlpha({255, 212, 128, 255}, 0.68f));
+    }
+
     bool mirror = (selectIndex_[0] == selectIndex_[1]);
-    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[0]), {-2.35f, 0.76f, 0.45f},
+    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[0]), {-2.35f, 0.74f, 0.45f},
                          0.82f + std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_, false, selectReady_[0]);
-    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[1]), {+2.35f, 0.76f, 0.45f},
+    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[1]), {+2.35f, 0.74f, 0.45f},
                          PI - 0.82f - std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_ + 0.7f, mirror, selectReady_[1]);
 
     EndMode3D();
@@ -2299,6 +2456,10 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
 // ============================================================================
 
 void DuelScene::Draw(const InputManager& input) const {
+    if (phase_ == DuelPhase::Inspection) {
+        DrawInspectUI();
+        return;
+    }
     if (phase_ == DuelPhase::CharacterSelect) {
         DrawCharacterSelectUI(input);
         return;
@@ -2687,6 +2848,45 @@ void DuelScene::DrawMatchOverOverlay() const {
     UIHelper::DrawCenteredText("Atas/Bawah: Pilih   |   A / F / K / Enter: Konfirmasi",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + modal.height - 26.0f),
                                13, Palette::UI_MUTED);
+}
+
+void DuelScene::DrawInspectUI() const {
+    const float cellW = static_cast<float>(SCREEN_WIDTH) / 3.0f;
+    const float cellH = static_cast<float>(SCREEN_HEIGHT - 38) / 2.0f;
+    const char* labels[6] = {
+        "FRONT VIEW (0 deg)",
+        "THREE-QUARTER (38 deg)",
+        "SIDE PROFILE (90 deg)",
+        "BACK VIEW (180 deg)",
+        "FACIAL & HAIR CLOSE-UP",
+        "TORSO, HANDS & MATERIALS CLOSE-UP"
+    };
+
+    for (int i = 0; i < 6; ++i) {
+        int col = i % 3;
+        int row = i / 3;
+        float x = col * cellW;
+        float y = row * cellH;
+        DrawRectangleLinesEx({x, y, cellW, cellH}, 1.5f, ColorAlpha(WHITE, 0.22f));
+        DrawRectangle(static_cast<int>(x + 8), static_cast<int>(y + 8), 232, 22, ColorAlpha(BLACK, 0.58f));
+        UIHelper::DrawTextSmooth(labels[i], static_cast<int>(x + 14), static_cast<int>(y + 12), 12, {236, 240, 248, 255});
+    }
+
+    // Bottom Neutral Studio Telemetry Bar
+    DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, {20, 24, 32, 248});
+    DrawLine(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, SCREEN_HEIGHT - 38, ColorAlpha(WHITE, 0.25f));
+    const auto& prof = DuelSimulation::GetProfile(inspectFighter_);
+    char buf[256];
+    if (const HDFighterRig* rig = hdModels_.GetModel(inspectFighter_)) {
+        HDModelStats st = rig->GetStats();
+        std::snprintf(buf, sizeof(buf),
+                      "PHASE 2.5 STUDIO AUDIT  |  %s (%s)  |  Verts: %d  |  Tris: %d  |  SubMeshes: %d  |  Skin: %.2f ms  |  PBR Uniforms: %d/%d",
+                      prof.name, prof.style, st.vertexCount, st.triangleCount, st.subMeshCount,
+                      st.lastSkinMs, pbr_.CountBoundUniforms(), DuelPBRRenderer::TOTAL_CUSTOM_UNIFORMS);
+    } else {
+        std::snprintf(buf, sizeof(buf), "PHASE 2.5 STUDIO AUDIT  |  %s (%s)  |  Legacy Primitive Fallback", prof.name, prof.style);
+    }
+    UIHelper::DrawCenteredText(buf, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 26, 14, {220, 232, 248, 255});
 }
 
 } // namespace trp

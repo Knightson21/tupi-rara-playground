@@ -62,7 +62,11 @@ public:
     static PBRMaterialParams PresetEye();
 
     static StageLightingRig GetSelectStageRig();
+    static StageLightingRig GetNeutralStudioRig();
     static StageLightingRig GetArenaRig(ArenaTheme arena);
+
+    int CountBoundUniforms() const;
+    static constexpr int TOTAL_CUSTOM_UNIFORMS = 13;
 
     // Build oblique planar projection matrix onto y = groundY along lightDir
     static void BuildPlanarShadowMatrix(Vector3 lightDir, float groundY, float outMat16[16]);

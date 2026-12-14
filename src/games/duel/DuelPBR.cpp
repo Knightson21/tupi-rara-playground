@@ -62,33 +62,53 @@ out vec4 finalColor;
 
 const float PI = 3.14159265359;
 
-// Smooth procedural micro-detail hash for cloth weave, skin pores & brushed metal
-float Hash31(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
+// Fast 2D UV-anchored procedural noise (ZERO world-space swimming during skeletal animation!)
+float Hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
 }
 
-float ValueNoise3D(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
+float ValueNoise2D(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    float n000 = Hash31(i + vec3(0,0,0));
-    float n100 = Hash31(i + vec3(1,0,0));
-    float n010 = Hash31(i + vec3(0,1,0));
-    float n110 = Hash31(i + vec3(1,1,0));
-    float n001 = Hash31(i + vec3(0,0,1));
-    float n101 = Hash31(i + vec3(1,0,1));
-    float n011 = Hash31(i + vec3(0,1,1));
-    float n111 = Hash31(i + vec3(1,1,1));
-    float nx00 = mix(n000, n100, f.x);
-    float nx10 = mix(n010, n110, f.x);
-    float nx01 = mix(n001, n101, f.x);
-    float nx11 = mix(n011, n111, f.x);
-    return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+    float a = Hash21(i);
+    float b = Hash21(i + vec2(1.0, 0.0));
+    float c = Hash21(i + vec2(0.0, 1.0));
+    float d = Hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Cook-Torrance GGX Microfacet PBR functions
+// Compute screen-space UV Tangent & Bitangent (TBN) in GLSL 330 — 100% NaN-proof even on flat cylinder caps!
+bool ComputeUVTangentBasis(vec3 N, vec3 pos, vec2 uv, out vec3 T, out vec3 B) {
+    vec3 dp1 = dFdx(pos);
+    vec3 dp2 = dFdy(pos);
+    vec2 duv1 = dFdx(uv);
+    vec2 duv2 = dFdy(uv);
+
+    float uvEnergy = dot(duv1, duv1) + dot(duv2, duv2);
+    vec3 dp2perp = cross(dp2, N);
+    vec3 dp1perp = cross(N, dp1);
+    vec3 rawT = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 rawB = dp2perp * duv1.y + dp1perp * duv2.y;
+    float lenT = dot(rawT, rawT);
+    float lenB = dot(rawB, rawB);
+
+    if (uvEnergy < 1e-8 || lenT < 1e-10 || lenB < 1e-10) {
+        vec3 up = (abs(N.y) < 0.98) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        T = normalize(cross(up, N));
+        B = normalize(cross(N, T));
+        return false;
+    }
+
+    float invmax = inversesqrt(max(lenT, lenB));
+    T = normalize(rawT * invmax);
+    B = normalize(rawB * invmax);
+    return true;
+}
+
+// Cook-Torrance GGX Microfacet PBR functions (strictly energy conserving!)
 float DistributionGGX(vec3 N, vec3 H, float roughness) {
     float a = roughness * roughness;
     float a2 = a * a;
@@ -120,12 +140,11 @@ vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness) {
 
 vec3 EvalEnvironmentIBL(vec3 R, vec3 skyCol, vec3 groundCol, vec3 keyDir, vec3 keyCol, float roughness) {
     float upMask = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 horizonCol = mix(groundCol, skyCol, 0.55) * 1.18;
-    vec3 env = mix(groundCol * 0.72, mix(horizonCol, skyCol * 1.15, smoothstep(0.42, 0.92, upMask)), smoothstep(0.18, 0.65, upMask));
-    // Crisp specular sun/stage reflection disk softened by roughness
+    vec3 horizonCol = mix(groundCol, skyCol, 0.52) * 1.10;
+    vec3 env = mix(groundCol * 0.65, mix(horizonCol, skyCol * 1.08, smoothstep(0.45, 0.94, upMask)), smoothstep(0.18, 0.65, upMask));
     float sunDot = max(dot(R, keyDir), 0.0);
     float sunPow = mix(96.0, 4.0, roughness * roughness);
-    env += keyCol * pow(sunDot, sunPow) * mix(0.65, 0.08, roughness);
+    env += keyCol * pow(sunDot, sunPow) * mix(0.55, 0.04, roughness);
     return env;
 }
 
@@ -138,7 +157,7 @@ vec3 ACESFilm(vec3 x) {
     return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
 }
 
-vec3 EvalDirectionalLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
+vec3 EvalDirectionalLight(vec3 N, vec3 T, vec3 B, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
                           float roughness, float metallic, float sssStrength,
                           float fabricSheen, int matType, vec3 F0) {
     vec3 H = normalize(V + L);
@@ -151,19 +170,24 @@ vec3 EvalDirectionalLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
     vec3 F = FresnelSchlick(max(dot(H, V), 0.0), F0);
     vec3 specular = (NDF * G * F) / max(4.0 * NdotV * max(NdotL, 0.001), 0.001);
 
-    // Skin dual-lobe soft sheen + realistic warm Subsurface Scattering wrap
+    // Human Skin: restrained dual-lobe organic specular (NEVER plastic/waxy!)
     if (matType == 1) {
-        float NDF2 = DistributionGGX(N, H, clamp(roughness * 0.55, 0.14, 0.45));
-        specular = specular * 0.68 + (NDF2 * G * F) / max(4.0 * NdotV * max(NdotL, 0.001), 0.001) * 0.32;
+        float NDF2 = DistributionGGX(N, H, clamp(roughness * 0.68, 0.30, 0.62));
+        specular = (specular * 0.72 + (NDF2 * G * F) / max(4.0 * NdotV * max(NdotL, 0.001), 0.001) * 0.28) * 0.62;
     }
-    // Hair Anisotropic Kajiya-Kay shifted highlight band along hair flow
+    // Hair: UV-aligned Kajiya-Kay Anisotropic Specular scaled by hair albedo (keeps dark hair rich, NEVER silver!)
     else if (matType == 5) {
-        vec3 T = normalize(cross(N, vec3(0.0, 0.0, 1.0)) + vec3(0.0, 1.0, 0.0));
-        vec3 Tshift = normalize(T + N * 0.18);
-        float TdotH = dot(Tshift, H);
-        float sinTH = sqrt(max(1.0 - TdotH * TdotH, 0.0));
-        float hairSpec = pow(sinTH, 36.0) * 0.42 + pow(sinTH, 12.0) * 0.14;
-        specular = mix(specular, (albedo * 0.55 + vec3(0.45)) * hairSpec, 0.72);
+        vec3 strandDir = normalize(B + N * 0.14);
+        float BdotH = dot(strandDir, H);
+        float sinBH = sqrt(max(1.0 - BdotH * BdotH, 0.0));
+        float primaryBand = pow(sinBH, 54.0) * 0.14;
+        vec3 strandDir2 = normalize(B - N * 0.12);
+        float BdotH2 = dot(strandDir2, H);
+        float sinBH2 = sqrt(max(1.0 - BdotH2 * BdotH2, 0.0));
+        float secondaryBand = pow(sinBH2, 18.0) * 0.08;
+        vec3 tintSpec = mix(albedo * 1.45 + vec3(0.03), vec3(0.65), 0.18);
+        vec3 hairSpec = tintSpec * primaryBand + (albedo * 0.85 + vec3(0.02)) * secondaryBand;
+        specular = mix(specular * 0.18, hairSpec, 0.82);
     }
 
     vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
@@ -174,19 +198,19 @@ vec3 EvalDirectionalLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
     // Pre-integrated warm Subsurface Scattering across human skin terminator!
     if (sssStrength > 0.001) {
         float rawNdotL = dot(N, L);
-        float wrap = clamp((rawNdotL + 0.48) / 1.48, 0.0, 1.0);
-        float sssBand = smoothstep(-0.35, 0.12, rawNdotL) * (1.0 - smoothstep(0.08, 0.62, rawNdotL));
+        float wrap = clamp((rawNdotL + 0.50) / 1.50, 0.0, 1.0);
+        float sssBand = smoothstep(-0.38, 0.14, rawNdotL) * (1.0 - smoothstep(0.10, 0.65, rawNdotL));
         vec3 sssTint = vec3(0.96, 0.30, 0.18);
-        direct += (albedo / PI) * sssTint * radiance * (sssBand * 0.46 + max(wrap - NdotL, 0.0) * 0.28) * sssStrength;
-        // Back-scatter rim glow through ears, nose & cheeks
+        direct += (albedo / PI) * sssTint * radiance * (sssBand * 0.52 + max(wrap - NdotL, 0.0) * 0.30) * sssStrength;
+        // Subtle warm translucent rim through ears & nose
         float backGlow = pow(clamp(dot(V, -L + N * 0.35), 0.0, 1.0), 3.0) * (1.0 - NdotV);
-        direct += albedo * sssTint * radiance * backGlow * 0.24 * sssStrength;
+        direct += albedo * sssTint * radiance * backGlow * 0.22 * sssStrength;
     }
 
-    // Woven fabric Charlie grazing velvet sheen
+    // Woven fabric Charlie grazing microfiber sheen (gives cotton/silk real tactile textile feel!)
     if (matType == 2 && fabricSheen > 0.001) {
-        float grazing = pow(1.0 - NdotV, 3.0);
-        direct += mix(albedo, vec3(1.0), 0.35) * radiance * grazing * (0.20 + 0.80 * NdotL) * fabricSheen * 0.26;
+        float grazing = pow(1.0 - NdotV, 3.2);
+        direct += mix(albedo, vec3(1.0), 0.30) * radiance * grazing * (0.22 + 0.78 * NdotL) * fabricSheen * 0.22;
     }
 
     return direct;
@@ -194,14 +218,14 @@ vec3 EvalDirectionalLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo,
 
 void main() {
     if (uShadowPass == 1) {
-        // Silky-smooth directional cast ground shadow
         finalColor = vec4(0.05, 0.04, 0.10, 0.20);
         return;
     }
 
-    vec3 N = normalize(fragNormal);
+    vec3 N0 = normalize(fragNormal);
     vec3 V = normalize(uViewPos - fragPos);
-    float NdotV = max(dot(N, V), 0.001);
+    vec3 T, B;
+    bool hasValidUV = ComputeUVTangentBasis(N0, fragPos, fragTexCoord, T, B);
 
     // Linearize sRGB albedo + baked vertex AO / anatomical sculpt shading
     vec3 rawCol = clamp(colDiffuse.rgb * fragColor.rgb, 0.0, 1.25);
@@ -213,61 +237,78 @@ void main() {
     float sssStrength = clamp(uMatParams.z, 0.0, 1.0);
     float sheenOrEmissive = uMatParams.w;
 
-    // Procedural micro-detail breakup so surfaces NEVER look like smooth plastic!
-    if (uMatType == 2) {
-        // Woven cloth fine twill weave + subtle fabric fold shading
-        float weave = sin(fragTexCoord.x * 160.0) * sin(fragTexCoord.y * 160.0);
-        float micro = ValueNoise3D(fragPos * 26.0);
-        albedo *= (0.95 + 0.07 * micro + 0.025 * weave);
-        roughness = clamp(roughness + (micro - 0.5) * 0.10, 0.55, 0.96);
-    } else if (uMatType == 1) {
-        // Subtle organic skin pore & tone variation
-        float pore = ValueNoise3D(fragPos * 42.0);
-        roughness = clamp(roughness + (pore - 0.5) * 0.08, 0.28, 0.62);
-    } else if (uMatType == 3) {
-        // Leather pebble grain
-        float grain = ValueNoise3D(fragPos * 54.0);
-        roughness = clamp(roughness + (grain - 0.5) * 0.14, 0.18, 0.58);
-        albedo *= (0.94 + 0.10 * grain);
-    } else if (uMatType == 4) {
-        // Brushed anisotropic metal micro-streaks
-        float brush = ValueNoise3D(vec3(fragPos.x * 48.0, fragPos.y * 12.0, fragPos.z * 48.0));
-        roughness = clamp(roughness + (brush - 0.5) * 0.12, 0.10, 0.48);
-    } else if (uMatType == 5) {
-        // Fine hair strand brightness streaking along vertical UV
-        float strand = sin(fragTexCoord.x * 110.0 + ValueNoise3D(fragPos * 14.0) * 4.0) * 0.5 + 0.5;
-        albedo *= (0.86 + 0.24 * strand);
-    } else if (uMatType == 6) {
-        // HDR Emissive Energy (Chainsaw blades, Electric aura, Reactor cores, Wing blades)
-        float fres = pow(1.0 - NdotV, 2.2);
-        vec3 glow = albedo * (sheenOrEmissive + fres * 1.45) + vec3(0.28) * fres;
+    // UV-ANCHORED PROCEDURAL NORMAL BUMP & MICRO-DETAIL (Zero world-space swimming & zero NaN!)
+    vec3 N = N0;
+    vec2 uv = fragTexCoord;
+
+    if (uMatType == 6) {
+        // HDR Emissive Energy (Chainsaws, Reactor Cores, Thruster Feathers)
+        float NdotV_e = max(dot(N0, V), 0.001);
+        float fres = pow(1.0 - NdotV_e, 2.2);
+        vec3 glow = albedo * (sheenOrEmissive + fres * 1.40) + vec3(0.24) * fres;
         vec3 mapped = ACESFilm(glow);
         finalColor = vec4(pow(mapped, vec3(1.0 / 2.2)), alpha);
         return;
     }
 
+    if (hasValidUV) {
+        if (uMatType == 2) {
+            float twU = sin((uv.x * 90.0 + uv.y * 45.0) * PI);
+            float twV = sin((uv.y * 90.0 - uv.x * 45.0) * PI);
+            float clothNoise = ValueNoise2D(uv * 28.0);
+            N = normalize(N0 + T * (twU * 0.055) + B * (twV * 0.055));
+            albedo *= (0.94 + 0.08 * clothNoise + 0.025 * twU * twV);
+            roughness = clamp(roughness + (clothNoise - 0.5) * 0.08, 0.64, 0.96);
+        } else if (uMatType == 1) {
+            float p0 = ValueNoise2D(uv * 68.0);
+            float p1 = ValueNoise2D(uv * 68.0 + vec2(0.08, 0.0));
+            float p2 = ValueNoise2D(uv * 68.0 + vec2(0.0, 0.08));
+            N = normalize(N0 + T * ((p1 - p0) * 0.09) + B * ((p2 - p0) * 0.09));
+            roughness = clamp(roughness + (p0 - 0.5) * 0.10, 0.46, 0.72);
+        } else if (uMatType == 3) {
+            float g0 = ValueNoise2D(uv * 48.0);
+            float g1 = ValueNoise2D(uv * 48.0 + vec2(0.10, 0.0));
+            float g2 = ValueNoise2D(uv * 48.0 + vec2(0.0, 0.10));
+            N = normalize(N0 + T * ((g1 - g0) * 0.22) + B * ((g2 - g0) * 0.22));
+            roughness = clamp(roughness + (g0 - 0.5) * 0.14, 0.22, 0.54);
+            albedo *= (0.94 + 0.10 * g0);
+        } else if (uMatType == 4) {
+            float m0 = ValueNoise2D(vec2(uv.x * 72.0, uv.y * 10.0));
+            float m1 = ValueNoise2D(vec2(uv.x * 72.0 + 0.15, uv.y * 10.0));
+            N = normalize(N0 + T * ((m1 - m0) * 0.10));
+            roughness = clamp(roughness + (m0 - 0.5) * 0.10, 0.14, 0.42);
+        } else if (uMatType == 5) {
+            float s0 = sin(uv.x * 38.0 + ValueNoise2D(uv * 16.0) * 3.0);
+            float s1 = cos(uv.x * 38.0 + ValueNoise2D(uv * 16.0) * 3.0);
+            N = normalize(N0 + T * (s1 * 0.12));
+            albedo *= (0.86 + 0.20 * (s0 * 0.5 + 0.5));
+        }
+    }
+
+    float NdotV = max(dot(N, V), 0.001);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
-    if (uMatType == 7) {
-        // Wet glossy eye cornea catchlight
+    if (uMatType == 1) {
+        F0 = vec3(0.028); // Physically accurate human skin dielectric reflectance (prevents plastic shine!)
+    } else if (uMatType == 7) {
         F0 = vec3(0.06);
-        roughness = 0.07;
+        roughness = 0.06;
     }
 
     vec3 keyDir = normalize(uKeyDir);
     vec3 rimDir = normalize(uRimDir);
 
     // 1. Key Light + Opposing Cinematic Rim Light
-    vec3 Lo = EvalDirectionalLight(N, V, keyDir, uKeyColor, albedo, roughness, metallic, sssStrength, sheenOrEmissive, uMatType, F0);
-    Lo += EvalDirectionalLight(N, V, rimDir, uRimColor, albedo, roughness, metallic, sssStrength * 0.5, sheenOrEmissive, uMatType, F0);
+    vec3 Lo = EvalDirectionalLight(N, T, B, V, keyDir, uKeyColor, albedo, roughness, metallic, sssStrength, sheenOrEmissive, uMatType, F0);
+    Lo += EvalDirectionalLight(N, T, B, V, rimDir, uRimColor, albedo, roughness, metallic, sssStrength * 0.5, sheenOrEmissive, uMatType, F0);
 
-    // 2. Dynamic Combat Impact Point Light (Chainsaws, Electric Wind Fist, Rage Art!)
+    // 2. Dynamic Combat Impact Point Light
     if (uImpactIntensity > 0.01) {
         vec3 toLight = uImpactPos - fragPos;
         float dist = length(toLight);
         vec3 L = toLight / max(dist, 0.001);
         float atten = 1.0 / (1.0 + 0.35 * dist + 0.28 * dist * dist);
         vec3 impactRad = uImpactColor * (uImpactIntensity * atten);
-        Lo += EvalDirectionalLight(N, V, L, impactRad, albedo, roughness, metallic, sssStrength * 0.7, sheenOrEmissive, uMatType, F0);
+        Lo += EvalDirectionalLight(N, T, B, V, L, impactRad, albedo, roughness, metallic, sssStrength * 0.7, sheenOrEmissive, uMatType, F0);
     }
 
     // 3. Hemisphere Sky-Ground IBL Diffuse + Specular Environment Probe
@@ -279,18 +320,19 @@ void main() {
 
     vec3 R = reflect(-V, N);
     vec3 envSpec = EvalEnvironmentIBL(R, uSkyColor, uGroundColor, keyDir, uKeyColor, roughness);
-    vec3 specularIBL = envSpec * F_ibl * mix(0.88, 0.16, roughness * roughness);
+    float iblSpecScale = (uMatType == 1 || uMatType == 2) ? 0.28 : 1.0;
+    vec3 specularIBL = envSpec * F_ibl * mix(0.88, 0.14, roughness * roughness) * iblSpecScale;
 
-    // Subtle dramatic fighter silhouette rim for crisp 1080p readability against any stage
-    float edgeRim = pow(1.0 - NdotV, 3.6) * smoothstep(-0.2, 0.65, N.y + 0.35);
-    vec3 rimKick = uRimColor * edgeRim * mix(0.10, 0.24, metallic);
+    // Subtle controlled silhouette rim (stronger on metal/leather, soft on matte skin/cotton)
+    float edgeRim = pow(1.0 - NdotV, 3.8) * smoothstep(-0.2, 0.65, N.y + 0.35);
+    vec3 rimKick = uRimColor * edgeRim * mix(0.06, 0.22, metallic);
 
     vec3 hdrColor = diffuseIBL + specularIBL + Lo + rimKick;
 
-    // Subtle glossy cornea catchlight glint on eyes
+    // Crisp wet cornea specular catchlight on eyes
     if (uMatType == 7) {
         vec3 H = normalize(V + keyDir);
-        float glint = pow(max(dot(N, H), 0.0), 140.0) * 2.2;
+        float glint = pow(max(dot(N, H), 0.0), 160.0) * 2.5;
         hdrColor += vec3(glint);
     }
 
@@ -358,7 +400,7 @@ void DuelPBRRenderer::BeginStage(const Camera3D& cam, const StageLightingRig& ri
 
     SetImpactLight({0.0f, 1.5f, 0.0f}, WHITE, 0.0f);
     SetShadowPass(false);
-    SetMaterial(PresetFabric(0.65f, 0.15f));
+    SetMaterial(PresetFabric(0.75f, 0.15f));
 }
 
 void DuelPBRRenderer::SetImpactLight(Vector3 pos, Color col, float intensity) const {
@@ -389,7 +431,8 @@ void DuelPBRRenderer::SetShadowPass(bool enabled) const {
 }
 
 PBRMaterialParams DuelPBRRenderer::PresetSkin() {
-    return {PBRMaterialType::HumanSkin, 0.44f, 0.0f, 0.72f, 0.0f};
+    // Tuned non-plastic human skin: higher matte micro-roughness + strong warm SSS!
+    return {PBRMaterialType::HumanSkin, 0.56f, 0.0f, 0.80f, 0.0f};
 }
 
 PBRMaterialParams DuelPBRRenderer::PresetFabric(float roughness, float sheen) {
@@ -405,7 +448,7 @@ PBRMaterialParams DuelPBRRenderer::PresetMetal(float roughness, float metallic) 
 }
 
 PBRMaterialParams DuelPBRRenderer::PresetHair() {
-    return {PBRMaterialType::HairAniso, 0.34f, 0.04f, 0.0f, 0.0f};
+    return {PBRMaterialType::HairAniso, 0.42f, 0.0f, 0.0f, 0.0f};
 }
 
 PBRMaterialParams DuelPBRRenderer::PresetEmissive(float intensity) {
@@ -413,7 +456,7 @@ PBRMaterialParams DuelPBRRenderer::PresetEmissive(float intensity) {
 }
 
 PBRMaterialParams DuelPBRRenderer::PresetEye() {
-    return {PBRMaterialType::EyeGloss, 0.08f, 0.0f, 0.0f, 0.0f};
+    return {PBRMaterialType::EyeGloss, 0.06f, 0.0f, 0.0f, 0.0f};
 }
 
 StageLightingRig DuelPBRRenderer::GetSelectStageRig() {
@@ -427,10 +470,34 @@ StageLightingRig DuelPBRRenderer::GetSelectStageRig() {
     return rig;
 }
 
+StageLightingRig DuelPBRRenderer::GetNeutralStudioRig() {
+    StageLightingRig rig;
+    rig.keyDir      = {0.45f, 0.68f, 0.58f};
+    rig.keyColor    = {2.45f, 2.40f, 2.32f};
+    rig.rimDir      = {-0.58f, 0.42f, -0.70f};
+    rig.rimColor    = {1.10f, 1.15f, 1.25f};
+    rig.skyColor    = {0.48f, 0.50f, 0.54f};
+    rig.groundColor = {0.26f, 0.26f, 0.28f};
+    return rig;
+}
+
+int DuelPBRRenderer::CountBoundUniforms() const {
+    if (!ready_) return 0;
+    const int locs[TOTAL_CUSTOM_UNIFORMS] = {
+        locViewPos_, locKeyDir_, locKeyColor_, locRimDir_, locRimColor_,
+        locSkyColor_, locGroundColor_, locImpactPos_, locImpactColor_,
+        locImpactIntensity_, locMatParams_, locMatType_, locShadowPass_
+    };
+    int bound = 0;
+    for (int l : locs) {
+        if (l >= 0) bound++;
+    }
+    return bound;
+}
+
 StageLightingRig DuelPBRRenderer::GetArenaRig(ArenaTheme arena) {
     StageLightingRig rig;
     if (arena == ArenaTheme::PantaiSunset) {
-        // Golden hour Tekken 7 Infinite Azure / Sunset beach dramatic backlight!
         rig.keyDir      = {0.32f, 0.54f, 0.78f};
         rig.keyColor    = {2.85f, 1.92f, 1.24f};
         rig.rimDir      = {-0.28f, 0.36f, -0.88f};
@@ -438,7 +505,6 @@ StageLightingRig DuelPBRRenderer::GetArenaRig(ArenaTheme arena) {
         rig.skyColor    = {0.72f, 0.44f, 0.62f};
         rig.groundColor = {0.42f, 0.28f, 0.18f};
     } else if (arena == ArenaTheme::AtapKastil) {
-        // Cool moonlit castle rooftop with crisp silver-blue rim!
         rig.keyDir      = {0.52f, 0.76f, 0.40f};
         rig.keyColor    = {1.95f, 2.15f, 2.65f};
         rig.rimDir      = {-0.60f, 0.42f, -0.68f};
@@ -446,7 +512,6 @@ StageLightingRig DuelPBRRenderer::GetArenaRig(ArenaTheme arena) {
         rig.skyColor    = {0.32f, 0.40f, 0.72f};
         rig.groundColor = {0.18f, 0.20f, 0.30f};
     } else {
-        // Warm sunlit Dojo Taman with crisp sky bounce!
         rig.keyDir      = {0.48f, 0.80f, 0.42f};
         rig.keyColor    = {2.65f, 2.48f, 2.18f};
         rig.rimDir      = {-0.58f, 0.45f, -0.68f};
@@ -461,10 +526,6 @@ void DuelPBRRenderer::BuildPlanarShadowMatrix(Vector3 lightDir, float groundY, f
     float ly = std::max(lightDir.y, 0.35f);
     float sx = -lightDir.x / ly;
     float sz = -lightDir.z / ly;
-    // OpenGL column-major oblique projection matrix onto plane y = groundY
-    // x' = x + sx * (y - groundY)
-    // y' = groundY
-    // z' = z + sz * (y - groundY)
     outMat16[0]  = 1.0f; outMat16[1]  = 0.0f; outMat16[2]  = 0.0f; outMat16[3]  = 0.0f;
     outMat16[4]  = sx;   outMat16[5]  = 0.002f; outMat16[6] = sz;  outMat16[7]  = 0.0f;
     outMat16[8]  = 0.0f; outMat16[9]  = 0.0f; outMat16[10] = 1.0f; outMat16[11] = 0.0f;

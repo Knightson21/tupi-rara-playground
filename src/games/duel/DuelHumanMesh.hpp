@@ -102,6 +102,13 @@ struct HDFighterPalette {
     Color lipTone{206, 134, 126, 255};
 };
 
+struct HDModelStats {
+    int vertexCount = 0;
+    int triangleCount = 0;
+    int subMeshCount = 0;
+    double lastSkinMs = 0.0;
+};
+
 class HDFighterRig {
 public:
     HDFighterRig() = default;
@@ -115,6 +122,7 @@ public:
     void BuildForFighter(FighterId fighter);
     void Unload();
     bool IsBuilt() const { return built_; }
+    HDModelStats GetStats() const;
 
     // Skin all sub-meshes to live bone pose & draw with PBR shader
     void DrawPBR(const HumanRigPose& pose, const HDFighterPalette& palette,
@@ -134,6 +142,7 @@ private:
     std::array<BoneFrame, BONE_COUNT> restBones_{};
     mutable std::vector<SkinnedSubMesh> subMeshes_;
     mutable Material drawMat_{};
+    mutable double lastSkinMs_ = 0.0;
 };
 
 class HDModelRegistry {

@@ -232,26 +232,27 @@ void AppendHairLock(SkinnedSubMesh& sub, const std::vector<Vector3>& pts,
 // =============================================================================
 void BuildSculptedHead(std::vector<SkinnedSubMesh>& subs, Vector3 headCenter, bool isFemale,
                        float scale, ColorSlot eyeIrisSlot) {
-    // A. Continuous High-Res Sculpted Human Cranium + Jaw + Chin + Cheekbones + Nose + Lips!
+    // A. Continuous Sculpted Human Cranium + Natural Jaw + Cheekbones + Nose + Recessed Eye Orbits!
     SkinnedSubMesh headSkin;
     headSkin.material = DuelPBRRenderer::PresetSkin();
     headSkin.colorSlot = ColorSlot::Skin;
 
-    const int segU = 36;
-    const int segV = 28;
-    const float rxBase = (isFemale ? 0.112f : 0.118f) * scale;
-    const float ryBase = (isFemale ? 0.130f : 0.136f) * scale;
-    const float rzBase = (isFemale ? 0.098f : 0.104f) * scale;
+    const int segU = 32;
+    const int segV = 24;
+    // True natural human cranial aspect ratio (never narrow/elongated!)
+    const float rxBase = (isFemale ? 0.109f : 0.114f) * scale;
+    const float ryBase = (isFemale ? 0.120f : 0.125f) * scale;
+    const float rzBase = (isFemale ? 0.103f : 0.108f) * scale;
 
     for (int iv = 0; iv <= segV; ++iv) {
         float v = static_cast<float>(iv) / static_cast<float>(segV);
-        float phi = (v - 0.5f) * PI; // -PI/2 (chin/neck base) to +PI/2 (crown)
+        float phi = (v - 0.5f) * PI;
         float cPhi = std::cos(phi);
         float sPhi = std::sin(phi);
 
         for (int iu = 0; iu <= segU; ++iu) {
             float u = static_cast<float>(iu) / static_cast<float>(segU);
-            float theta = u * 2.0f * PI; // 0 = front face (+X), PI/2 = right ear (+Z)
+            float theta = u * 2.0f * PI;
             float cTh = std::cos(theta);
             float sTh = std::sin(theta);
 
@@ -259,68 +260,60 @@ void BuildSculptedHead(std::vector<SkinnedSubMesh>& subs, Vector3 headCenter, bo
             float ly = sPhi * ryBase;
             float lz = sTh * cPhi * rzBase;
 
-            // 1. Tapered human jawline & delicate/athletic chin (lower front face)
+            // 1. Natural human jawline & balanced chin
             if (sPhi < 0.0f) {
                 float lowT = Smoothstep(0.0f, -0.88f, sPhi);
-                float jawTaper = isFemale ? 0.42f : 0.34f;
+                float jawTaper = isFemale ? 0.36f : 0.24f;
                 lz *= (1.0f - lowT * jawTaper);
-                // Slightly pointed chin forward at front center
                 float frontMask = Smoothstep(0.35f, 1.0f, cTh);
-                lx += frontMask * Smoothstep(-0.35f, -0.82f, sPhi) * (isFemale ? 0.012f : 0.016f) * scale;
-                // Under-chin clean tuck toward neck
+                lx += frontMask * Smoothstep(-0.42f, -0.85f, sPhi) * (isFemale ? 0.008f : 0.013f) * scale;
                 if (cTh < 0.15f) {
-                    lx *= (1.0f - lowT * 0.25f);
+                    lx *= (1.0f - lowT * 0.22f);
                 }
             }
 
-            // 2. Subtle sculpted cheekbones (zygomatic fullness)
+            // 2. Sculpted Cheekbones (zygomatic width & soft facial contour)
             float cheekMask = std::exp(-std::pow((sPhi + 0.08f) / 0.22f, 2.0f)) *
-                              std::exp(-std::pow((std::fabs(sTh) - 0.58f) / 0.28f, 2.0f)) *
-                              Smoothstep(-0.1f, 0.45f, cTh);
-            lz += (sTh >= 0.0f ? 1.0f : -1.0f) * cheekMask * (isFemale ? 0.008f : 0.006f) * scale;
+                              std::exp(-std::pow((std::fabs(sTh) - 0.56f) / 0.26f, 2.0f)) *
+                              Smoothstep(0.0f, 0.50f, cTh);
+            lz += (sTh >= 0.0f ? 1.0f : -1.0f) * cheekMask * (isFemale ? 0.008f : 0.007f) * scale;
             lx += cheekMask * 0.006f * scale;
 
-            // 3. Sculpted Brow Ridge (stronger for male martial artist, softer for female)
-            float browMask = std::exp(-std::pow((sPhi - 0.24f) / 0.10f, 2.0f)) *
-                             Smoothstep(0.45f, 0.92f, cTh);
-            lx += browMask * (isFemale ? 0.0045f : 0.0095f) * scale;
+            // 3. Sculpted Brow Ridge (clean shelf above recessed eye sockets)
+            float browMask = std::exp(-std::pow((sPhi - 0.24f) / 0.09f, 2.0f)) *
+                             Smoothstep(0.50f, 0.92f, cTh);
+            lx += browMask * (isFemale ? 0.004f : 0.008f) * scale;
 
-            // 4. Recessed Eye Sockets (Orbits) so glossy 3D eyes nest naturally inside the face!
+            // 4. Clean Recessed Eye Orbits (deep enough so full almond sclera & iris sit cleanly exposed!)
             float ao = 1.0f;
             float warmBlush = 0.0f;
-            float eyeSocket = std::exp(-std::pow((sPhi - 0.09f) / 0.13f, 2.0f)) *
-                              std::exp(-std::pow((std::fabs(sTh) - 0.34f) / 0.16f, 2.0f)) *
+            float eyeSocket = std::exp(-std::pow((sPhi - 0.08f) / 0.14f, 2.0f)) *
+                              std::exp(-std::pow((std::fabs(sTh) - 0.36f) / 0.19f, 2.0f)) *
                               Smoothstep(0.55f, 0.90f, cTh);
-            lx -= eyeSocket * 0.013f * scale;
+            lx -= eyeSocket * 0.018f * scale;
             ao -= eyeSocket * 0.16f;
 
-            // 5. Sculpted 3D Nose Bridge & Tip!
-            float noseCenter = std::exp(-std::pow(sTh / 0.11f, 2.0f)) * Smoothstep(0.75f, 0.98f, cTh);
-            float noseProfile = Smoothstep(0.18f, -0.06f, sPhi) * Smoothstep(-0.28f, -0.11f, sPhi);
-            float noseBump = noseCenter * noseProfile * (isFemale ? 0.022f : 0.027f) * scale;
-            lx += noseBump;
-            // Subtle shadow under nose tip
-            float underNose = std::exp(-std::pow((sPhi + 0.25f) / 0.06f, 2.0f)) * noseCenter;
-            ao -= underNose * 0.15f;
+            // 5. Well-defined 3D Nose Bridge, Rounded Tip & Nostril Wings
+            float noseBridge = std::exp(-std::pow(sTh / 0.10f, 2.0f)) * Smoothstep(0.76f, 0.98f, cTh);
+            float noseProfile = Smoothstep(0.16f, -0.05f, sPhi) * Smoothstep(-0.26f, -0.11f, sPhi);
+            float noseTip = std::exp(-std::pow((sPhi + 0.14f) / 0.065f, 2.0f)) *
+                            std::exp(-std::pow(sTh / 0.15f, 2.0f)) * Smoothstep(0.78f, 0.98f, cTh);
+            lx += (noseBridge * noseProfile * (isFemale ? 0.017f : 0.022f) + noseTip * 0.008f) * scale;
+            float underNose = std::exp(-std::pow((sPhi + 0.23f) / 0.05f, 2.0f)) * noseBridge;
+            ao -= underNose * 0.16f;
 
-            // 6. Sculpted Upper & Lower Lips + subtle mouth crease!
-            float mouthSpan = std::exp(-std::pow(sTh / 0.21f, 2.0f)) * Smoothstep(0.70f, 0.96f, cTh);
-            float upperLip = std::exp(-std::pow((sPhi + 0.36f) / 0.045f, 2.0f)) * mouthSpan;
-            float lowerLip = std::exp(-std::pow((sPhi + 0.45f) / 0.048f, 2.0f)) * mouthSpan;
-            float mouthCrease = std::exp(-std::pow((sPhi + 0.405f) / 0.022f, 2.0f)) * mouthSpan;
-            lx += (upperLip * 0.0085f + lowerLip * 0.0075f - mouthCrease * 0.006f) * scale;
-            ao -= mouthCrease * 0.22f;
-            warmBlush = (upperLip + lowerLip) * 0.7f + cheekMask * (isFemale ? 0.45f : 0.15f);
-
-            // Chin-to-neck underside AO
+            // 6. Subtle Philtrum & Under-Chin Shading
+            float underLipShadow = std::exp(-std::pow((sPhi + 0.50f) / 0.05f, 2.0f)) *
+                                   std::exp(-std::pow(sTh / 0.18f, 2.0f)) * Smoothstep(0.75f, 0.96f, cTh);
+            ao -= underLipShadow * 0.14f;
+            warmBlush = cheekMask * (isFemale ? 0.55f : 0.18f);
             ao *= Lerp(0.76f, 1.0f, Smoothstep(-0.92f, -0.25f, sPhi));
 
             SkinnedVertex vert{};
             vert.restPos = {headCenter.x + lx, headCenter.y + ly, headCenter.z + lz};
-            vert.uv = {u, v};
+            vert.uv = {u * 2.0f, v * 2.0f};
             vert.aoColor = ShadeAO(ao, warmBlush);
-            // Smoothly blend bottom of chin/neck into Neck bone
-            float neckBlend = Smoothstep(-0.72f, -0.98f, sPhi) * 0.45f;
+            float neckBlend = Smoothstep(-0.74f, -0.98f, sPhi) * 0.40f;
             AssignWeights(vert, BoneId::Head, 1.0f - neckBlend, BoneId::Neck, neckBlend);
             headSkin.vertices.push_back(vert);
         }
@@ -338,20 +331,20 @@ void BuildSculptedHead(std::vector<SkinnedSubMesh>& subs, Vector3 headCenter, bo
         }
     }
 
-    // Sculpted 3D Ears on left & right sides of head!
+    // Sculpted 3D Ears on left & right sides
     for (int side = -1; side <= 1; side += 2) {
         float s = static_cast<float>(side);
         AppendSculptedSphere(headSkin,
-                             {headCenter.x - 0.012f * scale, headCenter.y - 0.006f * scale,
-                              headCenter.z + s * (rzBase + 0.008f * scale)},
-                             {0.017f * scale, 0.032f * scale, 0.010f * scale},
+                             {headCenter.x - 0.012f * scale, headCenter.y - 0.008f * scale,
+                              headCenter.z + s * (rzBase + 0.006f * scale)},
+                             {0.016f * scale, 0.030f * scale, 0.010f * scale},
                              10, 8, BoneId::Head, 0.90f, s * 0.25f, 0.08f);
     }
 
     RecomputeSmoothNormals(headSkin);
     subs.push_back(std::move(headSkin));
 
-    // B. Sculpted Glossy 3D Eyes (White Sclera + Detailed Colored Iris + Deep Pupil + Eyelash Arch!)
+    // B. Expressive Fully-Visible 3D Eyes (Almond Sclera + Large Colored Iris + Deep Pupil + Eyelash Arch + Brows!)
     SkinnedSubMesh eyeWhite;
     eyeWhite.material = DuelPBRRenderer::PresetEye();
     eyeWhite.colorSlot = ColorSlot::EyeWhite;
@@ -364,30 +357,32 @@ void BuildSculptedHead(std::vector<SkinnedSubMesh>& subs, Vector3 headCenter, bo
     eyeDark.material = DuelPBRRenderer::PresetHair();
     eyeDark.colorSlot = ColorSlot::EyePupil;
 
-    float eyeY = headCenter.y + 0.012f * scale;
-    float eyeX = headCenter.x + (isFemale ? 0.092f : 0.095f) * scale;
-    float eyeZ = (isFemale ? 0.035f : 0.037f) * scale;
-    float eyeR = (isFemale ? 0.0165f : 0.0145f) * scale;
+    float eyeY = headCenter.y + 0.010f * scale;
+    float eyeX = headCenter.x + (isFemale ? 0.094f : 0.098f) * scale;
+    float eyeZ = (isFemale ? 0.038f : 0.040f) * scale;
+    float eyeH = (isFemale ? 0.0155f : 0.0120f) * scale;
+    float eyeW = (isFemale ? 0.0225f : 0.0205f) * scale;
 
     for (int side = -1; side <= 1; side += 2) {
         float s = static_cast<float>(side);
-        // Sclera eyeball nested inside orbit
+        // Almond-shaped glossy white sclera clearly visible inside recessed orbit!
         AppendSculptedSphere(eyeWhite, {eyeX, eyeY, headCenter.z + s * eyeZ},
-                             {eyeR * 0.85f, eyeR, eyeR}, 14, 10, BoneId::Head, 0.98f);
-        // Colored Iris slightly proud on cornea surface
-        AppendSculptedSphere(eyeIris, {eyeX + eyeR * 0.62f, eyeY, headCenter.z + s * eyeZ * 0.98f},
-                             {eyeR * 0.42f, eyeR * 0.68f, eyeR * 0.68f}, 12, 8, BoneId::Head, 1.0f);
-        // Deep pupil
-        AppendSculptedSphere(eyeDark, {eyeX + eyeR * 0.88f, eyeY, headCenter.z + s * eyeZ * 0.97f},
-                             {eyeR * 0.26f, eyeR * 0.36f, eyeR * 0.36f}, 10, 8, BoneId::Head, 1.0f);
-        // Curved upper eyelash arch (thick dark liner)
-        AppendSculptedSphere(eyeDark, {eyeX + eyeR * 0.48f, eyeY + eyeR * 0.72f, headCenter.z + s * eyeZ},
-                             {eyeR * 0.56f, eyeR * 0.24f, eyeR * 1.15f}, 10, 6, BoneId::Head, 0.92f, 0.0f, -0.18f);
-        // Expressive sculpted 3D eyebrow ridge (fierce downward angle for male, graceful arch for female)
-        float browTilt = isFemale ? -0.06f : -0.22f;
-        AppendSculptedSphere(eyeDark, {eyeX + eyeR * 0.52f, eyeY + eyeR * 1.65f, headCenter.z + s * (eyeZ + 0.003f * scale)},
-                             {eyeR * 0.45f, eyeR * (isFemale ? 0.22f : 0.34f), eyeR * 1.38f},
-                             10, 6, BoneId::Head, 0.92f, s * 0.14f, browTilt);
+                             {0.014f * scale, eyeH, eyeW}, 14, 10, BoneId::Head, 0.99f, s * 0.16f);
+        // Large vivid colored Iris cleanly proud on cornea!
+        AppendSculptedSphere(eyeIris, {eyeX + 0.0085f * scale, eyeY, headCenter.z + s * (eyeZ - 0.001f * scale)},
+                             {0.0085f * scale, eyeH * 0.84f, eyeH * 0.86f}, 12, 8, BoneId::Head, 1.0f, s * 0.16f);
+        // Deep centered black pupil
+        AppendSculptedSphere(eyeDark, {eyeX + 0.0138f * scale, eyeY, headCenter.z + s * (eyeZ - 0.001f * scale)},
+                             {0.0052f * scale, eyeH * 0.46f, eyeH * 0.46f}, 10, 8, BoneId::Head, 1.0f);
+        // Curved dark upper eyelash / eyelid liner cleanly framing top of eye!
+        AppendSculptedSphere(eyeDark, {eyeX + 0.0065f * scale, eyeY + eyeH * 0.90f, headCenter.z + s * eyeZ},
+                             {0.010f * scale, (isFemale ? 0.0046f : 0.0038f) * scale, eyeW * 1.18f},
+                             10, 6, BoneId::Head, 0.92f, s * 0.18f, -0.10f);
+        // Sculpted 3D Eyebrow cleanly seated along brow ridge!
+        float browTilt = isFemale ? -0.04f : -0.18f;
+        AppendSculptedSphere(eyeDark, {eyeX + 0.008f * scale, eyeY + (isFemale ? 0.023f : 0.020f) * scale, headCenter.z + s * (eyeZ + 0.002f * scale)},
+                             {0.006f * scale, (isFemale ? 0.0032f : 0.0046f) * scale, eyeW * 1.24f},
+                             10, 6, BoneId::Head, 0.90f, s * 0.22f, browTilt);
     }
 
     RecomputeSmoothNormals(eyeWhite);
@@ -397,15 +392,18 @@ void BuildSculptedHead(std::vector<SkinnedSubMesh>& subs, Vector3 headCenter, bo
     subs.push_back(std::move(eyeIris));
     subs.push_back(std::move(eyeDark));
 
-    // C. Subtle Lip Tint Overlay
+    // C. Smooth Natural Sculpted Human Lips (Upper Lip + Fuller Lower Lip!)
     SkinnedSubMesh lips;
     lips.material = DuelPBRRenderer::PresetSkin();
-    lips.material.roughness = isFemale ? 0.28f : 0.46f;
+    lips.material.roughness = isFemale ? 0.36f : 0.54f;
     lips.colorSlot = ColorSlot::LipTone;
-    AppendSculptedSphere(lips, {headCenter.x + (isFemale ? 0.097f : 0.102f) * scale,
-                                headCenter.y - 0.052f * scale, headCenter.z},
-                         {0.011f * scale, 0.0075f * scale, (isFemale ? 0.020f : 0.023f) * scale},
-                         12, 8, BoneId::Head, 0.95f);
+    float lipX = headCenter.x + (isFemale ? 0.100f : 0.104f) * scale;
+    float lipY = headCenter.y - 0.045f * scale;
+    float lipW = (isFemale ? 0.022f : 0.026f) * scale;
+    AppendSculptedSphere(lips, {lipX, lipY + 0.0028f * scale, headCenter.z},
+                         {0.009f * scale, 0.0042f * scale, lipW}, 14, 8, BoneId::Head, 0.94f);
+    AppendSculptedSphere(lips, {lipX - 0.001f * scale, lipY - 0.0036f * scale, headCenter.z},
+                         {0.0095f * scale, 0.0048f * scale, lipW * 0.88f}, 14, 8, BoneId::Head, 0.98f);
     RecomputeSmoothNormals(lips);
     subs.push_back(std::move(lips));
 }
@@ -575,9 +573,9 @@ void BuildContinuousTorso(SkinnedSubMesh& sub, float H, bool isFemale,
 void BuildContinuousArm(SkinnedSubMesh& sub, Vector3 shOrigin, float upperLen, float foreLen,
                         float limbScale, bool isFemale, int sideSign,
                         float tStart, float tEnd, float radiusBoost,
-                        bool looseSleeve = false) {
-    const int segU = 22;
-    const int segV = 24;
+                        bool looseSleeve = false, bool puffedSleeve = false) {
+    const int segU = 18;
+    const int segV = 20;
     unsigned short baseIdx = static_cast<unsigned short>(sub.vertices.size());
     float totalLen = upperLen + foreLen;
     BoneId bUpper = (sideSign < 0) ? BoneId::LUpperArm : BoneId::RUpperArm;
@@ -594,28 +592,35 @@ void BuildContinuousArm(SkinnedSubMesh& sub, Vector3 shOrigin, float upperLen, f
         float rF = 0.056f;
         float rS = 0.056f;
         if (t < 0.16f) {
-            // Rounded deltoid cap blending seamlessly into shoulder
             float d = t / 0.16f;
-            rF = Lerp(0.062f, 0.058f, d);
-            rS = Lerp(0.064f, 0.056f, d);
+            rF = Lerp(0.060f, 0.058f, d);
+            rS = Lerp(0.062f, 0.056f, d);
         } else if (t < 0.50f) {
-            // Bicep peak & tricep horseshoe -> elbow taper
             float u = (t - 0.16f) / 0.34f;
             float bicep = std::sin(u * PI);
             rF = Lerp(0.058f, 0.044f, u) + bicep * (isFemale ? 0.005f : 0.012f);
             rS = Lerp(0.054f, 0.042f, u) + bicep * (isFemale ? 0.003f : 0.007f);
         } else {
-            // Brachioradialis upper forearm swell -> sleek oval wrist!
             float f = (t - 0.50f) / 0.50f;
             float forearmSwell = std::sin(std::pow(f, 0.65f) * PI);
             rF = Lerp(0.045f, 0.032f, f) + forearmSwell * (isFemale ? 0.005f : 0.011f);
             rS = Lerp(0.042f, 0.028f, f) + forearmSwell * (isFemale ? 0.004f : 0.008f);
         }
 
-        if (looseSleeve) {
-            float cuffFlare = Smoothstep(0.45f, 1.0f, segFrac) * 0.026f;
-            rF += 0.018f + cuffFlare;
-            rS += 0.018f + cuffFlare;
+        if (puffedSleeve) {
+            // Smooth rounded puff tapering cleanly back into shoulder & arm (ZERO stiff open rim!)
+            float puff = std::sin(segFrac * PI);
+            float env = std::pow(puff, 0.72f);
+            rF += env * 0.036f;
+            rS += env * 0.036f;
+        } else if (looseSleeve) {
+            // Smooth shoulder join tapering up into flared Karate Gi sleeve cuff!
+            float shJoin = Smoothstep(0.0f, 0.18f, segFrac);
+            float cuffFlare = Smoothstep(0.42f, 0.94f, segFrac) * 0.024f;
+            // Tuck final 6% cleanly inward so cuff looks hemmed & solid!
+            float cuffHem = Smoothstep(0.94f, 1.0f, segFrac) * 0.012f;
+            rF += shJoin * (0.016f + cuffFlare) - cuffHem;
+            rS += shJoin * (0.016f + cuffFlare) - cuffHem;
         }
 
         rF = (rF + radiusBoost) * limbScale;
@@ -977,85 +982,90 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
     // 1. Sculpted Head + Face + Glossy Eyes
     BuildSculptedHead(subs, rest[static_cast<int>(BoneId::Head)].origin, false, H, ColorSlot::EyeIris);
 
-    // 2. Sculpted Multi-Strand Swept-Back Mishima Hair (Clean cohesive Kazuya/Jin profile!)
+    // 2. Sculpted Multi-Strand Swept-Back Mishima Hair (Cohesive groomed hairline, zero floating blades!)
     SkinnedSubMesh hair;
     hair.material = DuelPBRRenderer::PresetHair();
     hair.colorSlot = ColorSlot::Hair;
     Vector3 hc = rest[static_cast<int>(BoneId::Head)].origin;
-    // Full dark sculpted scalp cap hugging cranium cleanly (zero bald gaps!)
+    // Fitted matte-anisotropic scalp cap hugging upper cranium & nape cleanly
     AppendSculptedSphere(hair, {hc.x - 0.014f * H, hc.y + 0.032f * H, hc.z},
-                         {0.120f * H, 0.116f * H, 0.109f * H}, 18, 12, BoneId::Head, 0.72f);
+                         {0.114f * H, 0.106f * H, 0.109f * H}, 16, 12, BoneId::Head, 0.72f);
 
-    // Tier 1: Layered Swept-Back Mishima Crown Spikes (tight aerodynamic sweep hugging the skull!)
+    // Tier 1: Layered Swept-Back Mishima Crown Spikes (starting cleanly along forehead hairline!)
     for (int i = 0; i < 7; ++i) {
         float frac = (static_cast<float>(i) / 6.0f) * 2.0f - 1.0f;
-        float zOff = frac * 0.076f * H;
-        float centerBoost = (1.0f - std::fabs(frac) * 0.42f);
+        float zOff = frac * 0.082f * H;
+        float centerBoost = (1.0f - std::fabs(frac) * 0.38f);
         std::vector<Vector3> pts = {
-            {hc.x + (0.068f - std::fabs(frac) * 0.028f) * H, hc.y + 0.078f * H, zOff * 0.78f},
-            {hc.x + (0.022f - std::fabs(frac) * 0.022f) * H, hc.y + (0.116f + centerBoost * 0.022f) * H, zOff * 0.94f},
-            {hc.x - 0.045f * H, hc.y + (0.130f + centerBoost * 0.028f) * H, zOff * 1.04f},
-            {hc.x - 0.108f * H, hc.y + (0.124f + centerBoost * 0.026f) * H, zOff * 1.08f},
-            {hc.x - 0.155f * H, hc.y + (0.104f + centerBoost * 0.018f) * H, zOff * 1.04f}
+            {hc.x + (0.072f - std::fabs(frac) * 0.025f) * H, hc.y + 0.076f * H, zOff * 0.76f},
+            {hc.x + (0.026f - std::fabs(frac) * 0.020f) * H, hc.y + (0.118f + centerBoost * 0.024f) * H, zOff * 0.94f},
+            {hc.x - 0.038f * H, hc.y + (0.132f + centerBoost * 0.030f) * H, zOff * 1.04f},
+            {hc.x - 0.098f * H, hc.y + (0.126f + centerBoost * 0.026f) * H, zOff * 1.06f},
+            {hc.x - 0.145f * H, hc.y + (0.102f + centerBoost * 0.018f) * H, zOff * 1.02f}
         };
-        AppendHairLock(hair, pts, 0.040f * H, 0.026f * H, BoneId::Head, 0.005f);
+        AppendHairLock(hair, pts, 0.044f * H, 0.028f * H, BoneId::Head, 0.005f);
     }
-    // Tier 2: Dynamic Mid-Back Swept Spikes
+    // Tier 2: Layered Mid-Back Swept Locks & Nape Taper
     for (int i = 0; i < 7; ++i) {
         float frac = (static_cast<float>(i) / 6.0f) * 2.0f - 1.0f;
-        float zOff = frac * 0.090f * H;
+        float zOff = frac * 0.092f * H;
         std::vector<Vector3> pts = {
-            {hc.x - 0.025f * H, hc.y + 0.066f * H, zOff * 0.85f},
-            {hc.x - 0.088f * H, hc.y + 0.052f * H, zOff * 1.00f},
-            {hc.x - 0.136f * H, hc.y + 0.024f * H, zOff * 1.04f},
-            {hc.x - 0.160f * H, hc.y - 0.018f * H, zOff * 0.98f}
+            {hc.x - 0.024f * H, hc.y + 0.068f * H, zOff * 0.86f},
+            {hc.x - 0.084f * H, hc.y + 0.052f * H, zOff * 1.00f},
+            {hc.x - 0.128f * H, hc.y + 0.022f * H, zOff * 1.02f},
+            {hc.x - 0.148f * H, hc.y - 0.022f * H, zOff * 0.95f}
         };
-        AppendHairLock(hair, pts, 0.036f * H, 0.022f * H, BoneId::Head, 0.006f);
+        AppendHairLock(hair, pts, 0.038f * H, 0.024f * H, BoneId::Head, 0.006f);
     }
-    // Sharp Forehead Widow's-Peak Bangs & Tapered Sideburns!
-    for (int i = -1; i <= 1; ++i) {
-        float f = static_cast<float>(i);
+    // Natural Groomed Forehead Hairline Bangs (flush against forehead & temples!)
+    for (int i = -2; i <= 2; ++i) {
+        float f = static_cast<float>(i) / 2.0f;
         std::vector<Vector3> bang = {
-            {hc.x + 0.064f * H, hc.y + 0.090f * H, f * 0.036f * H},
-            {hc.x + 0.100f * H, hc.y + 0.068f * H, f * 0.048f * H},
-            {hc.x + 0.105f * H, hc.y + 0.040f * H, f * 0.056f * H}
+            {hc.x + (0.062f - std::fabs(f) * 0.022f) * H, hc.y + 0.096f * H, f * 0.072f * H},
+            {hc.x + (0.098f - std::fabs(f) * 0.030f) * H, hc.y + 0.074f * H, f * 0.088f * H},
+            {hc.x + (0.102f - std::fabs(f) * 0.036f) * H, hc.y + 0.046f * H, f * 0.096f * H}
         };
-        AppendHairLock(hair, bang, 0.026f * H, 0.014f * H, BoneId::Head, 0.003f);
-    }
-    for (int side = -1; side <= 1; side += 2) {
-        float s = static_cast<float>(side);
-        std::vector<Vector3> sideLock = {
-            {hc.x + 0.042f * H, hc.y + 0.068f * H, s * 0.096f * H},
-            {hc.x + 0.050f * H, hc.y + 0.026f * H, s * 0.100f * H},
-            {hc.x + 0.038f * H, hc.y - 0.024f * H, s * 0.094f * H}
-        };
-        AppendHairLock(hair, sideLock, 0.024f * H, 0.014f * H, BoneId::Head, 0.003f);
+        AppendHairLock(hair, bang, 0.032f * H, 0.016f * H, BoneId::Head, 0.002f);
     }
     RecomputeSmoothNormals(hair);
     subs.push_back(std::move(hair));
 
-    // 3. Sculpted Bare Human Skin (Clean Cylindrical Neck + V-Neck Pectorals + Muscular Forearms + Bare Feet!)
+    // 3. Sculpted Bare Human Skin (Continuous Anatomical Neck + Recessed Bare V-Neck Pectorals + Forearms + Feet!)
     SkinnedSubMesh bodySkin;
     bodySkin.material = DuelPBRRenderer::PresetSkin();
     bodySkin.colorSlot = ColorSlot::Skin;
-    // Clean sculpted cylindrical athletic neck (NEVER bulges beyond Gi collar!)
+    // Continuous sculpted male neck & flat-muscular sternum chest (ZERO floating sphere egg!)
     {
-        const int segU = 22;
-        const int segV = 10;
+        const int segU = 24;
+        const int segV = 16;
         unsigned short baseIdx = static_cast<unsigned short>(bodySkin.vertices.size());
         for (int iv = 0; iv <= segV; ++iv) {
             float v = static_cast<float>(iv) / static_cast<float>(segV);
-            float y = Lerp(1.41f * H, 1.62f * H, v);
-            float rx = Lerp(0.072f, 0.056f, Smoothstep(0.0f, 0.55f, v)) * H;
-            float rz = Lerp(0.076f, 0.058f, Smoothstep(0.0f, 0.55f, v)) * H;
-            float wNeck = Smoothstep(0.15f, 0.75f, v);
+            float y = Lerp(1.22f * H, 1.61f * H, v);
+            // Below 1.44H: sculpted chest core tucked strictly inside Gi; above 1.44H: athletic cylindrical neck!
+            float neckT = Smoothstep(1.38f * H, 1.50f * H, y);
+            float rx = Lerp(0.132f, 0.058f, neckT) * H;
+            float rz = Lerp(0.155f, 0.060f, neckT) * H;
+            float wNeck = Smoothstep(1.44f * H, 1.56f * H, y);
             for (int iu = 0; iu <= segU; ++iu) {
                 float u = static_cast<float>(iu) / static_cast<float>(segU);
                 float th = u * 2.0f * PI;
+                float cTh = std::cos(th), sTh = std::sin(th);
+                float lx = 0.014f * H + cTh * rx;
+                float lz = sTh * rz;
+                float ao = Lerp(0.86f, 0.98f, v);
+                // Subtle realistic pectoral shelf & central sternum cleft on bare front chest!
+                if (cTh > 0.35f && y < 1.43f * H) {
+                    float pec = std::exp(-std::pow((std::fabs(sTh) - 0.38f) / 0.25f, 2.0f)) *
+                                std::exp(-std::pow((y - 1.34f * H) / (0.07f * H), 2.0f));
+                    float stern = std::exp(-std::pow(sTh / 0.12f, 2.0f));
+                    lx += (pec * 0.010f - stern * 0.005f) * H;
+                    ao -= stern * 0.12f;
+                }
                 SkinnedVertex vert{};
-                vert.restPos = {0.014f * H + std::cos(th) * rx, y, std::sin(th) * rz};
-                vert.uv = {u, v};
-                vert.aoColor = ShadeAO(Lerp(0.84f, 0.98f, v));
+                vert.restPos = {lx, y, lz};
+                vert.uv = {u * 2.0f, v * 2.0f};
+                vert.aoColor = ShadeAO(ao);
                 AssignWeights(vert, BoneId::Chest, 1.0f - wNeck, BoneId::Neck, wNeck);
                 bodySkin.vertices.push_back(vert);
             }
@@ -1072,9 +1082,6 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
             }
         }
     }
-    // Inner pectoral chest skin pad visible exclusively inside the crisp V-neck cutout!
-    AppendSculptedSphere(bodySkin, {0.104f * H, 1.35f * H, 0.0f},
-                         {0.050f * H, 0.110f * H, 0.088f * H}, 16, 12, BoneId::Chest, 0.95f);
     // Toned lower forearms emerging from wide Gi sleeves!
     BuildContinuousArm(bodySkin, rest[static_cast<int>(BoneId::LUpperArm)].origin, upperArmLen, foreArmLen,
                        limbScale, false, -1, 0.44f, 0.94f, 0.0f, false);
@@ -1090,18 +1097,17 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
     RecomputeSmoothNormals(bodySkin);
     subs.push_back(std::move(bodySkin));
 
-    // 4. Heavy Woven Cotton Karate Gi (Jacket with Cloth Folds + Full Shoulder Coverage + Crisp V-Neck Lapels!)
+    // 4. Heavy Woven Cotton Karate Gi (Smooth Tailored Jacket + Thick Sculpted 3D V-Neck Lapels + Sleeves + Trousers!)
     SkinnedSubMesh giCloth;
-    giCloth.material = DuelPBRRenderer::PresetFabric(0.86f, 0.42f);
+    giCloth.material = DuelPBRRenderer::PresetFabric(0.88f, 0.36f);
     giCloth.colorSlot = ColorSlot::OutfitPrimary;
 
-    // Sculpted Gi Jacket body (tapering smoothly over shoulders up to the neck collar at 1.50*H!)
     {
-        const int segU = 36;
-        const int segV = 32;
+        const int segU = 32;
+        const int segV = 26;
         unsigned short baseIdx = static_cast<unsigned short>(giCloth.vertices.size());
         float yStart = 0.74f * H;
-        float yEnd   = 1.50f * H;
+        float yEnd   = 1.49f * H;
         float yPelvis = 0.92f * H;
         float yWaist  = 1.09f * H;
         float yChest  = 1.34f * H;
@@ -1115,21 +1121,20 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
             float rz = 0.180f;
             if (uH < 0.25f) {
                 float flare = (0.25f - uH) / 0.35f;
-                rx = 0.136f + flare * 0.042f;
-                rz = 0.184f + flare * 0.052f;
+                rx = 0.136f + flare * 0.040f;
+                rz = 0.184f + flare * 0.050f;
             } else if (uH < 0.45f) {
                 float t = (uH - 0.25f) / 0.20f;
                 rx = Lerp(0.132f, 0.122f, std::sin(t * PI));
                 rz = Lerp(0.182f, 0.168f, std::sin(t * PI));
             } else if (uH < 0.78f) {
                 float t = (uH - 0.45f) / 0.33f;
-                rx = Lerp(0.126f, 0.164f, std::sin(t * PI * 0.78f));
-                rz = Lerp(0.172f, 0.246f, Smoothstep(0.0f, 0.88f, t));
+                rx = Lerp(0.126f, 0.162f, std::sin(t * PI * 0.78f));
+                rz = Lerp(0.172f, 0.244f, Smoothstep(0.0f, 0.88f, t));
             } else {
-                // Smooth tailored Gi shoulder slope closing neatly around neck collar!
                 float t = Clamp01((uH - 0.78f) / 0.11f);
-                rx = Lerp(0.148f, 0.088f, Smoothstep(0.0f, 1.0f, t));
-                rz = Lerp(0.244f, 0.098f, Smoothstep(0.0f, 1.0f, t));
+                rx = Lerp(0.146f, 0.080f, Smoothstep(0.0f, 1.0f, t));
+                rz = Lerp(0.242f, 0.090f, Smoothstep(0.0f, 1.0f, t));
             }
             rx *= H; rz *= H;
 
@@ -1143,26 +1148,21 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
                 float cTh = std::cos(theta);
                 float sTh = std::sin(theta);
 
-                // Sculpted fabric cloth folds!
-                float fold = std::sin(theta * 10.0f + v * 3.5f) * 0.008f +
-                             std::cos(theta * 5.0f - v * 2.0f) * 0.005f;
+                float fold = std::sin(theta * 10.0f + v * 3.5f) * 0.007f +
+                             std::cos(theta * 5.0f - v * 2.0f) * 0.004f;
                 float lx = cTh * (rx + fold) + 0.012f * H;
                 float lz = sTh * (rz + fold);
 
-                // Carve crisp authentic V-neck opening down to mid-chest + thick stitched Gi lapels!
+                // Smoothly recess ONLY center V-neck chest so bare pectorals show cleanly beneath sculpted lapels!
                 float ao = 0.94f + 0.06f * std::sin(theta * 10.0f + v * 3.5f);
-                if (cTh > 0.45f && y > 1.23f * H) {
-                    float vOpenT = Smoothstep(1.23f * H, 1.48f * H, y);
-                    float vWidth = 0.03f + vOpenT * 0.36f;
-                    if (std::fabs(sTh) < vWidth) {
-                        lx -= 0.056f * H * Smoothstep(vWidth, vWidth * 0.35f, std::fabs(sTh));
-                        ao *= 0.78f;
-                    } else if (std::fabs(sTh) < vWidth + 0.16f) {
-                        lx += 0.016f * H;
-                    }
+                if (cTh > 0.50f && y > 1.24f * H) {
+                    float vOpenT = Smoothstep(1.24f * H, 1.48f * H, y);
+                    float vWidth = 0.02f + vOpenT * 0.34f;
+                    float edgeFactor = Smoothstep(vWidth + 0.14f, vWidth * 0.45f, std::fabs(sTh));
+                    lx -= 0.036f * H * edgeFactor;
+                    ao -= edgeFactor * 0.16f;
                 }
 
-                // Belt pinch around waist!
                 float waistPinch = std::exp(-std::pow((y - yWaist) / (0.055f * H), 2.0f));
                 lx = Lerp(lx, cTh * 0.118f * H + 0.010f * H, waistPinch * 0.45f);
                 lz = Lerp(lz, sTh * 0.158f * H, waistPinch * 0.45f);
@@ -1171,7 +1171,7 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
                 vert.restPos = {lx, y, lz};
                 vert.uv = {u * 3.0f, v * 3.0f};
                 vert.aoColor = ShadeAO(ao);
-                vert.swayFactor = Smoothstep(0.92f * H, 0.74f * H, y) * 0.018f;
+                vert.swayFactor = Smoothstep(0.92f * H, 0.74f * H, y) * 0.016f;
                 AssignWeights(vert, BoneId::Pelvis, wPelvis, BoneId::Waist, wWaist, BoneId::Chest, wChest);
                 giCloth.vertices.push_back(vert);
             }
@@ -1189,11 +1189,25 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
         }
     }
 
-    // Wide Rolled Karate Gi Sleeves (shoulder to mid-forearm!)
+    // Thick Sculpted 3D Folded Cotton Karate Gi Lapels framing V-neck seamlessly (ZERO jagged cutout edges!)
+    for (int side = -1; side <= 1; side += 2) {
+        float s = static_cast<float>(side);
+        std::vector<Vector3> lapel = {
+            {-0.045f * H, 1.485f * H, s * 0.055f * H},
+            { 0.048f * H, 1.478f * H, s * 0.095f * H},
+            { 0.132f * H, 1.405f * H, s * 0.088f * H},
+            { 0.158f * H, 1.305f * H, s * 0.048f * H},
+            { 0.148f * H, 1.195f * H, s * 0.014f * H},
+            { 0.135f * H, 1.105f * H, -s * 0.018f * H}
+        };
+        AppendHairLock(giCloth, lapel, 0.032f * H, 0.016f * H, BoneId::Chest, 0.0f);
+    }
+
+    // Wide Rolled Karate Gi Sleeves (smooth shoulder join + hemmed cuff!)
     BuildContinuousArm(giCloth, rest[static_cast<int>(BoneId::LUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, false, -1, 0.0f, 0.56f, 0.008f, true);
+                       limbScale, false, -1, 0.0f, 0.56f, 0.008f, true, false);
     BuildContinuousArm(giCloth, rest[static_cast<int>(BoneId::RUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, false, +1, 0.0f, 0.56f, 0.008f, true);
+                       limbScale, false, +1, 0.0f, 0.56f, 0.008f, true, false);
 
     // Loose Creased Karate Gi Trousers (hip down to ankle cuff!)
     BuildContinuousLeg(giCloth, rest[static_cast<int>(BoneId::LThigh)].origin, thighLen, shinLen,
@@ -1205,13 +1219,11 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
 
     // 5. Woven Black Obi Belt + Sculpted Knot + Twin Dynamically Swaying Belt Tails!
     SkinnedSubMesh obiBelt;
-    obiBelt.material = DuelPBRRenderer::PresetFabric(0.78f, 0.36f);
+    obiBelt.material = DuelPBRRenderer::PresetFabric(0.80f, 0.34f);
     obiBelt.colorSlot = ColorSlot::OutfitSecondary;
     BuildContinuousTorso(obiBelt, H, false, 1.055f * H, 1.130f * H, 0.022f, true, 12.0f, 0.003f);
-    // Central knot
     AppendSculptedBevelBox(obiBelt, {0.145f * H, 1.092f * H, 0.0f},
                            {0.026f * H, 0.032f * H, 0.044f * H}, BoneId::Waist, 0.90f);
-    // Twin flowing belt tails!
     for (int side = -1; side <= 1; side += 2) {
         float s = static_cast<float>(side);
         std::vector<Vector3> tail = {
@@ -1227,15 +1239,14 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
 
     // 6. PBR Crimson Leather Mishima Fighting Gloves (Sculpted Fists + Padded Knuckles + Wrist Straps!)
     SkinnedSubMesh gloves;
-    gloves.material = DuelPBRRenderer::PresetLeather(0.30f);
+    gloves.material = DuelPBRRenderer::PresetLeather(0.32f);
     gloves.colorSlot = ColorSlot::GloveLeather;
     BuildSculptedHand(gloves, rest[static_cast<int>(BoneId::LHand)].origin, limbScale, -1, true, true);
     BuildSculptedHand(gloves, rest[static_cast<int>(BoneId::RHand)].origin, limbScale, +1, true, true);
-    // Sculpted padded leather wrist cuffs
     BuildContinuousArm(gloves, rest[static_cast<int>(BoneId::LUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, false, -1, 0.86f, 1.00f, 0.009f, false);
+                       limbScale, false, -1, 0.86f, 1.00f, 0.009f, false, false);
     BuildContinuousArm(gloves, rest[static_cast<int>(BoneId::RUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, false, +1, 0.86f, 1.00f, 0.009f, false);
+                       limbScale, false, +1, 0.86f, 1.00f, 0.009f, false, false);
     RecomputeSmoothNormals(gloves);
     subs.push_back(std::move(gloves));
 
@@ -1259,78 +1270,76 @@ void BuildRyujiHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
 void BuildAlinaHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame, BONE_COUNT>& rest,
                   float H, float limbScale, float upperArmLen, float foreArmLen,
                   float thighLen, float shinLen) {
-    // 1. Sculpted Anime-Realistic Female Head + Emerald Glossy Eyes!
+    // 1. Sculpted Anime-Realistic Female Head + Expressive Emerald Eyes & Soft Lips!
     BuildSculptedHead(subs, rest[static_cast<int>(BoneId::Head)].origin, true, H, ColorSlot::EyeIris);
 
-    // 2. Signature Salmon-Pink Layered Sculpted Hair (Lush fuller volume + silky framing locks!)
+    // 2. Signature Salmon-Pink Layered Sculpted Hair (Full seamless hairline + lush framing locks!)
     SkinnedSubMesh hair;
     hair.material = DuelPBRRenderer::PresetHair();
     hair.colorSlot = ColorSlot::Hair;
     Vector3 hc = rest[static_cast<int>(BoneId::Head)].origin;
     // Smooth voluminous crown scalp
-    AppendSculptedSphere(hair, {hc.x - 0.014f * H, hc.y + 0.030f * H, hc.z},
-                         {0.118f * H, 0.116f * H, 0.110f * H}, 18, 12, BoneId::Head, 0.78f);
+    AppendSculptedSphere(hair, {hc.x - 0.014f * H, hc.y + 0.028f * H, hc.z},
+                         {0.114f * H, 0.110f * H, 0.109f * H}, 16, 12, BoneId::Head, 0.78f);
 
-    // Delicate parted forehead bangs framing her face!
+    // Lush Parted Forehead Bangs hugging hairline cleanly (zero bald forehead seam!)
     for (int i = 0; i < 7; ++i) {
         float frac = (static_cast<float>(i) / 6.0f) * 2.0f - 1.0f;
-        float zOff = frac * 0.074f * H;
-        float lenDip = (1.0f - std::fabs(frac) * 0.35f) * 0.022f;
+        float zOff = frac * 0.078f * H;
+        float lenDip = (1.0f - std::fabs(frac) * 0.35f) * 0.018f;
         std::vector<Vector3> bang = {
-            {hc.x + 0.055f * H, hc.y + 0.118f * H, zOff * 0.55f},
-            {hc.x + 0.106f * H, hc.y + 0.088f * H, zOff * 0.86f},
-            {hc.x + 0.118f * H, hc.y + (0.048f - lenDip) * H, zOff * 0.98f},
-            {hc.x + 0.110f * H, hc.y + (0.024f - lenDip) * H, zOff * 1.04f}
+            {hc.x + 0.042f * H, hc.y + 0.116f * H, zOff * 0.50f},
+            {hc.x + 0.098f * H, hc.y + 0.088f * H, zOff * 0.84f},
+            {hc.x + 0.114f * H, hc.y + (0.052f - lenDip) * H, zOff * 0.98f},
+            {hc.x + 0.106f * H, hc.y + (0.028f - lenDip) * H, zOff * 1.04f}
         };
-        AppendHairLock(hair, bang, 0.026f * H, 0.015f * H, BoneId::Head, 0.005f);
+        AppendHairLock(hair, bang, 0.032f * H, 0.016f * H, BoneId::Head, 0.004f);
     }
     // Signature Twin Curved Cheek-Framing Side Locks + Flowing Shoulder Strands!
     for (int side = -1; side <= 1; side += 2) {
         float s = static_cast<float>(side);
         std::vector<Vector3> frontCheek = {
-            {hc.x + 0.032f * H, hc.y + 0.095f * H, s * 0.088f * H},
-            {hc.x + 0.068f * H, hc.y + 0.015f * H, s * 0.106f * H},
-            {hc.x + 0.058f * H, hc.y - 0.088f * H, s * 0.100f * H},
-            {hc.x + 0.036f * H, hc.y - 0.175f * H, s * 0.086f * H}
+            {hc.x + 0.026f * H, hc.y + 0.096f * H, s * 0.092f * H},
+            {hc.x + 0.062f * H, hc.y + 0.014f * H, s * 0.112f * H},
+            {hc.x + 0.052f * H, hc.y - 0.085f * H, s * 0.106f * H},
+            {hc.x + 0.034f * H, hc.y - 0.172f * H, s * 0.090f * H}
         };
-        AppendHairLock(hair, frontCheek, 0.030f * H, 0.018f * H, BoneId::Head, 0.020f);
+        AppendHairLock(hair, frontCheek, 0.034f * H, 0.019f * H, BoneId::Head, 0.018f);
 
         std::vector<Vector3> outerFlow = {
-            {hc.x - 0.010f * H, hc.y + 0.095f * H, s * 0.098f * H},
-            {hc.x - 0.025f * H, hc.y + 0.005f * H, s * 0.132f * H},
-            {hc.x - 0.042f * H, hc.y - 0.105f * H, s * 0.140f * H},
-            {hc.x - 0.056f * H, hc.y - 0.215f * H, s * 0.125f * H}
+            {hc.x - 0.012f * H, hc.y + 0.096f * H, s * 0.102f * H},
+            {hc.x - 0.028f * H, hc.y + 0.004f * H, s * 0.132f * H},
+            {hc.x - 0.044f * H, hc.y - 0.102f * H, s * 0.138f * H},
+            {hc.x - 0.056f * H, hc.y - 0.210f * H, s * 0.122f * H}
         };
-        AppendHairLock(hair, outerFlow, 0.034f * H, 0.021f * H, BoneId::Head, 0.032f);
+        AppendHairLock(hair, outerFlow, 0.038f * H, 0.022f * H, BoneId::Head, 0.028f);
     }
     // Layered Volumetric Back Bob & Swaying Rear Locks!
-    for (int i = 0; i < 11; ++i) {
-        float frac = (static_cast<float>(i) / 10.0f) * 2.0f - 1.0f;
+    for (int i = 0; i < 9; ++i) {
+        float frac = (static_cast<float>(i) / 8.0f) * 2.0f - 1.0f;
         float ang = PI + frac * 1.15f;
         float ca = std::cos(ang), sa = std::sin(ang);
         std::vector<Vector3> backLock = {
             {hc.x + ca * 0.084f * H, hc.y + 0.096f * H, sa * 0.084f * H},
-            {hc.x + ca * 0.126f * H, hc.y + 0.020f * H, sa * 0.120f * H},
-            {hc.x + ca * 0.134f * H, hc.y - 0.075f * H, sa * 0.126f * H},
-            {hc.x + ca * 0.120f * H, hc.y - 0.165f * H, sa * 0.118f * H}
+            {hc.x + ca * 0.124f * H, hc.y + 0.020f * H, sa * 0.118f * H},
+            {hc.x + ca * 0.130f * H, hc.y - 0.072f * H, sa * 0.122f * H},
+            {hc.x + ca * 0.116f * H, hc.y - 0.160f * H, sa * 0.114f * H}
         };
-        AppendHairLock(hair, backLock, 0.034f * H, 0.020f * H, BoneId::Head, 0.026f);
+        AppendHairLock(hair, backLock, 0.038f * H, 0.022f * H, BoneId::Head, 0.024f);
     }
     RecomputeSmoothNormals(hair);
     subs.push_back(std::move(hair));
 
-    // 3. Seamless Smooth SSS-Lit Female Human Skin (Neck, Collarbones, Exposed Mid-Arms & Athletic Thighs!)
+    // 3. Seamless Smooth SSS-Lit Female Human Skin (Graceful Neck/Collarbone, Exposed Mid-Arms & Athletic Thighs!)
     SkinnedSubMesh skin;
     skin.material = DuelPBRRenderer::PresetSkin();
     skin.colorSlot = ColorSlot::Skin;
-    // Upper neck & graceful collarbone neckline
-    BuildContinuousTorso(skin, H, true, 1.38f * H, 1.60f * H, -0.002f, false, 0.0f, 0.0f);
-    // Smooth bare mid-arms between puffy sleeves & cyber wrist gauntlets
+    // Continuous smooth female collarbone & slender neck (smooth organic slope — ZERO flat mannequin dome!)
+    BuildContinuousTorso(skin, H, true, 1.35f * H, 1.61f * H, -0.002f, false, 0.0f, 0.0f);
     BuildContinuousArm(skin, rest[static_cast<int>(BoneId::LUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, true, -1, 0.34f, 0.80f, 0.0f, false);
+                       limbScale, true, -1, 0.34f, 0.80f, 0.0f, false, false);
     BuildContinuousArm(skin, rest[static_cast<int>(BoneId::RUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, true, +1, 0.34f, 0.80f, 0.0f, false);
-    // Seamless sculpted athletic thighs (from hip down to knee boot cuff!)
+                       limbScale, true, +1, 0.34f, 0.80f, 0.0f, false, false);
     BuildContinuousLeg(skin, rest[static_cast<int>(BoneId::LThigh)].origin, thighLen, shinLen,
                        limbScale, true, -1, 0.0f, 0.56f, 0.0f, false);
     BuildContinuousLeg(skin, rest[static_cast<int>(BoneId::RThigh)].origin, thighLen, shinLen,
@@ -1338,30 +1347,32 @@ void BuildAlinaHD(std::vector<SkinnedSubMesh>& subs, const std::array<BoneFrame,
     RecomputeSmoothNormals(skin);
     subs.push_back(std::move(skin));
 
-    // 4. Pearl-White Fitted Cyber-Bodice + Sculpted Puffy Shoulder Sleeves + Pleated White Lace Underskirt!
+    // 4. Pearl-White Fitted Cyber-Bodice + Rounded Puffed Shoulder Sleeves + Pleated White Lace Underskirt!
     SkinnedSubMesh whiteDress;
-    whiteDress.material = DuelPBRRenderer::PresetFabric(0.68f, 0.52f);
+    whiteDress.material = DuelPBRRenderer::PresetFabric(0.72f, 0.48f);
     whiteDress.colorSlot = ColorSlot::OutfitPrimary;
-    // Fitted hourglass cyber-bodice (waist up to sweetheart neckline!)
-    BuildContinuousTorso(whiteDress, H, true, 1.06f * H, 1.425f * H, 0.007f, false, 0.0f, 0.0f);
-    // Puffed sculpted upper shoulder sleeves!
+    // Fitted hourglass cyber-bodice with smooth sweetheart upper trim
+    BuildContinuousTorso(whiteDress, H, true, 1.06f * H, 1.43f * H, 0.007f, false, 0.0f, 0.0f);
+    // Smooth Rounded Puffed Shoulder Sleeves (puffedSleeve=true -> ZERO stiff open rim!)
     BuildContinuousArm(whiteDress, rest[static_cast<int>(BoneId::LUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, true, -1, 0.0f, 0.38f, 0.016f, true);
+                       limbScale, true, -1, 0.0f, 0.38f, 0.006f, false, true);
     BuildContinuousArm(whiteDress, rest[static_cast<int>(BoneId::RUpperArm)].origin, upperArmLen, foreArmLen,
-                       limbScale, true, +1, 0.0f, 0.38f, 0.016f, true);
+                       limbScale, true, +1, 0.0f, 0.38f, 0.006f, false, true);
     // Crisp Pleated White Lace Petticoat Underskirt peeking cleanly beneath magenta skirt!
     BuildPleatedSkirt(whiteDress, H, 1.02f * H, 0.65f * H, 0.118f, 0.155f, 0.285f, 0.305f, 18, 0.018f, 0.036f);
     RecomputeSmoothNormals(whiteDress);
     subs.push_back(std::move(whiteDress));
 
-    // 5. Vibrant Rose-Magenta Corset Waist + Deeply Pleated Battle Skirt + Delicate Neck Choker!
+    // 5. Vibrant Rose-Magenta Corset Waist + Sweetheart Bodice Trim + Deeply Pleated Skirt + Slim Velvet Choker!
     SkinnedSubMesh roseDress;
-    roseDress.material = DuelPBRRenderer::PresetFabric(0.62f, 0.58f);
+    roseDress.material = DuelPBRRenderer::PresetFabric(0.64f, 0.56f);
     roseDress.colorSlot = ColorSlot::OutfitSecondary;
     // Fitted hourglass corset band around waist & hips
     BuildContinuousTorso(roseDress, H, true, 0.90f * H, 1.12f * H, 0.013f, false, 0.0f, 0.0f);
-    // Delicate fitted neck choker hugging slender neck (NOT wide across shoulders!)
-    BuildContinuousTorso(roseDress, H, true, 1.505f * H, 1.545f * H, 0.006f, false, 0.0f, 0.0f);
+    // Tailored Rose Sweetheart Neckline Piping cleanly bridging bodice to collarbone (eliminates hard shelf!)
+    BuildContinuousTorso(roseDress, H, true, 1.418f * H, 1.442f * H, 0.011f, false, 0.0f, 0.0f);
+    // Slim Delicate Velvet Neck Choker hugging slender neck!
+    BuildContinuousTorso(roseDress, H, true, 1.516f * H, 1.544f * H, 0.005f, false, 0.0f, 0.0f);
     // Deeply 14-pleated signature Rose-Magenta Battle Skirt!
     BuildPleatedSkirt(roseDress, H, 1.05f * H, 0.69f * H, 0.120f, 0.158f, 0.295f, 0.315f, 14, 0.028f, 0.042f);
     RecomputeSmoothNormals(roseDress);
@@ -1472,13 +1483,18 @@ void DrawAerodynamicBlade(Vector3 root, Vector3 tip, Vector3 wingNormal, float w
             Vector3 p2 = rings[i + 1][s2],n2 = norms[i + 1][s2];
             Vector3 p3 = rings[i + 1][s], n3 = norms[i + 1][s];
 
-            rlNormal3f(n0.x, n0.y, n0.z); rlVertex3f(p0.x, p0.y, p0.z);
-            rlNormal3f(n1.x, n1.y, n1.z); rlVertex3f(p1.x, p1.y, p1.z);
-            rlNormal3f(n2.x, n2.y, n2.z); rlVertex3f(p2.x, p2.y, p2.z);
+            float u0 = static_cast<float>(s) * 0.25f;
+            float u1 = static_cast<float>(s + 1) * 0.25f;
+            float v0 = static_cast<float>(i) / static_cast<float>(stations);
+            float v1 = static_cast<float>(i + 1) / static_cast<float>(stations);
 
-            rlNormal3f(n0.x, n0.y, n0.z); rlVertex3f(p0.x, p0.y, p0.z);
-            rlNormal3f(n2.x, n2.y, n2.z); rlVertex3f(p2.x, p2.y, p2.z);
-            rlNormal3f(n3.x, n3.y, n3.z); rlVertex3f(p3.x, p3.y, p3.z);
+            rlTexCoord2f(u0, v0); rlNormal3f(n0.x, n0.y, n0.z); rlVertex3f(p0.x, p0.y, p0.z);
+            rlTexCoord2f(u1, v0); rlNormal3f(n1.x, n1.y, n1.z); rlVertex3f(p1.x, p1.y, p1.z);
+            rlTexCoord2f(u1, v1); rlNormal3f(n2.x, n2.y, n2.z); rlVertex3f(p2.x, p2.y, p2.z);
+
+            rlTexCoord2f(u0, v0); rlNormal3f(n0.x, n0.y, n0.z); rlVertex3f(p0.x, p0.y, p0.z);
+            rlTexCoord2f(u1, v1); rlNormal3f(n2.x, n2.y, n2.z); rlVertex3f(p2.x, p2.y, p2.z);
+            rlTexCoord2f(u0, v1); rlNormal3f(n3.x, n3.y, n3.z); rlVertex3f(p3.x, p3.y, p3.z);
         }
     }
     rlEnd();
@@ -1648,71 +1664,89 @@ void HDFighterRig::SkinAndUploadSubMesh(SkinnedSubMesh& sub, const HumanRigPose&
     float* outP = sub.gpuMesh.vertices;
     float* outN = sub.gpuMesh.normals;
 
+    // Precompute 17 rigid 3x4 bone delta matrices (M_world * inv(M_rest)) ONCE!
+    struct Mat3x4 {
+        float m00, m01, m02, tx;
+        float m10, m11, m12, ty;
+        float m20, m21, m22, tz;
+    };
+    Mat3x4 mats[BONE_COUNT];
+    for (int bi = 0; bi < BONE_COUNT; ++bi) {
+        const BoneFrame& r = restBones_[bi];
+        const BoneFrame& w = pose.bones[bi];
+        // R = W * R_rest^T (since R_rest is orthonormal!)
+        Mat3x4& M = mats[bi];
+        M.m00 = w.fwd.x * r.fwd.x + w.rgt.x * r.rgt.x + w.up.x * r.up.x;
+        M.m01 = w.fwd.x * r.fwd.y + w.rgt.x * r.rgt.y + w.up.x * r.up.y;
+        M.m02 = w.fwd.x * r.fwd.z + w.rgt.x * r.rgt.z + w.up.x * r.up.z;
+
+        M.m10 = w.fwd.y * r.fwd.x + w.rgt.y * r.rgt.x + w.up.y * r.up.x;
+        M.m11 = w.fwd.y * r.fwd.y + w.rgt.y * r.rgt.y + w.up.y * r.up.y;
+        M.m12 = w.fwd.y * r.fwd.z + w.rgt.y * r.rgt.z + w.up.y * r.up.z;
+
+        M.m20 = w.fwd.z * r.fwd.x + w.rgt.z * r.rgt.x + w.up.z * r.up.x;
+        M.m21 = w.fwd.z * r.fwd.y + w.rgt.z * r.rgt.y + w.up.z * r.up.y;
+        M.m22 = w.fwd.z * r.fwd.z + w.rgt.z * r.rgt.z + w.up.z * r.up.z;
+
+        M.tx = w.origin.x - (M.m00 * r.origin.x + M.m01 * r.origin.y + M.m02 * r.origin.z);
+        M.ty = w.origin.y - (M.m10 * r.origin.x + M.m11 * r.origin.y + M.m12 * r.origin.z);
+        M.tz = w.origin.z - (M.m20 * r.origin.x + M.m21 * r.origin.y + M.m22 * r.origin.z);
+    }
+
     float swaySin = std::sin(pose.animTime * 6.2f + pose.swayPhase);
     float swayCos = std::cos(pose.animTime * 4.8f + pose.swayPhase);
     const BoneFrame& pelvisW = pose.bones[static_cast<int>(BoneId::Pelvis)];
+    const SkinnedVertex* verts = sub.vertices.data();
 
     for (int i = 0; i < count; ++i) {
-        const SkinnedVertex& sv = sub.vertices[static_cast<size_t>(i)];
-        Vector3 accP{0.0f, 0.0f, 0.0f};
-        Vector3 accN{0.0f, 0.0f, 0.0f};
+        const SkinnedVertex& sv = verts[i];
+        float px = sv.restPos.x, py = sv.restPos.y, pz = sv.restPos.z;
+        float nx = sv.restNorm.x, ny = sv.restNorm.y, nz = sv.restNorm.z;
 
-        for (int k = 0; k < 3; ++k) {
-            float w = sv.boneWeight[k];
-            if (w <= 0.0001f) continue;
-            int bi = sv.boneIdx[k];
-            const BoneFrame& rB = restBones_[bi];
-            const BoneFrame& wB = pose.bones[bi];
-
-            Vector3 d = Sub3(sv.restPos, rB.origin);
-            float lf = Dot3(d, rB.fwd);
-            float lr = Dot3(d, rB.rgt);
-            float lu = Dot3(d, rB.up);
-
-            Vector3 wp{
-                wB.origin.x + wB.fwd.x * lf + wB.rgt.x * lr + wB.up.x * lu,
-                wB.origin.y + wB.fwd.y * lf + wB.rgt.y * lr + wB.up.y * lu,
-                wB.origin.z + wB.fwd.z * lf + wB.rgt.z * lr + wB.up.z * lu
-            };
-
-            float nf = Dot3(sv.restNorm, rB.fwd);
-            float nr = Dot3(sv.restNorm, rB.rgt);
-            float nu = Dot3(sv.restNorm, rB.up);
-
-            Vector3 wn{
-                wB.fwd.x * nf + wB.rgt.x * nr + wB.up.x * nu,
-                wB.fwd.y * nf + wB.rgt.y * nr + wB.up.y * nu,
-                wB.fwd.z * nf + wB.rgt.z * nr + wB.up.z * nu
-            };
-
-            accP.x += wp.x * w; accP.y += wp.y * w; accP.z += wp.z * w;
-            accN.x += wn.x * w; accN.y += wn.y * w; accN.z += wn.z * w;
-        }
-
-        // Subtle living secondary motion on skirts, belt tails & hair ends!
-        if (sv.swayFactor > 0.0001f) {
-            float phase = sv.restPos.z * 8.0f + sv.restPos.x * 6.0f;
-            float wave = std::sin(pose.animTime * 5.8f + phase) * sv.swayFactor;
-            accP.x += pelvisW.fwd.x * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.x * (swaySin * sv.swayFactor);
-            accP.z += pelvisW.fwd.z * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.z * (swaySin * sv.swayFactor);
-        }
-
-        float nLen = std::sqrt(accN.x * accN.x + accN.y * accN.y + accN.z * accN.z);
-        if (nLen > 0.0001f) {
-            accN.x /= nLen; accN.y /= nLen; accN.z /= nLen;
+        float ax, ay, az, anx, any, anz;
+        if (sv.boneWeight[0] > 0.999f) {
+            // Fast path for single-bone vertices (~70% of mesh: head, hair, hands, feet, armor!)
+            const Mat3x4& M = mats[sv.boneIdx[0]];
+            ax  = M.m00 * px + M.m01 * py + M.m02 * pz + M.tx;
+            ay  = M.m10 * px + M.m11 * py + M.m12 * pz + M.ty;
+            az  = M.m20 * px + M.m21 * py + M.m22 * pz + M.tz;
+            anx = M.m00 * nx + M.m01 * ny + M.m02 * nz;
+            any = M.m10 * nx + M.m11 * ny + M.m12 * nz;
+            anz = M.m20 * nx + M.m21 * ny + M.m22 * nz;
         } else {
-            accN = {0.0f, 1.0f, 0.0f};
+            ax = ay = az = anx = any = anz = 0.0f;
+            for (int k = 0; k < 3; ++k) {
+                float w = sv.boneWeight[k];
+                if (w <= 0.0001f) continue;
+                const Mat3x4& M = mats[sv.boneIdx[k]];
+                ax  += (M.m00 * px + M.m01 * py + M.m02 * pz + M.tx) * w;
+                ay  += (M.m10 * px + M.m11 * py + M.m12 * pz + M.ty) * w;
+                az  += (M.m20 * px + M.m21 * py + M.m22 * pz + M.tz) * w;
+                anx += (M.m00 * nx + M.m01 * ny + M.m02 * nz) * w;
+                any += (M.m10 * nx + M.m11 * ny + M.m12 * nz) * w;
+                anz += (M.m20 * nx + M.m21 * ny + M.m22 * nz) * w;
+            }
+            float nLenSq = anx * anx + any * any + anz * anz;
+            if (nLenSq > 1e-8f) {
+                float invL = 1.0f / std::sqrt(nLenSq);
+                anx *= invL; any *= invL; anz *= invL;
+            } else {
+                anx = 0.0f; any = 1.0f; anz = 0.0f;
+            }
         }
 
-        outP[i * 3 + 0] = accP.x;
-        outP[i * 3 + 1] = accP.y;
-        outP[i * 3 + 2] = accP.z;
-        outN[i * 3 + 0] = accN.x;
-        outN[i * 3 + 1] = accN.y;
-        outN[i * 3 + 2] = accN.z;
+        if (sv.swayFactor > 0.0001f) {
+            float phase = pz * 8.0f + px * 6.0f;
+            float wave = std::sin(pose.animTime * 5.8f + phase) * sv.swayFactor;
+            ax += pelvisW.fwd.x * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.x * (swaySin * sv.swayFactor);
+            az += pelvisW.fwd.z * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.z * (swaySin * sv.swayFactor);
+        }
+
+        int idx3 = i * 3;
+        outP[idx3 + 0] = ax;  outP[idx3 + 1] = ay;  outP[idx3 + 2] = az;
+        outN[idx3 + 0] = anx; outN[idx3 + 1] = any; outN[idx3 + 2] = anz;
     }
 
-    // Stream skinned vertex positions & smooth normals directly to GPU VBO!
     UpdateMeshBuffer(sub.gpuMesh, 0, outP, count * 3 * static_cast<int>(sizeof(float)), 0);
     UpdateMeshBuffer(sub.gpuMesh, 2, outN, count * 3 * static_cast<int>(sizeof(float)), 0);
 }
@@ -1742,6 +1776,17 @@ Color HDFighterRig::ResolveSlotColor(ColorSlot slot, const HDFighterPalette& pal
     return WHITE;
 }
 
+HDModelStats HDFighterRig::GetStats() const {
+    HDModelStats st{};
+    st.subMeshCount = static_cast<int>(subMeshes_.size());
+    st.lastSkinMs = lastSkinMs_;
+    for (const auto& sub : subMeshes_) {
+        st.vertexCount += static_cast<int>(sub.vertices.size());
+        st.triangleCount += static_cast<int>(sub.indices.size() / 3);
+    }
+    return st;
+}
+
 void HDFighterRig::DrawPBR(const HumanRigPose& pose, const HDFighterPalette& palette,
                            const DuelPBRRenderer& pbr, bool shadowOnly) const {
     if (!built_ || !pbr.IsReady()) return;
@@ -1754,6 +1799,7 @@ void HDFighterRig::DrawPBR(const HumanRigPose& pose, const HDFighterPalette& pal
         0, 0, 0, 1
     };
 
+    double skinStart = !shadowOnly ? GetTime() : 0.0;
     for (auto& sub : subMeshes_) {
         if (!sub.uploaded) continue;
         if (sub.onlyWhenChainsaws && !pose.chainsawsActive) continue;
@@ -1774,6 +1820,9 @@ void HDFighterRig::DrawPBR(const HumanRigPose& pose, const HDFighterPalette& pal
         if (sub.doubleSided) rlDisableBackfaceCulling();
         DrawMesh(sub.gpuMesh, drawMat_, identity);
         if (sub.doubleSided) rlEnableBackfaceCulling();
+    }
+    if (!shadowOnly) {
+        lastSkinMs_ = (GetTime() - skinStart) * 1000.0;
     }
 
     DrawDynamicEquipment(pose, palette, pbr, shadowOnly);
@@ -1822,7 +1871,7 @@ void HDFighterRig::DrawDynamicEquipment(const HumanRigPose& pose, const HDFighte
         }
     }
 
-    // 2. ALINA'S HIGH-DETAIL TWIN FOREARM CYBER-CHAINSAWS (Metallic Shroud + Glowing Plasma Guide Rails + Spinning Saw Teeth!)
+    // 2. ALINA'S SOLID 3D TWIN FOREARM CYBER-CHAINSAWS (Chrome Core + Twin Plasma Blade Bars + Mounted Saw Teeth!)
     if (pose.chainsawsActive && !shadowOnly) {
         const BoneId foreBones[2] = {BoneId::LForearm, BoneId::RForearm};
         const BoneId handBones[2] = {BoneId::LHand,    BoneId::RHand};
@@ -1830,32 +1879,35 @@ void HDFighterRig::DrawDynamicEquipment(const HumanRigPose& pose, const HDFighte
             const BoneFrame& fb = pose.bones[static_cast<int>(foreBones[arm])];
             const BoneFrame& hb = pose.bones[static_cast<int>(handBones[arm])];
             Vector3 sawDir = Norm3(Sub3(hb.origin, fb.origin), fb.up);
-            Vector3 sawBase = Add3(fb.origin, Scale3(sawDir, 0.08f));
-            Vector3 sawTip  = Add3(hb.origin, Scale3(sawDir, 0.62f));
+            Vector3 sawBase = Add3(fb.origin, Scale3(sawDir, 0.06f));
+            Vector3 sawTip  = Add3(hb.origin, Scale3(sawDir, 0.58f));
             Vector3 sawSide = Norm3(Cross3(sawDir, chest.up), fb.rgt);
             Vector3 sawUp   = Norm3(Cross3(sawSide, sawDir), fb.fwd);
 
-            // Brushed metallic twin blade housing
+            // Solid brushed-chrome forearm shroud & central chainsaw guide spine!
             pbr.SetMaterial(DuelPBRRenderer::PresetMetal(0.18f, 0.94f));
-            DrawAerodynamicBlade(sawBase, Add3(hb.origin, Scale3(sawDir, 0.14f)), sawSide, 0.068f, 0.042f, {226, 232, 242, 255}, drawMat_);
+            DrawAerodynamicBlade(sawBase, Add3(hb.origin, Scale3(sawDir, 0.16f)), sawSide, 0.062f, 0.036f, {220, 228, 240, 255}, drawMat_);
+            DrawAerodynamicBlade(hb.origin, sawTip, sawSide, 0.034f, 0.016f, {196, 206, 222, 255}, drawMat_);
 
-            // Twin glowing plasma chainsaw rails (Cyan outer + Rose-Magenta inner!)
-            pbr.SetMaterial(DuelPBRRenderer::PresetEmissive(2.45f));
-            Vector3 railA0 = Add3(hb.origin, Scale3(sawUp,  0.036f));
-            Vector3 railA1 = Add3(sawTip,    Scale3(sawUp,  0.028f));
-            Vector3 railB0 = Add3(hb.origin, Scale3(sawUp, -0.036f));
-            Vector3 railB1 = Add3(sawTip,    Scale3(sawUp, -0.028f));
-            DrawAerodynamicBlade(railA0, railA1, sawSide, 0.032f, 0.012f, palette.accent, drawMat_);
-            DrawAerodynamicBlade(railB0, railB1, sawSide, 0.032f, 0.012f, {255, 68, 174, 255}, drawMat_);
+            // Thick glowing dual plasma chainsaw blade edges (Cyan upper + Rose-Magenta lower!)
+            pbr.SetMaterial(DuelPBRRenderer::PresetEmissive(2.35f));
+            Vector3 railA0 = Add3(hb.origin, Scale3(sawUp,  0.032f));
+            Vector3 railA1 = Add3(sawTip,    Scale3(sawUp,  0.020f));
+            Vector3 railB0 = Add3(hb.origin, Scale3(sawUp, -0.032f));
+            Vector3 railB1 = Add3(sawTip,    Scale3(sawUp, -0.020f));
+            DrawAerodynamicBlade(railA0, railA1, sawSide, 0.022f, 0.014f, palette.accent, drawMat_);
+            DrawAerodynamicBlade(railB0, railB1, sawSide, 0.022f, 0.014f, {255, 68, 174, 255}, drawMat_);
 
-            // Rapidly revolving glowing energy saw teeth along the rails!
-            float toothPhase = std::fmod(t * 28.0f, 1.0f);
-            for (int th = 0; th < 8; ++th) {
-                float u = (static_cast<float>(th) + toothPhase) / 8.0f;
+            // Sharp sculpted revolving energy saw-blade teeth mounted flush ON the rails (ZERO floating balls!)
+            float toothPhase = std::fmod(t * 24.0f, 1.0f);
+            for (int th = 0; th < 7; ++th) {
+                float u = (static_cast<float>(th) + toothPhase) / 7.0f;
                 Vector3 tpA = Add3(railA0, Scale3(Sub3(railA1, railA0), u));
                 Vector3 tpB = Add3(railB0, Scale3(Sub3(railB1, railB0), 1.0f - u));
-                DrawSphere(Add3(tpA, Scale3(sawUp,  0.022f)), 0.017f, WHITE);
-                DrawSphere(Add3(tpB, Scale3(sawUp, -0.022f)), 0.017f, {255, 210, 240, 255});
+                DrawAerodynamicBlade(tpA, Add3(Add3(tpA, Scale3(sawUp, 0.030f)), Scale3(sawDir, 0.022f)),
+                                     sawSide, 0.014f, 0.008f, {235, 252, 255, 255}, drawMat_);
+                DrawAerodynamicBlade(tpB, Add3(Add3(tpB, Scale3(sawUp, -0.030f)), Scale3(sawDir, -0.022f)),
+                                     sawSide, 0.014f, 0.008f, {255, 212, 240, 255}, drawMat_);
             }
         }
     }

@@ -51,6 +51,7 @@ int main(int argc, char** argv) {
     bool duelSunsetDemo = false;
     bool duelShaheenDemo = false;
     bool duelSamuraiDemo = false;
+    int duelInspectFighter = -1;
     bool aduSapiDemo = false;
     bool bolaDemo = false;
     bool zombieDemo = false;
@@ -110,6 +111,11 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--duelsamurai") == 0) {
             startScene = trp::SceneType::DuelTaman;
             duelSamuraiDemo = true;
+        } else if (std::strcmp(argv[i], "--inspect") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::DuelTaman;
+            const char* who = argv[++i];
+            if (std::strcmp(who, "alina") == 0) duelInspectFighter = 1;
+            else duelInspectFighter = 0;
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -169,7 +175,9 @@ int main(int argc, char** argv) {
         if (aduSapiDemo) {
             aduSapiRaw->QuickShowcaseDemo();
         }
-        if (duelShaheenDemo) {
+        if (duelInspectFighter >= 0) {
+            duelRaw->QuickStartInspect(static_cast<trp::duel::FighterId>(duelInspectFighter));
+        } else if (duelShaheenDemo) {
             duelRaw->QuickStartFight(trp::duel::ArenaTheme::AtapKastil, false,
                                      trp::duel::FighterId::Tariq, trp::duel::FighterId::Zara, true,
                                      trp::duel::MoveId::ForwardKick, trp::duel::MoveId::ForwardPunch);

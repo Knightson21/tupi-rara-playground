@@ -698,7 +698,7 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 68.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.14.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
+    UIHelper::DrawCenteredText("Versi 2.15.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 102.0f), 15, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 136.0f, modal.width - 64.0f, 286.0f};
