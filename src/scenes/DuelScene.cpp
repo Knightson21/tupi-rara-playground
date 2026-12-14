@@ -74,37 +74,6 @@ namespace {
         };
     }
 
-    constexpr const char* TOON_VS_330 = R"(
-#version 330
-in vec3 vertexPosition;
-in vec3 vertexNormal;
-uniform mat4 mvp;
-uniform mat4 matModel;
-out vec3 fragNormal;
-void main() {
-    fragNormal = normalize(mat3(matModel) * vertexNormal);
-    gl_Position = mvp * vec4(vertexPosition, 1.0);
-}
-)";
-
-    constexpr const char* TOON_FS_330 = R"(
-#version 330
-in vec3 fragNormal;
-uniform vec4 colDiffuse;
-out vec4 finalColor;
-void main() {
-    vec3 n = normalize(fragNormal);
-    vec3 lightDir = normalize(vec3(0.45, 0.82, 0.55));
-    float ndl = dot(n, lightDir);
-    // Smooth painterly stylized 3D shading with soft sunlit key, cool fill & rim light!
-    float lit = 0.56 + 0.44 * smoothstep(-0.28, 0.82, ndl);
-    float spec = pow(max(dot(n, normalize(lightDir + vec3(0.0, 0.25, 0.95))), 0.0), 22.0) * 0.20;
-    float rim = pow(1.0 - max(abs(n.z), 0.0), 3.2) * 0.10;
-    vec3 shadeTint = mix(vec3(0.84, 0.85, 0.96), vec3(1.04, 1.02, 0.98), clamp(ndl * 0.5 + 0.5, 0.0, 1.0));
-    vec3 rgb = colDiffuse.rgb * lit * shadeTint + vec3(spec + rim * 0.75);
-    finalColor = vec4(clamp(rgb, 0.0, 1.0), colDiffuse.a);
-}
-)";
 }
 
 DuelScene::DuelScene() {
@@ -118,17 +87,19 @@ DuelScene::~DuelScene() {
 
 void DuelScene::Init3DResources() {
     if (resourcesReady_) return;
-    toonShader_ = LoadShaderFromMemory(TOON_VS_330, TOON_FS_330);
-    sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 20, 20));
-    cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 18));
+    pbr_.Init();
+    hdModels_.Init();
+    sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 24, 24));
+    cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 24));
     boxModel_ = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
-    coneModel_ = LoadModelFromMesh(GenMeshCone(1.0f, 1.0f, 24));
+    coneModel_ = LoadModelFromMesh(GenMeshCone(1.0f, 1.0f, 28));
     defaultShader_ = sphereModel_.materials[0].shader;
-    if (toonShader_.id > 0) {
-        sphereModel_.materials[0].shader = toonShader_;
-        cylModel_.materials[0].shader = toonShader_;
-        boxModel_.materials[0].shader = toonShader_;
-        coneModel_.materials[0].shader = toonShader_;
+    if (pbr_.IsReady()) {
+        Shader pbrSh = pbr_.GetShader();
+        sphereModel_.materials[0].shader = pbrSh;
+        cylModel_.materials[0].shader = pbrSh;
+        boxModel_.materials[0].shader = pbrSh;
+        coneModel_.materials[0].shader = pbrSh;
     }
     resourcesReady_ = true;
 }
@@ -144,9 +115,8 @@ void DuelScene::Unload3DResources() {
         UnloadModel(cylModel_);
         UnloadModel(boxModel_);
         UnloadModel(coneModel_);
-        if (toonShader_.id > 0) {
-            UnloadShader(toonShader_);
-        }
+        hdModels_.Unload();
+        pbr_.Unload();
     }
     resourcesReady_ = false;
 }
@@ -773,13 +743,18 @@ void DuelScene::Draw3DSelectStage() const {
     cam.fovy = 36.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
+    pbr_.BeginStage(cam, DuelPBRRenderer::GetSelectStageRig());
+
     BeginMode3D(cam);
 
-    // Stage floor & subtle spot-lit tournament pedestals
-    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {30, 42, 72, 255});
+    // Stage floor & brushed-metal spot-lit tournament pedestals
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.82f, 0.08f));
+    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {22, 28, 48, 255});
 
     auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.28f, 0.80f));
         DrawLitCylinder({c.x, c.y - 0.22f, c.z}, 1.38f, 0.22f, {52, 68, 104, 255});
+        pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.24f));
         DrawLitCylinder({c.x, c.y, c.z}, 1.18f, 0.08f, locked ? Palette::UI_GOLD : accent);
     };
     drawPedestal({-2.35f, 0.68f, 0.45f}, Palette::TUPI_PRIMARY, selectReady_[0]);
@@ -808,12 +783,49 @@ void DuelScene::Draw3DFightStage() const {
         cam.position.y += std::cos(visualTime_ * 92.0f) * s;
     }
 
-    BeginMode3D(cam);
-
-    Draw3DArenaEnvironment();
+    pbr_.BeginStage(cam, DuelPBRRenderer::GetArenaRig(sim_.GetArena()));
 
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
+
+    // Dynamic real-time PBR combat impact point light (illuminates fighters & arena during special attacks!)
+    Vector3 midPos{(f0.pos.x + f1.pos.x) * 0.5f, 1.35f, (f0.pos.z + f1.pos.z) * 0.5f};
+    Color impactCol{108, 224, 255, 255};
+    float impactInt = 0.0f;
+    for (const auto* f : {&f0, &f1}) {
+        if (f->state == FighterActionState::Attacking) {
+            if (f->currentMove.anim == MoveAnimStyle::ElectricUppercut) {
+                impactCol = {88, 214, 255, 255};
+                impactInt = 4.2f;
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.7f, 1.55f, f->pos.z + std::sin(f->facingYaw) * 0.7f};
+            } else if (f->currentMove.anim == MoveAnimStyle::ChainsawRush || f->currentMove.id == MoveId::RageArt) {
+                impactCol = {255, 92, 198, 255};
+                impactInt = 4.6f;
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.75f, 1.25f, f->pos.z + std::sin(f->facingYaw) * 0.75f};
+            } else if (f->currentMove.anim == MoveAnimStyle::MysticClaw) {
+                impactCol = {192, 68, 255, 255};
+                impactInt = 4.0f;
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.65f, 1.25f, f->pos.z + std::sin(f->facingYaw) * 0.65f};
+            } else if (f->currentMove.anim == MoveAnimStyle::KatanaSlash || f->currentMove.anim == MoveAnimStyle::BladeSpin) {
+                impactCol = {72, 255, 192, 255};
+                impactInt = 3.8f;
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.75f, 1.30f, f->pos.z + std::sin(f->facingYaw) * 0.75f};
+            }
+        }
+    }
+    if (impactInt < 0.1f && !sparks3d_.empty()) {
+        const auto& sp = sparks3d_.back();
+        impactCol = sp.color;
+        impactInt = 3.2f * std::clamp(sp.life / sp.maxLife, 0.0f, 1.0f);
+        midPos = sp.pos;
+    }
+    pbr_.SetImpactLight(midPos, impactCol, impactInt);
+
+    BeginMode3D(cam);
+
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
+    Draw3DArenaEnvironment();
+
     bool mirror = (f0.fighter == f1.fighter);
 
     DrawHumanFighter3D(f0, false, false);
@@ -981,10 +993,12 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                      ColorAlpha(Palette::UI_GOLD, 0.65f));
     }
 
-    // Ground contact shadow
-    float shadowScale = std::clamp(1.0f - f.pos.y * 0.16f, 0.42f, 1.0f);
-    DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.54f * shadowScale, 0.54f * shadowScale, 0.008f, 20,
-                 ColorAlpha(BLACK, 0.36f * shadowScale));
+    // Ground contact shadow (HD models cast full directional planar shadows + soft foot AO!)
+    if (!HDModelRegistry::HasHDModel(f.fighter)) {
+        float shadowScale = std::clamp(1.0f - f.pos.y * 0.16f, 0.42f, 1.0f);
+        DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.54f * shadowScale, 0.54f * shadowScale, 0.008f, 20,
+                     ColorAlpha(BLACK, 0.36f * shadowScale));
+    }
 
     // Human anatomical proportions by body type (~1.75m - 1.94m tall!)
     float heightScale = 1.0f;
@@ -1643,6 +1657,83 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
 
     Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, Add3(fwdFlat, Scale3(rgtFlat, -0.16f)), thighLen, shinLen);
     Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, Add3(fwdFlat, Scale3(rgtFlat,  0.16f)), thighLen, shinLen);
+
+    // =========================================================================
+    // AAA SEAMLESS HIGH-POLY SKINNED PBR HUMANOID PATH (PHASE 2 — STEP BY STEP)
+    // =========================================================================
+    if (const HDFighterRig* hdRig = hdModels_.GetModel(f.fighter); hdRig != nullptr) {
+        Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
+        Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
+        float uArmLen = 0.30f * heightScale;
+        float fArmLen = 0.28f * heightScale;
+        float maxArmReach = (uArmLen + fArmLen) * 0.96f;
+        Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
+        Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
+        Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+        Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+
+        HumanRigPose rigPose = HDModelRegistry::BuildRigPoseFromJoints(
+            pelvis, waist, chest, head,
+            torsoFwd, torsoRgt, torsoUp,
+            chestFwd, chestRgt,
+            lSh, lElb, lHand,
+            rSh, rElb, rHand,
+            lHip, lKnee, lFoot,
+            rHip, rKnee, rFoot,
+            fwdFlat, rgtFlat,
+            visualTime_, wingsFlared, chainsawsActive,
+            electricFist, fireFist, (f.hitFlashTimer > 0.04f));
+
+        HDFighterPalette pal{};
+        pal.skin = prof.skinColor;
+        pal.hair = prof.hairColor;
+        pal.outfitPrimary = outfit1;
+        pal.outfitSecondary = outfit2;
+        pal.accent = accent;
+        pal.gloveLeather = (f.fighter == FighterId::Ryuji) ? Color{186, 32, 38, 255} : outfit2;
+        pal.eyeIris = (f.fighter == FighterId::Alina) ? Color{56, 198, 118, 255} : Color{86, 54, 34, 255};
+        pal.lipTone = (f.fighter == FighterId::Alina) ? Color{226, 128, 140, 255} : Color{198, 136, 120, 255};
+
+        // 1. Draw full Seamless High-Poly Skinned PBR Fighter!
+        pbr_.SetShadowPass(false);
+        hdRig->DrawPBR(rigPose, pal, pbr_, false);
+
+        // 2. Real-time Directional Projected Ground Shadow on Fight Arena Floor (Zero Z-fighting!)
+        if (phase_ == DuelPhase::Fighting && f.pos.y < 1.8f) {
+            // Soft planted foot contact AO
+            if (lFoot.y < 0.25f) {
+                DrawCylinder({lFoot.x, 0.045f, lFoot.z}, 0.20f, 0.20f, 0.004f, 16, ColorAlpha(BLACK, 0.22f));
+            }
+            if (rFoot.y < 0.25f) {
+                DrawCylinder({rFoot.x, 0.045f, rFoot.z}, 0.20f, 0.20f, 0.004f, 16, ColorAlpha(BLACK, 0.22f));
+            }
+            StageLightingRig stageRig = DuelPBRRenderer::GetArenaRig(sim_.GetArena());
+            float shadowMat[16];
+            DuelPBRRenderer::BuildPlanarShadowMatrix(stageRig.keyDir, 0.052f, shadowMat);
+            rlDisableDepthMask();
+            pbr_.SetShadowPass(true);
+            rlPushMatrix();
+            rlMultMatrixf(shadowMat);
+            hdRig->DrawPBR(rigPose, pal, pbr_, true);
+            rlPopMatrix();
+            pbr_.SetShadowPass(false);
+            rlEnableDepthMask();
+        }
+
+        // 3. Signature Ryuji Electric Wind Fist crackling 3D lightning arcs!
+        if (electricFist) {
+            DrawSphere(rHand, 0.16f, ColorAlpha({92, 224, 255, 255}, 0.50f));
+            for (int arc = 0; arc < 5; ++arc) {
+                float a = visualTime_ * 22.0f + arc * (2.0f * PI / 5.0f);
+                Vector3 p1 = Add3(rHand, {std::cos(a) * 0.25f, std::sin(a * 1.4f) * 0.24f, std::sin(a) * 0.25f});
+                Vector3 p2 = Add3(rHand, {std::cos(a + 1.0f) * 0.30f, std::cos(a * 1.2f) * 0.22f, std::sin(a + 1.0f) * 0.30f});
+                DrawCylinderEx(rHand, p1, 0.015f, 0.008f, 6, {126, 238, 255, 255});
+                DrawCylinderEx(p1, p2, 0.011f, 0.005f, 6, WHITE);
+                DrawSphere(p2, 0.022f, WHITE);
+            }
+        }
+        return;
+    }
 
     Color pantsCol = outfit1;
     if (f.fighter == FighterId::Bara) pantsCol = outfit2;

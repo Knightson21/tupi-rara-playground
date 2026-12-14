@@ -39,6 +39,8 @@ set(SOURCES
     src/games/benteng/BentengLogic.cpp
     src/games/labirin/LabirinLogic.cpp
     src/games/duel/DuelLogic.cpp
+    src/games/duel/DuelPBR.cpp
+    src/games/duel/DuelHumanMesh.cpp
     src/games/bola/BolaLogic.cpp
     src/games/zombie/ZombieLogic.cpp
     src/scenes/MainMenuScene.cpp

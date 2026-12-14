@@ -3,6 +3,8 @@
 #include "core/ParticleSystem.hpp"
 #include "core/Scene.hpp"
 #include "games/duel/DuelLogic.hpp"
+#include "games/duel/DuelPBR.hpp"
+#include "games/duel/DuelHumanMesh.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -96,10 +98,11 @@ private:
     std::vector<Spark3D> sparks3d_;
     std::vector<CalloutBanner> callouts_;
 
-    // Cached 3D smooth toon-lit meshes
+    // AAA PBR lighting pipeline & Seamless High-Poly Skinned Humanoid Models
     bool resourcesReady_ = false;
+    duel::DuelPBRRenderer pbr_;
+    duel::HDModelRegistry hdModels_;
     Shader defaultShader_{};
-    Shader toonShader_{};
     Model sphereModel_{};
     Model cylModel_{};
     Model boxModel_{};
