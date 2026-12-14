@@ -15,7 +15,7 @@ namespace trp {
 using namespace labirin;
 
 namespace {
-    int CountCollectedStars(uint32_t mask) {
+    int CountMaskBits(uint32_t mask) {
         int n = 0;
         for (int i = 0; i < LEVEL_COUNT; ++i) {
             if ((mask & (1u << i)) != 0u) ++n;
@@ -32,22 +32,47 @@ namespace {
             "Tuas Permanen!",
             "Lift Bergerak!",
             "Tombol Berwaktu!",
-            "Finale Semua Mekanik!"
+            "Istana 5 Mekanik!",
+            "Kotak Berat 2P!",
+            "Tombol Berat 2P!",
+            "Menara Awan!",
+            "3 Lift Estafet!",
+            "Estafet 3 Warna!",
+            "Kotak Naik Lift!",
+            "Finale Pico Park!"
         };
         return TAGS[std::clamp(idx, 0, LEVEL_COUNT - 1)];
     }
 
+    Color GetChapterColor(int row) {
+        switch (row) {
+            case 0: return {62, 206, 136, 255};  // Bab 1: Dasar Taman (Emerald)
+            case 1: return {68, 176, 248, 255};  // Bab 2: Menara Mekanik (Sky Blue)
+            default: return {252, 168, 56, 255}; // Bab 3: Tantangan Pico (Warm Gold)
+        }
+    }
+
+    constexpr int GRID_COLS = 5;
+    constexpr int GRID_ROWS = 3;
+
     Rectangle GetLevelCardRect(int idx) {
-        int col = idx % 4;
-        int row = idx / 4;
-        const float cardW = 266.0f;
-        const float cardH = 196.0f;
-        const float gapX = 24.0f;
-        const float gapY = 24.0f;
-        const float totalW = 4.0f * cardW + 3.0f * gapX;
-        const float startX = (SCREEN_WIDTH - totalW) * 0.5f;
-        const float startY = 148.0f;
+        int col = idx % GRID_COLS;
+        int row = idx / GRID_COLS;
+        const float cardW = 216.0f;
+        const float cardH = 124.0f;
+        const float gapX = 14.0f;
+        const float gapY = 14.0f;
+        const float startX = 120.0f;
+        const float startY = 104.0f;
         return {startX + col * (cardW + gapX), startY + row * (cardH + gapY), cardW, cardH};
+    }
+
+    Rectangle GetStageSelectPlayBtnRect() {
+        return {SCREEN_WIDTH - 344.0f, 550.0f, 320.0f, 76.0f};
+    }
+
+    Rectangle GetInGameStageBtnRect() {
+        return {16.0f, 12.0f, 146.0f, 42.0f};
     }
 }
 
@@ -58,8 +83,7 @@ LabirinScene::LabirinScene() {
 void LabirinScene::OnEnter(SceneManager& manager) {
     (void)manager;
     phase_ = LabirinPhase::LevelSelect;
-    int maxUnlocked = std::clamp(SaveManager::Get().labirinMaxUnlockedLevel, 1, LEVEL_COUNT);
-    selectedLevel_ = std::clamp(selectedLevel_, 0, maxUnlocked - 1);
+    selectedLevel_ = std::clamp(selectedLevel_, 0, LEVEL_COUNT - 1);
     selectGuard_ = 0.25f;
     bannerTimer_ = 0.0f;
     particles_.Clear();
@@ -83,6 +107,7 @@ void LabirinScene::StartLevel(int levelIndex) {
     phase_ = LabirinPhase::Playing;
     sim_.ResetAll();
     sim_.LoadLevel(std::clamp(levelIndex, 0, LEVEL_COUNT - 1));
+    selectedLevel_ = sim_.GetCurrentLevelIndex();
     particles_.Clear();
     visualTime_ = 0.0f;
     restartFlash_ = 0.0f;
@@ -113,6 +138,7 @@ void LabirinScene::Update(float dt, const InputManager& input, SceneManager& man
         if (!resultRecorded_) {
             manager.RecordLabirinClear(sim_.GetTotalTime());
             SaveManager::GetMutable().labirinMaxUnlockedLevel = LEVEL_COUNT;
+            SaveManager::GetMutable().labirinClearedMask |= (1u << (LEVEL_COUNT - 1));
             SaveManager::Save();
             AudioManager::PlaySfx(SfxType::MatchVictory);
             resultRecorded_ = true;
@@ -130,6 +156,15 @@ void LabirinScene::Update(float dt, const InputManager& input, SceneManager& man
             return;
         }
         UpdateVictoryMenu(input, manager);
+        return;
+    }
+
+    // Quick jump back to Stage Selection UI via clicking top-left Stage pill or pressing TAB
+    if (input.IsMouseClicked(GetInGameStageBtnRect()) || IsKeyPressed(KEY_TAB)) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        selectedLevel_ = sim_.GetCurrentLevelIndex();
+        phase_ = LabirinPhase::LevelSelect;
+        selectGuard_ = 0.20f;
         return;
     }
 
@@ -160,7 +195,7 @@ void LabirinScene::Update(float dt, const InputManager& input, SceneManager& man
 }
 
 void LabirinScene::UpdateLevelSelect(const InputManager& input, SceneManager& manager) {
-    Rectangle backBtn{26.0f, 22.0f, 186.0f, 46.0f};
+    Rectangle backBtn{20.0f, 20.0f, 172.0f, 46.0f};
     if (input.IsAnyCancelPressed() || input.IsAnyPausePressed() || input.IsMouseClicked(backBtn)) {
         AudioManager::PlaySfx(SfxType::UiBack);
         manager.RequestSceneChange(SceneType::Hub);
@@ -169,13 +204,20 @@ void LabirinScene::UpdateLevelSelect(const InputManager& input, SceneManager& ma
 
     int prev = selectedLevel_;
     if (input.IsAnyLeftPressed()) {
-        selectedLevel_ = (selectedLevel_ + LEVEL_COUNT - 1) % LEVEL_COUNT;
+        int row = selectedLevel_ / GRID_COLS;
+        int col = (selectedLevel_ % GRID_COLS + GRID_COLS - 1) % GRID_COLS;
+        selectedLevel_ = row * GRID_COLS + col;
     }
     if (input.IsAnyRightPressed()) {
-        selectedLevel_ = (selectedLevel_ + 1) % LEVEL_COUNT;
+        int row = selectedLevel_ / GRID_COLS;
+        int col = (selectedLevel_ % GRID_COLS + 1) % GRID_COLS;
+        selectedLevel_ = row * GRID_COLS + col;
     }
-    if (input.IsAnyUpPressed() || input.IsAnyDownPressed()) {
-        selectedLevel_ = (selectedLevel_ + 4) % LEVEL_COUNT;
+    if (input.IsAnyUpPressed()) {
+        selectedLevel_ = (selectedLevel_ + LEVEL_COUNT - GRID_COLS) % LEVEL_COUNT;
+    }
+    if (input.IsAnyDownPressed()) {
+        selectedLevel_ = (selectedLevel_ + GRID_COLS) % LEVEL_COUNT;
     }
 
     bool clickedCard = false;
@@ -190,23 +232,15 @@ void LabirinScene::UpdateLevelSelect(const InputManager& input, SceneManager& ma
         }
     }
 
-    Rectangle playBtn{SCREEN_WIDTH * 0.5f - 235.0f, 594.0f, 470.0f, 54.0f};
-    bool clickedPlay = input.IsMouseClicked(playBtn);
+    bool clickedPlay = input.IsMouseClicked(GetStageSelectPlayBtnRect());
 
     if (selectedLevel_ != prev) {
         AudioManager::PlaySfx(SfxType::UiMove);
     }
 
-    int maxUnlocked = std::clamp(SaveManager::Get().labirinMaxUnlockedLevel, 1, LEVEL_COUNT);
     if (input.IsAnyConfirmPressed() || clickedCard || clickedPlay) {
-        if (selectedLevel_ < maxUnlocked) {
-            AudioManager::PlaySfx(SfxType::AttractionEnter);
-            StartLevel(selectedLevel_);
-        } else {
-            AudioManager::PlaySfx(SfxType::UiBack);
-            bannerText_ = "Selesaikan level sebelumnya untuk membuka Level ini!";
-            bannerTimer_ = 1.6f;
-        }
+        AudioManager::PlaySfx(SfxType::AttractionEnter);
+        StartLevel(selectedLevel_);
     }
 }
 
@@ -276,11 +310,14 @@ void LabirinScene::ProcessEvents() {
             case LabirinEventType::LevelCleared: {
                 particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 26, 70.0f, 230.0f, 4.0f, 8.5f, 0.65f, ParticleShape::Star);
                 AudioManager::PlaySfx(SfxType::LevelClear);
+                int clearedIdx = std::clamp(ev.value - 1, 0, LEVEL_COUNT - 1);
+                SaveManager::GetMutable().labirinClearedMask |= (1u << clearedIdx);
                 int nextUnlock = std::min(LEVEL_COUNT, ev.value + 1);
                 if (nextUnlock > SaveManager::Get().labirinMaxUnlockedLevel) {
                     SaveManager::GetMutable().labirinMaxUnlockedLevel = nextUnlock;
-                    SaveManager::Save();
                 }
+                SaveManager::Save();
+                selectedLevel_ = sim_.GetCurrentLevelIndex();
                 bannerText_ = sim_.GetLevelName();
                 bannerTimer_ = 2.1f;
                 break;
@@ -288,6 +325,8 @@ void LabirinScene::ProcessEvents() {
 
             case LabirinEventType::AllLevelsCleared:
                 particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 32, 80.0f, 260.0f, 4.5f, 9.5f, 0.8f, ParticleShape::Star);
+                SaveManager::GetMutable().labirinClearedMask |= (1u << (LEVEL_COUNT - 1));
+                SaveManager::Save();
                 break;
         }
     }
@@ -374,7 +413,7 @@ void LabirinScene::DrawLevelSelect(const InputManager& input) const {
     DrawDungeonBackground();
 
     // Top-left clickable Back to Playground button
-    Rectangle backBtn{26.0f, 22.0f, 186.0f, 46.0f};
+    Rectangle backBtn{20.0f, 20.0f, 172.0f, 46.0f};
     bool backHover = input.IsMouseHovered(backBtn);
     UIHelper::DrawGlossyRect(backBtn,
                              backHover ? Color{255, 168, 72, 255} : Color{234, 128, 52, 255},
@@ -384,100 +423,149 @@ void LabirinScene::DrawLevelSelect(const InputManager& input) const {
                                        static_cast<int>(backBtn.y + 13.0f), 17, WHITE, Palette::INK, 1);
 
     // Header Wooden Banner
-    Rectangle header{260.0f, 12.0f, 760.0f, 76.0f};
+    Rectangle header{212.0f, 10.0f, 696.0f, 76.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
-    UIHelper::DrawCenteredOutlinedText("KABUR DARI LABIRIN - PILIH LEVEL", SCREEN_WIDTH / 2, 20, 30, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("8 Level Puzzle Co-op + 8 Bintang Rahasia! Selesaikan level untuk membuka tahap berikutnya.",
-                                       SCREEN_WIDTH / 2, 58, 13, {255, 240, 206, 255}, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText("KABUR DARI LABIRIN - PILIH STAGE",
+                                       static_cast<int>(header.x + header.width * 0.5f), 18, 28,
+                                       Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("15 Stage Co-op Gaya Pico Park! Pilih stage mana saja untuk langsung bermain berdua.",
+                                       static_cast<int>(header.x + header.width * 0.5f), 55, 13,
+                                       {255, 240, 206, 255}, Palette::INK, 1);
 
-    // Top-right Stars Summary Badge
+    // Top-right Dual Progress Badges (Cleared Stages & Secret Stars)
     const auto& save = SaveManager::Get();
-    int maxUnlocked = std::clamp(save.labirinMaxUnlockedLevel, 1, LEVEL_COUNT);
-    int totalStars = CountCollectedStars(save.labirinStarsMask);
-    Rectangle starPill{SCREEN_WIDTH - 216.0f, 22.0f, 190.0f, 46.0f};
-    UIHelper::DrawPanel(starPill, ColorAlpha(Palette::UI_PANEL, 0.94f), Palette::UI_GOLD, 0.35f, 2.2f);
-    UIHelper::DrawComicStarburst({starPill.x + 28.0f, starPill.y + 23.0f}, 6.0f, 13.0f, 5, visualTime_ * 30.0f, Palette::UI_GOLD, Palette::INK);
-    char starTxt[32];
-    std::snprintf(starTxt, sizeof(starTxt), "Bintang: %d / %d", totalStars, LEVEL_COUNT);
-    UIHelper::DrawOutlinedText(starTxt, static_cast<int>(starPill.x + 48.0f), static_cast<int>(starPill.y + 14.0f), 16, Palette::UI_GOLD, Palette::INK, 1);
+    int totalStars = CountMaskBits(save.labirinStarsMask);
+    int totalCleared = CountMaskBits(save.labirinClearedMask);
 
-    // 4x2 Level Select Card Grid
+    Rectangle progPill{SCREEN_WIDTH - 348.0f, 16.0f, 328.0f, 54.0f};
+    UIHelper::DrawPanel(progPill, ColorAlpha(Palette::UI_PANEL, 0.94f), Palette::UI_GOLD, 0.30f, 2.2f);
+    char clrTxt[32], starTxt[32];
+    std::snprintf(clrTxt, sizeof(clrTxt), "Selesai: %d/%d", totalCleared, LEVEL_COUNT);
+    std::snprintf(starTxt, sizeof(starTxt), "Bintang: %d/%d", totalStars, LEVEL_COUNT);
+    UIHelper::DrawOutlinedText(clrTxt, static_cast<int>(progPill.x + 18.0f), static_cast<int>(progPill.y + 17.0f),
+                               16, Palette::UI_GREEN, Palette::INK, 1);
+    UIHelper::DrawComicStarburst({progPill.x + 182.0f, progPill.y + 27.0f}, 5.5f, 12.0f, 5, visualTime_ * 30.0f,
+                                 Palette::UI_GOLD, Palette::INK);
+    UIHelper::DrawOutlinedText(starTxt, static_cast<int>(progPill.x + 200.0f), static_cast<int>(progPill.y + 17.0f),
+                               16, Palette::UI_GOLD, Palette::INK, 1);
+
+    // 3 Thematic Chapter Ribbons on the left side of each row
+    const char* chapNum[GRID_ROWS]  = {"BAB 1", "BAB 2", "BAB 3"};
+    const char* chapName[GRID_ROWS] = {"DASAR", "MEKANIK", "PICO!"};
+    for (int r = 0; r < GRID_ROWS; ++r) {
+        Rectangle rowFirst = GetLevelCardRect(r * GRID_COLS);
+        Rectangle rib{20.0f, rowFirst.y + 4.0f, 88.0f, rowFirst.height - 8.0f};
+        Color cc = GetChapterColor(r);
+        UIHelper::DrawPanel(rib, ColorAlpha({26, 36, 52, 255}, 0.95f), cc, 0.20f, 2.4f);
+        UIHelper::DrawCenteredOutlinedText(chapNum[r], static_cast<int>(rib.x + rib.width * 0.5f),
+                                           static_cast<int>(rib.y + 26.0f), 17, cc, Palette::INK, 1);
+        UIHelper::DrawCenteredOutlinedText(chapName[r], static_cast<int>(rib.x + rib.width * 0.5f),
+                                           static_cast<int>(rib.y + 52.0f), 14, WHITE, Palette::INK, 1);
+        char rngTxt[16];
+        std::snprintf(rngTxt, sizeof(rngTxt), "%d - %d", r * GRID_COLS + 1, (r + 1) * GRID_COLS);
+        UIHelper::DrawCenteredText(rngTxt, static_cast<int>(rib.x + rib.width * 0.5f),
+                                   static_cast<int>(rib.y + 82.0f), 12, Palette::UI_MUTED);
+    }
+
+    // 5x3 Stage Selection Card Grid (15 Stages!)
     for (int i = 0; i < LEVEL_COUNT; ++i) {
+        int row = i / GRID_COLS;
+        Color chapCol = GetChapterColor(row);
         Rectangle card = GetLevelCardRect(i);
-        bool unlocked = (i < maxUnlocked);
         bool sel = (i == selectedLevel_);
+        bool cleared = ((save.labirinClearedMask & (1u << i)) != 0u);
         bool hasStar = ((save.labirinStarsMask & (1u << i)) != 0u);
+        bool isPicoNew = (i >= 8);
 
-        float lift = sel ? (-4.0f + std::sin(visualTime_ * 6.0f) * 2.0f) : 0.0f;
+        float lift = sel ? (-4.0f + std::sin(visualTime_ * 6.5f) * 1.8f) : 0.0f;
         Rectangle c{card.x, card.y + lift, card.width, card.height};
 
-        Color bg = unlocked ? (sel ? Color{56, 86, 122, 245} : Color{36, 52, 74, 240})
-                            : Color{28, 34, 46, 232};
-        Color border = sel ? Palette::UI_GOLD : (unlocked ? Palette::UI_GREEN : Color{74, 86, 102, 220});
-        UIHelper::DrawPanel(c, bg, border, 0.14f, sel ? 3.5f : 2.0f);
+        Color bg = sel ? Color{56, 86, 124, 248}
+                       : (cleared ? Color{34, 62, 62, 242} : Color{34, 48, 70, 240});
+        Color border = sel ? Palette::UI_GOLD : (cleared ? Palette::UI_GREEN : ColorAlpha(chapCol, 0.72f));
+        UIHelper::DrawPanel(c, bg, border, 0.16f, sel ? 3.4f : 2.0f);
 
-        // Level Number Medallion
-        Vector2 med{c.x + 36.0f, c.y + 36.0f};
-        DrawCircleV(med, 23.0f, Palette::INK);
-        DrawCircleV(med, 20.0f, unlocked ? (sel ? Palette::UI_GOLD : Palette::UI_GREEN) : Color{68, 78, 92, 255});
+        // Stage Number Medallion (top-left)
+        Vector2 med{c.x + 26.0f, c.y + 26.0f};
+        DrawCircleV(med, 18.0f, Palette::INK);
+        DrawCircleV(med, 15.5f, sel ? Palette::UI_GOLD : (cleared ? Palette::UI_GREEN : chapCol));
         char numBuf[8];
         std::snprintf(numBuf, sizeof(numBuf), "%d", i + 1);
-        UIHelper::DrawCenteredOutlinedText(numBuf, static_cast<int>(med.x), static_cast<int>(med.y - 11.0f),
-                                           22, WHITE, Palette::INK, 2);
+        UIHelper::DrawCenteredOutlinedText(numBuf, static_cast<int>(med.x), static_cast<int>(med.y - 9.0f),
+                                           17, WHITE, Palette::INK, 1);
+
+        // "PICO" accent badge for Stages 9-15, or "SELESAI" green badge if cleared
+        if (cleared) {
+            Rectangle clrPill{c.x + 50.0f, c.y + 15.0f, 68.0f, 20.0f};
+            DrawRectangleRounded(clrPill, 0.5f, 4, {42, 168, 92, 240});
+            DrawRectangleRoundedLinesEx(clrPill, 0.5f, 4, 1.4f, Palette::INK);
+            UIHelper::DrawCenteredOutlinedText("SELESAI", static_cast<int>(clrPill.x + clrPill.width * 0.5f),
+                                               static_cast<int>(clrPill.y + 3.5f), 11, WHITE, Palette::INK, 1);
+        } else if (isPicoNew) {
+            Rectangle newPill{c.x + 50.0f, c.y + 15.0f, 64.0f, 20.0f};
+            DrawRectangleRounded(newPill, 0.5f, 4, {236, 98, 62, 240});
+            DrawRectangleRoundedLinesEx(newPill, 0.5f, 4, 1.4f, Palette::INK);
+            UIHelper::DrawCenteredOutlinedText("PICO!", static_cast<int>(newPill.x + newPill.width * 0.5f),
+                                               static_cast<int>(newPill.y + 3.5f), 11, WHITE, Palette::INK, 1);
+        }
 
         // Secret Star Indicator (top-right of card)
-        Vector2 sc{c.x + c.width - 30.0f, c.y + 34.0f};
+        Vector2 sc{c.x + c.width - 24.0f, c.y + 25.0f};
         if (hasStar) {
-            UIHelper::DrawComicStarburst(sc, 8.0f, 17.0f, 5, visualTime_ * 35.0f + i * 20.0f, Palette::UI_GOLD, Palette::INK);
+            UIHelper::DrawComicStarburst(sc, 6.5f, 14.0f, 5, visualTime_ * 36.0f + i * 20.0f, Palette::UI_GOLD, Palette::INK);
         } else {
-            UIHelper::DrawComicStarburst(sc, 7.0f, 14.0f, 5, 0.0f, Color{58, 68, 86, 220}, Palette::INK);
+            UIHelper::DrawComicStarburst(sc, 5.5f, 11.5f, 5, 0.0f, Color{58, 68, 86, 220}, Palette::INK);
         }
 
-        // Level Title & Mechanic Tag
+        // Stage Title
         UIHelper::DrawOutlinedText(LabirinSimulation::GetLevelTitle(i).c_str(),
-                                   static_cast<int>(c.x + 16.0f), static_cast<int>(c.y + 72.0f),
-                                   19, unlocked ? WHITE : Palette::UI_MUTED, Palette::INK, 1);
+                                   static_cast<int>(c.x + 12.0f), static_cast<int>(c.y + 52.0f),
+                                   15, WHITE, Palette::INK, 1);
 
-        Rectangle tagRect{c.x + 16.0f, c.y + 106.0f, c.width - 32.0f, 28.0f};
-        DrawRectangleRounded(tagRect, 0.4f, 6, unlocked ? ColorAlpha(Palette::TUPI_ACCENT, 0.22f) : ColorAlpha(BLACK, 0.25f));
-        DrawRectangleRoundedLinesEx(tagRect, 0.4f, 6, 1.4f, unlocked ? ColorAlpha(Palette::TUPI_ACCENT, 0.7f) : Color{64, 72, 86, 200});
+        // Mechanic Tag pill at bottom of card
+        Rectangle tagRect{c.x + 12.0f, c.y + 82.0f, c.width - 24.0f, 26.0f};
+        DrawRectangleRounded(tagRect, 0.42f, 6, ColorAlpha(chapCol, sel ? 0.28f : 0.18f));
+        DrawRectangleRoundedLinesEx(tagRect, 0.42f, 6, 1.4f, ColorAlpha(chapCol, sel ? 0.95f : 0.65f));
         UIHelper::DrawCenteredText(GetLevelMechanicTag(i), static_cast<int>(c.x + c.width * 0.5f),
-                                   static_cast<int>(tagRect.y + 7.0f), 13, unlocked ? Palette::TUPI_SECONDARY : Palette::UI_MUTED);
-
-        // Status footer inside card
-        if (unlocked) {
-            UIHelper::DrawCenteredOutlinedText(sel ? "KLIK / TEKAN AKSI 1 -> MAIN!" : "TERBUKA",
-                                               static_cast<int>(c.x + c.width * 0.5f), static_cast<int>(c.y + 154.0f),
-                                               14, sel ? Palette::UI_GOLD : Palette::UI_GREEN, Palette::INK, 1);
-        } else {
-            // Crisp padlock icon + locked text
-            Vector2 lc{c.x + 76.0f, c.y + 162.0f};
-            DrawCircleLinesV({lc.x, lc.y - 6.0f}, 6.0f, Palette::UI_MUTED);
-            DrawRectangleRounded({lc.x - 8.0f, lc.y - 2.0f, 16.0f, 12.0f}, 0.25f, 4, Color{96, 106, 122, 255});
-            DrawRectangleRoundedLinesEx({lc.x - 8.0f, lc.y - 2.0f, 16.0f, 12.0f}, 0.25f, 4, 1.5f, Palette::INK);
-            UIHelper::DrawTextSmooth("TERKUNCI", static_cast<int>(lc.x + 16.0f), static_cast<int>(lc.y - 4.0f), 14, Palette::UI_MUTED);
-        }
+                                   static_cast<int>(tagRect.y + 6.0f), 12, sel ? Palette::UI_GOLD : Palette::UI_TEXT);
     }
 
-    // Bottom Play CTA button
-    Rectangle playBtn{SCREEN_WIDTH * 0.5f - 235.0f, 594.0f, 470.0f, 54.0f};
-    bool selUnlocked = (selectedLevel_ < maxUnlocked);
-    char ctaTxt[64];
-    std::snprintf(ctaTxt, sizeof(ctaTxt), "MULAI LEVEL %d: %s", selectedLevel_ + 1,
+    // Bottom Selected Stage Detail Panel & Play CTA Button!
+    Rectangle detailBox{20.0f, 526.0f, SCREEN_WIDTH - 40.0f, 128.0f};
+    Color selChapCol = GetChapterColor(selectedLevel_ / GRID_COLS);
+    UIHelper::DrawPanel(detailBox, ColorAlpha(Palette::UI_PANEL, 0.96f), selChapCol, 0.14f, 2.6f);
+
+    // Mini Tupi & Rara portraits cheering beside the selected stage info
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {detailBox.x + 44.0f, detailBox.y + 42.0f}, 20.0f);
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, {detailBox.x + 44.0f, detailBox.y + 92.0f}, 20.0f);
+
+    char selTitle[96];
+    std::snprintf(selTitle, sizeof(selTitle), "STAGE %d: %s", selectedLevel_ + 1,
                   LabirinSimulation::GetLevelTitle(selectedLevel_).c_str());
-    UIHelper::DrawMenuButton(playBtn, selUnlocked ? ctaTxt : "LEVEL MASIH TERKUNCI",
-                             selUnlocked, selUnlocked ? Palette::UI_GREEN : Color{92, 98, 112, 255}, visualTime_);
+    UIHelper::DrawOutlinedText(selTitle, static_cast<int>(detailBox.x + 84.0f), static_cast<int>(detailBox.y + 16.0f),
+                               24, Palette::UI_GOLD, Palette::INK, 2);
 
-    if (bannerTimer_ > 0.01f) {
-        float alpha = std::min(1.0f, bannerTimer_ * 1.4f);
-        Rectangle pill{SCREEN_WIDTH * 0.5f - 290.0f, 96.0f, 580.0f, 38.0f};
-        UIHelper::DrawPanel(pill, ColorAlpha(Palette::UI_PANEL, 0.92f * alpha), ColorAlpha(Palette::UI_RED, alpha), 0.45f, 2.0f);
-        UIHelper::DrawCenteredText(bannerText_.c_str(), SCREEN_WIDTH / 2, 106, 15, ColorAlpha(WHITE, alpha));
-    }
+    char selMeta[96];
+    std::snprintf(selMeta, sizeof(selMeta), "Mekanik: %s   |   Status: %s   |   Bintang: %s",
+                  GetLevelMechanicTag(selectedLevel_),
+                  ((save.labirinClearedMask & (1u << selectedLevel_)) != 0u) ? "SUDAH SELESAI" : "SIAP DIMAINKAN",
+                  ((save.labirinStarsMask & (1u << selectedLevel_)) != 0u) ? "TERKUMPUL" : "BELUM");
+    UIHelper::DrawTextSmooth(selMeta, static_cast<int>(detailBox.x + 84.0f), static_cast<int>(detailBox.y + 50.0f),
+                             14, selChapCol);
+
+    std::string hintPreview = LabirinSimulation::GetLevelHintPreview(selectedLevel_);
+    UIHelper::DrawTextSmooth(hintPreview.c_str(), static_cast<int>(detailBox.x + 84.0f),
+                             static_cast<int>(detailBox.y + 82.0f), 14, WHITE);
+
+    // Big Glossy Play CTA Button on the right of the detail bar
+    Rectangle playBtn = GetStageSelectPlayBtnRect();
+    char ctaTxt[48];
+    std::snprintf(ctaTxt, sizeof(ctaTxt), "MULAI STAGE %d ->", selectedLevel_ + 1);
+    UIHelper::DrawMenuButton(playBtn, ctaTxt, true, Palette::UI_GREEN, visualTime_);
 
     // Bottom helper bar
     DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Klik Mouse atau Panah/WASD: Pilih Level  |  Klik / A / F / K / Enter: Mulai  |  Esc: Kembali ke Taman",
+    UIHelper::DrawCenteredText("Panah / WASD / Mouse: Pilih Stage (1-15)  |  Klik / F / K / A / Enter: Mulai  |  Esc: Kembali ke Taman",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 29, 13, Palette::UI_TEXT);
 }
 
@@ -651,12 +739,28 @@ void LabirinScene::DrawMechanismsAndButtons() const {
             DrawCircleV({btn.rect.x + btn.rect.width * 0.5f, btn.rect.y + 2.0f}, 22.0f, ColorAlpha(col, 0.30f));
         }
 
+        // 2-Player Sync Weight Button badge (Pico Park style "2P: 0/2" -> "2P: 2/2!")
+        float cx = btn.rect.x + btn.rect.width * 0.5f;
+        float topOffset = 0.0f;
+        if (btn.requiredWeight >= 2) {
+            char wBuf[24];
+            std::snprintf(wBuf, sizeof(wBuf), "2P: %d/%d", std::min(btn.currentWeight, btn.requiredWeight), btn.requiredWeight);
+            Color wCol = (btn.currentWeight >= btn.requiredWeight)
+                ? Palette::UI_GREEN
+                : ((btn.currentWeight > 0) ? Palette::UI_GOLD : col);
+            Rectangle pill{cx - 34.0f, btn.rect.y - 24.0f, 68.0f, 18.0f};
+            DrawRectangleRounded(pill, 0.5f, 4, ColorAlpha(Palette::INK, 0.85f));
+            DrawRectangleRoundedLinesEx(pill, 0.5f, 4, 1.5f, wCol);
+            UIHelper::DrawCenteredOutlinedText(wBuf, static_cast<int>(cx), static_cast<int>(pill.y + 3.0f),
+                                               12, wCol, Palette::INK, 1);
+            topOffset = 22.0f;
+        }
+
         // Timed button countdown indicator (bar + seconds)
         if (btn.timedDuration > 0.0f) {
-            float cx = btn.rect.x + btn.rect.width * 0.5f;
             if (btn.timerRemaining > 0.01f) {
                 float frac = std::clamp(btn.timerRemaining / btn.timedDuration, 0.0f, 1.0f);
-                Rectangle bar{cx - 34.0f, btn.rect.y - 22.0f, 68.0f, 10.0f};
+                Rectangle bar{cx - 34.0f, btn.rect.y - 22.0f - topOffset, 68.0f, 10.0f};
                 DrawRectangleRounded(bar, 0.5f, 4, {22, 30, 42, 230});
                 DrawRectangleRounded({bar.x + 1.5f, bar.y + 1.5f, (bar.width - 3.0f) * frac, bar.height - 3.0f},
                                      0.5f, 4, (frac < 0.28f) ? Palette::UI_RED : col);
@@ -664,9 +768,9 @@ void LabirinScene::DrawMechanismsAndButtons() const {
 
                 char tBuf[16];
                 std::snprintf(tBuf, sizeof(tBuf), "%.1fs", btn.timerRemaining);
-                UIHelper::DrawCenteredOutlinedText(tBuf, static_cast<int>(cx), static_cast<int>(btn.rect.y - 38.0f),
+                UIHelper::DrawCenteredOutlinedText(tBuf, static_cast<int>(cx), static_cast<int>(bar.y - 16.0f),
                                                    13, (frac < 0.28f) ? Palette::UI_RED : Palette::UI_GOLD, Palette::INK, 1);
-            } else {
+            } else if (btn.requiredWeight < 2) {
                 UIHelper::DrawCenteredOutlinedText("WAKTU", static_cast<int>(cx), static_cast<int>(btn.rect.y - 22.0f),
                                                    11, col, Palette::INK, 1);
             }
@@ -762,30 +866,52 @@ void LabirinScene::DrawSpikes() const {
 
 void LabirinScene::DrawCrates() const {
     for (const auto& c : sim_.GetCrates()) {
-        float jitter = (c.nudgeShake > 0.01f) ? std::sin(visualTime_ * 55.0f) * 2.5f : 0.0f;
+        float jitter = (c.nudgeShake > 0.01f) ? std::sin(visualTime_ * 55.0f) * 3.0f : 0.0f;
         Rectangle r{c.rect.x + jitter, c.rect.y, c.rect.width, c.rect.height};
 
         DrawRectangleRounded({r.x + 3.0f, r.y + 4.0f, r.width, r.height}, 0.18f, 6, ColorAlpha(Palette::INK, 0.35f));
-        DrawRectangleRounded(r, 0.18f, 6, Palette::WOOD_LIGHT);
-        DrawRectangleRounded({r.x + 5.0f, r.y + 4.0f, r.width - 10.0f, 8.0f}, 0.5f, 4, ColorAlpha(WHITE, 0.24f));
 
-        DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
-        DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
-        DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
-        DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
+        if (c.heavyTwoPlayer) {
+            // Iconic Pico Park Heavy "2P" Iron-Bound Block!
+            DrawRectangleRounded(r, 0.18f, 6, {194, 118, 52, 255});
+            DrawRectangleRounded({r.x + 5.0f, r.y + 4.0f, r.width - 10.0f, 8.0f}, 0.5f, 4, ColorAlpha(Palette::UI_GOLD, 0.45f));
+            DrawRectangleRoundedLinesEx({r.x + 4.0f, r.y + 4.0f, r.width - 8.0f, r.height - 8.0f},
+                                        0.14f, 4, 2.6f, {92, 62, 46, 255});
+            DrawRectangleRoundedLinesEx(r, 0.18f, 6, 3.4f, Palette::INK);
 
-        DrawRectangleRoundedLinesEx(r, 0.18f, 6, 3.2f, Palette::INK);
+            // Bold "2P" medallion stamped on the front!
+            Vector2 mid{r.x + r.width * 0.5f, r.y + r.height * 0.5f};
+            DrawCircleV(mid, 14.5f, Palette::INK);
+            DrawCircleV(mid, 12.2f, c.beingPushed ? Palette::UI_GREEN : Palette::UI_GOLD);
+            UIHelper::DrawCenteredOutlinedText("2P", static_cast<int>(mid.x), static_cast<int>(mid.y - 8.0f),
+                                               15, WHITE, Palette::INK, 1);
+
+            if (c.nudgeShake > 0.04f) {
+                UIHelper::DrawCenteredOutlinedText("DORONG BERDUA!", static_cast<int>(mid.x),
+                                                   static_cast<int>(r.y - 20.0f), 12, Palette::UI_GOLD, Palette::INK, 1);
+            }
+        } else {
+            DrawRectangleRounded(r, 0.18f, 6, Palette::WOOD_LIGHT);
+            DrawRectangleRounded({r.x + 5.0f, r.y + 4.0f, r.width - 10.0f, 8.0f}, 0.5f, 4, ColorAlpha(WHITE, 0.24f));
+
+            DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
+            DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 6.5f, Palette::INK);
+            DrawLineEx({r.x + 7.0f, r.y + 7.0f}, {r.x + r.width - 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
+            DrawLineEx({r.x + r.width - 7.0f, r.y + 7.0f}, {r.x + 7.0f, r.y + r.height - 7.0f}, 3.8f, Palette::WOOD_DARK);
+
+            DrawRectangleRoundedLinesEx(r, 0.18f, 6, 3.2f, Palette::INK);
+        }
 
         Color bolt = c.beingPushed ? Palette::UI_GOLD : Color{236, 206, 146, 255};
         Vector2 bolts[4] = {
-            {r.x + 9.0f, r.y + 9.0f},
-            {r.x + r.width - 9.0f, r.y + 9.0f},
-            {r.x + 9.0f, r.y + r.height - 9.0f},
-            {r.x + r.width - 9.0f, r.y + r.height - 9.0f}
+            {r.x + 8.0f, r.y + 8.0f},
+            {r.x + r.width - 8.0f, r.y + 8.0f},
+            {r.x + 8.0f, r.y + r.height - 8.0f},
+            {r.x + r.width - 8.0f, r.y + r.height - 8.0f}
         };
         for (const auto& b : bolts) {
-            DrawCircleV(b, 4.5f, Palette::INK);
-            DrawCircleV(b, 3.0f, bolt);
+            DrawCircleV(b, 4.2f, Palette::INK);
+            DrawCircleV(b, 2.8f, bolt);
         }
     }
 }
@@ -884,13 +1010,17 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
     DrawLineEx({0.0f, ROOM_TOP}, {static_cast<float>(SCREEN_WIDTH), ROOM_TOP}, 2.0f, ColorAlpha(Palette::UI_GREEN, 0.55f));
 
     char lvlBuf[48];
-    std::snprintf(lvlBuf, sizeof(lvlBuf), "LEVEL %d / %d", sim_.GetCurrentLevelIndex() + 1, LEVEL_COUNT);
-    Rectangle lvlPill{16.0f, 12.0f, 138.0f, 42.0f};
-    UIHelper::DrawGlossyRect(lvlPill, {58, 204, 134, 255}, {28, 146, 92, 255}, {140, 246, 186, 255}, 0.35f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText(lvlBuf, static_cast<int>(lvlPill.x + lvlPill.width * 0.5f), 24, 18, WHITE, Palette::INK, 1);
+    std::snprintf(lvlBuf, sizeof(lvlBuf), "< STAGE %d/%d", sim_.GetCurrentLevelIndex() + 1, LEVEL_COUNT);
+    Rectangle lvlPill = GetInGameStageBtnRect();
+    bool lvlHover = input.IsMouseHovered(lvlPill);
+    UIHelper::DrawGlossyRect(lvlPill,
+                             lvlHover ? Color{86, 226, 154, 255} : Color{58, 204, 134, 255},
+                             lvlHover ? Color{42, 168, 108, 255} : Color{28, 146, 92, 255},
+                             lvlHover ? Palette::UI_GOLD : Color{140, 246, 186, 255}, 0.35f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText(lvlBuf, static_cast<int>(lvlPill.x + lvlPill.width * 0.5f), 25, 16, WHITE, Palette::INK, 1);
 
-    UIHelper::DrawOutlinedText(sim_.GetLevelName().c_str(), 168, 10, 19, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawTextSmooth(sim_.GetLevelHint().c_str(), 168, 37, 13, Palette::UI_TEXT);
+    UIHelper::DrawOutlinedText(sim_.GetLevelName().c_str(), 174, 10, 19, Palette::UI_GOLD, Palette::INK, 1);
+    UIHelper::DrawTextSmooth(sim_.GetLevelHint().c_str(), 174, 37, 13, Palette::UI_TEXT);
 
     // Star status mini-pill
     bool starGot = sim_.IsStarCollected() ||
@@ -936,7 +1066,7 @@ void LabirinScene::DrawHUD(const InputManager& input) const {
     UIHelper::DrawTextSmooth(p1Hint.c_str(), 24, SCREEN_HEIGHT - 34, 14, Palette::TUPI_SECONDARY);
     int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
     UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 24 - p2W, SCREEN_HEIGHT - 34, 14, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Saling Injak | Jamur Trampolin | Tuas (G/L/X) | Lift | Start/Esc: Jeda",
+    UIHelper::DrawCenteredText("Saling Injak | Kotak & Tombol 2P | Tab/Klik Stage: Pilih Stage | Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 16, 12, Palette::UI_MUTED);
 }
 
@@ -950,7 +1080,7 @@ void LabirinScene::DrawVictoryOverlay() const {
     UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
 
     UIHelper::DrawCenteredTextShadow("BERHASIL KABUR DARI LABIRIN!", SCREEN_WIDTH / 2, 114, 29, Palette::UI_GREEN);
-    UIHelper::DrawCenteredText("Kerja sama luar biasa! Semua 8 level istana selesai!", SCREEN_WIDTH / 2, 156, 18, Palette::UI_GOLD);
+    UIHelper::DrawCenteredText("Kerja sama luar biasa! Semua 15 stage Pico Park selesai!", SCREEN_WIDTH / 2, 156, 18, Palette::UI_GOLD);
 
     CharacterVisualState tVS;
     tVS.pos = {SCREEN_WIDTH * 0.5f - 82.0f, 272.0f};
@@ -973,19 +1103,21 @@ void LabirinScene::DrawVictoryOverlay() const {
     CharacterRenderer::DrawCharacter(PlayerId::Rara, rVS);
 
     int secs = static_cast<int>(sim_.GetTotalTime());
-    char timeVal[16], starVal[24];
+    char timeVal[16], starVal[24], lvlVal[24];
     std::snprintf(timeVal, sizeof(timeVal), "%02d:%02d", secs / 60, secs % 60);
     std::snprintf(starVal, sizeof(starVal), "%d / %d",
-                  CountCollectedStars(SaveManager::Get().labirinStarsMask), LEVEL_COUNT);
+                  CountMaskBits(SaveManager::Get().labirinStarsMask), LEVEL_COUNT);
+    std::snprintf(lvlVal, sizeof(lvlVal), "%d / %d",
+                  CountMaskBits(SaveManager::Get().labirinClearedMask), LEVEL_COUNT);
 
     float pillW = 180.0f;
     float pillGap = 18.0f;
     float pillX = modal.x + (modal.width - (pillW * 3.0f + pillGap * 2.0f)) * 0.5f;
-    UIHelper::DrawStatPill({pillX, 304.0f, pillW, 48.0f}, "LEVEL SELESAI", "8 / 8", Palette::UI_GREEN);
+    UIHelper::DrawStatPill({pillX, 304.0f, pillW, 48.0f}, "STAGE SELESAI", lvlVal, Palette::UI_GREEN);
     UIHelper::DrawStatPill({pillX + (pillW + pillGap), 304.0f, pillW, 48.0f}, "BINTANG EMAS", starVal, Palette::UI_GOLD);
     UIHelper::DrawStatPill({pillX + (pillW + pillGap) * 2.0f, 304.0f, pillW, 48.0f}, "TOTAL WAKTU", timeVal, Palette::TUPI_ACCENT);
 
-    const char* opts[3] = {"Pilih Level (1-8)", "Main Dari Level 1", "Kembali ke Playground"};
+    const char* opts[3] = {"Pilih Stage (1-15)", "Main Dari Stage 1", "Kembali ke Playground"};
     for (int i = 0; i < 3; ++i) {
         Rectangle btn{modal.x + 115.0f, 376.0f + i * 62.0f, modal.width - 230.0f, 48.0f};
         UIHelper::DrawMenuButton(btn, opts[i], i == victorySelection_, Palette::UI_GREEN, visualTime_);

@@ -47,7 +47,7 @@ void HubScene::InitEnvironment() {
     attractions_[2] = PhysicalAttraction{
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
-        "Co-op Puzzle 8 Level",
+        "Co-op Puzzle 15 Stage",
         {1038.0f, 224.0f},
         {1038.0f, 304.0f},
         266.0f,

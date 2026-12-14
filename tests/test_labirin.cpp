@@ -292,29 +292,84 @@ void TestSpikeAndPitInstantRestart() {
            "Falling into pit triggers instant level restart");
 }
 
-void TestSecretStarsAndAllEightLevelsProgression() {
+void TestPicoParkHeavyCrateAndTwoPlayerButton() {
+    // 1. Level 9: Heavy "2P" Crate refuses solo push, rattles, and slides smoothly when pushed by BOTH!
+    LabirinSimulation sim;
+    sim.LoadLevel(8); // Level 9: Dorong Berdua!
+    StepFrames(sim, 4);
+
+    Expect(!sim.GetCrates().empty() && sim.GetCrates()[0].heavyTwoPlayer,
+           "Level 9 spawns Heavy 2P Pico Park Crate");
+    float startX = sim.GetCrates()[0].rect.x;
+
+    // Tupi pushes alone -> crate rattles but does NOT move!
+    auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+    auto& rara = sim.GetPlayerMutable(PlayerId::Rara);
+    tupi.rect.x = startX - PLAYER_W - 1.0f;
+    tupi.rect.y = 620.0f - PLAYER_H;
+    rara.rect.x = 40.0f;
+    rara.rect.y = 620.0f - PLAYER_H;
+
+    PlatformerCommand walkRight;
+    walkRight.moveX = 1.0f;
+    StepFrames(sim, 20, walkRight, {});
+    Expect(std::fabs(sim.GetCrates()[0].rect.x - startX) < 0.5f && sim.GetCrates()[0].nudgeShake > 0.01f,
+           "Heavy 2P Crate refuses solo push and gives rattle feedback");
+
+    // Rara joins behind Tupi (chain-push!) -> BOTH push right and slide the Heavy 2P Crate!
+    rara.rect.x = tupi.rect.x - PLAYER_W - 2.0f;
+    rara.rect.y = 620.0f - PLAYER_H;
+    StepFrames(sim, 30, walkRight, walkRight);
+    Expect(sim.GetCrates()[0].rect.x > startX + 70.0f,
+           "Heavy 2P Crate slides smoothly when Tupi & Rara chain-push together");
+
+    // 2. Level 10: 2P Sync Weight Button requires 2 bodies simultaneously!
+    sim.LoadLevel(9); // Level 10: Timbangan Kembar
+    StepFrames(sim, 4);
+
+    const auto& btn = sim.GetButtons()[0];
+    Expect(btn.requiredWeight == 2, "Level 10 uses 2P Sync Weight Button (requiredWeight == 2)");
+
+    // Only Tupi stands on it -> currentWeight == 1, NOT active yet
+    sim.GetPlayerMutable(PlayerId::Tupi).rect.x = btn.rect.x + 20.0f;
+    sim.GetPlayerMutable(PlayerId::Tupi).rect.y = 620.0f - PLAYER_H;
+    sim.GetPlayerMutable(PlayerId::Rara).rect.x = 50.0f;
+    sim.GetPlayerMutable(PlayerId::Rara).rect.y = 620.0f - PLAYER_H;
+    StepFrames(sim, 5);
+    Expect(sim.GetButtons()[0].currentWeight == 1 && !sim.GetButtons()[0].pressed && !sim.GetMechanisms()[0].active,
+           "2P Weight Button does NOT activate with only 1 player");
+
+    // Rara steps onto it too -> currentWeight == 2 -> Blue Bridge activates!
+    sim.GetPlayerMutable(PlayerId::Rara).rect.x = btn.rect.x + 62.0f;
+    sim.GetPlayerMutable(PlayerId::Rara).rect.y = 620.0f - PLAYER_H;
+    StepFrames(sim, 5);
+    Expect(sim.GetButtons()[0].currentWeight == 2 && sim.GetButtons()[0].pressed && sim.GetMechanisms()[0].active,
+           "2P Weight Button activates Blue Bridge when BOTH Tupi & Rara stand on it");
+}
+
+void TestSecretStarsAndAllFifteenLevelsProgression() {
     LabirinSimulation sim;
     sim.ResetAll();
-    Expect(LEVEL_COUNT == 8, "Labirin contains 8 progressive co-op levels");
+    Expect(LEVEL_COUNT == 15, "Labirin contains 15 progressive Pico Park co-op stages");
 
     for (int lvl = 0; lvl < LEVEL_COUNT; ++lvl) {
-        Expect(sim.GetCurrentLevelIndex() == lvl, "Loaded expected level index " + std::to_string(lvl + 1));
-        Expect(!sim.IsKeyCollected(), "Key starts uncollected in level " + std::to_string(lvl + 1));
-        Expect(sim.HasStar() && !sim.IsStarCollected(), "Secret Gold Star present in level " + std::to_string(lvl + 1));
+        Expect(sim.GetCurrentLevelIndex() == lvl, "Loaded expected stage index " + std::to_string(lvl + 1));
+        Expect(!sim.IsKeyCollected(), "Key starts uncollected in stage " + std::to_string(lvl + 1));
+        Expect(sim.HasStar() && !sim.IsStarCollected(), "Secret Gold Star present in stage " + std::to_string(lvl + 1));
 
         // Collect Secret Gold Star
         Vector2 st = sim.GetStarPos();
         sim.GetPlayerMutable(PlayerId::Rara).rect.x = st.x - PLAYER_W * 0.5f;
         sim.GetPlayerMutable(PlayerId::Rara).rect.y = st.y - PLAYER_H * 0.5f;
         sim.Update(1.0f / 60.0f, {}, {});
-        Expect(sim.IsStarCollected(), "Touching Secret Gold Star collects it in level " + std::to_string(lvl + 1));
+        Expect(sim.IsStarCollected(), "Touching Secret Gold Star collects it in stage " + std::to_string(lvl + 1));
 
         // Collect Golden Key
         Vector2 k = sim.GetKeyPos();
         sim.GetPlayerMutable(PlayerId::Tupi).rect.x = k.x - PLAYER_W * 0.5f;
         sim.GetPlayerMutable(PlayerId::Tupi).rect.y = k.y - PLAYER_H * 0.5f;
         sim.Update(1.0f / 60.0f, {}, {});
-        Expect(sim.IsKeyCollected(), "Touching Golden Key collects it in level " + std::to_string(lvl + 1));
+        Expect(sim.IsKeyCollected(), "Touching Golden Key collects it in stage " + std::to_string(lvl + 1));
 
         // Only Tupi enters Exit Door -> waits for Rara
         Rectangle door = sim.GetExitDoor();
@@ -322,15 +377,15 @@ void TestSecretStarsAndAllEightLevelsProgression() {
         sim.GetPlayerMutable(PlayerId::Tupi).rect.y = door.y + door.height - PLAYER_H;
         sim.Update(1.0f / 60.0f, {}, {});
         Expect(sim.GetCurrentLevelIndex() == lvl && !sim.IsAllCleared(),
-               "Single player at Exit Door waits for partner in level " + std::to_string(lvl + 1));
+               "Single player at Exit Door waits for partner in stage " + std::to_string(lvl + 1));
 
-        // Rara joins at Exit Door -> clears level (or finishes all 8!)
+        // Rara joins at Exit Door -> clears stage (or finishes all 15!)
         sim.GetPlayerMutable(PlayerId::Rara).rect.x = door.x + 18.0f;
         sim.GetPlayerMutable(PlayerId::Rara).rect.y = door.y + door.height - PLAYER_H;
         sim.Update(1.0f / 60.0f, {}, {});
     }
 
-    Expect(sim.IsAllCleared(), "Clearing Level 8 with both players triggers Labirin Victory");
+    Expect(sim.IsAllCleared(), "Clearing Stage 15 with both players triggers Labirin Victory");
 }
 
 } // namespace
@@ -343,7 +398,8 @@ int main() {
     TestMovingPlatformCarry();
     TestTimedFloorButton();
     TestSpikeAndPitInstantRestart();
-    TestSecretStarsAndAllEightLevelsProgression();
+    TestPicoParkHeavyCrateAndTwoPlayerButton();
+    TestSecretStarsAndAllFifteenLevelsProgression();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

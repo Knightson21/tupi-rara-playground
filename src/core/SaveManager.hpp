@@ -24,6 +24,7 @@ struct SaveData {
     PlaygroundStats stats{};
     int labirinMaxUnlockedLevel = 1;
     uint32_t labirinStarsMask = 0;
+    uint32_t labirinClearedMask = 0;
     uint32_t trophyMask = 0;
 };
 

@@ -52,10 +52,21 @@ std::string LabirinSimulation::GetLevelTitle(int index) {
         "Tuas Rahasia",
         "Lift Kerja Sama",
         "Kejar Waktu!",
-        "Puncak Istana"
+        "Puncak Istana",
+        "Dorong Berdua!",
+        "Timbangan Kembar",
+        "Tangga Awan",
+        "Estafet Lift",
+        "Jembatan Bergantian",
+        "Bawa Kotak Lift",
+        "Istana Pico Park!"
     };
     int clamped = std::clamp(index, 0, LEVEL_COUNT - 1);
     return TITLES[clamped];
+}
+
+std::string LabirinSimulation::GetLevelHintPreview(int index) {
+    return BuildLevel(std::clamp(index, 0, LEVEL_COUNT - 1)).hint;
 }
 
 LabirinSimulation::LabirinSimulation() {
@@ -99,6 +110,15 @@ void LabirinSimulation::LoadLevel(int levelIndex) {
         c.id = cid++;
         c.spawn = sp;
         c.rect = {sp.x, sp.y, CRATE_SIZE, CRATE_SIZE};
+        c.heavyTwoPlayer = false;
+        crates_.push_back(c);
+    }
+    for (const auto& sp : def.heavyCrateSpawns) {
+        CrateEntity c;
+        c.id = cid++;
+        c.spawn = sp;
+        c.rect = {sp.x, sp.y, CRATE_SIZE, CRATE_SIZE};
+        c.heavyTwoPlayer = true;
         crates_.push_back(c);
     }
 
@@ -366,10 +386,10 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.starPos = {148.0f, 368.0f};
         def.exitDoor = {1174.0f, 540.0f, 66.0f, 80.0f};
 
-    } else {
-        // LEVEL 8: Puncak Istana -> FINALE menggabungkan SEMUA mekanik (Kotak, Jamur, Tuas, Lift, Tombol Berwaktu)!
+    } else if (index == 7) {
+        // LEVEL 8: Puncak Istana -> menggabungkan Kotak, Jamur, Tuas, Lift, Tombol Berwaktu!
         def.name = "Level 8: Puncak Istana";
-        def.hint = "Finale! Kotak -> Jembatan biru, Jamur -> Tuas ungu penggerak Lift Kunci, lalu Kotak #2 buka Gerbang Istana!";
+        def.hint = "Kotak -> Jembatan biru, Jamur -> Tuas ungu penggerak Lift Kunci, lalu Kotak #2 buka Gerbang Istana!";
 
         def.spawns = {Vector2{52.0f, 574.0f}, Vector2{98.0f, 574.0f}};
 
@@ -391,7 +411,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.crateSpawns.push_back({890.0f, 574.0f});                       // Kotak #2 -> Tombol Emas (Gerbang Takhta)
 
         // Channel 0 (Biru): Jembatan halaman
-        def.buttons.push_back({0, {316.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f});
+        def.buttons.push_back({0, {316.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({0, MechanismKind::Bridge, {420.0f, 620.0f, 260.0f, 24.0f}, 0.0f, false});
 
         // Jamur Trampolin naik ke Menara Tengah
@@ -402,13 +422,256 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.movingPlatforms.push_back(MakeLift(2, {620.0f, 415.0f}, {620.0f, 245.0f}, {130.0f, 22.0f}, 145.0f));
 
         // Channel 1 (Emas): Tombol Berwaktu Emas (juga bisa ditahan Kotak #2) membuka Gerbang Takhta
-        def.buttons.push_back({1, {1022.0f, 608.0f, 80.0f, 12.0f}, false, 5.0f, 0.0f});
+        def.buttons.push_back({1, {1022.0f, 608.0f, 80.0f, 12.0f}, false, 5.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
         def.keyPos = {510.0f, 203.0f};
         def.hasStar = true;
         def.starPos = {346.0f, 203.0f};
         def.exitDoor = {1182.0f, 540.0f, 66.0f, 80.0f};
+
+    } else if (index == 8) {
+        // LEVEL 9: Dorong Berdua! -> Memperkenalkan KOTAK BERAT "2P" khas Pico Park!
+        def.name = "Level 9: Dorong Berdua!";
+        def.hint = "Kotak bertanda '2P' hanya bergerak bila didorong Tupi & Rara BERDUA! Dorong ke tombol biru & emas!";
+
+        def.spawns = {Vector2{50.0f, 574.0f}, Vector2{92.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 480.0f, 54.0f});
+        def.solids.push_back({740.0f, 620.0f, 520.0f, 54.0f});
+
+        // Balkon Bintang kiri (140px -> Saling Injak!) & Balkon Kunci kanan (140px -> Saling Injak!)
+        def.solids.push_back({50.0f, 480.0f, 120.0f, 24.0f});
+        def.solids.push_back({780.0f, 480.0f, 160.0f, 24.0f});
+
+        // Ruang keluar kanan
+        def.solids.push_back({1120.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1120.0f, 466.0f, 140.0f, 24.0f});
+
+        // 2 Kotak Berat "2P" khas Pico Park!
+        def.heavyCrateSpawns.push_back({174.0f, 574.0f});
+        def.heavyCrateSpawns.push_back({800.0f, 574.0f});
+
+        def.buttons.push_back({0, {392.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {500.0f, 620.0f, 240.0f, 24.0f}, 0.0f, false});
+
+        def.buttons.push_back({1, {1016.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1128.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+
+        def.keyPos = {860.0f, 438.0f};
+        def.hasStar = true;
+        def.starPos = {110.0f, 438.0f};
+        def.exitDoor = {1178.0f, 540.0f, 66.0f, 80.0f};
+
+    } else if (index == 9) {
+        // LEVEL 10: Timbangan Kembar -> Memperkenalkan TOMBOL BERAT "2P" khas Pico Park!
+        def.name = "Level 10: Timbangan Kembar";
+        def.hint = "Injak tombol lebar '2P' BERDUA bersamaan (2/2) agar jembatan menyala 6 detik, lalu lari menyeberang!";
+
+        def.spawns = {Vector2{54.0f, 574.0f}, Vector2{104.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 420.0f, 54.0f});
+        def.solids.push_back({580.0f, 620.0f, 220.0f, 54.0f});
+        def.solids.push_back({940.0f, 620.0f, 320.0f, 54.0f});
+
+        // Kanopi Kunci & Bintang di atas pulau tengah (210px -> Jamur Trampolin!)
+        def.solids.push_back({575.0f, 410.0f, 230.0f, 24.0f});
+        def.springs.push_back({{584.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+
+        // Channel 0 (Biru): Tombol 2P Berwaktu 6 dtk
+        def.buttons.push_back({0, {296.0f, 608.0f, 118.0f, 12.0f}, false, 6.0f, 0.0f, 2, 0});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {440.0f, 620.0f, 140.0f, 24.0f}, 0.0f, false});
+
+        // Channel 1 (Emas): Tombol 2P Berwaktu 6 dtk di pulau tengah + tombol bantu di kanan (anti terjebak)
+        def.buttons.push_back({1, {656.0f, 608.0f, 118.0f, 12.0f}, false, 6.0f, 0.0f, 2, 0});
+        def.buttons.push_back({1, {952.0f, 608.0f, 70.0f, 12.0f}, false, 6.0f, 0.0f, 1, 0});
+        def.mechanisms.push_back({1, MechanismKind::Bridge, {800.0f, 620.0f, 140.0f, 24.0f}, 0.0f, false});
+
+        def.keyPos = {690.0f, 368.0f};
+        def.hasStar = true;
+        def.starPos = {690.0f, 256.0f}; // Saling injak di atas kanopi tengah!
+        def.exitDoor = {1154.0f, 540.0f, 66.0f, 80.0f};
+
+    } else if (index == 10) {
+        // LEVEL 11: Tangga Awan -> Menara Vertikal Pico Park (Saling Injak + Tuas Kembar + 3 Jamur Langit!)
+        def.name = "Level 11: Tangga Awan";
+        def.hint = "Naik ke balkon kiri & kanan dengan Saling Injak, tarik kedua Tuas, lalu melambung ke Pintu Langit!";
+
+        def.spawns = {Vector2{565.0f, 574.0f}, Vector2{625.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 1240.0f, 54.0f});
+        def.spikes.push_back({{390.0f, 604.0f, 60.0f, 16.0f}});
+        def.spikes.push_back({{830.0f, 604.0f, 60.0f, 16.0f}});
+
+        // Tingkat 1 (y = 480, 140px di atas lantai -> Saling Injak!)
+        def.solids.push_back({40.0f, 480.0f, 280.0f, 24.0f});
+        def.solids.push_back({540.0f, 480.0f, 200.0f, 24.0f});
+        def.solids.push_back({960.0f, 480.0f, 280.0f, 24.0f});
+
+        // Tingkat 2 Awan Langit (y = 270..280)
+        def.solids.push_back({110.0f, 280.0f, 220.0f, 24.0f});  // Sayap Kunci kiri
+        def.solids.push_back({460.0f, 270.0f, 360.0f, 24.0f});  // Balkon Pintu Keluar tengah
+        def.solids.push_back({950.0f, 280.0f, 220.0f, 24.0f});  // Sayap Bintang kanan
+
+        // Tuas Biru & Emas membuka jembatan menuju tengah Tingkat 1
+        def.levers.push_back({0, {88.0f, 444.0f, 36.0f, 36.0f}, false});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {320.0f, 480.0f, 220.0f, 24.0f}, 0.0f, false});
+
+        def.levers.push_back({1, {1154.0f, 444.0f, 36.0f, 36.0f}, false});
+        def.mechanisms.push_back({1, MechanismKind::Bridge, {740.0f, 480.0f, 220.0f, 24.0f}, 0.0f, false});
+
+        // 3 Jamur Trampolin menuju Awan Tingkat 2!
+        def.springs.push_back({{242.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.springs.push_back({{611.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.springs.push_back({{980.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+
+        def.keyPos = {220.0f, 238.0f};
+        def.hasStar = true;
+        def.starPos = {1060.0f, 238.0f};
+        def.exitDoor = {606.0f, 190.0f, 68.0f, 80.0f};
+
+    } else if (index == 11) {
+        // LEVEL 12: Estafet Lift -> 3 Lift Sinkron + Tombol Pilar Tengah!
+        def.name = "Level 12: Estafet Lift";
+        def.hint = "Naiki 2 Lift mendatar! Satu injak tombol biru di Pilar Tengah agar Lift kanan naik ke Kunci & Tuas Emas!";
+
+        def.spawns = {Vector2{54.0f, 574.0f}, Vector2{104.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 240.0f, 54.0f});
+        def.solids.push_back({560.0f, 620.0f, 160.0f, 54.0f});
+        def.solids.push_back({1020.0f, 620.0f, 240.0f, 54.0f});
+
+        // Balkon Brankas atas kanan (y = 355)
+        def.solids.push_back({830.0f, 355.0f, 186.0f, 24.0f});
+
+        // Ruang keluar kanan bawah
+        def.solids.push_back({1144.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1144.0f, 466.0f, 116.0f, 24.0f});
+
+        // 2 Auto Lift horizontal + 1 Vertical Lift tombol biru
+        def.movingPlatforms.push_back(MakeLift(-1, {272.0f, 594.0f}, {424.0f, 594.0f}, {126.0f, 22.0f}, 115.0f));
+        def.movingPlatforms.push_back(MakeLift(-1, {732.0f, 594.0f}, {884.0f, 594.0f}, {126.0f, 22.0f}, 115.0f));
+        def.movingPlatforms.push_back(MakeLift(0, {1026.0f, 596.0f}, {1026.0f, 355.0f}, {112.0f, 22.0f}, 150.0f));
+
+        def.buttons.push_back({0, {600.0f, 608.0f, 80.0f, 12.0f}, false, 6.0f, 0.0f, 1, 0});
+
+        // Tuas Emas di balkon atas membuka Gerbang Keluar permanen
+        def.levers.push_back({1, {860.0f, 319.0f, 36.0f, 36.0f}, false});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1152.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+
+        def.keyPos = {946.0f, 313.0f};
+        def.hasStar = true;
+        def.starPos = {640.0f, 476.0f}; // Saling injak di Pilar Tengah!
+        def.exitDoor = {1188.0f, 540.0f, 66.0f, 80.0f};
+
+    } else if (index == 12) {
+        // LEVEL 13: Jembatan Bergantian -> Estafet 3 Warna (Biru -> Emas -> Ungu) khas Pico Park!
+        def.name = "Level 13: Jembatan Bergantian";
+        def.hint = "Estafet tombol Biru -> Emas -> Ungu bersama rekan! Gunakan Jamur di pulau ke-3 untuk ambil Kunci!";
+
+        def.spawns = {Vector2{50.0f, 574.0f}, Vector2{96.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 240.0f, 54.0f});   // Pulau 1
+        def.solids.push_back({430.0f, 620.0f, 180.0f, 54.0f});  // Pulau 2
+        def.solids.push_back({760.0f, 620.0f, 220.0f, 54.0f});  // Pulau 3
+        def.solids.push_back({1120.0f, 620.0f, 140.0f, 54.0f}); // Pulau 4 (Pintu Keluar)
+
+        // Balkon Kunci & Bintang di atas tengah (210px -> Jamur Pulau 3!)
+        def.solids.push_back({520.0f, 410.0f, 290.0f, 24.0f});
+        def.springs.push_back({{842.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+
+        // Channel 0 (Biru): Pulau 1 <-> Pulau 2
+        def.buttons.push_back({0, {162.0f, 608.0f, 80.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.buttons.push_back({0, {438.0f, 608.0f, 70.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {260.0f, 620.0f, 170.0f, 24.0f}, 0.0f, false});
+
+        // Channel 1 (Emas): Pulau 2 <-> Pulau 3
+        def.buttons.push_back({1, {530.0f, 608.0f, 70.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.buttons.push_back({1, {768.0f, 608.0f, 66.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.mechanisms.push_back({1, MechanismKind::Bridge, {610.0f, 620.0f, 150.0f, 24.0f}, 0.0f, false});
+
+        // Channel 2 (Ungu): Pulau 3 <-> Pulau 4
+        def.buttons.push_back({2, {908.0f, 608.0f, 66.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.buttons.push_back({2, {1124.0f, 608.0f, 54.0f, 12.0f}, false, 5.5f, 0.0f, 1, 0});
+        def.mechanisms.push_back({2, MechanismKind::Bridge, {980.0f, 620.0f, 140.0f, 24.0f}, 0.0f, false});
+
+        def.keyPos = {715.0f, 368.0f};
+        def.hasStar = true;
+        def.starPos = {566.0f, 368.0f};
+        def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
+
+    } else if (index == 13) {
+        // LEVEL 14: Bawa Kotak Lift -> Dorong kotak melintasi Lift + Dorong Kotak Berat "2P" bersama!
+        def.name = "Level 14: Bawa Kotak Lift";
+        def.hint = "Bawa kotak kiri lewat Lift (atau injak tombol biru) untuk Lift Kunci, lalu dorong kotak '2P' ke tombol emas!";
+
+        def.spawns = {Vector2{46.0f, 574.0f}, Vector2{92.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 390.0f, 54.0f});
+        def.solids.push_back({710.0f, 620.0f, 550.0f, 54.0f});
+
+        // Balkon Kunci atas kanan (y = 368)
+        def.solids.push_back({685.0f, 368.0f, 210.0f, 24.0f});
+
+        // Ruang keluar kanan bawah
+        def.solids.push_back({1126.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1126.0f, 466.0f, 134.0f, 24.0f});
+
+        // Auto Horizontal Lift pengangkut pemain & kotak!
+        def.movingPlatforms.push_back(MakeLift(-1, {420.0f, 598.0f}, {574.0f, 598.0f}, {126.0f, 22.0f}, 105.0f));
+        // Vertical Lift tombol biru menuju Balkon Kunci
+        def.movingPlatforms.push_back(MakeLift(0, {906.0f, 596.0f}, {906.0f, 368.0f}, {114.0f, 22.0f}, 145.0f));
+
+        def.crateSpawns.push_back({160.0f, 574.0f});
+        def.heavyCrateSpawns.push_back({830.0f, 574.0f});
+
+        def.buttons.push_back({0, {736.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.buttons.push_back({1, {1024.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+
+        def.keyPos = {822.0f, 326.0f};
+        def.hasStar = true;
+        def.starPos = {724.0f, 326.0f};
+        def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
+
+    } else {
+        // LEVEL 15: Istana Pico Park! -> GRAND FINALE 15 STAGE (Kotak 2P + Jamur + Tuas + Lift + Tombol 2P!)
+        def.name = "Level 15: Istana Pico Park!";
+        def.hint = "FINALE! Dorong Kotak '2P' ke biru -> Jamur ke Tuas ungu -> Lift Kunci -> Injak tombol '2P' Emas berdua!";
+
+        def.spawns = {Vector2{46.0f, 574.0f}, Vector2{90.0f, 574.0f}};
+
+        def.solids.push_back({20.0f, 620.0f, 430.0f, 54.0f});
+        def.solids.push_back({670.0f, 620.0f, 590.0f, 54.0f});
+
+        // Balkon Tengah (y=410) & Loteng Mahkota Pico (y=232)
+        def.solids.push_back({680.0f, 410.0f, 260.0f, 24.0f});
+        def.solids.push_back({250.0f, 232.0f, 260.0f, 24.0f});
+
+        // Ruang Takhta Keluar
+        def.solids.push_back({1126.0f, 84.0f, 44.0f, 406.0f});
+        def.solids.push_back({1126.0f, 466.0f, 134.0f, 24.0f});
+
+        def.spikes.push_back({{786.0f, 604.0f, 60.0f, 16.0f}});
+
+        // Babak 1: Kotak Berat "2P" -> Tombol Biru (Jembatan)
+        def.heavyCrateSpawns.push_back({154.0f, 574.0f});
+        def.buttons.push_back({0, {348.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {450.0f, 620.0f, 220.0f, 24.0f}, 0.0f, false});
+
+        // Babak 2: Jamur Trampolin -> Balkon Tengah -> Tuas Ungu -> Lift Vertikal ke Loteng Kunci & Bintang!
+        def.springs.push_back({{696.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.levers.push_back({2, {884.0f, 374.0f, 36.0f, 36.0f}, false});
+        def.movingPlatforms.push_back(MakeLift(2, {532.0f, 410.0f}, {532.0f, 232.0f}, {126.0f, 22.0f}, 145.0f));
+
+        // Babak 3: Tombol Berat "2P" Berwaktu Emas (6.5 dtk) -> Gerbang Istana!
+        def.buttons.push_back({1, {968.0f, 608.0f, 118.0f, 12.0f}, false, 6.5f, 0.0f, 2, 0});
+        def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
+
+        def.keyPos = {445.0f, 190.0f};
+        def.hasStar = true;
+        def.starPos = {300.0f, 190.0f};
+        def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
     }
 
     return def;
@@ -471,26 +734,26 @@ void LabirinSimulation::Update(float dt, const PlatformerCommand& p1Cmd, const P
 void LabirinSimulation::UpdateButtonsLeversAndMechanisms(float dt, const std::array<PlatformerCommand, PLAYER_COUNT>& cmds) {
     channelActive_ = {false, false, false, false};
 
-    // 1. Pressure & Timed Floor Buttons
+    // 1. Pressure, Timed, and Pico Park 2-Player Weight Floor Buttons
     for (auto& btn : buttons_) {
         bool wasPressed = btn.pressed;
         Rectangle sensor{btn.rect.x + 4.0f, btn.rect.y - 6.0f, btn.rect.width - 8.0f, btn.rect.height + 6.0f};
-        bool physPressed = false;
+        int weight = 0;
 
         for (const auto& p : players_) {
             if (Overlaps(p.rect, sensor)) {
-                physPressed = true;
-                break;
+                weight++;
             }
         }
-        if (!physPressed) {
-            for (const auto& c : crates_) {
-                if (Overlaps(c.rect, sensor)) {
-                    physPressed = true;
-                    break;
-                }
+        for (const auto& c : crates_) {
+            if (Overlaps(c.rect, sensor)) {
+                weight++;
             }
         }
+
+        btn.currentWeight = weight;
+        int req = std::max(1, btn.requiredWeight);
+        bool physPressed = (weight >= req);
 
         bool isActive = physPressed;
         if (btn.timedDuration > 0.0f) {
@@ -651,7 +914,9 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
 
         float sumDir = 0.0f;
         int contributors = 0;
-        int dirSign = 0;
+        std::array<bool, PLAYER_COUNT> contributed = {false, false};
+        std::array<float, PLAYER_COUNT> contribDir = {0.0f, 0.0f};
+
         for (int pIdx = 0; pIdx < PLAYER_COUNT; ++pIdx) {
             auto& p = players_[pIdx];
             const auto& cmd = cmds[pIdx];
@@ -667,10 +932,37 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             if (pushing || cmd.pushHeld) {
                 sumDir += moveSign;
                 contributors++;
+                contributed[pIdx] = true;
+                contribDir[pIdx] = moveSign;
                 p.grabbingCrate = true;
             }
         }
-        if (contributors > 0 && std::fabs(sumDir) > 0.5f) {
+
+        // Pico Park Chain-Push support: if partner stands right behind the pusher and pushes the same way!
+        if (contributors == 1) {
+            int pusherIdx = contributed[0] ? 0 : 1;
+            int helperIdx = 1 - pusherIdx;
+            const auto& helperCmd = cmds[helperIdx];
+            if (std::fabs(helperCmd.moveX) >= 0.25f) {
+                float helperSign = (helperCmd.moveX > 0.0f) ? 1.0f : -1.0f;
+                if (helperSign == contribDir[pusherIdx] &&
+                    OverlapsExpandedX(players_[helperIdx].rect, players_[pusherIdx].rect, 18.0f)) {
+                    sumDir += helperSign;
+                    contributors++;
+                    players_[helperIdx].grabbingCrate = true;
+                }
+            }
+        }
+
+        int dirSign = 0;
+        if (crate.heavyTwoPlayer) {
+            if (contributors >= 2 && std::fabs(sumDir) >= 1.5f) {
+                dirSign = (sumDir > 0.0f) ? 1 : -1;
+            } else if (contributors == 1) {
+                // Visual rattle cue: too heavy for 1 player alone!
+                crate.nudgeShake = 0.24f;
+            }
+        } else if (contributors > 0 && std::fabs(sumDir) > 0.5f) {
             dirSign = (sumDir > 0.0f) ? 1 : -1;
         }
 

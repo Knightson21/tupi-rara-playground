@@ -96,10 +96,13 @@ bool Load(const char* filePath) {
             if (in >> v) gSave.stats.zombieWins = std::max(0, v);
         } else if (key == "labirinMaxUnlockedLevel") {
             int v = 1;
-            if (in >> v) gSave.labirinMaxUnlockedLevel = std::clamp(v, 1, 16);
+            if (in >> v) gSave.labirinMaxUnlockedLevel = std::clamp(v, 1, 32);
         } else if (key == "labirinStarsMask") {
             uint32_t v = 0;
             if (in >> v) gSave.labirinStarsMask = v;
+        } else if (key == "labirinClearedMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.labirinClearedMask = v;
         } else if (key == "trophyMask") {
             uint32_t v = 0;
             if (in >> v) gSave.trophyMask = v;
@@ -140,6 +143,7 @@ bool Save(const char* filePath) {
     out << "zombieWins " << gSave.stats.zombieWins << "\n";
     out << "labirinMaxUnlockedLevel " << gSave.labirinMaxUnlockedLevel << "\n";
     out << "labirinStarsMask " << gSave.labirinStarsMask << "\n";
+    out << "labirinClearedMask " << gSave.labirinClearedMask << "\n";
     out << "trophyMask " << gSave.trophyMask << "\n";
     return out.good();
 }

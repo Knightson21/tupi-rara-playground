@@ -10,7 +10,7 @@ namespace trp {
 
 namespace labirin {
 
-constexpr int LEVEL_COUNT = 8;
+constexpr int LEVEL_COUNT = 15;
 
 constexpr float ROOM_TOP = 66.0f;
 constexpr float ROOM_BOTTOM = 674.0f;
@@ -63,6 +63,7 @@ struct CrateEntity {
     bool onGround = false;
     bool beingPushed = false;
     float nudgeShake = 0.0f;
+    bool heavyTwoPlayer = false; // Pico Park "2P" heavy crate: requires BOTH Tupi & Rara pushing together!
 };
 
 struct FloorButton {
@@ -71,6 +72,8 @@ struct FloorButton {
     bool pressed = false;
     float timedDuration = 0.0f;  // 0 = regular pressure plate; >0 = stays active for N seconds after release
     float timerRemaining = 0.0f;
+    int requiredWeight = 1;      // 1 = standard; 2 = Pico Park 2-Player/2-Object sync button!
+    int currentWeight = 0;
 };
 
 struct SpringPad {
@@ -121,6 +124,7 @@ struct LevelDefinition {
     std::array<Vector2, PLAYER_COUNT> spawns{};
     std::vector<Rectangle> solids;
     std::vector<Vector2> crateSpawns;
+    std::vector<Vector2> heavyCrateSpawns; // Pico Park "2P" heavy crates
     std::vector<FloorButton> buttons;
     std::vector<SpringPad> springs;
     std::vector<LeverSwitch> levers;
@@ -168,6 +172,7 @@ public:
     const std::string& GetLevelName() const { return levelName_; }
     const std::string& GetLevelHint() const { return levelHint_; }
     static std::string GetLevelTitle(int index);
+    static std::string GetLevelHintPreview(int index);
 
     const LabirinPlayer& GetPlayer(PlayerId id) const;
     LabirinPlayer& GetPlayerMutable(PlayerId id);
