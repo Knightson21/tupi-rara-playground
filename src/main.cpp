@@ -49,6 +49,8 @@ int main(int argc, char** argv) {
     int initH = trp::SCREEN_HEIGHT;
     bool duelInstantFight = false;
     bool duelSunsetDemo = false;
+    bool duelShaheenDemo = false;
+    bool duelSamuraiDemo = false;
     bool aduSapiDemo = false;
     bool bolaDemo = false;
     bool zombieDemo = false;
@@ -102,6 +104,12 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--duelsunset") == 0) {
             startScene = trp::SceneType::DuelTaman;
             duelSunsetDemo = true;
+        } else if (std::strcmp(argv[i], "--duelshaheen") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelShaheenDemo = true;
+        } else if (std::strcmp(argv[i], "--duelsamurai") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelSamuraiDemo = true;
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -161,12 +169,21 @@ int main(int argc, char** argv) {
         if (aduSapiDemo) {
             aduSapiRaw->QuickShowcaseDemo();
         }
-        if (duelSunsetDemo) {
+        if (duelShaheenDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::AtapKastil, false,
+                                     trp::duel::FighterId::Tariq, trp::duel::FighterId::Zara, true,
+                                     trp::duel::MoveId::ForwardKick, trp::duel::MoveId::ForwardPunch);
+        } else if (duelSamuraiDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, false,
+                                     trp::duel::FighterId::Kenshin, trp::duel::FighterId::Titan, true,
+                                     trp::duel::MoveId::Jab3, trp::duel::MoveId::ForwardKick);
+        } else if (duelSunsetDemo) {
             duelRaw->QuickStartFight(trp::duel::ArenaTheme::PantaiSunset, true,
-                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, true);
+                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, true,
+                                     trp::duel::MoveId::ForwardPunch, trp::duel::MoveId::ForwardPunch);
         } else if (duelInstantFight) {
             duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, false,
-                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, false);
+                                     trp::duel::FighterId::Tariq, trp::duel::FighterId::Zara, false);
         }
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();

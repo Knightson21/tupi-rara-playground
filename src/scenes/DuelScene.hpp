@@ -25,7 +25,9 @@ public:
     void QuickStartFight(duel::ArenaTheme arena = duel::ArenaTheme::DojoTaman, bool demoRage = false,
                          duel::FighterId p1 = duel::FighterId::Ryuji,
                          duel::FighterId p2 = duel::FighterId::Alina,
-                         bool demoAction = false);
+                         bool demoAction = false,
+                         duel::MoveId p1DemoMove = duel::MoveId::ForwardPunch,
+                         duel::MoveId p2DemoMove = duel::MoveId::ForwardPunch);
 
 private:
     enum class DuelPhase {

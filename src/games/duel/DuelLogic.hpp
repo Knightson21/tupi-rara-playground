@@ -14,7 +14,7 @@ constexpr float ARENA_RADIUS = 5.4f;
 constexpr float GRAVITY_3D = 18.5f;
 constexpr int ROUNDS_TO_WIN = 2; // Best of 3
 constexpr float ROUND_TIME_LIMIT = 99.0f;
-constexpr int FIGHTER_COUNT = 6;
+constexpr int FIGHTER_COUNT = 14;
 constexpr int ARENA_COUNT = 3;
 constexpr float RAGE_HP_THRESHOLD = 0.30f;
 
@@ -27,12 +27,20 @@ enum class ArenaTheme : int {
 const char* GetArenaName(ArenaTheme theme);
 
 enum class FighterId : int {
-    Ryuji = 0, // Karate Mishima (Kazuya/Jin style): Electric Wind Fist, Hell Sweep, 1-1-2
-    Alina = 1, // Cyber-Valkyrie (Alisa style): Thruster Wings, Twin Forearm Chainsaws, Jet Slide
-    Taiga = 2, // Taekwondo Master (Hwoarang style): 4-Hit Flamingo Kicks, Sky Tornado Heel
-    Bara  = 3, // Power Brawler & Grappler (Paul/King style): Burning Deathfist, Giant Swing
-    Leon  = 4, // Championship Boxer (Steve Fox style): 4-Hit Flicker Rush, Gazelle Weave Hook
-    Kael  = 5  // Capoeira Acrobat (Eddy style): Flowing Ginga Stance, Handstand Cartwheel Kick
+    Ryuji   = 0,  // Karate Mishima (Kazuya/Jin style): Electric Wind Fist, Hell Sweep
+    Alina   = 1,  // Cyber-Valkyrie (Alisa style): Thruster Wings, Twin Chainsaws, Jet Slide
+    Taiga   = 2,  // Taekwondo Master (Hwoarang style): 4-Hit Flamingo Kicks, Sky Tornado
+    Bara    = 3,  // Power Brawler (Paul style): Burning Deathfist, Giant Swing
+    Leon    = 4,  // Championship Boxer (Steve Fox style): 4-Hit Flicker, Gazelle Weave
+    Kael    = 5,  // Capoeira Acrobat (Eddy style): Ginga Sway, Handstand Cartwheel
+    Tariq   = 6,  // Desert Falcon CQC (Shaheen style): Desert Slide, Falcon Hopkick
+    Zara    = 7,  // Ancient Mystic (Zafina style): Tarantula Crawl, Azazel Mystic Claw
+    Kenshin = 8,  // Cyber-Samurai Ninja (Yoshimitsu style): Energy Katana, Blade Spin
+    Meilin  = 9,  // Baguazhang Kung Fu (Xiaoyu style): Phoenix Stance, Storming Flower
+    Drago   = 10, // Jeet Kune Do Dragon (Marshall Law style): 4-Hit Dragon Rush, Somersault Flip
+    Sergei  = 11, // Sambo Commando (Dragunov style): Running Wrath Superman Punch, Siberia Low
+    Titan   = 12, // Lucha Jaguar Wrestler (King style): Rolling Death Cradle, Jaguar Dropkick
+    Claire  = 13  // Elegant Savate Acrobat (Lili style): Matterhorn Ascension, Elite Sidestep
 };
 
 enum class FighterStance : int {
@@ -41,7 +49,15 @@ enum class FighterStance : int {
     TaekwondoFlamingo,
     PowerBrawler,
     BoxerPeekaboo,
-    CapoeiraGinga
+    CapoeiraGinga,
+    DesertFalcon,
+    ZafinaTarantula,
+    SamuraiSword,
+    PhoenixKungFu,
+    DragonJKD,
+    SamboCommando,
+    LuchaWrestler,
+    ElegantSavate
 };
 
 enum class FighterBodyType : int {
@@ -79,7 +95,16 @@ enum class MoveAnimStyle {
     ThrusterSlide,
     WeaveHook,
     GingaCartwheel,
-    BackflipKick
+    BackflipKick,
+    DesertSlide,
+    HopkickLaunch,
+    MysticClaw,
+    SpiderCrawl,
+    KatanaSlash,
+    BladeSpin,
+    SupermanPunch,
+    DropKick,
+    MatterhornKick
 };
 
 enum class MoveId : int {
@@ -118,7 +143,7 @@ struct MoveDef {
     float launchVelY = 0.0f;
     bool homing = false;
     bool wallSplat = false;
-    bool multiHit = false; // Lands 2 rapid hits during active window (e.g. Alina Chainsaw Rush!)
+    bool multiHit = false; // Lands 2 rapid hits during active window (Alina Chainsaw, Kenshin Blade Spin!)
 };
 
 struct FighterProfile {
@@ -130,12 +155,14 @@ struct FighterProfile {
     const char* badge = "";
     FighterStance stance = FighterStance::KarateMishima;
     FighterBodyType bodyType = FighterBodyType::AthleticMale;
-    bool hasWingsAndChainsaws = false; // Alina (Alisa-style) cyber-valkyrie wings & chainsaws!
-    bool hasBoxingGloves = false;      // Leon (Steve-style) boxing gloves
+    bool hasWingsAndChainsaws = false; // Alina (Alisa-style)
+    bool hasBoxingGloves = false;      // Leon (Steve-style)
+    bool hasKatana = false;            // Kenshin (Yoshimitsu-style)
+    bool hasMysticClaw = false;        // Zara (Zafina-style)
     float maxHp = 100.0f;
     float walkSpeed = 4.0f;
     float sidestepSpeed = 5.6f;
-    int statPower = 3;   // 1..5 for Character Select UI
+    int statPower = 3;   // 1..5
     int statSpeed = 3;   // 1..5
     int statDefense = 3; // 1..5
     Color skinColor{242, 202, 174, 255};
@@ -175,11 +202,11 @@ struct FighterState {
 
     Vector3 pos{0.0f, 0.0f, 0.0f};
     Vector3 vel{0.0f, 0.0f, 0.0f};
-    float facingYaw = 0.0f; // Radians on XZ plane, pointing toward opponent
+    float facingYaw = 0.0f;
 
     float hp = 100.0f;
     float maxHp = 100.0f;
-    float trailHp = 100.0f;      // Classic fighting-game smooth red/yellow damage drain bar
+    float trailHp = 100.0f;
     float trailHoldTimer = 0.0f;
     bool rageArtUsed = false;
 
@@ -189,18 +216,15 @@ struct FighterState {
 
     FighterActionState state = FighterActionState::Idle;
 
-    // Active move tracking
     MoveDef currentMove{};
     float moveTimer = 0.0f;
-    int moveHitsConnected = 0; // Supports single-hit (1) & rapid 2-hit chainsaw/flurry moves!
-    Vector3 attackDir{1.0f, 0.0f, 0.0f}; // Locked direction at startup (allows 3D sidestep whiffing!)
+    int moveHitsConnected = 0;
+    Vector3 attackDir{1.0f, 0.0f, 0.0f};
     MoveId bufferedMove = MoveId::None;
 
-    // 3D Sidestep
     float sidestepTimer = 0.0f;
     Vector3 sidestepDir{0.0f, 0.0f, 1.0f};
 
-    // Hit / Block / Wall / Knockdown timers
     float stunTimer = 0.0f;
     float hitFlashTimer = 0.0f;
     float wallSplatTimer = 0.0f;
@@ -209,14 +233,12 @@ struct FighterState {
     bool isCrouching = false;
     bool isGuardActive = false;
 
-    // Combo tracking (when attacking opponent)
     int comboHits = 0;
     int comboDamage = 0;
     float comboDisplayTimer = 0.0f;
     int totalHitsLanded = 0;
     int maxCombo = 0;
 
-    // Smooth animation phase
     float animTime = 0.0f;
 };
 

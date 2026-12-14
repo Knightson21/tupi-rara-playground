@@ -314,7 +314,8 @@ void DuelScene::StartFightWithSelectedFighters() {
 }
 
 void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
-                                duel::FighterId p1, duel::FighterId p2, bool demoAction) {
+                                duel::FighterId p1, duel::FighterId p2, bool demoAction,
+                                duel::MoveId p1DemoMove, duel::MoveId p2DemoMove) {
     selectedArena_ = arena;
     selectIndex_[0] = static_cast<int>(p1);
     selectIndex_[1] = static_cast<int>(p2);
@@ -332,8 +333,8 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
     if (demoAction) {
         auto& f0 = sim_.GetFighterMutable(PlayerId::Tupi);
         auto& f1 = sim_.GetFighterMutable(PlayerId::Rara);
-        f0.pos = {-1.10f, 0.0f, 0.0f};
-        f1.pos = {+1.10f, 0.0f, 0.0f};
+        f0.pos = {-1.15f, 0.0f, 0.0f};
+        f1.pos = {+1.15f, 0.0f, 0.0f};
         f0.facingYaw = 0.0f;
         f1.facingYaw = PI;
         f0.hp = f0.maxHp * (demoRage ? 0.24f : 0.78f);
@@ -343,19 +344,22 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
         f1.trailHp = f1.maxHp * 0.85f;
         f1.trailHoldTimer = 2.0f;
 
-        // Freeze both fighters in dramatic signature Tekken attacks (Electric Wind Fist vs Alina Chainsaw Rush!)
-        f0.state = FighterActionState::Attacking;
-        f0.currentMove = DuelSimulation::GetMove(f0.fighter, MoveId::ForwardPunch);
-        f0.moveTimer = f0.currentMove.startup + f0.currentMove.active * 0.45f;
+        if (p1DemoMove != MoveId::None) {
+            f0.state = FighterActionState::Attacking;
+            f0.currentMove = DuelSimulation::GetMove(f0.fighter, p1DemoMove);
+            f0.moveTimer = f0.currentMove.startup + f0.currentMove.active * 0.45f;
+        }
         f0.comboHits = 3;
         f0.comboDamage = 41;
         f0.comboDisplayTimer = 2.0f;
 
-        f1.state = FighterActionState::Attacking;
-        f1.currentMove = DuelSimulation::GetMove(f1.fighter, MoveId::ForwardPunch);
-        f1.moveTimer = f1.currentMove.startup + f1.currentMove.active * 0.45f;
+        if (p2DemoMove != MoveId::None) {
+            f1.state = FighterActionState::Attacking;
+            f1.currentMove = DuelSimulation::GetMove(f1.fighter, p2DemoMove);
+            f1.moveTimer = f1.currentMove.startup + f1.currentMove.active * 0.45f;
+        }
 
-        camPos_ = {0.0f, 2.22f, 5.95f};
+        camPos_ = {0.0f, 2.25f, 6.05f};
         camTarget_ = {0.0f, 1.14f, 0.0f};
     }
 }
@@ -484,12 +488,21 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         const auto& s = input.GetState(static_cast<PlayerId>(i));
         if (!selectReady_[i]) {
-            if (s.leftPressed || s.upPressed) {
-                selectIndex_[i] = (selectIndex_[i] + FIGHTER_COUNT - 1) % FIGHTER_COUNT;
+            int col = selectIndex_[i] % 7;
+            int row = selectIndex_[i] / 7;
+            if (s.leftPressed) {
+                col = (col + 6) % 7;
+                selectIndex_[i] = row * 7 + col;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
-            if (s.rightPressed || s.downPressed) {
-                selectIndex_[i] = (selectIndex_[i] + 1) % FIGHTER_COUNT;
+            if (s.rightPressed) {
+                col = (col + 1) % 7;
+                selectIndex_[i] = row * 7 + col;
+                AudioManager::PlaySfx(SfxType::UiMove);
+            }
+            if (s.upPressed || s.downPressed) {
+                row = 1 - row;
+                selectIndex_[i] = row * 7 + col;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
             if (s.action1Pressed) {
@@ -503,17 +516,17 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // Mouse click support on 6-fighter roster strip (clean 3x2 grid in center panel!)
-    float slotW = 114.0f;
-    float slotH = 68.0f;
-    float gapX = 10.0f;
-    float gapY = 10.0f;
-    float gridW = 3.0f * slotW + 2.0f * gapX;
+    // Mouse click support on 14-fighter 7x2 roster grid!
+    float slotW = 68.0f;
+    float slotH = 82.0f;
+    float gapX = 5.0f;
+    float gapY = 8.0f;
+    float gridW = 7.0f * slotW + 6.0f * gapX;
     float gridX = (SCREEN_WIDTH - gridW) * 0.5f;
-    float gridY = 506.0f;
+    float gridY = 492.0f;
     for (int m = 0; m < FIGHTER_COUNT; ++m) {
-        int col = m % 3;
-        int row = m / 3;
+        int col = m % 7;
+        int row = m / 7;
         Rectangle slot{gridX + col * (slotW + gapX), gridY + row * (slotH + gapY), slotW, slotH};
         if (input.IsMouseClicked(slot)) {
             int targetP = !selectReady_[0] ? 0 : (!selectReady_[1] ? 1 : -1);
@@ -525,11 +538,11 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
     }
 
     const Rectangle cardRects[2] = {
-        {30.0f, 434.0f, 404.0f, 226.0f},
-        {SCREEN_WIDTH - 434.0f, 434.0f, 404.0f, 226.0f}
+        {22.0f, 434.0f, 352.0f, 232.0f},
+        {SCREEN_WIDTH - 374.0f, 434.0f, 352.0f, 232.0f}
     };
     for (int i = 0; i < PLAYER_COUNT; ++i) {
-        Rectangle readyBar{cardRects[i].x + 16.0f, cardRects[i].y + cardRects[i].height - 44.0f, cardRects[i].width - 32.0f, 34.0f};
+        Rectangle readyBar{cardRects[i].x + 14.0f, cardRects[i].y + cardRects[i].height - 42.0f, cardRects[i].width - 28.0f, 32.0f};
         if (input.IsMouseClicked(readyBar)) {
             selectReady_[i] = !selectReady_[i];
             if (!selectReady_[i]) selectLockDelay_ = 0.0f;
@@ -537,7 +550,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // 3-Arena selector buttons
+    // 3-Arena selector buttons cleanly centered above the 7x2 roster grid
     if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_E)) {
         selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + 1) % ARENA_COUNT);
         AudioManager::PlaySfx(SfxType::UiMove);
@@ -546,7 +559,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         AudioManager::PlaySfx(SfxType::UiMove);
     }
     for (int a = 0; a < ARENA_COUNT; ++a) {
-        Rectangle aBtn{459.0f + a * 122.0f, 456.0f, 116.0f, 36.0f};
+        Rectangle aBtn{390.0f + a * 168.0f, 448.0f, 162.0f, 34.0f};
         if (input.IsMouseClicked(aBtn)) {
             selectedArena_ = static_cast<ArenaTheme>(a);
             AudioManager::PlaySfx(SfxType::UiMove);
@@ -1095,7 +1108,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             break;
         }
         case FighterStance::CapoeiraGinga: {
-            // Kael (Eddy Gordo-style): Iconic continuous Capoeira Ginga dance sway!
             float ginga = std::sin(t * 4.4f);
             float stepDip = std::fabs(std::cos(t * 4.4f));
             hipY = 0.83f * heightScale - stepDip * 0.06f;
@@ -1109,16 +1121,112 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             rFootOff = {0.16f - ginga * 0.26f,  0.24f, 0.07f + std::max(0.0f,  ginga) * 0.08f};
             break;
         }
+        case FighterStance::DesertFalcon: {
+            // Tariq (Shaheen-style): Composed upright military CQC stance, sharp knife-hand guard!
+            hipY = 0.91f * heightScale + std::sin(t * 3.8f) * 0.018f;
+            bodyPitch = 0.08f;
+            torsoTwist = 0.28f;
+            lHandOff = {0.42f, -0.14f, 1.38f + breath};
+            rHandOff = {0.22f,  0.18f, 1.22f - breath};
+            lFootOff = {0.24f, -0.18f, 0.07f};
+            rFootOff = {-0.26f, 0.18f, 0.07f};
+            break;
+        }
+        case FighterStance::ZafinaTarantula: {
+            // Zara (Zafina-style): Eerie low crouched Mantis / Tarantula predatory sway!
+            float sway = std::sin(t * 3.2f);
+            hipY = 0.68f * heightScale + std::sin(t * 6.4f) * 0.025f;
+            hipShiftR = sway * 0.14f;
+            bodyPitch = 0.36f;
+            bodyRoll = sway * 0.14f;
+            torsoTwist = -0.32f + sway * 0.18f;
+            lHandOff = {0.44f, -0.26f + sway * 0.08f, 0.98f + sway * 0.06f};
+            rHandOff = {0.36f,  0.30f + sway * 0.08f, 1.18f - sway * 0.06f}; // Raised cursed Azazel claw!
+            lFootOff = {0.32f, -0.24f, 0.07f};
+            rFootOff = {-0.30f, 0.24f, 0.07f};
+            break;
+        }
+        case FighterStance::SamuraiSword: {
+            // Kenshin (Yoshimitsu-style): Mystical Manji ninja-samurai katana-drawn stance!
+            float sway = std::sin(t * 3.4f);
+            hipY = 0.86f * heightScale + std::sin(t * 3.4f) * 0.03f;
+            bodyPitch = 0.12f;
+            torsoTwist = -0.36f;
+            lHandOff = {0.38f, -0.16f, 1.36f + sway * 0.03f};
+            rHandOff = {0.28f,  0.30f, 1.04f - sway * 0.03f}; // Holding glowing Energy Katana!
+            lFootOff = {0.26f, -0.20f, 0.07f};
+            rFootOff = {-0.26f, 0.22f, 0.07f};
+            break;
+        }
+        case FighterStance::PhoenixKungFu: {
+            // Meilin (Xiaoyu-style): Agile low Art of Phoenix / Baguazhang circular palm stance!
+            float circle = std::sin(t * 5.0f);
+            float cosC = std::cos(t * 5.0f);
+            hipY = 0.78f * heightScale + std::fabs(circle) * 0.035f;
+            bodyPitch = 0.16f;
+            torsoTwist = 0.22f + circle * 0.14f;
+            lHandOff = {0.38f + cosC * 0.06f, -0.18f + circle * 0.06f, 1.18f + circle * 0.05f};
+            rHandOff = {0.22f - cosC * 0.06f,  0.22f - circle * 0.06f, 1.06f - circle * 0.05f};
+            lFootOff = {0.24f, -0.16f, 0.07f};
+            rFootOff = {-0.24f, 0.18f, 0.07f};
+            break;
+        }
+        case FighterStance::DragonJKD: {
+            // Drago (Marshall Law-style): Fast rhythmic Bruce Lee Jeet Kune Do bounce!
+            float hop = std::fabs(std::sin(t * 8.2f));
+            hipY = 0.89f * heightScale + hop * 0.055f;
+            bodyPitch = 0.10f;
+            torsoTwist = 0.36f;
+            lHandOff = {0.44f + hop * 0.05f, -0.14f, 1.34f + hop * 0.04f};
+            rHandOff = {0.16f,  0.22f, 1.24f + hop * 0.04f};
+            lFootOff = {0.28f, -0.18f, 0.07f + hop * 0.07f};
+            rFootOff = {-0.26f, 0.18f, 0.07f};
+            break;
+        }
+        case FighterStance::SamboCommando: {
+            // Sergei (Dragunov-style): Cold hunched military Sambo grappling stance!
+            hipY = 0.86f * heightScale + std::sin(t * 3.0f) * 0.016f;
+            bodyPitch = 0.22f;
+            torsoTwist = 0.24f;
+            lHandOff = {0.44f, -0.16f, 1.26f};
+            rHandOff = {0.10f,  0.26f, 1.14f};
+            lFootOff = {0.26f, -0.22f, 0.07f};
+            rFootOff = {-0.28f, 0.22f, 0.07f};
+            break;
+        }
+        case FighterStance::LuchaWrestler: {
+            // Titan (King-style): Heavy pro-wrestler crouching grappling bounce!
+            float bounce = std::fabs(std::sin(t * 5.2f));
+            hipY = 0.83f * heightScale + bounce * 0.045f;
+            bodyPitch = 0.24f;
+            torsoTwist = -0.12f;
+            lHandOff = {0.40f, -0.34f, 1.18f + bounce * 0.04f};
+            rHandOff = {0.36f,  0.34f, 1.14f + bounce * 0.04f};
+            lFootOff = {0.26f, -0.28f, 0.08f};
+            rFootOff = {-0.26f, 0.28f, 0.08f};
+            break;
+        }
+        case FighterStance::ElegantSavate: {
+            // Claire (Lili-style): Tall aristocratic ballet-Savate poise!
+            float grace = std::sin(t * 4.0f);
+            hipY = 0.94f * heightScale + std::fabs(grace) * 0.032f;
+            bodyPitch = -0.02f;
+            torsoTwist = 0.26f;
+            lHandOff = {0.32f, -0.20f, 1.38f + grace * 0.03f};
+            rHandOff = {0.16f,  0.24f, 1.22f - grace * 0.03f};
+            lFootOff = {0.22f, -0.14f, 0.07f};
+            rFootOff = {-0.22f, 0.14f, 0.09f + std::max(0.0f, grace) * 0.05f};
+            break;
+        }
     }
 
     // =========================================================================
-    // 2. MOVEMENT, DEFENSE, AIRBORNE & 20 EXPRESSIVE ATTACK ANIMATIONS
+    // 2. MOVEMENT, DEFENSE, AIRBORNE & 29 EXPRESSIVE ATTACK ANIMATIONS
     // =========================================================================
     float walkCycle = std::sin(t * 11.5f);
     if (f.state == FighterActionState::WalkForward || f.state == FighterActionState::WalkBack) {
         float dir = (f.state == FighterActionState::WalkForward) ? 1.0f : -1.0f;
         if (prof.hasWingsAndChainsaws) {
-            // Alina glides smoothly forward on her thruster wings!
             wingsFlared = true;
             bodyPitch = 0.24f * dir;
             hipY = 0.96f * heightScale + 0.14f;
@@ -1214,7 +1322,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 break;
 
             case MoveAnimStyle::ElectricUppercut:
-                // Authentic Mishima crouch-dash Electric Wind God Fist!
                 hipShiftF = ext * 0.22f;
                 hipY = (0.76f + ext * 0.22f) * heightScale;
                 rHandOff = {0.38f + ext * 0.38f, 0.06f, 1.05f + ext * 0.80f};
@@ -1299,7 +1406,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 bodyPitch = ext * 0.22f;
                 break;
 
-            // ---- ALINA (ALISA-STYLE) SIGNATURE ANIMATIONS ----
             case MoveAnimStyle::DualSawSlash:
                 chainsawsActive = true;
                 wingsFlared = true;
@@ -1311,7 +1417,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 break;
 
             case MoveAnimStyle::ChainsawRush:
-                // Iconic Alisa Destructive Form dual-chainsaw jet lunge (body leans in, realistic arm length!)
                 chainsawsActive = true;
                 wingsFlared = true;
                 hipShiftF = ext * 0.30f;
@@ -1345,7 +1450,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 rHandOff = {-0.20f,  0.32f, 0.66f};
                 break;
 
-            // ---- LEON (STEVE FOX-STYLE) BOXING WEAVE HOOK ----
             case MoveAnimStyle::WeaveHook: {
                 float dip = std::sin(progress * PI);
                 hipShiftF = ext * 0.24f;
@@ -1359,7 +1463,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 break;
             }
 
-            // ---- KAEL (EDDY-STYLE) CAPOEIRA INVERTED HANDSTAND CARTWHEEL ----
             case MoveAnimStyle::GingaCartwheel: {
                 float arc = std::sin(progress * PI);
                 hipY = (0.86f + arc * 0.36f) * heightScale;
@@ -1379,6 +1482,114 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                 bodyPitch = -arc * 2.1f;
                 rFootOff = {0.18f + ext * 0.72f, 0.08f, 0.35f + arc * 1.40f};
                 lFootOff = {-0.14f, -0.14f, 0.25f + arc * 1.10f};
+                break;
+            }
+
+            // ---- 9 NEW TEKKEN FIGHTER SIGNATURE ANIMATIONS ----
+            case MoveAnimStyle::DesertSlide:
+                // Shaheen iconic fast low Desert Slide!
+                hipShiftF = ext * 0.32f;
+                hipY = 0.34f * heightScale;
+                bodyPitch = -0.68f * ext;
+                rFootOff = {0.42f + ext * 0.68f, 0.06f, 0.10f};
+                lFootOff = {-0.08f, -0.20f, 0.09f};
+                lHandOff = {-0.22f, -0.34f, 0.42f};
+                rHandOff = {0.18f,   0.30f, 0.72f};
+                break;
+
+            case MoveAnimStyle::HopkickLaunch: {
+                // Shaheen / Dragunov soaring Tekken Hopkick!
+                float arc = std::sin(progress * PI);
+                hipShiftF = ext * 0.22f;
+                hipY = (0.94f + arc * 0.46f) * heightScale;
+                bodyPitch = -0.28f * ext;
+                rFootOff = {0.24f + ext * 0.76f, 0.06f, 0.34f + arc * 1.18f};
+                lFootOff = {-0.12f, -0.18f, 0.22f + arc * 0.58f};
+                lHandOff = {0.20f, -0.28f, 1.38f + arc * 0.35f};
+                rHandOff = {-0.12f, 0.32f, 1.24f + arc * 0.35f};
+                break;
+            }
+
+            case MoveAnimStyle::MysticClaw:
+                // Zafina surging Azazel cursed mystic claw lunge!
+                hipShiftF = ext * 0.30f;
+                hipY = 0.80f * heightScale;
+                bodyPitch = 0.34f * ext;
+                torsoTwist = -0.52f * ext;
+                rHandOff = {0.44f + ext * 0.52f, 0.08f, 1.26f + ext * 0.14f};
+                lHandOff = {-0.12f, -0.32f, 1.08f};
+                break;
+
+            case MoveAnimStyle::SpiderCrawl:
+                // Zafina iconic eerie Tarantula low floor crawl!
+                hipShiftF = ext * 0.30f;
+                hipY = 0.42f * heightScale;
+                bodyPitch = 0.72f * ext;
+                lHandOff = {0.38f + ext * 0.34f, -0.26f, 0.22f};
+                rHandOff = {0.46f + ext * 0.44f,  0.20f, 0.34f};
+                lFootOff = {-0.26f, -0.24f, 0.07f};
+                rFootOff = {-0.38f,  0.24f, 0.09f};
+                break;
+
+            case MoveAnimStyle::KatanaSlash:
+                // Kenshin (Yoshimitsu) wide glowing Energy Katana horizontal slash!
+                hipShiftF = ext * 0.24f;
+                torsoTwist = -0.65f + ext * 1.20f;
+                bodyPitch = 0.22f * ext;
+                rHandOff = {0.40f + ext * 0.46f, 0.26f - ext * 0.42f, 1.30f};
+                lHandOff = {-0.08f, -0.30f, 1.20f};
+                break;
+
+            case MoveAnimStyle::BladeSpin: {
+                // Kenshin (Yoshimitsu) airborne spinning Dragonfly Katana Helicopter!
+                float arc = std::sin(progress * PI);
+                extraYaw = progress * 4.0f * PI;
+                hipShiftF = ext * 0.24f;
+                hipY = (0.96f + arc * 0.54f) * heightScale;
+                rHandOff = {0.40f, 0.26f, 1.62f + arc * 0.40f};
+                lHandOff = {-0.26f, -0.34f, 1.38f + arc * 0.40f};
+                lFootOff = {0.08f, -0.16f, 0.24f + arc * 0.45f};
+                rFootOff = {-0.12f, 0.16f, 0.28f + arc * 0.45f};
+                break;
+            }
+
+            case MoveAnimStyle::SupermanPunch: {
+                // Sergei Dragunov iconic Running Wrath (WR2) leaping Superman Punch!
+                float arc = std::sin(progress * PI);
+                hipShiftF = ext * 0.34f;
+                hipY = (0.96f + arc * 0.34f) * heightScale;
+                bodyPitch = 0.42f * ext;
+                torsoTwist = -0.48f * ext;
+                rHandOff = {0.42f + ext * 0.54f, 0.04f, 1.38f + arc * 0.22f};
+                lHandOff = {-0.18f, -0.32f, 1.18f + arc * 0.18f};
+                rFootOff = {-0.38f, 0.18f, 0.28f + arc * 0.32f};
+                lFootOff = {0.06f, -0.18f, 0.18f + arc * 0.24f};
+                break;
+            }
+
+            case MoveAnimStyle::DropKick: {
+                // Titan (King) full horizontal mid-air double-foot Jaguar Drop Kick!
+                float arc = std::sin(progress * PI);
+                hipShiftF = ext * 0.28f;
+                hipY = (0.98f + arc * 0.38f) * heightScale;
+                bodyPitch = -1.15f * ext;
+                lFootOff = {0.40f + ext * 0.62f, -0.12f, 0.85f + arc * 0.38f};
+                rFootOff = {0.40f + ext * 0.62f,  0.12f, 0.85f + arc * 0.38f};
+                lHandOff = {-0.36f, -0.32f, 0.92f + arc * 0.20f};
+                rHandOff = {-0.36f,  0.32f, 0.92f + arc * 0.20f};
+                break;
+            }
+
+            case MoveAnimStyle::MatterhornKick: {
+                // Claire (Lili) iconic soaring vertical Matterhorn split-kick launcher!
+                float arc = std::sin(progress * PI);
+                hipShiftF = ext * 0.18f;
+                hipY = (0.84f + arc * 0.34f) * heightScale;
+                bodyPitch = -0.36f * ext;
+                rFootOff = {0.28f + ext * 0.56f, 0.06f, 0.34f + ext * 1.56f};
+                lFootOff = {-0.14f, -0.14f, 0.07f + arc * 0.16f};
+                lHandOff = {0.14f, -0.28f, 0.72f};
+                rHandOff = {-0.16f, 0.32f, 1.32f};
                 break;
             }
 
@@ -1438,41 +1649,64 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     else if (f.fighter == FighterId::Kael) pantsCol = outfit2;
     else if (f.fighter == FighterId::Alina) pantsCol = skinCol;
     else if (f.fighter == FighterId::Leon) pantsCol = outfit1;
+    else if (f.fighter == FighterId::Tariq) pantsCol = darkCol;          // Black tactical desert trousers
+    else if (f.fighter == FighterId::Zara) pantsCol = outfit2;           // Flowing purple mystic harem pants
+    else if (f.fighter == FighterId::Kenshin) pantsCol = outfit1;        // Dark samurai hakama
+    else if (f.fighter == FighterId::Meilin) pantsCol = {38, 34, 44, 255}; // Dark kung-fu leggings
+    else if (f.fighter == FighterId::Drago) pantsCol = outfit1;          // Iconic yellow JKD jumpsuit
+    else if (f.fighter == FighterId::Sergei) pantsCol = {34, 42, 62, 255}; // Dark commando trousers
+    else if (f.fighter == FighterId::Titan) pantsCol = skinCol;          // Bare muscular wrestler thighs!
+    else if (f.fighter == FighterId::Claire) pantsCol = skinCol;         // Elegant legs above white boots
 
     Color shinCol = pantsCol;
     if (f.fighter == FighterId::Alina) shinCol = outfit2;
     else if (f.fighter == FighterId::Leon) shinCol = skinCol;
     else if (f.fighter == FighterId::Taiga) shinCol = outfit2;
+    else if (f.fighter == FighterId::Titan) shinCol = {196, 42, 46, 255}; // Red-gold Lucha wrestling boots
+    else if (f.fighter == FighterId::Claire) shinCol = outfit1;           // Tall ivory-white Savate boots
+    else if (f.fighter == FighterId::Kenshin) shinCol = outfit2;          // Crimson samurai greaves
 
     float thighR = 0.080f * limbScale;
     float kneeR  = 0.064f * limbScale;
     float ankleR = 0.052f * limbScale;
-    if (f.fighter == FighterId::Kael) { thighR *= 1.12f; kneeR *= 1.16f; ankleR *= 1.18f; }
+    if (f.fighter == FighterId::Kael || f.fighter == FighterId::Zara) {
+        thighR *= 1.12f; kneeR *= 1.18f; ankleR *= 1.14f; // Loose flowing Capoeira / Harem trousers
+    }
 
     DrawHumanLimb(lHip, lKnee, thighR, kneeR, pantsCol);
     DrawHumanLimb(lKnee, lFoot, kneeR * 0.96f, ankleR, shinCol);
-    if (f.fighter == FighterId::Alina) {
-        DrawLitSphere(lKnee, kneeR * 1.08f, outfit1);
+    if (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) {
+        DrawLitSphere(lKnee, kneeR * 1.08f, (f.fighter == FighterId::Alina) ? outfit1 : outfit2);
+    } else if (f.fighter == FighterId::Titan) {
+        DrawLitSphere(lKnee, kneeR * 1.15f, outfit2); // Gold wrestler knee pads!
     }
 
     DrawHumanLimb(rHip, rKnee, thighR, kneeR, pantsCol);
     DrawHumanLimb(rKnee, rFoot, kneeR * 0.96f, ankleR, shinCol);
-    if (f.fighter == FighterId::Alina) {
-        DrawLitSphere(rKnee, kneeR * 1.08f, outfit1);
+    if (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) {
+        DrawLitSphere(rKnee, kneeR * 1.08f, (f.fighter == FighterId::Alina) ? outfit1 : outfit2);
+    } else if (f.fighter == FighterId::Titan) {
+        DrawLitSphere(rKnee, kneeR * 1.15f, outfit2);
     }
 
+    Color actualShoeCol = shoeCol;
+    if (f.fighter == FighterId::Claire) actualShoeCol = outfit1;
+    else if (f.fighter == FighterId::Titan) actualShoeCol = {196, 42, 46, 255};
+    else if (f.fighter == FighterId::Zara) actualShoeCol = Palette::UI_GOLD;
     DrawLitEllipsoid(LocalToWorld(lFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
-                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, shoeCol);
+                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, actualShoeCol);
     DrawLitEllipsoid(LocalToWorld(rFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
-                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, shoeCol);
+                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, actualShoeCol);
 
     // =========================================================================
     // 4. CONTINUOUS SCULPTED HUMAN TORSO, V-TAPER / HOURGLASS & COSTUMES!
     // =========================================================================
-    Color hipCol = (f.fighter == FighterId::Alina) ? outfit2 : pantsCol;
-    Color torsoCol = outfit1;
+    Color hipCol = (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) ? outfit2 : pantsCol;
+    if (f.fighter == FighterId::Titan) hipCol = outfit1; // Emerald wrestler trunks!
+    Color torsoCol = (f.fighter == FighterId::Titan) ? skinCol : outfit1; // Titan fights bare-chested like King!
     DrawLitEllipsoid(pelvis, torsoFwd, torsoRgt, torsoUp, 0.120f * limbScale, hipHalf + 0.058f, 0.115f, hipCol);
-    DrawHumanLimb(pelvis, waist, waistR + 0.018f, waistR + 0.008f, (f.fighter == FighterId::Alina) ? outfit2 : torsoCol);
+    DrawHumanLimb(pelvis, waist, waistR + 0.018f, waistR + 0.008f,
+                  (f.fighter == FighterId::Alina) ? outfit2 : ((f.fighter == FighterId::Zara) ? skinCol : torsoCol));
     DrawHumanLimb(waist, chest, waistR + 0.015f, chestR * 0.92f, torsoCol);
     DrawLitEllipsoid(chest, chestFwd, chestRgt, torsoUp, 0.138f * limbScale, chestR + 0.052f, 0.175f * heightScale, torsoCol);
 
@@ -1493,17 +1727,14 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                       LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.160f,  0.080f - beltSway, -0.23f),
                       0.022f, 0.018f, outfit2);
     } else if (f.fighter == FighterId::Alina) {
-        // ALISA-STYLE ROSE-MAGENTA BATTLE DRESS + CRISP WHITE LACE PETTICOAT HEM + SLEEK FEATHERED WINGS!
+        // ALISA-STYLE ROSE-MAGENTA BATTLE DRESS + WHITE LACE PETTICOAT + SLEEK FEATHERED WINGS!
         DrawLitEllipsoid(waist, chestFwd, chestRgt, torsoUp, 0.115f, waistR + 0.048f, 0.074f, outfit2);
         DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.138f, 0.0f, 0.02f), 0.034f, accent);
-        // Inner white lace petticoat peeking right beneath the magenta battle skirt!
         DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.255f * heightScale),
                     torsoFwd, torsoRgt, torsoUp, 0.278f, 0.36f * heightScale, outfit1);
-        // Vibrant rose-magenta outer flared battle dress skirt!
         DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.205f * heightScale),
                     torsoFwd, torsoRgt, torsoUp, 0.270f, 0.54f * heightScale, outfit2);
 
-        // SLEEK LAYERED CYBER-ANGEL THRUSTER WINGS (Alisa Bosconovitch style!)
         float wingFlap = std::sin(t * (wingsFlared ? 18.0f : 4.8f)) * (wingsFlared ? 0.12f : 0.04f);
         float wingSpread = wingsFlared ? 1.05f : 0.76f;
         Vector3 wingHub = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.14f, 0.0f, 0.06f);
@@ -1512,7 +1743,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
 
         for (int side = -1; side <= 1; side += 2) {
             float s = static_cast<float>(side);
-            // 3 sleek layered aerodynamic wing blades fanning backward & upward!
             const float bladeAngles[3] = {0.42f, 0.14f, -0.18f};
             const float bladeLengths[3] = {0.72f, 0.56f, 0.40f};
             const float bladeWidths[3] = {0.11f, 0.095f, 0.080f};
@@ -1553,10 +1783,81 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
         DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.050f, outfit2);
     } else if (f.fighter == FighterId::Kael) {
         DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.044f, accent);
+    } else if (f.fighter == FighterId::Tariq) {
+        // SHAHEEN-STYLE DESERT TUNIC + BURGUNDY DIAGONAL SHOULDER SASH + GOLD BELT!
+        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.06f, -shoulderHalf * 0.75f, 0.10f),
+                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.10f,  waistR * 0.85f, -0.02f),
+                      0.042f, 0.042f, outfit2);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.148f, waistR + 0.060f, 0.046f, outfit2);
+        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.148f, 0.0f, 0.0f),
+                   torsoFwd, torsoRgt, torsoUp, 0.032f, 0.074f, 0.052f, accent);
+        // Draped desert scarf tail flowing down his left back shoulder!
+        float scarfSway = std::sin(t * 5.0f) * 0.06f;
+        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.10f, -0.12f, 0.12f),
+                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.26f, -0.18f + scarfSway, -0.06f),
+                      0.056f, 0.040f, outfit2);
+    } else if (f.fighter == FighterId::Zara) {
+        // ZAFINA-STYLE MYSTIC CRIMSON-GOLD TOP + GOLD WAIST COINS + PURPLE SASH!
+        DrawLitEllipsoid(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.04f),
+                         torsoFwd, torsoRgt, torsoUp, 0.132f, hipHalf + 0.064f, 0.036f, Palette::UI_GOLD);
+        DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.02f), 0.036f, Palette::UI_GOLD);
+        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.155f, 0.0f, 0.02f), 0.020f, accent);
+    } else if (f.fighter == FighterId::Kenshin) {
+        // YOSHIMITSU-STYLE CYBER-SAMURAI CHEST ARMOR PLATES + CRIMSON SASH + SHOULDER PAULDRONS!
+        DrawLitBox(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.10f, 0.0f, 0.02f),
+                   chestFwd, chestRgt, torsoUp, 0.10f, 0.24f, 0.22f, outfit2);
+        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.16f, 0.0f, 0.02f), 0.040f, accent);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.145f, waistR + 0.062f, 0.048f, outfit2);
+        DrawLitBox(LocalBasisToWorld(lSh, chestFwd, chestRgt, torsoUp, 0.0f, -0.04f, 0.04f),
+                   chestFwd, chestRgt, torsoUp, 0.14f, 0.13f, 0.06f, outfit2);
+        DrawLitBox(LocalBasisToWorld(rSh, chestFwd, chestRgt, torsoUp, 0.0f,  0.04f, 0.04f),
+                   chestFwd, chestRgt, torsoUp, 0.14f, 0.13f, 0.06f, outfit2);
+    } else if (f.fighter == FighterId::Meilin) {
+        // XIAOYU-STYLE CRIMSON & GOLD QIPAO KUNG-FU TUNIC + FLARED GOLD-TRIMMED SKIRT!
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.118f, waistR + 0.048f, 0.038f, outfit2);
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.22f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.255f, 0.36f * heightScale, outfit2);
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.18f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.245f, 0.48f * heightScale, outfit1);
+    } else if (f.fighter == FighterId::Drago) {
+        // MARSHALL LAW / BRUCE LEE ICONIC YELLOW-AND-BLACK JUMPSUIT STRIPES & BLACK WAIST SASH!
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.140f, waistR + 0.056f, 0.036f, outfit2);
+        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, -chestR, 0.08f),
+                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f, -hipHalf, -0.04f),
+                      0.026f, 0.026f, outfit2);
+        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f,  chestR, 0.08f),
+                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f,  hipHalf, -0.04f),
+                      0.026f, 0.026f, outfit2);
+    } else if (f.fighter == FighterId::Sergei) {
+        // DRAGUNOV-STYLE DARK NAVY MILITARY TRENCH COAT + RED EPAULETTES + SILVER BUTTONS!
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.34f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.265f, 0.62f * heightScale, outfit1);
+        DrawLitBox(LocalBasisToWorld(lSh, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.06f),
+                   chestFwd, chestRgt, torsoUp, 0.08f, 0.11f, 0.03f, outfit2);
+        DrawLitBox(LocalBasisToWorld(rSh, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.06f),
+                   chestFwd, chestRgt, torsoUp, 0.08f, 0.11f, 0.03f, outfit2);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.150f, waistR + 0.062f, 0.044f, darkCol);
+        for (int b = 0; b < 3; ++b) {
+            DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.135f, -0.045f, 0.06f - b * 0.09f), 0.014f, {220, 228, 240, 255});
+            DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.135f,  0.045f, 0.06f - b * 0.09f), 0.014f, {220, 228, 240, 255});
+        }
+    } else if (f.fighter == FighterId::Titan) {
+        // KING-STYLE CHAMPIONSHIP GOLD WRESTLING BELT + EMERALD-GOLD TRUNKS!
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.174f, waistR + 0.068f, 0.056f, outfit2);
+        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.178f, 0.0f, 0.0f),
+                   torsoFwd, torsoRgt, torsoUp, 0.045f, 0.125f, 0.085f, Palette::UI_GOLD);
+    } else if (f.fighter == FighterId::Claire) {
+        // LILI-STYLE ARISTOCRATIC IVORY JACKET + CRIMSON BOW + LAYERED FLARED SAVATE SKIRT!
+        DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.04f), 0.042f, outfit2);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.118f, waistR + 0.048f, 0.045f, outfit2);
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.26f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.285f, 0.40f * heightScale, outfit2);
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.21f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.270f, 0.54f * heightScale, outfit1);
     }
 
     // =========================================================================
-    // 5. SEAMLESS 2-BONE IK ARMS (CLAMPED TO REAL HUMAN ARM LENGTH!), GLOVES & CHAINSAWS!
+    // 5. SEAMLESS 2-BONE IK ARMS, GLOVES, CHAINSAWS, ENERGY KATANA & AZAZEL CLAW!
     // =========================================================================
     float uArmLen = 0.30f * heightScale;
     float fArmLen = 0.28f * heightScale;
@@ -1567,17 +1868,29 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
     Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
 
-    Color sleeveCol = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga) ? outfit1 : skinCol;
+    Color sleeveCol = skinCol;
     Color foreArmCol = skinCol;
+    if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga || f.fighter == FighterId::Tariq ||
+        f.fighter == FighterId::Meilin || f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei ||
+        f.fighter == FighterId::Claire || f.fighter == FighterId::Kenshin) {
+        sleeveCol = outfit1;
+        if (f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei ||
+            f.fighter == FighterId::Claire || f.fighter == FighterId::Kenshin || f.fighter == FighterId::Tariq) {
+            foreArmCol = outfit1;
+        }
+    }
     if (f.fighter == FighterId::Alina) {
         sleeveCol = outfit1;
         foreArmCol = outfit1;
     }
+
     Color handCol = skinCol;
-    if (f.fighter == FighterId::Ryuji) handCol = {212, 46, 52, 255};
-    else if (f.fighter == FighterId::Bara) handCol = {196, 42, 46, 255};
-    else if (f.fighter == FighterId::Leon) handCol = {224, 44, 52, 255};
+    if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Bara || f.fighter == FighterId::Leon ||
+        f.fighter == FighterId::Claire) handCol = {216, 44, 52, 255};
     else if (f.fighter == FighterId::Alina) handCol = outfit2;
+    else if (f.fighter == FighterId::Tariq || f.fighter == FighterId::Sergei || f.fighter == FighterId::Kenshin) handCol = darkCol;
+    else if (f.fighter == FighterId::Zara) handCol = {148, 36, 206, 255}; // Cursed violet Azazel right hand!
+    else if (f.fighter == FighterId::Titan) handCol = outfit2;
 
     float shR  = 0.064f * limbScale;
     float elbR = 0.050f * limbScale;
@@ -1585,14 +1898,50 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     DrawHumanLimb(lSh, lElb, shR, elbR, sleeveCol);
     DrawHumanLimb(lElb, lHand, elbR * 0.96f, wrR, foreArmCol);
     DrawHumanLimb(rSh, rElb, shR, elbR, sleeveCol);
-    DrawHumanLimb(rElb, rHand, elbR * 0.96f, wrR, foreArmCol);
+    DrawHumanLimb(rElb, rHand, elbR * 0.96f, wrR, (f.fighter == FighterId::Zara) ? Color{138, 38, 198, 255} : foreArmCol);
 
     float fistR = prof.hasBoxingGloves ? 0.112f : (0.062f * limbScale);
-    DrawLitSphere(lHand, fistR, handCol);
+    DrawLitSphere(lHand, fistR, (f.fighter == FighterId::Zara) ? skinCol : handCol);
     DrawLitSphere(rHand, fistR, handCol);
     if (prof.hasBoxingGloves) {
         DrawLitSphere(Add3(Scale3(lHand, 0.78f), Scale3(lElb, 0.22f)), 0.078f, outfit2);
         DrawLitSphere(Add3(Scale3(rHand, 0.78f), Scale3(rElb, 0.22f)), 0.078f, outfit2);
+    }
+
+    // ZARA'S (ZAFINA-STYLE) CURSED GLOWING AZAZEL MYSTIC CLAW AURA!
+    if (prof.hasMysticClaw) {
+        bool clawSurging = (f.state == FighterActionState::Attacking &&
+                            (f.currentMove.anim == MoveAnimStyle::MysticClaw || f.currentMove.anim == MoveAnimStyle::SpiderCrawl));
+        float clawScale = clawSurging ? 1.55f : 0.92f;
+        Vector3 cDir = Norm3(Sub3(rHand, rElb), fwdFlat);
+        Vector3 cRgt = Norm3(Cross3(cDir, upWorld), rgtFlat);
+        Vector3 cUp  = Norm3(Cross3(cRgt, cDir), upWorld);
+        DrawSphere(rHand, 0.115f * clawScale, ColorAlpha({186, 46, 255, 255}, clawSurging ? 0.68f : 0.40f));
+        for (int cl = -1; cl <= 1; ++cl) {
+            Vector3 clBase = Add3(rHand, Scale3(cRgt, cl * 0.042f * clawScale));
+            Vector3 clTip  = Add3(Add3(clBase, Scale3(cDir, 0.26f * clawScale)), Scale3(cUp, (cl == 0 ? 0.04f : -0.02f)));
+            DrawCylinderEx(clBase, clTip, 0.022f * clawScale, 0.004f, 8, ColorAlpha({226, 78, 255, 255}, 0.92f));
+        }
+    }
+
+    // KENSHIN'S (YOSHIMITSU-STYLE) HELD GLOWING ENERGY KATANA!
+    if (prof.hasKatana) {
+        Vector3 kDir = Norm3(Sub3(rHand, rElb), fwdFlat);
+        if (f.state != FighterActionState::Attacking) {
+            // Angled dramatic ready katana pose!
+            kDir = Norm3(Add3(Scale3(chestFwd, 0.72f), Add3(Scale3(torsoUp, 0.56f), Scale3(chestRgt, 0.40f))), chestFwd);
+        }
+        Vector3 kRgt = Norm3(Cross3(kDir, upWorld), rgtFlat);
+        Vector3 kUp  = Norm3(Cross3(kRgt, kDir), upWorld);
+        Vector3 hilt = Add3(rHand, Scale3(kDir, -0.14f));
+        Vector3 guard = Add3(rHand, Scale3(kDir, 0.06f));
+        Vector3 bladeMid = Add3(guard, Scale3(kDir, 0.46f));
+        Vector3 bladeTip = Add3(guard, Scale3(kDir, 0.90f));
+        DrawHumanLimb(hilt, guard, 0.024f, 0.024f, darkCol);
+        DrawLitSphere(guard, 0.052f, Palette::UI_GOLD);
+        DrawLitBox(bladeMid, kDir, kRgt, kUp, 0.86f, 0.016f, 0.044f, WHITE);
+        DrawLitBox(bladeMid, kDir, kRgt, kUp, 0.92f, 0.028f, 0.072f, ColorAlpha(accent, 0.65f));
+        DrawSphere(bladeTip, 0.036f, ColorAlpha(accent, 0.88f));
     }
 
     // ALINA'S DEPLOYABLE TWIN FOREARM ENERGY CHAINSAWS (ALISA DESTRUCTIVE FORM!)
@@ -1644,54 +1993,76 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                            f.currentMove.anim == MoveAnimStyle::FlyingWingKick ||
                            f.currentMove.anim == MoveAnimStyle::ThrusterSlide ||
                            f.currentMove.anim == MoveAnimStyle::GingaCartwheel ||
-                           f.currentMove.anim == MoveAnimStyle::BackflipKick);
+                           f.currentMove.anim == MoveAnimStyle::BackflipKick ||
+                           f.currentMove.anim == MoveAnimStyle::DesertSlide ||
+                           f.currentMove.anim == MoveAnimStyle::HopkickLaunch ||
+                           f.currentMove.anim == MoveAnimStyle::DropKick ||
+                           f.currentMove.anim == MoveAnimStyle::MatterhornKick);
         Vector3 auraPos = isKickAnim ? rFoot : ((f.currentMove.anim == MoveAnimStyle::LeftJab) ? lHand : rHand);
         DrawSphere(auraPos, 0.20f, ColorAlpha(accent, 0.50f));
     }
 
     // =========================================================================
-    // 6. REALISTIC SCULPTED 3D HUMAN HEAD, FLUSH EXPRESSIVE EYES & 6 HAIRSTYLES!
+    // 6. REALISTIC SCULPTED 3D HUMAN HEAD, EXPRESSIVE EYES & 14 HAIRSTYLES/HEADGEARS!
     // =========================================================================
     float headScale = isFemale ? 0.96f : 1.0f;
     DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.14f * heightScale),
                   LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, 0.0f, -0.08f),
                   0.054f * (isFemale ? 0.84f : 1.0f), 0.048f * (isFemale ? 0.84f : 1.0f), skinCol);
 
+    Color headSkinCol = (f.fighter == FighterId::Titan) ? hairCol
+                        : ((f.fighter == FighterId::Kenshin) ? outfit1 : skinCol);
     DrawLitEllipsoid(head, chestFwd, chestRgt, torsoUp,
-                     0.130f * headScale, 0.118f * headScale, 0.150f * headScale, skinCol);
+                     0.130f * headScale, 0.118f * headScale, 0.150f * headScale, headSkinCol);
     DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.036f, 0.0f, -0.086f),
-                     chestFwd, chestRgt, torsoUp, 0.078f * headScale, 0.068f * headScale, 0.062f * headScale, skinCol);
-    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, -0.114f * headScale, -0.01f), 0.025f, skinCol);
-    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f,  0.114f * headScale, -0.01f), 0.025f, skinCol);
-    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.0f, -0.018f), 0.016f, skinCol);
-
-    Color lipCol = isFemale ? Color{226, 118, 134, 255} : Color{178, 116, 98, 255};
-    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f * headScale, 0.0f, -0.064f * headScale),
-                     chestFwd, chestRgt, torsoUp, 0.012f, 0.030f * headScale, 0.009f, lipCol);
-
-    // Flush Stylized Human Eyes (flattened along face normal so profile view looks natural!)
-    Color irisCol = {46, 86, 158, 255};
-    if (f.fighter == FighterId::Alina) irisCol = {54, 206, 132, 255};
-    else if (f.fighter == FighterId::Taiga) irisCol = {152, 72, 42, 255};
-    else if (f.fighter == FighterId::Bara) irisCol = {54, 122, 202, 255};
-    else if (f.fighter == FighterId::Kael) irisCol = {72, 46, 28, 255};
-
-    for (int side = -1; side <= 1; side += 2) {
-        float s = static_cast<float>(side);
-        Vector3 eyePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.114f * headScale, s * 0.044f * headScale, 0.012f);
-        DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.012f * headScale, 0.022f * headScale, 0.021f * headScale, WHITE);
-        DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.006f, 0.0f, 0.0f),
-                         chestFwd, chestRgt, torsoUp, 0.009f * headScale, 0.014f * headScale, 0.015f * headScale, irisCol);
-        DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.011f, 0.0f, 0.0f),
-                         chestFwd, chestRgt, torsoUp, 0.006f * headScale, 0.008f * headScale, 0.009f * headScale, darkCol);
-        Vector3 browA = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.120f * headScale, s * 0.020f, 0.042f);
-        Vector3 browB = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.112f * headScale, s * 0.066f, isFemale ? 0.046f : 0.052f);
-        DrawLitLimb(browA, browB, 0.007f, hairCol);
+                     chestFwd, chestRgt, torsoUp, 0.078f * headScale, 0.068f * headScale, 0.062f * headScale,
+                     (f.fighter == FighterId::Tariq) ? hairCol : headSkinCol); // Tariq groomed desert beard!
+    if (f.fighter != FighterId::Kenshin) {
+        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, -0.114f * headScale, -0.01f), 0.025f, headSkinCol);
+        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f,  0.114f * headScale, -0.01f), 0.025f, headSkinCol);
+        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.0f, -0.018f), 0.016f,
+                      (f.fighter == FighterId::Titan) ? darkCol : headSkinCol);
     }
 
-    // Character-specific Sculpted 3D Hairstyles!
-    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.036f, 0.0f, 0.036f),
-                     chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.126f * headScale, 0.132f * headScale, hairCol);
+    if (f.fighter != FighterId::Kenshin && f.fighter != FighterId::Titan) {
+        Color lipCol = isFemale ? Color{226, 118, 134, 255} : Color{178, 116, 98, 255};
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f * headScale, 0.0f, -0.064f * headScale),
+                         chestFwd, chestRgt, torsoUp, 0.012f, 0.030f * headScale, 0.009f, lipCol);
+    }
+
+    // Flush Stylized Human Eyes (or glowing Samurai Visor for Kenshin!)
+    if (f.fighter == FighterId::Kenshin) {
+        // Futuristic glowing emerald Yoshimitsu cyber-samurai visor!
+        DrawLitBox(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f, 0.0f, 0.015f),
+                   chestFwd, chestRgt, torsoUp, 0.030f, 0.175f, 0.044f, accent);
+    } else {
+        Color irisCol = {46, 86, 158, 255};
+        if (f.fighter == FighterId::Alina) irisCol = {54, 206, 132, 255};
+        else if (f.fighter == FighterId::Taiga) irisCol = {152, 72, 42, 255};
+        else if (f.fighter == FighterId::Zara) irisCol = {182, 58, 224, 255};
+        else if (f.fighter == FighterId::Titan) irisCol = {246, 198, 42, 255};
+        else if (f.fighter == FighterId::Tariq || f.fighter == FighterId::Kael || f.fighter == FighterId::Meilin || f.fighter == FighterId::Drago)
+            irisCol = {68, 44, 28, 255};
+
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            Vector3 eyePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.114f * headScale, s * 0.044f * headScale, 0.012f);
+            DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.012f * headScale, 0.022f * headScale, 0.021f * headScale, WHITE);
+            DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.006f, 0.0f, 0.0f),
+                             chestFwd, chestRgt, torsoUp, 0.009f * headScale, 0.014f * headScale, 0.015f * headScale, irisCol);
+            DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.011f, 0.0f, 0.0f),
+                             chestFwd, chestRgt, torsoUp, 0.006f * headScale, 0.008f * headScale, 0.009f * headScale, darkCol);
+            Vector3 browA = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.120f * headScale, s * 0.020f, 0.042f);
+            Vector3 browB = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.112f * headScale, s * 0.066f, isFemale ? 0.046f : 0.052f);
+            DrawLitLimb(browA, browB, 0.007f, (f.fighter == FighterId::Titan) ? darkCol : hairCol);
+        }
+    }
+
+    // Character-specific Sculpted 3D Hairstyles & Iconic Headgear!
+    if (f.fighter != FighterId::Tariq && f.fighter != FighterId::Titan && f.fighter != FighterId::Kenshin) {
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.036f, 0.0f, 0.036f),
+                         chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.126f * headScale, 0.132f * headScale, hairCol);
+    }
 
     if (f.fighter == FighterId::Ryuji) {
         for (int sp = 0; sp < 5; ++sp) {
@@ -1738,7 +2109,7 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     } else if (f.fighter == FighterId::Bara) {
         DrawLitBox(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.008f, 0.0f, 0.185f),
                    chestFwd, chestRgt, torsoUp, 0.148f, 0.148f, 0.205f, hairCol);
-    } else if (f.fighter == FighterId::Leon) {
+    } else if (f.fighter == FighterId::Leon || f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei) {
         DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.008f, 0.0f, 0.115f),
                          chestFwd, chestRgt, torsoUp, 0.132f, 0.122f, 0.062f, hairCol);
     } else if (f.fighter == FighterId::Kael) {
@@ -1749,6 +2120,80 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             Vector3 lTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, k * 0.046f, 0.04f);
             Vector3 lBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.18f, k * 0.060f + locSway, -0.22f);
             DrawHumanLimb(lTop, lBot, 0.024f, 0.018f, hairCol);
+        }
+    } else if (f.fighter == FighterId::Tariq) {
+        // SHAHEEN ICONIC RED-AND-WHITE KEFFIYEH HEADSCARF + BLACK AGAL RING + FLOWING DRAPE!
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.024f, 0.0f, 0.068f),
+                         chestFwd, chestRgt, torsoUp, 0.142f, 0.138f, 0.118f, WHITE);
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.010f, 0.0f, 0.095f),
+                         chestFwd, chestRgt, torsoUp, 0.134f, 0.132f, 0.065f, outfit2); // Red pattern crown
+        // Black Agal ring sitting cleanly around the crown!
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.112f),
+                         chestFwd, chestRgt, torsoUp, 0.146f, 0.142f, 0.026f, darkCol);
+        // Side & back draping keffiyeh cloth panels
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            DrawHumanLimb(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.04f, s * 0.118f, 0.05f),
+                          LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, s * 0.136f, -0.16f),
+                          0.046f, 0.036f, WHITE);
+        }
+        DrawHumanLimb(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.11f, 0.0f, 0.04f),
+                      LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.16f, 0.0f, -0.22f),
+                      0.075f, 0.056f, outfit2);
+    } else if (f.fighter == FighterId::Zara) {
+        // ZAFINA-STYLE LONG FLOWING MIDNIGHT HAIR + GOLDEN FOREHEAD CIRCLET & JEWEL!
+        float hSway = std::sin(t * 4.0f) * 0.04f;
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.072f),
+                         chestFwd, chestRgt, torsoUp, 0.132f, 0.124f, 0.018f, Palette::UI_GOLD);
+        DrawSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.068f), 0.022f, accent);
+        for (int k = -1; k <= 1; ++k) {
+            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, k * 0.068f, 0.02f);
+            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.15f, k * 0.088f + hSway, -0.34f);
+            DrawHumanLimb(bTop, bBot, 0.048f, 0.028f, hairCol);
+        }
+    } else if (f.fighter == FighterId::Kenshin) {
+        // YOSHIMITSU-STYLE HORNED SAMURAI KABUTO HELMET + GOLDEN CREST!
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, 0.0f, 0.07f),
+                         chestFwd, chestRgt, torsoUp, 0.148f, 0.148f, 0.115f, outfit2);
+        // Twin curved golden Samurai Kabuto horns!
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            Vector3 hBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.08f, s * 0.04f, 0.12f);
+            Vector3 hTip  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.12f, s * 0.24f, 0.30f);
+            DrawHumanLimb(hBase, hTip, 0.024f, 0.008f, Palette::UI_GOLD);
+        }
+    } else if (f.fighter == FighterId::Meilin) {
+        // XIAOYU-STYLE ICONIC TWIN CHINESE ODANGO HAIR BUNS WITH GOLDEN RIBBONS!
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.052f, 0.0f, 0.098f),
+                         chestFwd, chestRgt, torsoUp, 0.084f, 0.108f, 0.042f, hairCol);
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            Vector3 bunPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.135f, 0.125f);
+            DrawLitSphere(bunPos, 0.062f, hairCol);
+            DrawLitSphere(LocalBasisToWorld(bunPos, chestFwd, chestRgt, torsoUp, 0.02f, -s * 0.032f, -0.02f), 0.034f, outfit2);
+        }
+    } else if (f.fighter == FighterId::Titan) {
+        // KING-STYLE GOLDEN JAGUAR LUCHA MASK WITH SCULPTED JAGUAR EARS & SNOUT!
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.105f, 0.0f, -0.040f),
+                         chestFwd, chestRgt, torsoUp, 0.072f, 0.066f, 0.056f, {248, 224, 152, 255}); // Jaguar muzzle!
+        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.165f, 0.0f, -0.024f), 0.024f, darkCol);
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            Vector3 eBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.0f, s * 0.085f, 0.11f);
+            Vector3 eTip  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.02f, s * 0.135f, 0.22f);
+            DrawHumanLimb(eBase, eTip, 0.042f, 0.018f, hairCol);
+        }
+    } else if (f.fighter == FighterId::Claire) {
+        // LILI-STYLE LONG FLOWING GOLDEN BLONDE HAIR + CRIMSON RIBBON!
+        float hSway = std::sin(t * 4.2f) * 0.036f;
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.054f, 0.0f, 0.104f),
+                         chestFwd, chestRgt, torsoUp, 0.086f, 0.114f, 0.046f, hairCol);
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.005f, 0.0f, 0.098f),
+                         chestFwd, chestRgt, torsoUp, 0.128f, 0.124f, 0.024f, outfit2); // Crimson headband!
+        for (int k = -1; k <= 1; ++k) {
+            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.085f, k * 0.064f, 0.03f);
+            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.140f, k * 0.085f + hSway, -0.38f);
+            DrawHumanLimb(bTop, bBot, 0.052f, 0.034f, hairCol);
         }
     }
 
@@ -1803,15 +2248,15 @@ void DuelScene::Draw(const InputManager& input) const {
 }
 
 void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
-    Rectangle header{240.0f, 10.0f, 800.0f, 72.0f};
+    Rectangle header{220.0f, 10.0f, 840.0f, 72.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
-    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - PILIH PETARUNG", SCREEN_WIDTH / 2, 18, 30, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! Tekan Aksi 1 (F / K / A) untuk Siap.",
+    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - 14 PETARUNG TEKKEN", SCREEN_WIDTH / 2, 18, 28, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! A/D/W/S atau Panah: Pilih  |  Aksi 1 (F / K / A): Siap.",
                                        SCREEN_WIDTH / 2, 54, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
-    UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 252.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
+    UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 248.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
                                  Palette::UI_GOLD, Palette::INK);
-    UIHelper::DrawCenteredOutlinedText("VS", SCREEN_WIDTH / 2, 232, 38, WHITE, Palette::INK, 3);
+    UIHelper::DrawCenteredOutlinedText("VS", SCREEN_WIDTH / 2, 228, 38, WHITE, Palette::INK, 3);
 
     auto drawInfoCard = [&](int idx, Rectangle r) {
         const bool isTupi = (idx == 0);
@@ -1821,25 +2266,23 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
 
         UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.93f), ready ? Palette::UI_GREEN : accent, 0.14f, 3.0f);
 
-        // Coach Tupi/Rara Portrait + Chosen Human Fighter Name + Style Badge
-        CharacterRenderer::DrawPortrait(static_cast<PlayerId>(idx), {r.x + 34.0f, r.y + 30.0f}, 18.0f);
+        CharacterRenderer::DrawPortrait(static_cast<PlayerId>(idx), {r.x + 30.0f, r.y + 30.0f}, 17.0f);
         std::string title = std::string(isTupi ? "TUPI > " : "RARA > ") + prof.name;
-        UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 11.0f),
-                                   21, accent, Palette::INK, 1);
+        UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 54.0f), static_cast<int>(r.y + 11.0f),
+                                   19, accent, Palette::INK, 1);
 
-        // Style badge pill on top right of info card
-        Rectangle badgeR{r.x + r.width - 116.0f, r.y + 12.0f, 102.0f, 22.0f};
+        Rectangle badgeR{r.x + r.width - 104.0f, r.y + 11.0f, 92.0f, 22.0f};
         DrawRectangleRounded(badgeR, 0.45f, 6, ColorAlpha(prof.accentColor, 0.28f));
         DrawRectangleRoundedLinesEx(badgeR, 0.45f, 6, 1.4f, prof.accentColor);
         UIHelper::DrawCenteredOutlinedText(prof.badge, static_cast<int>(badgeR.x + badgeR.width * 0.5f),
-                                           static_cast<int>(badgeR.y + 4.0f), 11, WHITE, Palette::INK, 1);
+                                           static_cast<int>(badgeR.y + 4.0f), 10, WHITE, Palette::INK, 1);
 
-        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 38.0f), 12, Palette::UI_TEXT);
+        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 54.0f), static_cast<int>(r.y + 38.0f), 11, Palette::UI_TEXT);
 
         auto drawStatRow = [&](const char* lbl, int val, float y, Color col) {
-            UIHelper::DrawTextSmooth(lbl, static_cast<int>(r.x + 18.0f), static_cast<int>(y), 13, Palette::UI_MUTED);
+            UIHelper::DrawTextSmooth(lbl, static_cast<int>(r.x + 16.0f), static_cast<int>(y), 12, Palette::UI_MUTED);
             for (int b = 0; b < 5; ++b) {
-                Rectangle seg{r.x + 94.0f + b * 36.0f, y + 1.0f, 30.0f, 12.0f};
+                Rectangle seg{r.x + 88.0f + b * 32.0f, y + 1.0f, 26.0f, 12.0f};
                 DrawRectangleRounded(seg, 0.4f, 4, (b < val) ? col : Color{42, 52, 72, 255});
                 DrawRectangleRoundedLinesEx(seg, 0.4f, 4, 1.4f, Palette::INK);
             }
@@ -1848,91 +2291,124 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
         drawStatRow("SPEED",   prof.statSpeed,   r.y + 88.0f, {74, 206, 252, 255});
         drawStatRow("DEFENSE", prof.statDefense, r.y + 110.0f, {92, 224, 126, 255});
 
-        Rectangle sigBox{r.x + 14.0f, r.y + 135.0f, r.width - 28.0f, 34.0f};
+        Rectangle sigBox{r.x + 12.0f, r.y + 136.0f, r.width - 24.0f, 36.0f};
         DrawRectangleRounded(sigBox, 0.35f, 6, ColorAlpha(prof.accentColor, 0.22f));
         DrawRectangleRoundedLinesEx(sigBox, 0.35f, 6, 1.6f, prof.accentColor);
         UIHelper::DrawCenteredOutlinedText(prof.signatureMove, static_cast<int>(r.x + r.width * 0.5f),
-                                           static_cast<int>(sigBox.y + 9.0f), 12, WHITE, Palette::INK, 1);
+                                           static_cast<int>(sigBox.y + 11.0f), 11, WHITE, Palette::INK, 1);
 
-        Rectangle readyBar{r.x + 14.0f, r.y + r.height - 40.0f, r.width - 28.0f, 28.0f};
+        Rectangle readyBar{r.x + 12.0f, r.y + r.height - 40.0f, r.width - 24.0f, 28.0f};
         if (ready) {
             UIHelper::DrawGlossyRect(readyBar, {88, 224, 112, 255}, {46, 162, 68, 255}, WHITE, 0.5f, 1.8f);
             UIHelper::DrawCenteredOutlinedText("SIAP BERTARUNG! (Aksi 2: Batal)", static_cast<int>(r.x + r.width * 0.5f),
-                                               static_cast<int>(readyBar.y + 6.0f), 13, WHITE, Palette::INK, 1);
+                                               static_cast<int>(readyBar.y + 6.0f), 12, WHITE, Palette::INK, 1);
         } else {
             const auto& st = input.GetState(static_cast<PlayerId>(idx));
             const char* hint = st.gamepadConnected
-                ? "Kiri/Kanan: Ganti Petarung  |  Tombol A: PILIH"
-                : (isTupi ? "A/D: Ganti Petarung  |  F: PILIH" : "Panah: Ganti Petarung  |  K: PILIH");
+                ? "D-Pad: Pilih 14 Petarung  |  A: SIAP"
+                : (isTupi ? "WASD: Pilih Petarung  |  F: SIAP" : "Panah: Pilih Petarung  |  K: SIAP");
             UIHelper::DrawCenteredText(hint, static_cast<int>(r.x + r.width * 0.5f),
                                        static_cast<int>(readyBar.y + 6.0f), 12, Palette::UI_GOLD);
         }
     };
 
-    drawInfoCard(0, {30.0f, 434.0f, 404.0f, 226.0f});
-    drawInfoCard(1, {SCREEN_WIDTH - 434.0f, 434.0f, 404.0f, 226.0f});
+    drawInfoCard(0, {22.0f, 434.0f, 352.0f, 232.0f});
+    drawInfoCard(1, {SCREEN_WIDTH - 374.0f, 434.0f, 352.0f, 232.0f});
 
-    // 3-Arena Picker Strip cleanly centered above the 6-Fighter 3x2 Roster Grid!
-    UIHelper::DrawCenteredText("PILIH ARENA 3D (Tab / Klik):", SCREEN_WIDTH / 2, 437, 12, Palette::UI_GOLD);
+    // 3-Arena Picker Strip cleanly centered above the 14-Fighter 7x2 Roster Grid!
+    UIHelper::DrawCenteredText("PILIH ARENA 3D (Tab / Klik):", SCREEN_WIDTH / 2, 432, 11, Palette::UI_GOLD);
     const char* arenaShort[ARENA_COUNT] = {"DOJO TAMAN", "ATAP KASTIL", "PANTAI SUNSET"};
     const Color arenaCols[ARENA_COUNT] = {{88, 188, 82, 255}, {116, 134, 212, 255}, {252, 146, 64, 255}};
     for (int a = 0; a < ARENA_COUNT; ++a) {
-        Rectangle aBtn{459.0f + a * 122.0f, 456.0f, 116.0f, 36.0f};
+        Rectangle aBtn{390.0f + a * 168.0f, 448.0f, 162.0f, 34.0f};
         bool sel = (static_cast<int>(selectedArena_) == a);
         bool hov = input.IsMouseHovered(aBtn);
         Color bg = sel ? ColorBrightness(arenaCols[a], -0.15f) : (hov ? Color{54, 68, 96, 240} : Color{32, 42, 62, 235});
         UIHelper::DrawPanel(aBtn, bg, sel ? Palette::UI_GOLD : ColorAlpha(arenaCols[a], 0.55f), 0.30f, sel ? 2.8f : 1.5f);
         UIHelper::DrawCenteredOutlinedText(arenaShort[a], static_cast<int>(aBtn.x + aBtn.width * 0.5f),
-                                           static_cast<int>(aBtn.y + 11.0f), 11, WHITE, Palette::INK, 1);
+                                           static_cast<int>(aBtn.y + 10.0f), 11, WHITE, Palette::INK, 1);
     }
 
-    // Center 6-Fighter 3x2 Roster Grid (Cleanly spaced, zero overlap!)
-    float slotW = 114.0f;
-    float slotH = 68.0f;
-    float gapX = 10.0f;
-    float gapY = 10.0f;
-    float gridW = 3.0f * slotW + 2.0f * gapX;
+    // Center 14-Fighter 7x2 Tekken Roster Grid!
+    float slotW = 68.0f;
+    float slotH = 82.0f;
+    float gapX = 5.0f;
+    float gapY = 8.0f;
+    float gridW = 7.0f * slotW + 6.0f * gapX;
     float gridX = (SCREEN_WIDTH - gridW) * 0.5f;
-    float gridY = 506.0f;
+    float gridY = 492.0f;
     for (int m = 0; m < FIGHTER_COUNT; ++m) {
-        int col = m % 3;
-        int row = m / 3;
-        const auto& prof = DuelSimulation::GetProfile(static_cast<FighterId>(m));
+        int col = m % 7;
+        int row = m / 7;
+        FighterId fid = static_cast<FighterId>(m);
+        const auto& prof = DuelSimulation::GetProfile(fid);
         Rectangle slot{gridX + col * (slotW + gapX), gridY + row * (slotH + gapY), slotW, slotH};
         bool p1On = (selectIndex_[0] == m);
         bool p2On = (selectIndex_[1] == m);
         bool hov = input.IsMouseHovered(slot);
         Color rim = (p1On && p2On) ? Palette::UI_GOLD : (p1On ? Palette::TUPI_PRIMARY : (p2On ? Palette::RARA_PRIMARY : (hov ? WHITE : Palette::UI_BORDER)));
-        Color bg = ColorAlpha(prof.outfitSecondary, 0.38f);
-        if (m == static_cast<int>(FighterId::Alina)) bg = ColorAlpha({212, 62, 138, 255}, 0.42f);
-        UIHelper::DrawPanel(slot, bg, rim, 0.22f, (p1On || p2On) ? 3.0f : 1.6f);
+        Color bg = ColorAlpha(prof.outfitSecondary, 0.36f);
+        if (fid == FighterId::Alina) bg = ColorAlpha({212, 62, 138, 255}, 0.42f);
+        else if (fid == FighterId::Zara) bg = ColorAlpha({142, 42, 186, 255}, 0.42f);
+        else if (fid == FighterId::Tariq) bg = ColorAlpha({194, 54, 58, 255}, 0.40f);
+        UIHelper::DrawPanel(slot, bg, rim, 0.18f, (p1On || p2On) ? 2.8f : 1.4f);
 
-        // Mini stylized human portrait medallion (skin + hair + accent!)
-        Vector2 pCen{slot.x + 26.0f, slot.y + 34.0f};
-        DrawCircleV(pCen, 17.0f, Palette::INK);
-        DrawCircleV(pCen, 14.5f, prof.outfitPrimary);
-        DrawCircleV({pCen.x, pCen.y + 2.0f}, 10.5f, prof.skinColor);
-        DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.5f, 185.0f, 355.0f, 12, prof.hairColor);
-        DrawCircleV({pCen.x - 3.5f, pCen.y + 1.0f}, 1.8f, Palette::INK);
-        DrawCircleV({pCen.x + 3.5f, pCen.y + 1.0f}, 1.8f, Palette::INK);
+        // Stylized Human Fighter Mini Portrait with iconic headgear!
+        Vector2 pCen{slot.x + slot.width * 0.5f, slot.y + 27.0f};
+        DrawCircleV(pCen, 17.5f, Palette::INK);
+        DrawCircleV(pCen, 15.0f, prof.outfitPrimary);
+        if (fid == FighterId::Kenshin) {
+            // Horned Samurai Visor icon
+            DrawCircleV({pCen.x, pCen.y + 1.0f}, 11.0f, prof.outfitSecondary);
+            DrawRectangleRounded({pCen.x - 8.5f, pCen.y - 2.0f, 17.0f, 5.0f}, 0.5f, 4, prof.accentColor);
+            DrawLineEx({pCen.x - 4.0f, pCen.y - 9.0f}, {pCen.x - 11.0f, pCen.y - 16.0f}, 2.4f, Palette::UI_GOLD);
+            DrawLineEx({pCen.x + 4.0f, pCen.y - 9.0f}, {pCen.x + 11.0f, pCen.y - 16.0f}, 2.4f, Palette::UI_GOLD);
+        } else if (fid == FighterId::Titan) {
+            // Golden Jaguar Lucha Mask icon
+            DrawCircleV({pCen.x - 8.0f, pCen.y - 9.0f}, 4.0f, prof.hairColor);
+            DrawCircleV({pCen.x + 8.0f, pCen.y - 9.0f}, 4.0f, prof.hairColor);
+            DrawCircleV({pCen.x, pCen.y + 1.0f}, 10.5f, prof.hairColor);
+            DrawCircleV({pCen.x, pCen.y + 4.5f}, 5.0f, {248, 224, 152, 255});
+            DrawCircleV({pCen.x - 3.5f, pCen.y}, 1.8f, Palette::INK);
+            DrawCircleV({pCen.x + 3.5f, pCen.y}, 1.8f, Palette::INK);
+        } else {
+            DrawCircleV({pCen.x, pCen.y + 2.0f}, 10.0f, prof.skinColor);
+            if (fid == FighterId::Tariq) {
+                // Red-white Keffiyeh + Black Agal ring + beard!
+                DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.5f, 175.0f, 365.0f, 12, WHITE);
+                DrawCircleSector({pCen.x, pCen.y - 2.0f}, 10.5f, 195.0f, 345.0f, 12, prof.outfitSecondary);
+                DrawLineEx({pCen.x - 9.0f, pCen.y - 7.5f}, {pCen.x + 9.0f, pCen.y - 7.5f}, 2.6f, Palette::INK);
+                DrawCircleSector({pCen.x, pCen.y + 4.5f}, 7.5f, 15.0f, 165.0f, 10, prof.hairColor);
+            } else {
+                DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.0f, 185.0f, 355.0f, 12, prof.hairColor);
+                if (fid == FighterId::Meilin) {
+                    DrawCircleV({pCen.x - 9.5f, pCen.y - 8.5f}, 4.2f, prof.hairColor);
+                    DrawCircleV({pCen.x + 9.5f, pCen.y - 8.5f}, 4.2f, prof.hairColor);
+                } else if (fid == FighterId::Zara) {
+                    DrawCircleV({pCen.x, pCen.y - 4.0f}, 2.2f, prof.accentColor);
+                }
+            }
+            DrawCircleV({pCen.x - 3.4f, pCen.y + 1.0f}, 1.7f, Palette::INK);
+            DrawCircleV({pCen.x + 3.4f, pCen.y + 1.0f}, 1.7f, Palette::INK);
+        }
 
-        UIHelper::DrawOutlinedText(prof.name, static_cast<int>(slot.x + 48.0f), static_cast<int>(slot.y + 15.0f),
-                                   14, WHITE, Palette::INK, 1);
-        UIHelper::DrawTextSmooth(prof.title, static_cast<int>(slot.x + 48.0f), static_cast<int>(slot.y + 37.0f),
-                                 11, prof.accentColor);
+        UIHelper::DrawCenteredOutlinedText(prof.name, static_cast<int>(slot.x + slot.width * 0.5f),
+                                           static_cast<int>(slot.y + 49.0f), 11, WHITE, Palette::INK, 1);
+        UIHelper::DrawCenteredText(prof.title, static_cast<int>(slot.x + slot.width * 0.5f),
+                                   static_cast<int>(slot.y + 64.0f), 9, prof.accentColor);
 
         if (p1On) {
-            DrawCircleV({slot.x + 12.0f, slot.y + 11.0f}, 8.5f, Palette::TUPI_PRIMARY);
-            UIHelper::DrawCenteredText("1", static_cast<int>(slot.x + 12.0f), static_cast<int>(slot.y + 6.0f), 11, WHITE);
+            DrawCircleV({slot.x + 11.0f, slot.y + 11.0f}, 8.0f, Palette::TUPI_PRIMARY);
+            UIHelper::DrawCenteredText("1", static_cast<int>(slot.x + 11.0f), static_cast<int>(slot.y + 6.0f), 10, WHITE);
         }
         if (p2On) {
-            DrawCircleV({slot.x + slot.width - 12.0f, slot.y + 11.0f}, 8.5f, Palette::RARA_PRIMARY);
-            UIHelper::DrawCenteredText("2", static_cast<int>(slot.x + slot.width - 12.0f), static_cast<int>(slot.y + 6.0f), 11, WHITE);
+            DrawCircleV({slot.x + slot.width - 11.0f, slot.y + 11.0f}, 8.0f, Palette::RARA_PRIMARY);
+            UIHelper::DrawCenteredText("2", static_cast<int>(slot.x + slot.width - 11.0f), static_cast<int>(slot.y + 6.0f), 10, WHITE);
         }
     }
 
     DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Pilih Petarung (Tupi: A/D+F | Rara: Panah+K)  |  Tab/Klik: Ganti Arena  |  Enter: Mulai  |  Esc: Kembali",
+    UIHelper::DrawCenteredText("14 Petarung Tekken 3D (WASD+F / Panah+K / Klik)  |  Tab: Ganti Arena  |  Enter: Mulai  |  Esc: Kembali",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 25, 13, Palette::UI_TEXT);
 }
 

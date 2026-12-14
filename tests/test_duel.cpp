@@ -41,33 +41,51 @@ void Step(DuelSimulation& sim, int frames, const DuelCommand& c1 = {}, const Due
     }
 }
 
-void TestSixDistinctHumanTekkenFighters() {
-    const auto& ryuji = DuelSimulation::GetProfile(FighterId::Ryuji);
-    const auto& alina = DuelSimulation::GetProfile(FighterId::Alina);
-    const auto& taiga = DuelSimulation::GetProfile(FighterId::Taiga);
-    const auto& bara  = DuelSimulation::GetProfile(FighterId::Bara);
-    const auto& leon  = DuelSimulation::GetProfile(FighterId::Leon);
-    const auto& kael  = DuelSimulation::GetProfile(FighterId::Kael);
+void TestFourteenDistinctHumanTekkenFighters() {
+    const auto& ryuji   = DuelSimulation::GetProfile(FighterId::Ryuji);
+    const auto& alina   = DuelSimulation::GetProfile(FighterId::Alina);
+    const auto& taiga   = DuelSimulation::GetProfile(FighterId::Taiga);
+    const auto& bara    = DuelSimulation::GetProfile(FighterId::Bara);
+    const auto& leon    = DuelSimulation::GetProfile(FighterId::Leon);
+    const auto& kael    = DuelSimulation::GetProfile(FighterId::Kael);
+    const auto& tariq   = DuelSimulation::GetProfile(FighterId::Tariq);
+    const auto& zara    = DuelSimulation::GetProfile(FighterId::Zara);
+    const auto& kenshin = DuelSimulation::GetProfile(FighterId::Kenshin);
+    const auto& meilin  = DuelSimulation::GetProfile(FighterId::Meilin);
+    const auto& drago   = DuelSimulation::GetProfile(FighterId::Drago);
+    const auto& sergei  = DuelSimulation::GetProfile(FighterId::Sergei);
+    const auto& titan   = DuelSimulation::GetProfile(FighterId::Titan);
+    const auto& claire  = DuelSimulation::GetProfile(FighterId::Claire);
 
-    Expect(FIGHTER_COUNT == 6 && alina.hasWingsAndChainsaws && leon.hasBoxingGloves &&
-           alina.walkSpeed > ryuji.walkSpeed && bara.maxHp > leon.maxHp &&
-           ryuji.stance != alina.stance && taiga.stance != kael.stance,
-           "All 6 human fighters have unique stances, stats, and signature gear (Alisa wings/chainsaws, boxing gloves)");
+    Expect(FIGHTER_COUNT == 14 && alina.hasWingsAndChainsaws && leon.hasBoxingGloves &&
+           kenshin.hasKatana && zara.hasMysticClaw &&
+           claire.sidestepSpeed > alina.sidestepSpeed && titan.maxHp >= bara.maxHp &&
+           tariq.stance == FighterStance::DesertFalcon && zara.stance == FighterStance::ZafinaTarantula &&
+           meilin.walkSpeed > ryuji.walkSpeed && drago.stance != sergei.stance && taiga.stance != kael.stance,
+           "All 14 human fighters have unique stances, gear (Alisa wings, Katana, Azazel claw), and distinct stats");
 
-    MoveDef ryujiEwgf = DuelSimulation::GetMove(FighterId::Ryuji, MoveId::ForwardPunch);
-    MoveDef alinaSaw  = DuelSimulation::GetMove(FighterId::Alina, MoveId::ForwardPunch);
-    MoveDef alinaDive = DuelSimulation::GetMove(FighterId::Alina, MoveId::ForwardKick);
-    MoveDef taigaK4   = DuelSimulation::GetMove(FighterId::Taiga, MoveId::Kick4);
-    MoveDef baraDeath = DuelSimulation::GetMove(FighterId::Bara,  MoveId::ForwardPunch);
-    MoveDef leonJab4  = DuelSimulation::GetMove(FighterId::Leon,  MoveId::Jab4);
-    MoveDef kaelCart  = DuelSimulation::GetMove(FighterId::Kael,  MoveId::ForwardKick);
+    MoveDef ryujiEwgf   = DuelSimulation::GetMove(FighterId::Ryuji,   MoveId::ForwardPunch);
+    MoveDef alinaSaw    = DuelSimulation::GetMove(FighterId::Alina,   MoveId::ForwardPunch);
+    MoveDef tariqSlide  = DuelSimulation::GetMove(FighterId::Tariq,   MoveId::LowSweep);
+    MoveDef tariqHop    = DuelSimulation::GetMove(FighterId::Tariq,   MoveId::ForwardKick);
+    MoveDef zaraClaw    = DuelSimulation::GetMove(FighterId::Zara,    MoveId::ForwardPunch);
+    MoveDef zaraSpider  = DuelSimulation::GetMove(FighterId::Zara,    MoveId::LowSweep);
+    MoveDef kenshinSpin = DuelSimulation::GetMove(FighterId::Kenshin, MoveId::ForwardPunch);
+    MoveDef dragoJab4   = DuelSimulation::GetMove(FighterId::Drago,   MoveId::Jab4);
+    MoveDef sergeiWr2   = DuelSimulation::GetMove(FighterId::Sergei,  MoveId::ForwardPunch);
+    MoveDef titanThrow  = DuelSimulation::GetMove(FighterId::Titan,   MoveId::Throw);
+    MoveDef titanDrop   = DuelSimulation::GetMove(FighterId::Titan,   MoveId::ForwardKick);
+    MoveDef claireMatt  = DuelSimulation::GetMove(FighterId::Claire,  MoveId::ForwardKick);
 
-    Expect(ryujiEwgf.anim == MoveAnimStyle::ElectricUppercut && ryujiEwgf.launchVelY > 6.5f &&
+    Expect(ryujiEwgf.anim == MoveAnimStyle::ElectricUppercut &&
            alinaSaw.anim == MoveAnimStyle::ChainsawRush && alinaSaw.multiHit &&
-           alinaDive.anim == MoveAnimStyle::FlyingWingKick && alinaDive.launchVelY > 6.5f &&
-           taigaK4.id == MoveId::Kick4 && baraDeath.damage >= 25.0f && baraDeath.wallSplat &&
-           leonJab4.id == MoveId::Jab4 && kaelCart.anim == MoveAnimStyle::GingaCartwheel,
-           "Every fighter has authentic distinct Tekken movesets & non-Mokujin animations");
+           tariqSlide.anim == MoveAnimStyle::DesertSlide && tariqHop.anim == MoveAnimStyle::HopkickLaunch && tariqHop.launchVelY > 7.0f &&
+           zaraClaw.anim == MoveAnimStyle::MysticClaw && zaraSpider.anim == MoveAnimStyle::SpiderCrawl &&
+           kenshinSpin.anim == MoveAnimStyle::BladeSpin && kenshinSpin.multiHit &&
+           dragoJab4.id == MoveId::Jab4 && sergeiWr2.anim == MoveAnimStyle::SupermanPunch &&
+           titanThrow.damage >= 28.0f && titanDrop.anim == MoveAnimStyle::DropKick &&
+           claireMatt.anim == MoveAnimStyle::MatterhornKick && claireMatt.launchVelY > 7.5f,
+           "All 14 fighters have authentic distinct Tekken movesets & non-Mokujin signature animations");
 }
 
 void TestAlinaMultiHitChainsawAndSidestepStrike() {
@@ -266,7 +284,7 @@ void TestArenasAndRageArt() {
 } // namespace
 
 int main() {
-    TestSixDistinctHumanTekkenFighters();
+    TestFourteenDistinctHumanTekkenFighters();
     TestAlinaMultiHitChainsawAndSidestepStrike();
     TestHighMidLowGuardAndThrow();
     TestLauncherAirJuggleAndWallSplat();

@@ -698,7 +698,7 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 68.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.12.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
+    UIHelper::DrawCenteredText("Versi 2.13.0  |  Game 2-Pemain Lokal (Gamepad, Keyboard & Mouse UI)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 102.0f), 15, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 136.0f, modal.width - 64.0f, 286.0f};
@@ -707,7 +707,7 @@ void MainMenuScene::DrawAboutModal() const {
     UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 44.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 70.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 96.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Duel Taman 3D (Tekken 3D: 6 Petarung Manusia, Gaya Alisa & Rage Art!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 122.0f), 14, {255, 168, 220, 255});
+    UIHelper::DrawTextSmooth("- Duel Taman 3D (Tekken 3D: 14 Petarung - Alisa, Shaheen, Zafina, dll!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 122.0f), 14, {255, 168, 220, 255});
     UIHelper::DrawTextSmooth("- Bola Taman (Arcade Sepak Bola 1v1 + Power-Up Lapangan)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 148.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("- Kebun Zombie (Co-op PvZ PS3 + Mode Survival Endless Tanpa Batas!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 174.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi, Kostum Rahasia Trofi, Aksesoris & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 200.0f), 14, WHITE);
