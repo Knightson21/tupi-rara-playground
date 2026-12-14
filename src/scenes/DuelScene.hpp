@@ -6,6 +6,7 @@
 #include "games/duel/DuelPBR.hpp"
 #include "games/duel/DuelHumanMesh.hpp"
 #include "games/duel/DuelAnimation.hpp"
+#include "games/duel/DuelArena.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -135,10 +136,11 @@ private:
     mutable std::array<bool, 8> prevTrailValid_{false, false, false, false, false, false, false, false};
     std::vector<CalloutBanner> callouts_;
 
-    // AAA PBR lighting pipeline & Seamless High-Poly Skinned Humanoid Models
+    // AAA PBR lighting pipeline, Seamless High-Poly Skinned Humanoid Models & 3D Arena Renderer
     bool resourcesReady_ = false;
     duel::DuelPBRRenderer pbr_;
     duel::HDModelRegistry hdModels_;
+    duel::DuelArenaRenderer arenaRenderer_;
     Shader defaultShader_{};
     Model sphereModel_{};
     Model cylModel_{};

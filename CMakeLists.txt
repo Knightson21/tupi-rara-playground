@@ -42,6 +42,7 @@ set(SOURCES
     src/games/duel/DuelPBR.cpp
     src/games/duel/DuelHumanMesh.cpp
     src/games/duel/DuelAnimation.cpp
+    src/games/duel/DuelArena.cpp
     src/games/bola/BolaLogic.cpp
     src/games/zombie/ZombieLogic.cpp
     src/scenes/MainMenuScene.cpp

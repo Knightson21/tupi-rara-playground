@@ -57,6 +57,7 @@ uniform float uImpactIntensity;
 uniform vec4 uMatParams; // x: roughness, y: metallic, z: sssStrength, w: sheenOrEmissive
 uniform int uMatType;
 uniform int uShadowPass;
+uniform float uTime;
 
 out vec4 finalColor;
 
@@ -285,6 +286,75 @@ void main() {
         }
     }
 
+    // World-space AAA Environmental PBR materials (zero UV stretching on floors, stone walls, ocean & foliage!)
+    if (uMatType == 8) {
+        // WoodPlanks: natural timber grain + plank seam grooves + per-plank tonal warmth!
+        vec2 wp = (abs(N0.y) > 0.55) ? fragPos.xz : vec2(fragPos.x + fragPos.z, fragPos.y);
+        float plankIdx = floor(wp.y * 2.4);
+        float plankFrac = fract(wp.y * 2.4);
+        float boardSeed = Hash21(vec2(plankIdx, floor((wp.x + plankIdx * 1.37) * 0.45)));
+        float seamY = smoothstep(0.0, 0.045, plankFrac) * smoothstep(1.0, 0.955, plankFrac);
+        float buttFrac = fract((wp.x + plankIdx * 1.37) * 0.45);
+        float seamX = smoothstep(0.0, 0.025, buttFrac) * smoothstep(1.0, 0.975, buttFrac);
+        float seam = min(seamY, seamX);
+        float grain = sin(wp.y * 54.0 + ValueNoise2D(vec2(wp.x * 2.5, wp.y * 14.0)) * 4.5);
+        float fineN = ValueNoise2D(wp * 12.0);
+        albedo *= (0.86 + 0.18 * boardSeed + 0.06 * grain) * mix(0.46, 1.0, seam);
+        roughness = clamp(roughness + (fineN - 0.5) * 0.16 + (1.0 - seam) * 0.28, 0.32, 0.88);
+        vec3 sideAxis = (abs(N0.y) > 0.55) ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+        vec3 tanAxis = normalize(cross(sideAxis, N0));
+        float grooveTilt = (plankFrac < 0.06 ? -0.25 : (plankFrac > 0.94 ? 0.25 : 0.0));
+        N = normalize(N0 + sideAxis * (grooveTilt + grain * 0.045) + tanAxis * ((fineN - 0.5) * 0.06));
+    } else if (uMatType == 9) {
+        // CarvedStone: staggered ashlar masonry blocks + recessed mortar + mineral weathering!
+        vec2 sp = (abs(N0.y) > 0.55) ? fragPos.xz : vec2(fragPos.x + fragPos.z, fragPos.y);
+        float row = floor(sp.y * 1.35);
+        float colShift = mod(row, 2.0) * 0.5;
+        vec2 cell = vec2(sp.x * 1.15 + colShift, sp.y * 1.35);
+        vec2 fcell = fract(cell);
+        float blockTone = Hash21(floor(cell));
+        float mortar = smoothstep(0.0, 0.055, fcell.x) * smoothstep(1.0, 0.945, fcell.x) *
+                       smoothstep(0.0, 0.065, fcell.y) * smoothstep(1.0, 0.935, fcell.y);
+        float grit0 = ValueNoise2D(sp * 8.5);
+        float grit1 = ValueNoise2D(sp * 8.5 + vec2(0.14, 0.0));
+        float grit2 = ValueNoise2D(sp * 8.5 + vec2(0.0, 0.14));
+        albedo *= (0.82 + 0.24 * blockTone + 0.10 * (grit0 - 0.5)) * mix(0.42, 1.0, mortar);
+        roughness = clamp(roughness + (grit0 - 0.5) * 0.16 + (1.0 - mortar) * 0.14, 0.58, 0.96);
+        vec3 upRef = (abs(N0.y) < 0.95) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 sT = normalize(cross(upRef, N0));
+        vec3 sB = normalize(cross(N0, sT));
+        N = normalize(N0 + sT * ((grit1 - grit0) * 0.42) + sB * ((grit2 - grit0) * 0.42));
+    } else if (uMatType == 10) {
+        // OceanWater: animated multi-wave ripples + shoreline foam + sparkling sunset Fresnel!
+        vec2 wp = fragPos.xz;
+        float rDist = length(wp);
+        float w1 = sin(wp.x * 1.45 + uTime * 1.9 + sin(wp.y * 0.85) * 1.2);
+        float w2 = cos(wp.y * 1.85 - uTime * 1.55 + wp.x * 0.65);
+        float w3 = sin((wp.x - wp.y) * 3.1 + uTime * 2.6) * 0.45;
+        float nx = (cos(wp.x * 1.45 + uTime * 1.9) * 0.11 + cos((wp.x - wp.y) * 3.1 + uTime * 2.6) * 0.07);
+        float nz = (-sin(wp.y * 1.85 - uTime * 1.55) * 0.11 - cos((wp.x - wp.y) * 3.1 + uTime * 2.6) * 0.07);
+        N = normalize(vec3(nx, 1.0, nz));
+        float waveHeight = (w1 + w2 + w3) * 0.16;
+        albedo = mix(albedo * 0.72, albedo * 1.18, clamp(waveHeight + 0.5, 0.0, 1.0));
+        // Gentle pulsing shoreline seafoam ring around the tropical island sandbank!
+        float shoreR = max(sheenOrEmissive, 8.2);
+        float shoreWave = sin(rDist * 4.5 - uTime * 2.4) * 0.5 + 0.5;
+        float shoreMask = smoothstep(shoreR + 2.4, shoreR - 0.1, rDist);
+        float foam = shoreMask * smoothstep(0.45, 0.92, shoreWave + shoreMask * 0.45);
+        albedo = mix(albedo, vec3(0.92, 0.95, 0.98), foam * 0.75);
+        roughness = mix(0.08, 0.62, foam);
+    } else if (uMatType == 11) {
+        // Foliage: organic leaf clusters + warm backlit subsurface sun glow!
+        float lf = ValueNoise2D(fragPos.xz * 4.2 + fragPos.y * 3.1);
+        float lf2 = ValueNoise2D(fragPos.xy * 7.5 - fragPos.z * 2.3);
+        albedo *= (0.80 + 0.30 * lf + 0.12 * (lf2 - 0.5));
+        roughness = clamp(roughness + (lf2 - 0.5) * 0.14, 0.50, 0.88);
+        vec3 upRef = (abs(N0.y) < 0.95) ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+        vec3 fT = normalize(cross(upRef, N0));
+        vec3 fB = normalize(cross(N0, fT));
+        N = normalize(N0 + fT * ((lf - 0.5) * 0.35) + fB * ((lf2 - 0.5) * 0.35));
+    }
+
     float NdotV = max(dot(N, V), 0.001);
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     if (uMatType == 1) {
@@ -292,6 +362,8 @@ void main() {
     } else if (uMatType == 7) {
         F0 = vec3(0.06);
         roughness = 0.06;
+    } else if (uMatType == 10) {
+        F0 = vec3(0.022); // Water dielectric IOR 1.33!
     }
 
     vec3 keyDir = normalize(uKeyDir);
@@ -367,6 +439,7 @@ void DuelPBRRenderer::Init() {
     locMatParams_       = GetShaderLocation(shader_, "uMatParams");
     locMatType_         = GetShaderLocation(shader_, "uMatType");
     locShadowPass_      = GetShaderLocation(shader_, "uShadowPass");
+    locTime_            = GetShaderLocation(shader_, "uTime");
 
     ready_ = true;
 }
@@ -401,6 +474,11 @@ void DuelPBRRenderer::BeginStage(const Camera3D& cam, const StageLightingRig& ri
     SetImpactLight({0.0f, 1.5f, 0.0f}, WHITE, 0.0f);
     SetShadowPass(false);
     SetMaterial(PresetFabric(0.75f, 0.15f));
+}
+
+void DuelPBRRenderer::SetTime(float timeSec) const {
+    if (!ready_) return;
+    SetShaderValue(shader_, locTime_, &timeSec, SHADER_UNIFORM_FLOAT);
 }
 
 void DuelPBRRenderer::SetImpactLight(Vector3 pos, Color col, float intensity) const {
@@ -459,6 +537,22 @@ PBRMaterialParams DuelPBRRenderer::PresetEye() {
     return {PBRMaterialType::EyeGloss, 0.06f, 0.0f, 0.0f, 0.0f};
 }
 
+PBRMaterialParams DuelPBRRenderer::PresetWood(float roughness) {
+    return {PBRMaterialType::WoodPlanks, roughness, 0.0f, 0.0f, 0.0f};
+}
+
+PBRMaterialParams DuelPBRRenderer::PresetStone(float roughness) {
+    return {PBRMaterialType::CarvedStone, roughness, 0.0f, 0.0f, 0.0f};
+}
+
+PBRMaterialParams DuelPBRRenderer::PresetWater(float shorelineRadius) {
+    return {PBRMaterialType::OceanWater, 0.09f, 0.0f, 0.0f, shorelineRadius};
+}
+
+PBRMaterialParams DuelPBRRenderer::PresetFoliage(float roughness) {
+    return {PBRMaterialType::Foliage, roughness, 0.0f, 0.35f, 0.0f};
+}
+
 StageLightingRig DuelPBRRenderer::GetSelectStageRig() {
     StageLightingRig rig;
     rig.keyDir      = {0.48f, 0.72f, 0.50f};
@@ -486,7 +580,7 @@ int DuelPBRRenderer::CountBoundUniforms() const {
     const int locs[TOTAL_CUSTOM_UNIFORMS] = {
         locViewPos_, locKeyDir_, locKeyColor_, locRimDir_, locRimColor_,
         locSkyColor_, locGroundColor_, locImpactPos_, locImpactColor_,
-        locImpactIntensity_, locMatParams_, locMatType_, locShadowPass_
+        locImpactIntensity_, locMatParams_, locMatType_, locShadowPass_, locTime_
     };
     int bound = 0;
     for (int l : locs) {

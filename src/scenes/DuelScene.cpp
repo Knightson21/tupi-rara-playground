@@ -89,6 +89,7 @@ void DuelScene::Init3DResources() {
     if (resourcesReady_) return;
     pbr_.Init();
     hdModels_.Init();
+    arenaRenderer_.Init(pbr_);
     sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 24, 24));
     cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 24));
     boxModel_ = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
@@ -115,6 +116,7 @@ void DuelScene::Unload3DResources() {
         UnloadModel(cylModel_);
         UnloadModel(boxModel_);
         UnloadModel(coneModel_);
+        arenaRenderer_.Unload();
         hdModels_.Unload();
         pbr_.Unload();
     }
@@ -870,22 +872,7 @@ void DuelScene::Draw3D(const InputManager& input) const {
         DrawRectangleGradientV(0, 0, w, h, {30, 46, 86, 255}, {16, 22, 42, 255});
         Draw3DSelectStage();
     } else {
-        ArenaTheme arena = sim_.GetArena();
-        if (arena == ArenaTheme::AtapKastil) {
-            DrawRectangleGradientV(0, 0, w, h, {24, 28, 66, 255}, {92, 64, 128, 255});
-            DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.085f,
-                       ColorAlpha({255, 246, 206, 255}, 0.25f));
-            DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.055f,
-                       {255, 248, 214, 255});
-        } else if (arena == ArenaTheme::PantaiSunset) {
-            DrawRectangleGradientV(0, 0, w, h, {128, 52, 118, 255}, {255, 152, 66, 255});
-            DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.145f,
-                       ColorAlpha({255, 214, 88, 255}, 0.35f));
-            DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.095f,
-                       {255, 224, 104, 255});
-        } else {
-            DrawRectangleGradientV(0, 0, w, h, {86, 178, 252, 255}, {255, 220, 168, 255});
-        }
+        arenaRenderer_.DrawSkyBackdrop(sim_.GetArena(), w, h, visualTime_);
         Draw3DFightStage();
     }
 }
@@ -1184,115 +1171,8 @@ void DuelScene::DrawCombatVFX3D() const {
 }
 
 void DuelScene::Draw3DArenaEnvironment() const {
-    ArenaTheme arena = sim_.GetArena();
-
-    Color outerGround = {96, 184, 72, 255};
-    Color rimCol      = Palette::WOOD_DARK;
-    Color floorOuter  = {226, 192, 140, 255};
-    Color floorInner  = {242, 214, 166, 255};
-    Color centerRing  = {218, 168, 96, 255};
-    Color centerCore  = {246, 224, 180, 255};
-    Color pillarCol   = Palette::WOOD_MID;
-    Color orbCol      = Palette::UI_GOLD;
-    Color railCol     = Palette::WOOD_LIGHT;
-
-    if (arena == ArenaTheme::AtapKastil) {
-        outerGround = {44, 52, 78, 255};
-        rimCol      = {74, 82, 102, 255};
-        floorOuter  = {122, 134, 158, 255};
-        floorInner  = {148, 160, 184, 255};
-        centerRing  = {84, 118, 196, 255};
-        centerCore  = {174, 188, 212, 255};
-        pillarCol   = {96, 106, 128, 255};
-        orbCol      = {92, 218, 255, 255};
-        railCol     = {134, 144, 166, 255};
-    } else if (arena == ArenaTheme::PantaiSunset) {
-        outerGround = {46, 162, 206, 255};
-        rimCol      = {146, 86, 42, 255};
-        floorOuter  = {222, 164, 96, 255};
-        floorInner  = {248, 208, 138, 255};
-        centerRing  = {242, 114, 68, 255};
-        centerCore  = {255, 224, 154, 255};
-        pillarCol   = {168, 114, 56, 255};
-        orbCol      = {255, 138, 44, 255};
-        railCol     = {208, 156, 86, 255};
-    }
-
-    DrawLitCylinder({0.0f, -0.35f, 0.0f}, 24.0f, 0.30f, outerGround);
-    if (arena == ArenaTheme::PantaiSunset) {
-        DrawCylinder({0.0f, -0.22f, 0.0f}, 8.8f, 9.2f, 0.14f, 36, {244, 210, 146, 255});
-    }
-
-    DrawLitCylinder({0.0f, -0.18f, 0.0f}, ARENA_RADIUS + 0.38f, 0.20f, rimCol);
-    DrawCylinder({0.0f, -0.02f, 0.0f}, ARENA_RADIUS, ARENA_RADIUS, 0.04f, 36, floorOuter);
-    DrawCylinder({0.0f, 0.022f, 0.0f}, ARENA_RADIUS - 0.35f, ARENA_RADIUS - 0.35f, 0.01f, 36, floorInner);
-    DrawCylinder({0.0f, 0.032f, 0.0f}, 1.35f, 1.35f, 0.01f, 28, centerRing);
-    DrawCylinder({0.0f, 0.038f, 0.0f}, 0.92f, 0.92f, 0.01f, 28, centerCore);
-
-    Vector3 camDir{camPos_.x - camTarget_.x, 0.0f, camPos_.z - camTarget_.z};
-    float camLen = std::sqrt(camDir.x * camDir.x + camDir.z * camDir.z);
-    if (camLen > 0.001f) {
-        camDir.x /= camLen;
-        camDir.z /= camLen;
-    }
-
-    constexpr int sides = 8;
-    for (int i = 0; i < sides; ++i) {
-        float a0 = (static_cast<float>(i) / sides) * 2.0f * PI;
-        float a1 = (static_cast<float>(i + 1) / sides) * 2.0f * PI;
-        Vector3 p0{std::cos(a0) * ARENA_RADIUS, 0.0f, std::sin(a0) * ARENA_RADIUS};
-        Vector3 p1{std::cos(a1) * ARENA_RADIUS, 0.0f, std::sin(a1) * ARENA_RADIUS};
-        Vector3 midWall{(p0.x + p1.x) * 0.5f, 0.0f, (p0.z + p1.z) * 0.5f};
-
-        float p0Dot = (p0.x * camDir.x + p0.z * camDir.z) / ARENA_RADIUS;
-        float segDot = (midWall.x * camDir.x + midWall.z * camDir.z) / ARENA_RADIUS;
-
-        if (p0Dot < 0.52f) {
-            DrawLitCylinder({p0.x, 0.0f, p0.z}, arena == ArenaTheme::AtapKastil ? 0.30f : 0.22f,
-                            arena == ArenaTheme::AtapKastil ? 2.05f : 1.85f, pillarCol);
-            float flicker = (arena == ArenaTheme::PantaiSunset) ? (0.26f + 0.04f * std::sin(visualTime_ * 14.0f + i)) : 0.26f;
-            DrawLitSphere({p0.x, arena == ArenaTheme::AtapKastil ? 2.18f : 1.92f, p0.z}, flicker, orbCol);
-        } else {
-            DrawLitCylinder({p0.x, 0.0f, p0.z}, 0.20f, 0.26f, pillarCol);
-        }
-
-        if (segDot < 0.42f) {
-            DrawLitLimb({p0.x, 0.45f, p0.z}, {p1.x, 0.45f, p1.z}, 0.08f, railCol);
-            DrawLitLimb({p0.x, 1.05f, p0.z}, {p1.x, 1.05f, p1.z}, 0.08f, railCol);
-            Color bannerRail = (arena == ArenaTheme::AtapKastil)
-                ? ((i % 2 == 0) ? Palette::UI_GOLD : Color{216, 52, 74, 255})
-                : ((i % 2 == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY);
-            DrawLitLimb({p0.x, 1.48f, p0.z}, {p1.x, 1.48f, p1.z}, 0.06f, bannerRail);
-        }
-    }
-
-    for (int i = 0; i < 10; ++i) {
-        float ang = (static_cast<float>(i) / 10.0f) * 2.0f * PI + 0.25f;
-        float dist = 9.4f + (i % 2) * 1.6f;
-        Vector3 base{std::cos(ang) * dist, -0.05f, std::sin(ang) * dist};
-        float treeDot = (base.x * camDir.x + base.z * camDir.z) / dist;
-        if (treeDot > 0.55f) continue;
-
-        if (arena == ArenaTheme::AtapKastil) {
-            DrawLitCylinder(base, 0.85f, 3.6f + (i % 3) * 0.7f, {78, 86, 112, 255});
-            DrawLitSphere({base.x, 3.7f + (i % 3) * 0.7f, base.z}, 0.98f,
-                          (i % 2 == 0) ? Color{64, 124, 212, 255} : Color{186, 54, 88, 255});
-        } else if (arena == ArenaTheme::PantaiSunset) {
-            Vector3 top{base.x * 0.94f, 3.2f, base.z * 0.94f};
-            DrawLitLimb(base, top, 0.24f, {168, 112, 62, 255});
-            for (int fr = 0; fr < 4; ++fr) {
-                float fa = fr * PI * 0.5f + ang;
-                DrawLitSphere({top.x + std::cos(fa) * 0.95f, top.y - 0.12f, top.z + std::sin(fa) * 0.95f},
-                              0.68f, {58, 168, 72, 255});
-            }
-            DrawLitSphere({top.x, top.y + 0.25f, top.z}, 0.52f, {82, 188, 78, 255});
-        } else {
-            DrawLitCylinder(base, 0.40f, 2.3f, Palette::WOOD_MID);
-            DrawLitSphere({base.x, 2.75f, base.z}, 1.45f, {74, 166, 68, 255});
-            DrawLitSphere({base.x + 0.65f, 2.35f, base.z + 0.4f}, 1.05f, {88, 184, 76, 255});
-            DrawLitSphere({base.x - 0.65f, 2.40f, base.z - 0.35f}, 1.00f, {64, 152, 64, 255});
-        }
-    }
+    arenaRenderer_.DrawArena(sim_.GetArena(), pbr_, camPos_, camTarget_, visualTime_);
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
 }
 
 void DuelScene::DrawFighterPreview3D(FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const {
