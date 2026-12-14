@@ -20,12 +20,19 @@ public:
     void Draw(const InputManager& input) const override;
 
     bool SupportsPause() const override { return true; }
-    bool CanPauseNow() const override { return sim_.GetPhase() == zombie::MatchPhase::Playing; }
+    bool CanPauseNow() const override {
+        return uiState_ == UiState::Playing && sim_.GetPhase() == zombie::MatchPhase::Playing;
+    }
 
-    // Visual QA helper
-    void QuickShowcaseDemo();
+    // Visual QA helpers
+    void QuickShowcaseDemo(bool endless = false);
 
 private:
+    enum class UiState {
+        ModeSelect,
+        Playing
+    };
+
     struct FloatingText {
         Vector2 pos{0.0f, 0.0f};
         Vector2 vel{0.0f, -48.0f};
@@ -36,9 +43,12 @@ private:
         float maxLife = 0.85f;
     };
 
-    void ProcessSimEvents();
+    void StartMatch(zombie::GameMode mode);
+    void UpdateModeSelect(const InputManager& input, SceneManager& manager);
+    void ProcessSimEvents(SceneManager& manager);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
+    void DrawModeSelect(const InputManager& input) const;
     void DrawBackyard() const;
     void DrawMowers() const;
     void DrawTileCursors() const;
@@ -55,6 +65,11 @@ private:
 
     static void DrawPlantArt(zombie::PlantType type, Vector2 center, float scale, float animPhase, float hpRatio);
 
+    UiState uiState_ = UiState::ModeSelect;
+    int modeSelection_ = 0; // 0 = Mode Klasik (2 Bendera), 1 = Survival Endless
+    float modeGuard_ = 0.0f;
+    zombie::GameMode activeMode_ = zombie::GameMode::Classic;
+
     zombie::ZombieSimulation sim_;
     ParticleSystem particles_;
     std::vector<FloatingText> floatingTexts_;
@@ -67,7 +82,7 @@ private:
     float confettiTimer_ = 0.0f;
     float endInputGuard_ = 0.0f;
     bool resultRecorded_ = false;
-    int endSelection_ = 0; // 0 = Main Lagi, 1 = Kembali ke Playground
+    int endSelection_ = 0;
 };
 
 } // namespace trp

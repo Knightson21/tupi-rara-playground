@@ -228,6 +228,82 @@ void TestLawnMowerAndDefeatAndVictory() {
     winSim.ForceFinalWaveClearedCheck();
     winSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
     Check(winSim.GetPhase() == MatchPhase::Victory, "Clearing final wave with 0 zombies triggers Victory");
+
+    // Seamless ContinueToEndless from Classic Victory keeps garden & starts Endless Flag 3 (+100 Sun!)
+    int sunBeforeCont = winSim.GetSun();
+    winSim.ContinueToEndless();
+    Check(winSim.IsEndless() && winSim.GetPhase() == MatchPhase::Playing &&
+          winSim.GetEndlessFlag() == 3 && winSim.GetFlagsSurvived() == 2 &&
+          winSim.GetSun() == sunBeforeCont + 100,
+          "ContinueToEndless transitions Classic Victory into Endless Flag 3 with +100 Sun");
+}
+
+void TestSurvivalEndlessMode() {
+    ZombieSimulation sim(808, GameMode::Endless);
+    Check(sim.IsEndless() && sim.GetSun() == 200 && sim.GetEndlessFlag() == 1,
+          "Endless mode starts with 200 Sun at Flag 1");
+
+    // Trigger Endless Flag 1 Huge Wave
+    sim.AdvanceEndlessToHugeWave();
+    bool sawHugeWave1 = false;
+    sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == ZombieEventType::HugeWaveStarted && ev.value == 1) sawHugeWave1 = true;
+    }
+    Check(sawHugeWave1 && !sim.GetZombies().empty(),
+          "Endless Flag 1 Huge Wave spawns zombies and emits HugeWaveStarted(1)");
+
+    // Clear all zombies in Flag 1 using Lawn Mowers / CherryBombs -> simulate clear via mower breach?
+    // Even cleaner: plant CherryBombs or trigger Mowers on rows, or let's verify Mower repair on Flag 2!
+    // Trigger Row 0 mower to become Spent first:
+    sim.SetSun(900);
+    sim.SpawnZombieDirect(ZombieType::Basic, 0, LAWN_LEFT - 12.0f);
+    for (int i = 0; i < 160; ++i) {
+        sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    }
+    Check(sim.GetMowers()[0].state == MowerState::Spent, "Row 0 Lawn Mower spent during Endless Flag 1");
+
+    // Wipe remaining Flag 1 zombies with CherryBombs across the lawn
+    for (int r = 0; r < ROWS; ++r) {
+        for (int c = 6; c <= 8; ++c) {
+            sim.SetSun(900);
+            sim.GetHeroMutable(PlayerId::Tupi).seedCooldowns[static_cast<int>(PlantType::CherryBomb)] = 0.0f;
+            sim.TryPlantAt(PlayerId::Tupi, PlantType::CherryBomb, r, c);
+        }
+    }
+    int sunBeforeClear = sim.GetSun();
+    bool sawFlag1Cleared = false;
+    for (int i = 0; i < 180; ++i) {
+        sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == ZombieEventType::EndlessFlagCleared && ev.value == 1) sawFlag1Cleared = true;
+        }
+        if (sawFlag1Cleared) break;
+    }
+    Check(sawFlag1Cleared && sim.GetFlagsSurvived() == 1 && sim.GetEndlessFlag() == 2 &&
+          sim.GetPhase() == MatchPhase::Playing && sim.IsInEndlessBreather() &&
+          sim.GetSun() >= sunBeforeClear + 100,
+          "Clearing Endless Flag 1 grants +100 Sun, enters breather, advances to Flag 2 (never ends on Victory!)");
+
+    // Fast-forward to Flag 2 Huge Wave and clear it -> verifies Spent Mower auto-repair every 2 flags!
+    sim.AdvanceEndlessToHugeWave();
+    sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    Check(!sim.GetZombies().empty(), "Endless Flag 2 Huge Wave spawns escalating zombies");
+    // Drop CherryBombs to clear Flag 2 zombies
+    for (int step = 0; step < 3; ++step) {
+        for (int r = 0; r < ROWS; ++r) {
+            sim.SetSun(900);
+            sim.GetHeroMutable(PlayerId::Rara).seedCooldowns[static_cast<int>(PlantType::CherryBomb)] = 0.0f;
+            sim.TryPlantAt(PlayerId::Rara, PlantType::CherryBomb, r, 8);
+        }
+        for (int i = 0; i < 70; ++i) {
+            sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        }
+    }
+    Check(sim.GetFlagsSurvived() >= 2 && sim.GetEndlessFlag() >= 3,
+          "Clearing Endless Flag 2 increments flagsSurvived to 2 and advances to Flag 3");
+    Check(sim.GetMowers()[0].state == MowerState::Ready,
+          "Clearing every 2nd Endless Flag automatically repairs Spent Lawn Mowers back to Ready!");
 }
 
 } // namespace
@@ -239,6 +315,7 @@ int main() {
     TestWallNutRepairAndCherryBomb();
     TestActiveHeroDirectCombat();
     TestLawnMowerAndDefeatAndVictory();
+    TestSurvivalEndlessMode();
 
     if (gFailures > 0) {
         std::fprintf(stderr, "ZombieCoopTests FAILED with %d failure(s).\n", gFailures);

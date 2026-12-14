@@ -177,6 +177,11 @@ struct GardenerCommand {
     int directSelectSeed = -1;      // Optional direct 0..5 pick (number keys or Mouse click)
 };
 
+enum class GameMode {
+    Classic, // 2 Huge Flag Waves -> Victory (can continue to Endless!)
+    Endless  // Survival Endless: infinite escalating Flag Waves + Sun/Mower bonuses!
+};
+
 enum class MatchPhase {
     Playing,
     Victory,
@@ -193,7 +198,9 @@ enum class ZombieEventType {
     ZombieKilled,
     SunCollected,
     MowerTriggered,
+    MowerRestored,
     HugeWaveStarted,
+    EndlessFlagCleared,
     HeroDizzy,
     HeroRecovered
 };
@@ -207,9 +214,10 @@ struct ZombieEvent {
 
 class ZombieSimulation {
 public:
-    explicit ZombieSimulation(uint32_t rngSeed = 0);
+    explicit ZombieSimulation(uint32_t rngSeed = 0, GameMode mode = GameMode::Classic);
 
-    void Reset(uint32_t rngSeed = 0);
+    void Reset(uint32_t rngSeed = 0, GameMode mode = GameMode::Classic);
+    void ContinueToEndless(); // Seamlessly keep Classic Victory lawn & enter Endless Flag 3+!
     void Update(float dt, const GardenerCommand& p1Cmd, const GardenerCommand& p2Cmd);
 
     // Direct actions (also callable from Mouse clicks or deterministic unit tests)
@@ -223,11 +231,17 @@ public:
     static bool WorldToCell(Vector2 pos, int& outRow, int& outCol);
 
     // Accessors
+    GameMode GetMode() const { return mode_; }
+    bool IsEndless() const { return mode_ == GameMode::Endless; }
     MatchPhase GetPhase() const { return phase_; }
     int GetSun() const { return sun_; }
     void SetSun(int val) { sun_ = val; }
     float GetWaveProgress() const; // 0.0 .. 1.0
     int GetFlagsCompleted() const { return flagsTriggered_; }
+    int GetEndlessFlag() const { return endlessFlag_; }
+    int GetFlagsSurvived() const { return flagsSurvived_; }
+    bool IsInEndlessBreather() const { return endlessBreatherTimer_ > 0.0f; }
+    float GetEndlessBreatherTimer() const { return endlessBreatherTimer_; }
     bool IsFinalWaveSpawned() const { return finalWaveSpawned_; }
     float GetElapsedTime() const { return elapsedTime_; }
     int GetTotalZombiesKilled() const { return totalZombiesKilled_; }
@@ -247,6 +261,7 @@ public:
     // Test helpers
     void SetAutoSpawnEnabled(bool enabled) { autoSpawnEnabled_ = enabled; }
     void ForceFinalWaveClearedCheck() { finalWaveSpawned_ = true; elapsedTime_ = 110.0f; }
+    void AdvanceEndlessToHugeWave();
 
 private:
     PlantEntity* FindPlantAt(int row, int col);
@@ -260,17 +275,26 @@ private:
     void UpdateSuns(float dt);
     void UpdateMowers(float dt);
     void UpdateWaveDirector(float dt);
+    void UpdateEndlessWaveDirector(float dt);
     void SpawnHugeWave(int flagNumber);
     uint32_t NextRand();
 
+    GameMode mode_ = GameMode::Classic;
     MatchPhase phase_ = MatchPhase::Playing;
     int sun_ = STARTING_SUN;
     float elapsedTime_ = 0.0f;
     float skySunTimer_ = 4.5f;
     float zombieSpawnTimer_ = 4.2f;
-    int flagsTriggered_ = 0; // 0 -> 1 (Flag 1) -> 2 (Final Huge Wave!)
+    int flagsTriggered_ = 0; // Classic: 0 -> 1 (Flag 1) -> 2 (Final Huge Wave!)
     bool finalWaveSpawned_ = false;
     bool autoSpawnEnabled_ = true;
+
+    // Survival Endless state
+    int endlessFlag_ = 1;            // Active Flag wave number (1, 2, 3, ...)
+    int flagsSurvived_ = 0;          // Total completed Flag waves!
+    float endlessCycleTimer_ = 0.0f; // 0 .. ENDLESS_CYCLE_TIME
+    bool endlessHugeSpawned_ = false;
+    float endlessBreatherTimer_ = 0.0f;
 
     int totalZombiesKilled_ = 0;
     int totalPlantsPlanted_ = 0;

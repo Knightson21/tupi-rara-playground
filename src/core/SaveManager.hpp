@@ -17,6 +17,7 @@ struct PlaygroundStats {
     int bolaTupiWins = 0;
     int bolaRaraWins = 0;
     int zombieWins = 0;
+    int zombieEndlessBestFlag = 0;
 };
 
 struct SaveData {

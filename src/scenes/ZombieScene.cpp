@@ -2,6 +2,7 @@
 
 #include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
@@ -23,34 +24,60 @@ Rectangle GetSeedCardRect(int index) {
     return {startX + index * (cardW + gap), 10.0f, cardW, 98.0f};
 }
 
+Rectangle GetModeCardRect(int idx) {
+    const float cardW = 470.0f;
+    const float cardH = 386.0f;
+    const float gap = 44.0f;
+    const float startX = (SCREEN_WIDTH - (cardW * 2.0f + gap)) * 0.5f;
+    return {startX + idx * (cardW + gap), 146.0f, cardW, cardH};
+}
+
 } // namespace
 
 ZombieScene::ZombieScene() {
-    Reset();
+    StartMatch(GameMode::Classic);
+    uiState_ = UiState::ModeSelect;
 }
 
 void ZombieScene::OnEnter(SceneManager& manager) {
     (void)manager;
-    Reset();
+    uiState_ = UiState::ModeSelect;
+    modeGuard_ = 0.25f;
+    visualTime_ = 0.0f;
+    particles_.Clear();
+    floatingTexts_.clear();
 }
 
 void ZombieScene::Reset() {
-    sim_.Reset(0);
+    if (uiState_ == UiState::Playing) {
+        StartMatch(activeMode_);
+    } else {
+        uiState_ = UiState::ModeSelect;
+        modeGuard_ = 0.22f;
+    }
+}
+
+void ZombieScene::StartMatch(GameMode mode) {
+    activeMode_ = mode;
+    uiState_ = UiState::Playing;
+    sim_.Reset(0, mode);
     particles_.Clear();
     floatingTexts_.clear();
     visualTime_ = 0.0f;
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
-    waveBannerTimer_ = 2.5f;
-    waveBannerText_ = "PERTAHANKAN KEBUN! TANAM & LAWAN ZOMBIE!";
+    waveBannerTimer_ = 2.6f;
+    waveBannerText_ = (mode == GameMode::Endless)
+        ? "SURVIVAL ENDLESS! BERTAHAN SELAMA MUNGKIN!"
+        : "PERTAHANKAN KEBUN! TANAM & LAWAN ZOMBIE!";
     confettiTimer_ = 0.0f;
     endInputGuard_ = 0.45f;
     resultRecorded_ = false;
     endSelection_ = 0;
 }
 
-void ZombieScene::QuickShowcaseDemo() {
-    Reset();
+void ZombieScene::QuickShowcaseDemo(bool endless) {
+    StartMatch(endless ? GameMode::Endless : GameMode::Classic);
     sim_.SetSun(650);
     // Plant a vibrant PvZ defense across all 5 rows!
     sim_.TryPlantAt(PlayerId::Tupi, PlantType::Sunflower, 0, 0);
@@ -60,7 +87,14 @@ void ZombieScene::QuickShowcaseDemo() {
     sim_.TryPlantAt(PlayerId::Tupi, PlantType::Repeater, 2, 2);
     sim_.TryPlantAt(PlayerId::Rara, PlantType::WallNut, 1, 4);
     sim_.TryPlantAt(PlayerId::Tupi, PlantType::WallNut, 3, 4);
-    sim_.SetSun(225);
+    sim_.SetSun(endless ? 325 : 225);
+
+    if (endless) {
+        // Showcase mid-Endless Flag 3 action!
+        sim_.ContinueToEndless();
+        // Skip breather so progress bar & zombies show active Endless wave!
+        sim_.SetSun(325);
+    }
 
     // Position Tupi & Rara right in the action!
     sim_.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(1, 5);
@@ -87,12 +121,64 @@ void ZombieScene::QuickShowcaseDemo() {
         sim_.Update(1.0f / 60.0f, (i == 34) ? p1Atk : GardenerCommand{}, (i == 34) ? p2Atk : GardenerCommand{});
     }
     waveBannerTimer_ = 2.4f;
-    waveBannerText_ = "GELOMBANG ZOMBIE BESAR MENDEKAT!";
+    waveBannerText_ = endless
+        ? "SURVIVAL ENDLESS - GELOMBANG BENDERA 3!"
+        : "GELOMBANG ZOMBIE BESAR MENDEKAT!";
+}
+
+void ZombieScene::UpdateModeSelect(const InputManager& input, SceneManager& manager) {
+    Rectangle backBtn{22.0f, 22.0f, 178.0f, 46.0f};
+    if (input.IsAnyCancelPressed() || input.IsAnyPausePressed() || input.IsMouseClicked(backBtn)) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        manager.RequestSceneChange(SceneType::Hub);
+        return;
+    }
+
+    int prev = modeSelection_;
+    if (input.IsAnyLeftPressed() || input.IsAnyRightPressed() ||
+        input.IsAnyUpPressed() || input.IsAnyDownPressed()) {
+        modeSelection_ = 1 - modeSelection_;
+    }
+
+    bool clicked = false;
+    for (int i = 0; i < 2; ++i) {
+        Rectangle card = GetModeCardRect(i);
+        if (input.IsMouseMoved() && input.IsMouseHovered(card)) {
+            modeSelection_ = i;
+        }
+        if (input.IsMouseClicked(card)) {
+            modeSelection_ = i;
+            clicked = true;
+        }
+    }
+
+    Rectangle startBtn{SCREEN_WIDTH * 0.5f - 235.0f, 574.0f, 470.0f, 60.0f};
+    if (input.IsMouseClicked(startBtn)) {
+        clicked = true;
+    }
+
+    if (modeSelection_ != prev) {
+        AudioManager::PlaySfx(SfxType::UiMove);
+    }
+
+    if (input.IsAnyConfirmPressed() || clicked) {
+        AudioManager::PlaySfx(SfxType::AttractionEnter);
+        StartMatch(modeSelection_ == 0 ? GameMode::Classic : GameMode::Endless);
+    }
 }
 
 void ZombieScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     visualTime_ += dt;
     particles_.Update(dt);
+
+    if (uiState_ == UiState::ModeSelect) {
+        if (modeGuard_ > 0.0f) {
+            modeGuard_ = std::max(0.0f, modeGuard_ - dt);
+            return;
+        }
+        UpdateModeSelect(input, manager);
+        return;
+    }
 
     if (shakeTimer_ > 0.0f) shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
     if (waveBannerTimer_ > 0.0f) waveBannerTimer_ = std::max(0.0f, waveBannerTimer_ - dt);
@@ -113,10 +199,14 @@ void ZombieScene::Update(float dt, const InputManager& input, SceneManager& mana
                 manager.RecordZombieWin();
                 AudioManager::PlaySfx(SfxType::MatchVictory);
             } else {
+                if (sim_.IsEndless()) {
+                    manager.RecordZombieEndlessBest(sim_.GetFlagsSurvived());
+                }
                 AudioManager::PlaySfx(SfxType::HazardBuzz);
             }
             resultRecorded_ = true;
             endInputGuard_ = 0.45f;
+            endSelection_ = 0;
         }
         if (sim_.GetPhase() == MatchPhase::Victory) {
             confettiTimer_ -= dt;
@@ -195,7 +285,7 @@ void ZombieScene::Update(float dt, const InputManager& input, SceneManager& mana
         AudioManager::PlaySfx(SfxType::UiMove);
     }
 
-    ProcessSimEvents();
+    ProcessSimEvents(manager);
 
     if (std::fmod(visualTime_, 0.11f) < dt) {
         for (int i = 0; i < PLAYER_COUNT; ++i) {
@@ -208,7 +298,7 @@ void ZombieScene::Update(float dt, const InputManager& input, SceneManager& mana
     }
 }
 
-void ZombieScene::ProcessSimEvents() {
+void ZombieScene::ProcessSimEvents(SceneManager& manager) {
     for (const auto& ev : sim_.GetFrameEvents()) {
         switch (ev.type) {
             case ZombieEventType::PlantPlaced:
@@ -277,13 +367,41 @@ void ZombieScene::ProcessSimEvents() {
                 shakeIntensity_ = 6.0f;
                 break;
 
-            case ZombieEventType::HugeWaveStarted:
-                waveBannerText_ = (ev.value >= 2) ? "GELOMBANG TERAKHIR ZOMBIE!!" : "GELOMBANG ZOMBIE BESAR MENDEKAT!";
+            case ZombieEventType::MowerRestored: {
+                particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 20, 45.0f, 155.0f, 4.0f, 7.5f, 0.65f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::ReviveChime);
+                FloatingText ft;
+                ft.pos = {LAWN_LEFT + 70.0f, LAWN_TOP + ROWS * CELL_H * 0.5f};
+                ft.text = "PEMOTONG RUMPUT DIPERBAIKI!";
+                ft.color = Palette::UI_GREEN;
+                ft.fontSize = 20;
+                ft.maxLife = 1.4f;
+                ft.life = ft.maxLife;
+                floatingTexts_.push_back(ft);
+                break;
+            }
+
+            case ZombieEventType::HugeWaveStarted: {
+                if (sim_.IsEndless()) {
+                    waveBannerText_ = "SURVIVAL ENDLESS - GELOMBANG BENDERA " + std::to_string(ev.value) + "!!";
+                } else {
+                    waveBannerText_ = (ev.value >= 2) ? "GELOMBANG TERAKHIR ZOMBIE!!" : "GELOMBANG ZOMBIE BESAR MENDEKAT!";
+                }
                 waveBannerTimer_ = 3.2f;
                 AudioManager::PlaySfx(SfxType::FightBell);
                 shakeTimer_ = 0.22f;
                 shakeIntensity_ = 5.0f;
                 break;
+            }
+
+            case ZombieEventType::EndlessFlagCleared: {
+                manager.RecordZombieEndlessBest(ev.value);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 28, 70.0f, 220.0f, 4.5f, 9.0f, 0.8f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::LevelClear);
+                waveBannerText_ = "BENDERA " + std::to_string(ev.value) + " SELESAI! BONUS +100 SUN!";
+                waveBannerTimer_ = 3.2f;
+                break;
+            }
 
             case ZombieEventType::HeroDizzy:
                 AudioManager::PlaySfx(SfxType::HeroHurt);
@@ -297,16 +415,19 @@ void ZombieScene::ProcessSimEvents() {
 }
 
 void ZombieScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
+    constexpr int count = 3;
     int prev = endSelection_;
-    if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
-        input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
-        endSelection_ = 1 - endSelection_;
+    if (input.IsAnyUpPressed() || input.IsAnyLeftPressed()) {
+        endSelection_ = (endSelection_ + count - 1) % count;
+    }
+    if (input.IsAnyDownPressed() || input.IsAnyRightPressed()) {
+        endSelection_ = (endSelection_ + 1) % count;
     }
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 110.0f, 660.0f, 500.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 340.0f, 84.0f, 680.0f, 552.0f};
     bool clicked = false;
-    for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
+    for (int i = 0; i < count; ++i) {
+        Rectangle btn{modal.x + 110.0f, 386.0f + i * 62.0f, modal.width - 220.0f, 50.0f};
         if (input.IsMouseMoved() && input.IsMouseHovered(btn)) endSelection_ = i;
         if (input.IsMouseClicked(btn)) {
             endSelection_ = i;
@@ -315,12 +436,31 @@ void ZombieScene::UpdateEndMenu(const InputManager& input, SceneManager& manager
     }
     if (endSelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
 
+    bool isWin = (sim_.GetPhase() == MatchPhase::Victory);
     if (input.IsAnyConfirmPressed() || clicked) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
-        if (endSelection_ == 0) {
-            Reset();
+        if (isWin) {
+            if (endSelection_ == 0) {
+                // Seamlessly continue Classic Victory garden right into Survival Endless Flag 3!
+                activeMode_ = GameMode::Endless;
+                sim_.ContinueToEndless();
+                resultRecorded_ = false;
+                waveBannerText_ = "LANJUT SURVIVAL ENDLESS - BENDERA 3 (+100 SUN)!";
+                waveBannerTimer_ = 3.2f;
+            } else if (endSelection_ == 1) {
+                StartMatch(GameMode::Classic);
+            } else {
+                manager.RequestSceneChange(SceneType::Hub);
+            }
         } else {
-            manager.RequestSceneChange(SceneType::Hub);
+            if (endSelection_ == 0) {
+                StartMatch(activeMode_);
+            } else if (endSelection_ == 1) {
+                uiState_ = UiState::ModeSelect;
+                modeGuard_ = 0.22f;
+            } else {
+                manager.RequestSceneChange(SceneType::Hub);
+            }
         }
     } else if (input.IsAnyCancelPressed()) {
         AudioManager::PlaySfx(SfxType::UiBack);
@@ -329,6 +469,11 @@ void ZombieScene::UpdateEndMenu(const InputManager& input, SceneManager& manager
 }
 
 void ZombieScene::Draw(const InputManager& input) const {
+    if (uiState_ == UiState::ModeSelect) {
+        DrawModeSelect(input);
+        return;
+    }
+
     ClearBackground({44, 78, 48, 255});
 
     Vector2 shakeOffset{0.0f, 0.0f};
@@ -357,16 +502,116 @@ void ZombieScene::Draw(const InputManager& input) const {
 
     if (waveBannerTimer_ > 0.0f && sim_.GetPhase() == MatchPhase::Playing) {
         float a = std::min(1.0f, waveBannerTimer_ * 1.4f);
-        Rectangle b{SCREEN_WIDTH * 0.5f - 280.0f, LAWN_BOTTOM - 68.0f, 560.0f, 52.0f};
+        Rectangle b{SCREEN_WIDTH * 0.5f - 310.0f, LAWN_BOTTOM - 68.0f, 620.0f, 52.0f};
         DrawRectangleRounded(b, 0.30f, 8, ColorAlpha({56, 20, 24, 255}, 0.92f * a));
         DrawRectangleRoundedLinesEx(b, 0.30f, 8, 2.8f, ColorAlpha(Palette::UI_GOLD, a));
         UIHelper::DrawCenteredOutlinedText(waveBannerText_.c_str(), SCREEN_WIDTH / 2, static_cast<int>(b.y + 14.0f),
-                                           22, ColorAlpha(Palette::UI_GOLD, a), ColorAlpha(Palette::INK, a), 2);
+                                           21, ColorAlpha(Palette::UI_GOLD, a), ColorAlpha(Palette::INK, a), 2);
     }
 
     if (sim_.GetPhase() == MatchPhase::Victory || sim_.GetPhase() == MatchPhase::Defeat) {
         DrawEndOverlay();
     }
+}
+
+void ZombieScene::DrawModeSelect(const InputManager& input) const {
+    // Render the lush sunny backyard gently dimmed behind the mode cards!
+    ClearBackground({44, 78, 48, 255});
+    DrawBackyard();
+    DrawMowers();
+    DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha({16, 26, 20, 255}, 0.72f));
+
+    // Top-left Back to Playground button
+    Rectangle backBtn{22.0f, 22.0f, 178.0f, 46.0f};
+    bool backHover = input.IsMouseHovered(backBtn);
+    UIHelper::DrawGlossyRect(backBtn,
+                             backHover ? Color{255, 168, 72, 255} : Color{234, 128, 52, 255},
+                             backHover ? Color{212, 108, 34, 255} : Color{186, 86, 28, 255},
+                             backHover ? Palette::UI_GOLD : WHITE, 0.35f, 2.2f);
+    UIHelper::DrawCenteredOutlinedText("< KE TAMAN", static_cast<int>(backBtn.x + backBtn.width * 0.5f),
+                                       static_cast<int>(backBtn.y + 13.0f), 17, WHITE, Palette::INK, 1);
+
+    // Top Wooden Header Banner
+    Rectangle header{256.0f, 14.0f, 768.0f, 94.0f};
+    UIHelper::DrawWoodBanner(header, 0.24f);
+    UIHelper::DrawCenteredOutlinedText("KEBUN ZOMBIE - PILIH MODE", SCREEN_WIDTH / 2, 24, 34,
+                                       Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Co-op PvZ PS3: Tanam Tanaman, Panen Matahari & Lawan Zombie Langsung Berdua!",
+                                       SCREEN_WIDTH / 2, 70, 14, {255, 242, 208, 255}, Palette::INK, 1);
+
+    const auto& stats = SaveManager::Get().stats;
+
+    for (int i = 0; i < 2; ++i) {
+        bool isEndlessCard = (i == 1);
+        bool sel = (modeSelection_ == i);
+        Rectangle base = GetModeCardRect(i);
+        float lift = sel ? (-6.0f + std::sin(visualTime_ * 6.0f) * 2.0f) : 0.0f;
+        Rectangle c{base.x, base.y + lift, base.width, base.height};
+
+        Color accent = isEndlessCard ? Color{248, 124, 52, 255} : Palette::UI_GREEN;
+        Color bg = sel ? (isEndlessCard ? Color{68, 42, 36, 248} : Color{36, 66, 48, 248})
+                       : Color{30, 42, 56, 240};
+        UIHelper::DrawPanel(c, bg, sel ? Palette::UI_GOLD : accent, 0.12f, sel ? 3.8f : 2.2f);
+
+        // Top Ribbon Pill
+        Rectangle tag{c.x + 26.0f, c.y + 20.0f, c.width - 52.0f, 34.0f};
+        UIHelper::DrawGlossyRect(tag,
+                                 isEndlessCard ? Color{248, 134, 52, 255} : Color{92, 210, 86, 255},
+                                 isEndlessCard ? Color{198, 66, 40, 255} : Color{48, 152, 52, 255},
+                                 sel ? Palette::UI_GOLD : WHITE, 0.45f, 2.0f);
+        UIHelper::DrawCenteredOutlinedText(isEndlessCard ? "SURVIVAL ENDLESS (TANPA BATAS!)" : "MODE KLASIK (2 BENDERA)",
+                                           static_cast<int>(c.x + c.width * 0.5f), static_cast<int>(tag.y + 7.0f),
+                                           17, WHITE, Palette::INK, 2);
+
+        // Illustrated Plant Preview Showcase inside each card!
+        Rectangle artBox{c.x + 28.0f, c.y + 70.0f, c.width - 56.0f, 118.0f};
+        DrawRectangleRounded(artBox, 0.16f, 6, ColorAlpha({76, 168, 64, 255}, 0.34f));
+        DrawRectangleRoundedLinesEx(artBox, 0.16f, 6, 1.8f, ColorAlpha(accent, 0.65f));
+        if (!isEndlessCard) {
+            DrawPlantArt(PlantType::Sunflower,  {artBox.x + 86.0f,  artBox.y + 62.0f}, 1.08f, visualTime_ * 3.0f, 1.0f);
+            DrawPlantArt(PlantType::Peashooter, {artBox.x + 206.0f, artBox.y + 62.0f}, 1.08f, visualTime_ * 3.4f, 1.0f);
+            DrawPlantArt(PlantType::WallNut,    {artBox.x + 324.0f, artBox.y + 62.0f}, 1.08f, visualTime_ * 2.5f, 1.0f);
+        } else {
+            DrawPlantArt(PlantType::SnowPea,    {artBox.x + 86.0f,  artBox.y + 62.0f}, 1.08f, visualTime_ * 3.6f, 1.0f);
+            DrawPlantArt(PlantType::CherryBomb, {artBox.x + 206.0f, artBox.y + 62.0f}, 1.08f, visualTime_ * 4.5f, 1.0f);
+            DrawPlantArt(PlantType::Repeater,   {artBox.x + 324.0f, artBox.y + 62.0f}, 1.08f, visualTime_ * 3.8f, 1.0f);
+        }
+
+        // Bullet features
+        if (!isEndlessCard) {
+            UIHelper::DrawTextSmooth("- Tahan 2 Gelombang Besar Bendera untuk Menang", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 206.0f), 15, WHITE);
+            UIHelper::DrawTextSmooth("- Modal Awal 150 Matahari + 5 Mesin Pemotong Rumput", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 234.0f), 15, WHITE);
+            UIHelper::DrawTextSmooth("- Setelah Menang bisa langsung Lanjut ke Endless!", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 262.0f), 15, Palette::UI_GREEN);
+        } else {
+            UIHelper::DrawTextSmooth("- Gelombang Bendera tanpa batas & makin menantang!", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 206.0f), 15, WHITE);
+            UIHelper::DrawTextSmooth("- Modal Awal 200 Matahari + Bonus +100 Sun tiap Bendera", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 234.0f), 15, WHITE);
+            UIHelper::DrawTextSmooth("- Pemotong Rumput otomatis diperbaiki tiap 2 Bendera!", static_cast<int>(c.x + 30.0f), static_cast<int>(c.y + 262.0f), 15, Palette::UI_GOLD);
+        }
+
+        // Persistent Stat Pill at bottom of card
+        Rectangle statPill{c.x + 36.0f, c.y + 306.0f, c.width - 72.0f, 52.0f};
+        UIHelper::DrawPanel(statPill, ColorAlpha(Palette::INK, 0.55f), sel ? Palette::UI_GOLD : accent, 0.35f, 2.0f);
+        char stBuf[64];
+        if (!isEndlessCard) {
+            std::snprintf(stBuf, sizeof(stBuf), "TOTAL KEMENANGAN KLASIK: %d", stats.zombieWins);
+        } else {
+            std::snprintf(stBuf, sizeof(stBuf), "REKOR TERBAIK ENDLESS: %d BENDERA", stats.zombieEndlessBestFlag);
+        }
+        UIHelper::DrawCenteredOutlinedText(stBuf, static_cast<int>(c.x + c.width * 0.5f),
+                                           static_cast<int>(statPill.y + 16.0f), 16,
+                                           sel ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
+    }
+
+    // Bottom Play CTA Button
+    Rectangle startBtn{SCREEN_WIDTH * 0.5f - 235.0f, 574.0f, 470.0f, 60.0f};
+    UIHelper::DrawMenuButton(startBtn,
+                             modeSelection_ == 0 ? "MULAI MODE KLASIK ->" : "MULAI SURVIVAL ENDLESS ->",
+                             true, modeSelection_ == 0 ? Palette::UI_GREEN : Color{244, 112, 46, 255}, visualTime_);
+
+    // Bottom Helper Strip
+    DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.94f));
+    UIHelper::DrawCenteredText("Kiri / Kanan atau Mouse: Pilih Mode  |  Klik / F / K / A / Enter: Mulai  |  Esc: Kembali ke Taman",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 29, 13, Palette::UI_TEXT);
 }
 
 void ZombieScene::DrawBackyard() const {
@@ -899,42 +1144,75 @@ void ZombieScene::DrawHUD(const InputManager& input) const {
         }
     }
 
-    // 3. Classic PvZ 2-Flag Zombie Wave Progress Panel (Top-Right)
+    // 3. Classic PvZ 2-Flag OR Survival Endless Flag Progress Panel (Top-Right)
+    bool endless = sim_.IsEndless();
     Rectangle progBox{896.0f, 10.0f, 370.0f, 96.0f};
-    UIHelper::DrawPanel(progBox, Palette::UI_PANEL, Palette::UI_GREEN, 0.16f, 2.2f);
-    UIHelper::DrawOutlinedText("KEBUN ZOMBIE (CO-OP)", static_cast<int>(progBox.x + 14.0f),
-                               static_cast<int>(progBox.y + 10.0f), 16, Palette::UI_GOLD, Palette::INK, 1);
-    char kBuf[32];
-    std::snprintf(kBuf, sizeof(kBuf), "ZOMBIE KALAH: %d", sim_.GetTotalZombiesKilled());
-    UIHelper::DrawTextSmooth(kBuf, static_cast<int>(progBox.x + 224.0f), static_cast<int>(progBox.y + 12.0f), 13, Palette::UI_GREEN);
+    UIHelper::DrawPanel(progBox, Palette::UI_PANEL, endless ? Color{248, 128, 52, 255} : Palette::UI_GREEN, 0.16f, 2.2f);
+    if (endless) {
+        char eTitle[40];
+        std::snprintf(eTitle, sizeof(eTitle), "ENDLESS - BENDERA %d", sim_.GetEndlessFlag());
+        UIHelper::DrawOutlinedText(eTitle, static_cast<int>(progBox.x + 14.0f),
+                                   static_cast<int>(progBox.y + 10.0f), 16, {255, 194, 82, 255}, Palette::INK, 1);
+        int best = std::max(SaveManager::Get().stats.zombieEndlessBestFlag, sim_.GetFlagsSurvived());
+        char bBuf[40];
+        std::snprintf(bBuf, sizeof(bBuf), "KILL: %d | REKOR: B%d", sim_.GetTotalZombiesKilled(), best);
+        UIHelper::DrawTextSmooth(bBuf, static_cast<int>(progBox.x + 208.0f), static_cast<int>(progBox.y + 12.0f), 12, Palette::UI_GOLD);
+    } else {
+        UIHelper::DrawOutlinedText("KEBUN ZOMBIE (CO-OP)", static_cast<int>(progBox.x + 14.0f),
+                                   static_cast<int>(progBox.y + 10.0f), 16, Palette::UI_GOLD, Palette::INK, 1);
+        char kBuf[32];
+        std::snprintf(kBuf, sizeof(kBuf), "ZOMBIE KALAH: %d", sim_.GetTotalZombiesKilled());
+        UIHelper::DrawTextSmooth(kBuf, static_cast<int>(progBox.x + 224.0f), static_cast<int>(progBox.y + 12.0f), 13, Palette::UI_GREEN);
+    }
 
-    // 2-Flag Progress Bar (fills right -> left like classic PvZ!)
+    // Flag Progress Bar (fills right -> left like classic PvZ!)
     Rectangle bar{progBox.x + 16.0f, progBox.y + 44.0f, progBox.width - 32.0f, 22.0f};
     float prog = sim_.GetWaveProgress();
     DrawRectangleRounded(bar, 0.45f, 6, {24, 34, 48, 240});
     if (prog > 0.01f) {
         float fillW = (bar.width - 4.0f) * prog;
+        Color barCol = endless ? Color{248, 134, 54, 255} : Color{96, 224, 92, 255};
         DrawRectangleRounded({bar.x + bar.width - 2.0f - fillW, bar.y + 2.0f, fillW, bar.height - 4.0f},
-                             0.42f, 6, {96, 224, 92, 255});
+                             0.42f, 6, barCol);
     }
     DrawRectangleRoundedLinesEx(bar, 0.45f, 6, 2.0f, Palette::UI_GOLD);
 
-    // 2 Red Flag markers at 48% and 96% (CCW winding so flags render crisply!)
-    for (float fFrac : {0.48f, 0.96f}) {
+    // Red Flag marker(s) (CCW winding so flags render crisply!)
+    auto drawFlag = [&](float fFrac) {
         float fx = bar.x + bar.width * (1.0f - fFrac);
         DrawLineEx({fx, bar.y - 8.0f}, {fx, bar.y + 12.0f}, 2.6f, WHITE);
         DrawTriangle({fx, bar.y - 8.0f}, {fx - 13.0f, bar.y - 3.0f}, {fx, bar.y + 2.0f}, Palette::UI_RED);
         DrawLineEx({fx, bar.y - 8.0f}, {fx - 13.0f, bar.y - 3.0f}, 1.4f, Palette::INK);
         DrawLineEx({fx - 13.0f, bar.y - 3.0f}, {fx, bar.y + 2.0f}, 1.4f, Palette::INK);
+    };
+    if (endless) {
+        drawFlag(0.96f);
+    } else {
+        drawFlag(0.48f);
+        drawFlag(0.96f);
     }
     // Mini Zombie head marker sliding along bar
     float zx = bar.x + bar.width - (bar.width * prog);
     DrawCircleV({zx, bar.y + bar.height * 0.5f}, 9.5f, Palette::INK);
     DrawCircleV({zx, bar.y + bar.height * 0.5f}, 7.6f, {148, 192, 126, 255});
 
-    UIHelper::DrawCenteredText("Tahan 2 Gelombang Bendera untuk Menang!",
-                               static_cast<int>(progBox.x + progBox.width * 0.5f),
-                               static_cast<int>(progBox.y + 73.0f), 12, Palette::UI_MUTED);
+    if (endless) {
+        char subBuf[64];
+        if (sim_.IsInEndlessBreather()) {
+            std::snprintf(subBuf, sizeof(subBuf), "Istirahat %.1fs - Siapkan Tanaman untuk Bendera %d!",
+                          sim_.GetEndlessBreatherTimer(), sim_.GetEndlessFlag());
+        } else {
+            std::snprintf(subBuf, sizeof(subBuf), "Bertahan %d Bendera | +100 Sun tiap Bendera selesai!",
+                          sim_.GetFlagsSurvived());
+        }
+        UIHelper::DrawCenteredText(subBuf, static_cast<int>(progBox.x + progBox.width * 0.5f),
+                                   static_cast<int>(progBox.y + 73.0f), 12,
+                                   sim_.IsInEndlessBreather() ? Palette::UI_GREEN : Palette::UI_GOLD);
+    } else {
+        UIHelper::DrawCenteredText("Tahan 2 Gelombang Bendera untuk Menang!",
+                                   static_cast<int>(progBox.x + progBox.width * 0.5f),
+                                   static_cast<int>(progBox.y + 73.0f), 12, Palette::UI_MUTED);
+    }
 
     // Bottom Controls Strip
     DrawRectangle(0, SCREEN_HEIGHT - 58, SCREEN_WIDTH, 58, {22, 30, 42, 248});
@@ -957,25 +1235,35 @@ void ZombieScene::DrawEndOverlay() const {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(BLACK, 0.72f));
 
     bool isWin = (sim_.GetPhase() == MatchPhase::Victory);
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 110.0f, 660.0f, 500.0f};
-    UIHelper::DrawPanel(modal, Palette::UI_PANEL, isWin ? Palette::UI_GOLD : Palette::UI_RED, 0.08f, 3.2f);
+    bool isEndless = sim_.IsEndless();
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 340.0f, 84.0f, 680.0f, 552.0f};
+    Color borderCol = isWin ? Palette::UI_GOLD : (isEndless ? Color{248, 134, 54, 255} : Palette::UI_RED);
+    UIHelper::DrawPanel(modal, Palette::UI_PANEL, borderCol, 0.08f, 3.2f);
 
     if (isWin) {
         UIHelper::DrawCenteredOutlinedText("KEBUN SELAMAT! KEMENANGAN!", SCREEN_WIDTH / 2,
-                                           static_cast<int>(modal.y + 24.0f), 32, Palette::UI_GOLD, Palette::INK, 3);
-        UIHelper::DrawCenteredText("Rumah Tupi & Rara berhasil dipertahankan dari semua gelombang zombie!",
-                                   SCREEN_WIDTH / 2, static_cast<int>(modal.y + 66.0f), 15, Palette::UI_GREEN);
+                                           static_cast<int>(modal.y + 22.0f), 31, Palette::UI_GOLD, Palette::INK, 3);
+        UIHelper::DrawCenteredText("Rumah Tupi & Rara selamat! Mau lanjut pertahankan kebun di Mode Endless?",
+                                   SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f), 15, Palette::UI_GREEN);
+    } else if (isEndless) {
+        UIHelper::DrawCenteredOutlinedText("SURVIVAL ENDLESS BERAKHIR!", SCREEN_WIDTH / 2,
+                                           static_cast<int>(modal.y + 22.0f), 31, {255, 174, 72, 255}, Palette::INK, 3);
+        char eSub[96];
+        std::snprintf(eSub, sizeof(eSub), "Hebat! Bertahan %d Bendera (Tumbang di Bendera %d)  |  Rekor Terbaik: %d Bendera",
+                      sim_.GetFlagsSurvived(), sim_.GetEndlessFlag(),
+                      std::max(SaveManager::Get().stats.zombieEndlessBestFlag, sim_.GetFlagsSurvived()));
+        UIHelper::DrawCenteredText(eSub, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f), 15, Palette::UI_GOLD);
     } else {
         UIHelper::DrawCenteredOutlinedText("ZOMBIE MASUK KE RUMAH!", SCREEN_WIDTH / 2,
-                                           static_cast<int>(modal.y + 24.0f), 32, Palette::UI_RED, Palette::INK, 3);
+                                           static_cast<int>(modal.y + 22.0f), 31, Palette::UI_RED, Palette::INK, 3);
         UIHelper::DrawCenteredText("Tanam lebih banyak Bunga Matahari & Kacang Dinding, lalu bantu pukul zombie!",
-                                   SCREEN_WIDTH / 2, static_cast<int>(modal.y + 66.0f), 15, Palette::UI_TEXT);
+                                   SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f), 15, Palette::UI_TEXT);
     }
 
-    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 110.0f, modal.y + 150.0f}, 36.0f);
-    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 110.0f, modal.y + 150.0f}, 36.0f);
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 110.0f, modal.y + 138.0f}, 34.0f);
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 110.0f, modal.y + 138.0f}, 34.0f);
 
-    Rectangle statBox{modal.x + 42.0f, modal.y + 206.0f, modal.width - 84.0f, 88.0f};
+    Rectangle statBox{modal.x + 42.0f, modal.y + 190.0f, modal.width - 84.0f, 88.0f};
     UIHelper::DrawPanel(statBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.16f, 1.8f);
     char s1[96], s2[96];
     std::snprintf(s1, sizeof(s1), "Zombie Kalah: %d   |   Tanaman Ditanam: %d   |   Sun Dipanen: %d",
@@ -986,11 +1274,15 @@ void ZombieScene::DrawEndOverlay() const {
     UIHelper::DrawCenteredText(s1, SCREEN_WIDTH / 2, static_cast<int>(statBox.y + 18.0f), 15, WHITE);
     UIHelper::DrawCenteredText(s2, SCREEN_WIDTH / 2, static_cast<int>(statBox.y + 48.0f), 15, Palette::UI_GOLD);
 
-    const char* opts[2] = {"MAIN LAGI", "KEMBALI KE PLAYGROUND"};
-    const Color cols[2] = {Palette::UI_GREEN, Palette::TUPI_PRIMARY};
-    for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
-        UIHelper::DrawMenuButton(btn, opts[i], endSelection_ == i, cols[i], visualTime_);
+    const char* winOpts[3]  = {"LANJUT SURVIVAL ENDLESS! (Bendera 3+)", "MAIN KLASIK LAGI", "KEMBALI KE PLAYGROUND"};
+    const char* loseOpts[3] = {isEndless ? "MAIN ENDLESS LAGI" : "COBA LAGI", "PILIH MODE LAIN", "KEMBALI KE PLAYGROUND"};
+    const Color winCols[3]  = {{248, 124, 52, 255}, Palette::UI_GREEN, Palette::TUPI_PRIMARY};
+    const Color loseCols[3] = {Palette::UI_GREEN, Palette::UI_GOLD, Palette::TUPI_PRIMARY};
+
+    for (int i = 0; i < 3; ++i) {
+        Rectangle btn{modal.x + 110.0f, 386.0f + i * 62.0f, modal.width - 220.0f, 50.0f};
+        UIHelper::DrawMenuButton(btn, isWin ? winOpts[i] : loseOpts[i],
+                                 endSelection_ == i, isWin ? winCols[i] : loseCols[i], visualTime_);
     }
 }
 

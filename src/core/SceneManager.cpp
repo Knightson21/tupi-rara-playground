@@ -146,6 +146,13 @@ void SceneManager::RecordZombieWin() {
     SaveManager::SyncStatsAndSave(stats_);
 }
 
+void SceneManager::RecordZombieEndlessBest(int flagsSurvived) {
+    if (flagsSurvived > stats_.zombieEndlessBestFlag) {
+        stats_.zombieEndlessBestFlag = flagsSurvived;
+        SaveManager::SyncStatsAndSave(stats_);
+    }
+}
+
 void SceneManager::UpdatePauseMenu(const InputManager& input) {
     constexpr int optionCount = 3;
 

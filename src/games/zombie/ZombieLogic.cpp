@@ -51,6 +51,8 @@ constexpr PlantSpec PLANT_SPECS[PLANT_COUNT] = {
 
 constexpr float FLAG1_TIME = 50.0f;
 constexpr float FINAL_WAVE_TIME = 104.0f;
+constexpr float ENDLESS_CYCLE_TIME = 46.0f;
+constexpr float ENDLESS_BREATHER_TIME = 4.5f;
 
 float VecDistSq(Vector2 a, Vector2 b) {
     float dx = a.x - b.x;
@@ -85,8 +87,8 @@ bool ZombieSimulation::WorldToCell(Vector2 pos, int& outRow, int& outCol) {
     return true;
 }
 
-ZombieSimulation::ZombieSimulation(uint32_t rngSeed) {
-    Reset(rngSeed);
+ZombieSimulation::ZombieSimulation(uint32_t rngSeed, GameMode mode) {
+    Reset(rngSeed, mode);
 }
 
 uint32_t ZombieSimulation::NextRand() {
@@ -97,21 +99,28 @@ uint32_t ZombieSimulation::NextRand() {
     return rngState_;
 }
 
-void ZombieSimulation::Reset(uint32_t rngSeed) {
+void ZombieSimulation::Reset(uint32_t rngSeed, GameMode mode) {
     if (rngSeed == 0) {
         rngState_ = static_cast<uint32_t>(std::time(nullptr)) ^ 0x9F2B7C11u;
     } else {
         rngState_ = rngSeed;
     }
 
+    mode_ = mode;
     phase_ = MatchPhase::Playing;
-    sun_ = STARTING_SUN;
+    sun_ = (mode_ == GameMode::Endless) ? 200 : STARTING_SUN;
     elapsedTime_ = 0.0f;
     skySunTimer_ = 4.2f;
-    zombieSpawnTimer_ = 5.0f;
+    zombieSpawnTimer_ = (mode_ == GameMode::Endless) ? 4.2f : 5.0f;
     flagsTriggered_ = 0;
     finalWaveSpawned_ = false;
     autoSpawnEnabled_ = true;
+
+    endlessFlag_ = 1;
+    flagsSurvived_ = 0;
+    endlessCycleTimer_ = 0.0f;
+    endlessHugeSpawned_ = false;
+    endlessBreatherTimer_ = 0.0f;
 
     totalZombiesKilled_ = 0;
     totalPlantsPlanted_ = 0;
@@ -141,7 +150,36 @@ void ZombieSimulation::Reset(uint32_t rngSeed) {
     }
 }
 
+void ZombieSimulation::ContinueToEndless() {
+    mode_ = GameMode::Endless;
+    phase_ = MatchPhase::Playing;
+    finalWaveSpawned_ = false;
+    flagsSurvived_ = 2;
+    endlessFlag_ = 3;
+    endlessCycleTimer_ = 0.0f;
+    endlessHugeSpawned_ = false;
+    endlessBreatherTimer_ = ENDLESS_BREATHER_TIME;
+    zombieSpawnTimer_ = 3.0f;
+    sun_ += 100;
+    // Restore heroes to full HP as a bonus entering Endless!
+    for (auto& h : heroes_) {
+        h.hp = h.maxHp;
+        h.dizzyTimer = 0.0f;
+    }
+}
+
+void ZombieSimulation::AdvanceEndlessToHugeWave() {
+    if (mode_ == GameMode::Endless) {
+        endlessBreatherTimer_ = 0.0f;
+        endlessCycleTimer_ = ENDLESS_CYCLE_TIME;
+    }
+}
+
 float ZombieSimulation::GetWaveProgress() const {
+    if (mode_ == GameMode::Endless) {
+        if (endlessBreatherTimer_ > 0.0f) return 0.0f;
+        return std::clamp(endlessCycleTimer_ / ENDLESS_CYCLE_TIME, 0.0f, 1.0f);
+    }
     return std::clamp(elapsedTime_ / FINAL_WAVE_TIME, 0.0f, 1.0f);
 }
 
@@ -278,6 +316,10 @@ int ZombieSimulation::SpawnZombieDirect(ZombieType type, int row, float x) {
             z.radius = 22.0f;
             break;
     }
+    if (mode_ == GameMode::Endless && endlessFlag_ > 1) {
+        float hpScale = 1.0f + std::min(1.8f, static_cast<float>(endlessFlag_ - 1) * 0.12f);
+        z.maxHp *= hpScale;
+    }
     z.hp = z.maxHp;
     zombies_.push_back(z);
     return z.id;
@@ -324,7 +366,11 @@ void ZombieSimulation::Update(float dt, const GardenerCommand& p1Cmd, const Gard
     }
 
     if (autoSpawnEnabled_) {
-        UpdateWaveDirector(dt);
+        if (mode_ == GameMode::Endless) {
+            UpdateEndlessWaveDirector(dt);
+        } else {
+            UpdateWaveDirector(dt);
+        }
     }
 
     UpdatePlants(dt);
@@ -333,7 +379,8 @@ void ZombieSimulation::Update(float dt, const GardenerCommand& p1Cmd, const Gard
     UpdateMowers(dt);
     UpdateSuns(dt);
 
-    if (phase_ == MatchPhase::Playing && finalWaveSpawned_ && zombies_.empty()) {
+    if (mode_ == GameMode::Classic && phase_ == MatchPhase::Playing && finalWaveSpawned_ && zombies_.empty()) {
+        flagsSurvived_ = 2;
         phase_ = MatchPhase::Victory;
     }
 }
@@ -822,20 +869,29 @@ void ZombieSimulation::UpdateSuns(float dt) {
 }
 
 void ZombieSimulation::SpawnHugeWave(int flagNumber) {
-    int count = (flagNumber == 1) ? 7 : 11;
+    int count = (mode_ == GameMode::Endless)
+        ? std::min(28, 7 + flagNumber * 3)
+        : ((flagNumber == 1) ? 7 : 11);
     for (int i = 0; i < count; ++i) {
-        int row = i % ROWS;
-        float stagger = static_cast<float>(i) * 26.0f + static_cast<float>(NextRand() % 28);
+        int row = (i + static_cast<int>(NextRand() % ROWS)) % ROWS;
+        if (i < ROWS) row = i; // Always pressure all 5 lanes evenly first!
+        float stagger = static_cast<float>(i) * 24.0f + static_cast<float>(NextRand() % 28);
         uint32_t r = NextRand() % 100;
         ZombieType t = ZombieType::Basic;
-        if (flagNumber == 1) {
+        if (flagNumber <= 1) {
             if (r < 42) t = ZombieType::Basic;
             else if (r < 78) t = ZombieType::Conehead;
             else t = ZombieType::Football;
-        } else {
+        } else if (flagNumber == 2) {
             if (r < 20) t = ZombieType::Basic;
             else if (r < 52) t = ZombieType::Conehead;
             else if (r < 80) t = ZombieType::Buckethead;
+            else t = ZombieType::Football;
+        } else {
+            // Escalating Endless Flag 3+: heavy armor & sprinters!
+            if (r < 12) t = ZombieType::Basic;
+            else if (r < 38) t = ZombieType::Conehead;
+            else if (r < 72) t = ZombieType::Buckethead;
             else t = ZombieType::Football;
         }
         SpawnZombieDirect(t, row, LAWN_RIGHT + 26.0f + stagger);
@@ -888,6 +944,99 @@ void ZombieSimulation::UpdateWaveDirector(float dt) {
     }
 
     SpawnZombieDirect(t, row, LAWN_RIGHT + 26.0f);
+}
+
+void ZombieSimulation::UpdateEndlessWaveDirector(float dt) {
+    // 1. Brief peaceful breather between Endless Flag waves to plant & harvest Sun!
+    if (endlessBreatherTimer_ > 0.0f) {
+        endlessBreatherTimer_ = std::max(0.0f, endlessBreatherTimer_ - dt);
+        return;
+    }
+
+    // 2. If Huge Wave for this Flag has spawned, wait until all zombies are cleared!
+    if (endlessHugeSpawned_) {
+        if (zombies_.empty()) {
+            flagsSurvived_ = endlessFlag_;
+            flagsTriggered_ = endlessFlag_;
+            sun_ += 100;
+            totalSunCollected_ += 100;
+
+            ZombieEvent cev;
+            cev.type = ZombieEventType::EndlessFlagCleared;
+            cev.pos = {LAWN_LEFT + COLS * CELL_W * 0.5f, LAWN_TOP + ROWS * CELL_H * 0.5f};
+            cev.value = endlessFlag_;
+            frameEvents_.push_back(cev);
+
+            // Every 2nd Endless Flag cleared: repair all Spent Lawn Mowers!
+            if (endlessFlag_ % 2 == 0) {
+                bool restoredAny = false;
+                for (int r = 0; r < ROWS; ++r) {
+                    auto& mw = mowers_[static_cast<size_t>(r)];
+                    if (mw.state == MowerState::Spent) {
+                        mw.state = MowerState::Ready;
+                        mw.x = LAWN_LEFT - 34.0f;
+                        restoredAny = true;
+                    }
+                }
+                if (restoredAny) {
+                    ZombieEvent rev;
+                    rev.type = ZombieEventType::MowerRestored;
+                    rev.pos = {LAWN_LEFT - 34.0f, LAWN_TOP + ROWS * CELL_H * 0.5f};
+                    rev.value = endlessFlag_;
+                    frameEvents_.push_back(rev);
+                }
+            }
+
+            endlessFlag_++;
+            endlessCycleTimer_ = 0.0f;
+            endlessHugeSpawned_ = false;
+            endlessBreatherTimer_ = ENDLESS_BREATHER_TIME;
+            zombieSpawnTimer_ = 2.6f;
+        }
+        return;
+    }
+
+    // 3. Advance cycle clock toward this Flag's Huge Wave!
+    endlessCycleTimer_ += dt;
+    if (endlessCycleTimer_ >= ENDLESS_CYCLE_TIME) {
+        endlessHugeSpawned_ = true;
+        flagsTriggered_ = endlessFlag_;
+        SpawnHugeWave(endlessFlag_);
+        return;
+    }
+
+    // 4. Steady escalating stream of zombies during the Flag build-up
+    zombieSpawnTimer_ -= dt;
+    if (zombieSpawnTimer_ > 0.0f) return;
+
+    int row = static_cast<int>(NextRand() % ROWS);
+    uint32_t roll = NextRand() % 100;
+    ZombieType t = ZombieType::Basic;
+    if (endlessFlag_ == 1) {
+        if (roll < 55) t = ZombieType::Basic;
+        else if (roll < 86) t = ZombieType::Conehead;
+        else t = ZombieType::Football;
+    } else if (endlessFlag_ == 2) {
+        if (roll < 30) t = ZombieType::Basic;
+        else if (roll < 64) t = ZombieType::Conehead;
+        else if (roll < 84) t = ZombieType::Buckethead;
+        else t = ZombieType::Football;
+    } else {
+        if (roll < 16) t = ZombieType::Basic;
+        else if (roll < 44) t = ZombieType::Conehead;
+        else if (roll < 74) t = ZombieType::Buckethead;
+        else t = ZombieType::Football;
+    }
+
+    SpawnZombieDirect(t, row, LAWN_RIGHT + 26.0f);
+    // Double-spawn occasional partner zombie on Flag 4+ for real PvZ Endless intensity!
+    if (endlessFlag_ >= 4 && (NextRand() % 100) < static_cast<uint32_t>(std::min(65, (endlessFlag_ - 3) * 15))) {
+        int row2 = (row + 1 + static_cast<int>(NextRand() % (ROWS - 1))) % ROWS;
+        ZombieType t2 = (roll < 50) ? ZombieType::Conehead : ZombieType::Buckethead;
+        SpawnZombieDirect(t2, row2, LAWN_RIGHT + 54.0f);
+    }
+
+    zombieSpawnTimer_ = std::max(0.95f, 3.8f - static_cast<float>(endlessFlag_ - 1) * 0.28f);
 }
 
 } // namespace zombie

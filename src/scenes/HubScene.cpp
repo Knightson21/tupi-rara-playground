@@ -438,7 +438,13 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
             }
             break;
         case SceneType::KebunZombie:
-            if (sessionStats_.zombieWins > 0) {
+            if (sessionStats_.zombieEndlessBestFlag > 0 && sessionStats_.zombieWins > 0) {
+                std::snprintf(buf, sizeof(buf), "M:%d | E:B%d", sessionStats_.zombieWins, sessionStats_.zombieEndlessBestFlag);
+                return buf;
+            } else if (sessionStats_.zombieEndlessBestFlag > 0) {
+                std::snprintf(buf, sizeof(buf), "Endless B%d", sessionStats_.zombieEndlessBestFlag);
+                return buf;
+            } else if (sessionStats_.zombieWins > 0) {
                 std::snprintf(buf, sizeof(buf), "Menang %d", sessionStats_.zombieWins);
                 return buf;
             }

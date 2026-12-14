@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
     bool aduSapiDemo = false;
     bool bolaDemo = false;
     bool zombieDemo = false;
+    bool zombieEndlessDemo = false;
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
@@ -75,6 +76,9 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--zombiedemo") == 0) {
             startScene = trp::SceneType::KebunZombie;
             zombieDemo = true;
+        } else if (std::strcmp(argv[i], "--zombieendless") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieEndlessDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
@@ -165,8 +169,10 @@ int main(int argc, char** argv) {
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();
         }
-        if (zombieDemo) {
-            zombieRaw->QuickShowcaseDemo();
+        if (zombieEndlessDemo) {
+            zombieRaw->QuickShowcaseDemo(true);
+        } else if (zombieDemo) {
+            zombieRaw->QuickShowcaseDemo(false);
         }
         if (labirinQuickLevel >= 0) {
             labirinRaw->QuickStartLevel(labirinQuickLevel);
