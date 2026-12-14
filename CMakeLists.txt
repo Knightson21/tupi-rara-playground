@@ -40,6 +40,7 @@ set(SOURCES
     src/games/labirin/LabirinLogic.cpp
     src/games/duel/DuelLogic.cpp
     src/games/bola/BolaLogic.cpp
+    src/games/zombie/ZombieLogic.cpp
     src/scenes/MainMenuScene.cpp
     src/scenes/HubScene.cpp
     src/scenes/AduSapiScene.cpp
@@ -48,6 +49,7 @@ set(SOURCES
     src/scenes/DuelScene.cpp
     src/scenes/BolaScene.cpp
     src/scenes/RumahScene.cpp
+    src/scenes/ZombieScene.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
@@ -150,6 +152,19 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_bola PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME BolaSoccerTests COMMAND test_bola)
+
+    add_executable(test_zombie
+        tests/test_zombie.cpp
+        src/games/zombie/ZombieLogic.cpp
+    )
+    target_include_directories(test_zombie PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_zombie PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME ZombieCoopTests COMMAND test_zombie)
 
     add_executable(test_save
         tests/test_save.cpp

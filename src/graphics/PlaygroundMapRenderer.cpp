@@ -232,6 +232,12 @@ void PlaygroundMapRenderer::BuildPaths() {
         32.0f, false
     });
 
+    // 8b. North-East Garden Trail: East Fork -> curving gracefully up to Kebun Zombie (832, 208)
+    paths_.push_back({
+        SampleCubic({896.0f, 362.0f}, {888.0f, 326.0f}, {854.0f, 294.0f}, {832.0f, 256.0f}, 20),
+        28.0f, false
+    });
+
     // 9. Narrow Scenic Outer Park Loop Footpaths (creating natural exploratory park loops!)
     // West lakeside meander: Adu Sapi south -> curving east of the lily pond -> Duel Taman north
     paths_.push_back({
@@ -255,13 +261,11 @@ void PlaygroundMapRenderer::BuildPaths() {
         {{472.0f, 192.0f}, 11.2f, 7.0f, {216, 204, 180, 255}},
         {{508.0f, 196.0f}, 9.6f,  6.2f, {206, 194, 172, 255}},
 
-        // NE scenic garden curve: Pertahankan Benteng -> Kabur Dari Labirin
-        {{724.0f, 196.0f}, 10.2f, 6.5f, {216, 204, 182, 255}},
-        {{762.0f, 182.0f}, 11.8f, 7.2f, {204, 192, 170, 255}},
-        {{802.0f, 176.0f}, 9.6f,  6.2f, {220, 208, 184, 255}},
-        {{842.0f, 184.0f}, 11.5f, 7.0f, {208, 196, 172, 255}},
-        {{882.0f, 198.0f}, 10.0f, 6.4f, {218, 206, 182, 255}},
-        {{920.0f, 212.0f}, 11.0f, 6.8f, {204, 192, 168, 255}},
+        // NE garden stepping-stones: Benteng -> Kebun Zombie -> Labirin
+        {{718.0f, 196.0f}, 10.2f, 6.5f, {216, 204, 182, 255}},
+        {{746.0f, 204.0f}, 10.8f, 6.8f, {204, 192, 170, 255}},
+        {{918.0f, 212.0f}, 10.6f, 6.6f, {218, 206, 182, 255}},
+        {{944.0f, 220.0f}, 10.2f, 6.4f, {204, 192, 168, 255}},
 
         // SW cottage garden shortcut: Duel Taman -> Rumah Tupi & Rara
         {{374.0f, 524.0f}, 10.4f, 6.6f, {218, 206, 184, 255}},
@@ -346,10 +350,10 @@ void PlaygroundMapRenderer::BuildTerrainDetails() {
         {{540.0f, 418.0f}, {255, 164, 96, 255}, {255, 234, 108, 255}, 4, 3.7f},
         {{718.0f, 416.0f}, {255, 142, 184, 255}, {255, 248, 236, 255}, 4, 4.4f},
 
-        // East storybook flower garden nook (north of east parkway)
-        {{806.0f, 292.0f}, {255, 126, 166, 255}, {255, 228, 86, 255}, 5, 5.2f},
-        {{846.0f, 312.0f}, {154, 216, 255, 255}, {214, 168, 255, 255}, 5, 6.1f},
-        {{876.0f, 286.0f}, {255, 246, 228, 255}, {255, 178, 92, 255}, 4, 7.0f},
+        // East storybook flower garden nook (framing Kebun Zombie south walkway)
+        {{794.0f, 304.0f}, {255, 126, 166, 255}, {255, 228, 86, 255}, 4, 5.2f},
+        {{852.0f, 322.0f}, {154, 216, 255, 255}, {214, 168, 255, 255}, 4, 6.1f},
+        {{918.0f, 294.0f}, {255, 246, 228, 255}, {255, 178, 92, 255}, 4, 7.0f},
 
         // South-east & south-west meadow pockets
         {{818.0f, 444.0f}, {255, 230, 88, 255}, {255, 146, 182, 255}, 4, 8.2f},
@@ -447,7 +451,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
         // East meadow & garden bushes
         {{1184.0f, 310.0f}, 0.90f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 226, 94, 255}, 0.6f},
         {{1184.0f, 414.0f}, 0.86f, BushVariant::Berry,     {56, 152, 72, 255}, {248, 92, 108, 255}, 1.9f},
-        {{856.0f, 266.0f},  0.76f, BushVariant::Flowering, {68, 172, 80, 255}, {255, 144, 186, 255}, 2.7f},
+        {{742.0f, 276.0f},  0.74f, BushVariant::Flowering, {68, 172, 80, 255}, {255, 144, 186, 255}, 2.7f},
 
         // South cottage yard & bottom corners
         {{496.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
@@ -460,7 +464,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
     benches_ = {
         {{504.0f, 330.0f}, 42.0f, true},   // Plaza NW seating nook (clear of Tupi!)
         {{730.0f, 404.0f}, 42.0f, false},  // Plaza SE seating nook
-        {{824.0f, 262.0f}, 42.0f, false},  // Overlooking East Flower Garden
+        {{428.0f, 434.0f}, 40.0f, true},   // Scenic South-West meadow bench
         {{412.0f, 150.0f}, 40.0f, true}    // Scenic North-West meadow bench
     };
 
@@ -826,6 +830,40 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
             DrawRectangleLinesEx({field.x + field.width - 9.0f, midY - 12.0f, 9.0f, 24.0f}, 1.5f, chalk);
             break;
         }
+        case SceneType::KebunZombie: {
+            // Hand-drawn wooden raised planter bed with classic PvZ checkered lawn & mini red lawnmower!
+            Rectangle frame{c.x - 74.0f, c.y - 36.0f, 148.0f, 78.0f};
+            DrawRectangleRounded({frame.x + 3.0f, frame.y + 5.0f, frame.width, frame.height}, 0.16f, 6, ColorAlpha(Palette::INK, 0.24f));
+            DrawRectangleRounded(frame, 0.16f, 6, Palette::WOOD_MID);
+            DrawRectangleRoundedLinesEx(frame, 0.16f, 6, 2.5f, Palette::INK);
+
+            Rectangle lawn{frame.x + 7.0f, frame.y + 7.0f, frame.width - 14.0f, frame.height - 14.0f};
+            DrawRectangleRounded(lawn, 0.10f, 6, {96, 198, 72, 255});
+            float cellW = lawn.width / 4.0f;
+            float cellH = lawn.height / 2.0f;
+            for (int r = 0; r < 2; ++r) {
+                for (int col = 0; col < 4; ++col) {
+                    Color tile = ((r + col) % 2 == 0) ? Color{118, 218, 86, 255} : Color{84, 186, 66, 255};
+                    DrawRectangle(static_cast<int>(lawn.x + col * cellW + 1.0f),
+                                  static_cast<int>(lawn.y + r * cellH + 1.0f),
+                                  static_cast<int>(cellW - 1.0f),
+                                  static_cast<int>(cellH - 1.0f), tile);
+                }
+            }
+            DrawRectangleRoundedLinesEx(lawn, 0.10f, 6, 1.8f, Palette::WOOD_DARK);
+
+            // Corner wooden planter pegs
+            const Vector2 pegs[4] = {
+                {frame.x + 4.5f, frame.y + 4.5f},
+                {frame.x + frame.width - 4.5f, frame.y + 4.5f},
+                {frame.x + 4.5f, frame.y + frame.height - 4.5f},
+                {frame.x + frame.width - 4.5f, frame.y + frame.height - 4.5f}
+            };
+            for (const auto& pg : pegs) {
+                DrawOutlinedCircle(pg, 3.0f, Palette::WOOD_LIGHT, 1.3f);
+            }
+            break;
+        }
         default: break;
     }
 
@@ -842,7 +880,7 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
     }
 }
 
-void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRenderInfo, 6>& attractions, float time) const {
+void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const {
     DrawMeadowBase(time);
     DrawLilyPond(time);
     DrawMergedPathNetwork();
@@ -1603,6 +1641,110 @@ void PlaygroundMapRenderer::DrawFootballFieldStructure(Vector2 c, float react, f
     DrawCircleV({ball.x - 4.0f, ball.y - 4.5f}, 2.6f, ColorAlpha(WHITE, 0.65f));
 }
 
+void PlaygroundMapRenderer::DrawZombieGardenStructure(Vector2 c, float react, float time) const {
+    float bounce = std::sin(time * (4.0f + react * 5.0f));
+    float sway = std::sin(time * (2.8f + react * 3.5f)) * (2.2f + react * 2.4f);
+
+    // 1. Charming low white picket garden fence along the back rim of the planter
+    float fenceY = c.y - 34.0f;
+    DrawLineEx({c.x - 68.0f, fenceY - 7.0f}, {c.x + 68.0f, fenceY - 7.0f}, 4.5f, Palette::INK);
+    DrawLineEx({c.x - 68.0f, fenceY - 7.0f}, {c.x + 68.0f, fenceY - 7.0f}, 2.2f, {252, 246, 234, 255});
+    for (int i = 0; i < 8; ++i) {
+        float px = c.x - 63.0f + i * 18.0f;
+        DrawPicketPost(px, fenceY + 2.0f, 16.0f);
+    }
+
+    // 2. Mini red backyard lawnmower parked on the left side of the garden
+    Vector2 mw{c.x - 58.0f, c.y + 14.0f};
+    DrawSoftShadow(mw.x, mw.y + 7.0f, 11.0f, 4.5f, 0.25f);
+    DrawLineEx({mw.x - 7.0f, mw.y - 1.0f}, {mw.x - 14.0f, mw.y - 12.0f}, 2.4f, Palette::INK);
+    DrawRectangleRounded({mw.x - 9.0f, mw.y - 6.0f, 18.0f, 10.0f}, 0.35f, 4, {236, 68, 72, 255});
+    DrawRectangleRoundedLinesEx({mw.x - 9.0f, mw.y - 6.0f, 18.0f, 10.0f}, 0.35f, 4, 1.8f, Palette::INK);
+    DrawOutlinedCircle({mw.x - 5.0f, mw.y + 4.0f}, 3.6f, {58, 64, 76, 255}, 1.3f);
+    DrawOutlinedCircle({mw.x + 5.0f, mw.y + 4.0f}, 3.6f, {58, 64, 76, 255}, 1.3f);
+
+    // 3. Smiling Sunflower (top-left garden tile) with warm sun glow on proximity!
+    Vector2 sf{c.x - 40.0f, c.y - 12.0f};
+    if (react > 0.05f) {
+        DrawCircleGradient(static_cast<int>(sf.x), static_cast<int>(sf.y - 8.0f), 22.0f + react * 8.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.36f * react), ColorAlpha(Palette::UI_GOLD, 0.0f));
+    }
+    DrawLineEx({sf.x, sf.y + 8.0f}, {sf.x + sway * 0.4f, sf.y - 8.0f}, 3.6f, {64, 168, 56, 255});
+    Vector2 sfHead{sf.x + sway * 0.6f, sf.y - 10.0f - std::fabs(bounce) * (1.2f + react * 2.5f)};
+    for (int p = 0; p < 8; ++p) {
+        float ang = (p * 45.0f + time * 18.0f) * DEG2RAD;
+        Vector2 pt{sfHead.x + std::cos(ang) * 9.5f, sfHead.y + std::sin(ang) * 9.5f};
+        DrawOutlinedCircle(pt, 4.2f, Palette::UI_GOLD, 1.3f);
+    }
+    DrawOutlinedCircle(sfHead, 7.6f, {146, 86, 40, 255}, 1.6f);
+    DrawCircleV({sfHead.x - 2.6f, sfHead.y - 1.5f}, 1.5f, Palette::INK);
+    DrawCircleV({sfHead.x + 2.6f, sfHead.y - 1.5f}, 1.5f, Palette::INK);
+    DrawLineEx({sfHead.x - 2.5f, sfHead.y + 2.5f}, {sfHead.x + 2.5f, sfHead.y + 2.5f}, 1.5f, {255, 224, 130, 255});
+
+    // 4. Lively Peashooter (bottom-left-mid tile) aiming right & shooting a mini pea!
+    Vector2 ps{c.x - 16.0f, c.y + 12.0f};
+    float shootPulse = 0.5f + 0.5f * std::sin(time * (5.2f + react * 4.0f));
+    DrawSoftShadow(ps.x, ps.y + 8.0f, 11.0f, 4.5f, 0.22f);
+    DrawOutlinedEllipse(ps.x - 5.0f, ps.y + 5.0f, 7.5f, 3.8f, {68, 184, 62, 255}, 1.4f);
+    DrawOutlinedEllipse(ps.x + 5.0f, ps.y + 5.0f, 7.5f, 3.8f, {68, 184, 62, 255}, 1.4f);
+    DrawLineEx({ps.x, ps.y + 5.0f}, {ps.x + sway * 0.4f, ps.y - 10.0f}, 4.2f, {62, 174, 54, 255});
+    Vector2 psHead{ps.x + sway * 0.5f - shootPulse * 1.6f, ps.y - 12.0f};
+    DrawOutlinedCircle(psHead, 9.2f, {124, 224, 72, 255}, 2.0f);
+    // Peashooter snout
+    Rectangle snout{psHead.x + 6.0f, psHead.y - 4.2f, 9.0f + shootPulse * 2.0f, 8.4f};
+    DrawRectangleRounded(snout, 0.4f, 4, {104, 206, 58, 255});
+    DrawRectangleRoundedLinesEx(snout, 0.4f, 4, 1.8f, Palette::INK);
+    DrawCircleV({snout.x + snout.width - 1.5f, psHead.y}, 3.0f, {36, 92, 34, 255});
+    DrawCircleV({psHead.x + 2.0f, psHead.y - 3.2f}, 2.2f, Palette::INK);
+    DrawCircleV({psHead.x + 2.6f, psHead.y - 3.8f}, 0.8f, WHITE);
+
+    // Flying cartoon mini pea zipping toward the zombie!
+    float peaT = std::fmod(time * (0.95f + react * 1.2f), 1.0f);
+    Vector2 peaPos{psHead.x + 17.0f + peaT * 38.0f, psHead.y - std::sin(peaT * PI) * 2.5f};
+    DrawOutlinedCircle(peaPos, 4.0f, {146, 246, 86, 255}, 1.4f);
+    DrawCircleV({peaPos.x - 1.2f, peaPos.y - 1.2f}, 1.3f, WHITE);
+
+    // 5. Sturdy Wall-Nut (center-right tile)
+    Vector2 wn{c.x + 16.0f, c.y - 4.0f};
+    DrawSoftShadow(wn.x, wn.y + 10.0f, 11.0f, 4.6f, 0.24f);
+    DrawOutlinedEllipse(wn.x, wn.y - 2.0f, 10.5f, 12.8f, {196, 138, 76, 255}, 2.0f);
+    DrawEllipse(static_cast<int>(wn.x - 3.0f), static_cast<int>(wn.y - 6.0f), 4.0f, 5.2f, {224, 170, 106, 255});
+    DrawCircleV({wn.x - 3.5f, wn.y - 4.0f}, 2.3f, WHITE);
+    DrawCircleV({wn.x + 3.5f, wn.y - 4.0f}, 2.3f, WHITE);
+    DrawCircleV({wn.x - 3.0f, wn.y - 4.0f}, 1.2f, Palette::INK);
+    DrawCircleV({wn.x + 4.0f, wn.y - 4.0f}, 1.2f, Palette::INK);
+    DrawLineEx({wn.x - 3.0f, wn.y + 2.5f}, {wn.x + 3.0f, wn.y + 2.5f}, 1.6f, Palette::INK);
+
+    // 6. Comical Mini Conehead Zombie wobbling at the right edge of the garden!
+    float zWobble = std::sin(time * (4.2f + react * 5.0f));
+    Vector2 zm{c.x + 50.0f + zWobble * (2.0f + react * 3.0f), c.y + 6.0f - std::fabs(zWobble) * (2.0f + react * 3.5f)};
+    DrawSoftShadow(zm.x, zm.y + 15.0f, 11.5f, 4.8f, 0.26f);
+    // Tattered cartoon coat body
+    Rectangle coat{zm.x - 7.5f, zm.y - 6.0f, 15.0f, 18.0f};
+    DrawRectangleRounded(coat, 0.35f, 4, {96, 82, 74, 255});
+    DrawRectangleRoundedLinesEx(coat, 0.35f, 4, 1.8f, Palette::INK);
+    // Outstretched silly zombie arms reaching left
+    DrawLineEx({zm.x - 4.0f, zm.y - 2.0f}, {zm.x - 16.0f, zm.y - 4.0f + zWobble * 2.0f}, 4.8f, Palette::INK);
+    DrawLineEx({zm.x - 4.0f, zm.y - 2.0f}, {zm.x - 15.5f, zm.y - 4.0f + zWobble * 2.0f}, 2.6f, {144, 184, 118, 255});
+    // Goofy green cartoon head
+    Vector2 zHead{zm.x, zm.y - 14.0f};
+    DrawOutlinedCircle(zHead, 9.2f, {146, 188, 118, 255}, 2.0f);
+    // Big goofy unequal cartoon eyes!
+    DrawOutlinedCircle({zHead.x - 4.2f, zHead.y - 1.5f}, 3.2f, {254, 250, 214, 255}, 1.1f);
+    DrawOutlinedCircle({zHead.x + 2.0f, zHead.y - 2.2f}, 2.4f, {254, 250, 214, 255}, 1.1f);
+    DrawCircleV({zHead.x - 4.8f, zHead.y - 1.4f}, 1.3f, Palette::INK);
+    DrawCircleV({zHead.x + 1.5f, zHead.y - 2.0f}, 1.1f, Palette::INK);
+    // Bright orange traffic cone hat!
+    Vector2 coneTip{zHead.x + 1.5f, zHead.y - 22.0f};
+    Vector2 coneL{zHead.x - 8.5f, zHead.y - 6.0f};
+    Vector2 coneR{zHead.x + 9.5f, zHead.y - 6.0f};
+    DrawLineEx(coneTip, coneL, 4.4f, Palette::INK);
+    DrawLineEx(coneTip, coneR, 4.4f, Palette::INK);
+    DrawLineEx(coneL, coneR, 4.6f, Palette::INK);
+    DrawSafeTriangle(coneTip, coneL, coneR, {248, 128, 36, 255});
+    DrawLineEx({zHead.x - 4.5f, zHead.y - 12.0f}, {zHead.x + 5.5f, zHead.y - 12.0f}, 2.2f, WHITE);
+}
+
 void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const {
     switch (attr.targetScene) {
         case SceneType::AduSapi:            DrawRodeoArenaStructure(attr.center, attr.reactAmount, time); break;
@@ -1611,11 +1753,12 @@ void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& 
         case SceneType::DuelTaman:          DrawDuelArenaStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::RumahKostum:        DrawCottageHomeStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::BolaTaman:          DrawFootballFieldStructure(attr.center, attr.reactAmount, time); break;
+        case SceneType::KebunZombie:        DrawZombieGardenStructure(attr.center, attr.reactAmount, time); break;
         default: break;
     }
 }
 
-void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderInfo, 6>& attractions,
+void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                                              const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
                                              float time) const {
     sortBuffer_.clear();
@@ -1772,7 +1915,7 @@ void PlaygroundMapRenderer::DrawExpandedPromptCard(const AttractionRenderInfo& a
     }
 }
 
-void PlaygroundMapRenderer::DrawAttractionSignboards(const std::array<AttractionRenderInfo, 6>& attractions, float time) const {
+void PlaygroundMapRenderer::DrawAttractionSignboards(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const {
     for (const auto& attr : attractions) {
         DrawGroundedWoodSign(attr, time);
     }

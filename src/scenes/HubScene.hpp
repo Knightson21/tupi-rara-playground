@@ -70,7 +70,7 @@ private:
     Rectangle playBounds_{68.0f, 96.0f, 1144.0f, 518.0f};
     PlaygroundMapRenderer mapRenderer_{};
     std::array<HubPlayer, PLAYER_COUNT> players_{};
-    std::array<PhysicalAttraction, 6> attractions_{};
+    std::array<PhysicalAttraction, HUB_ATTRACTION_COUNT> attractions_{};
     ParticleSystem particles_;
 
     Vector2 trophyMonumentPos_{794.0f, 358.0f};

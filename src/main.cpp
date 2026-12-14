@@ -13,6 +13,7 @@
 #include "scenes/LabirinScene.hpp"
 #include "scenes/MainMenuScene.hpp"
 #include "scenes/RumahScene.hpp"
+#include "scenes/ZombieScene.hpp"
 
 #include "raylib.h"
 #include <algorithm>
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
     bool duelSunsetDemo = false;
     bool aduSapiDemo = false;
     bool bolaDemo = false;
+    bool zombieDemo = false;
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
@@ -68,6 +70,11 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--bolademo") == 0) {
             startScene = trp::SceneType::BolaTaman;
             bolaDemo = true;
+        } else if (std::strcmp(argv[i], "--zombie") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+        } else if (std::strcmp(argv[i], "--zombiedemo") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
@@ -133,6 +140,8 @@ int main(int argc, char** argv) {
         trp::BentengScene* bentengRaw = bentengScenePtr.get();
         auto bolaScenePtr = std::make_unique<trp::BolaScene>();
         trp::BolaScene* bolaRaw = bolaScenePtr.get();
+        auto zombieScenePtr = std::make_unique<trp::ZombieScene>();
+        trp::ZombieScene* zombieRaw = zombieScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
@@ -142,6 +151,7 @@ int main(int argc, char** argv) {
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::move(bolaScenePtr));
         sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
+        sceneManager.RegisterScene(trp::SceneType::KebunZombie, std::move(zombieScenePtr));
 
         sceneManager.SetInitialScene(startScene);
         if (aduSapiDemo) {
@@ -154,6 +164,9 @@ int main(int argc, char** argv) {
         }
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();
+        }
+        if (zombieDemo) {
+            zombieRaw->QuickShowcaseDemo();
         }
         if (labirinQuickLevel >= 0) {
             labirinRaw->QuickStartLevel(labirinQuickLevel);

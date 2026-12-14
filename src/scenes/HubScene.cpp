@@ -87,6 +87,17 @@ void HubScene::InitEnvironment() {
         106.0f,
         {162, 102, 248, 255}
     };
+
+    attractions_[6] = PhysicalAttraction{
+        SceneType::KebunZombie,
+        "KEBUN ZOMBIE",
+        "Co-op PvZ - Tanam & Lawan",
+        {832.0f, 208.0f},
+        {832.0f, 276.0f},
+        230.0f,
+        100.0f,
+        {116, 218, 76, 255}
+    };
 }
 
 void HubScene::OnEnter(SceneManager& manager) {
@@ -426,6 +437,12 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
                 return buf;
             }
             break;
+        case SceneType::KebunZombie:
+            if (sessionStats_.zombieWins > 0) {
+                std::snprintf(buf, sizeof(buf), "Menang %d", sessionStats_.zombieWins);
+                return buf;
+            }
+            break;
         default:
             break;
     }
@@ -434,7 +451,7 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
 
 void HubScene::Draw(const InputManager& input) const {
     // Build lightweight render snapshots for PlaygroundMapRenderer
-    std::array<AttractionRenderInfo, 6> attrInfos{};
+    std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT> attrInfos{};
     for (size_t i = 0; i < attractions_.size(); ++i) {
         const auto& a = attractions_[i];
         attrInfos[i] = AttractionRenderInfo{

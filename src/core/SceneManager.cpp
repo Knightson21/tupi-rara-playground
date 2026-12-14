@@ -141,6 +141,11 @@ void SceneManager::RecordBolaWin(PlayerId winner) {
     SaveManager::SyncStatsAndSave(stats_);
 }
 
+void SceneManager::RecordZombieWin() {
+    stats_.zombieWins++;
+    SaveManager::SyncStatsAndSave(stats_);
+}
+
 void SceneManager::UpdatePauseMenu(const InputManager& input) {
     constexpr int optionCount = 3;
 

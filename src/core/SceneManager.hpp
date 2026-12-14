@@ -36,6 +36,7 @@ public:
     void RecordLabirinClear(float clearTimeSeconds);
     void RecordDuelWin(PlayerId winner);
     void RecordBolaWin(PlayerId winner);
+    void RecordZombieWin();
 
 private:
     enum class TransitionState {

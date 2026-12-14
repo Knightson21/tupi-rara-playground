@@ -10,6 +10,8 @@
 
 namespace trp {
 
+constexpr int HUB_ATTRACTION_COUNT = 7;
+
 struct AttractionRenderInfo {
     SceneType targetScene = SceneType::AduSapi;
     std::string title;
@@ -43,10 +45,10 @@ public:
     float GetPondCollisionRadiusY() const { return 28.0f; }
 
     // Layer 0 + Layer 1 + Layer 2: Meadow terrain, pond, merged curved paths, central plaza, attraction ground aprons, ground props
-    void DrawGroundAndPaths(const std::array<AttractionRenderInfo, 6>& attractions, float time) const;
+    void DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const;
 
     // Layer 3: Depth-sorted (Y-sorted) attractions, environmental structures, trees, benches, lamps, bushes, AND Tupi & Rara
-    void DrawYSortedWorld(const std::array<AttractionRenderInfo, 6>& attractions,
+    void DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                           const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
                           float time) const;
 
@@ -54,7 +56,7 @@ public:
     void DrawAmbientLife(float time) const;
 
     // Layer 5: Grounded wooden attraction plaques & smooth proximity interaction prompts
-    void DrawAttractionSignboards(const std::array<AttractionRenderInfo, 6>& attractions, float time) const;
+    void DrawAttractionSignboards(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const;
 
 private:
     enum class TreeArchetype {
@@ -219,7 +221,7 @@ private:
     void DrawCattailCluster(Vector2 pos, float time) const;
     void DrawFencePostItem(const FencePost& fp) const;
 
-    // 6 Redesigned physical attraction structure renderers (Y-sorted midground)
+    // 7 Redesigned physical attraction structure renderers (Y-sorted midground)
     void DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const;
     void DrawRodeoArenaStructure(Vector2 c, float react, float time) const;
     void DrawCastlePlaygroundStructure(Vector2 c, float react, float time) const;
@@ -227,6 +229,7 @@ private:
     void DrawDuelArenaStructure(Vector2 c, float react, float time) const;
     void DrawCottageHomeStructure(Vector2 c, float react, float time) const;
     void DrawFootballFieldStructure(Vector2 c, float react, float time) const;
+    void DrawZombieGardenStructure(Vector2 c, float react, float time) const;
 
     // Grounded wooden plaque & expanded interaction card
     void DrawGroundedWoodSign(const AttractionRenderInfo& attr, float time) const;

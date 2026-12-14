@@ -91,6 +91,9 @@ bool Load(const char* filePath) {
         } else if (key == "bolaRaraWins") {
             int v = 0;
             if (in >> v) gSave.stats.bolaRaraWins = std::max(0, v);
+        } else if (key == "zombieWins") {
+            int v = 0;
+            if (in >> v) gSave.stats.zombieWins = std::max(0, v);
         } else if (key == "labirinMaxUnlockedLevel") {
             int v = 1;
             if (in >> v) gSave.labirinMaxUnlockedLevel = std::clamp(v, 1, 16);
@@ -134,6 +137,7 @@ bool Save(const char* filePath) {
     out << "duelRaraWins " << gSave.stats.duelRaraWins << "\n";
     out << "bolaTupiWins " << gSave.stats.bolaTupiWins << "\n";
     out << "bolaRaraWins " << gSave.stats.bolaRaraWins << "\n";
+    out << "zombieWins " << gSave.stats.zombieWins << "\n";
     out << "labirinMaxUnlockedLevel " << gSave.labirinMaxUnlockedLevel << "\n";
     out << "labirinStarsMask " << gSave.labirinStarsMask << "\n";
     out << "trophyMask " << gSave.trophyMask << "\n";

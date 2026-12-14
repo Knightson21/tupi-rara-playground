@@ -16,6 +16,7 @@ struct PlaygroundStats {
     int duelRaraWins = 0;
     int bolaTupiWins = 0;
     int bolaRaraWins = 0;
+    int zombieWins = 0;
 };
 
 struct SaveData {
