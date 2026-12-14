@@ -162,9 +162,11 @@ int main(int argc, char** argv) {
             aduSapiRaw->QuickShowcaseDemo();
         }
         if (duelSunsetDemo) {
-            duelRaw->QuickStartFight(trp::duel::ArenaTheme::PantaiSunset, true);
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::PantaiSunset, true,
+                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, true);
         } else if (duelInstantFight) {
-            duelRaw->QuickStartFight();
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, false,
+                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, false);
         }
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();

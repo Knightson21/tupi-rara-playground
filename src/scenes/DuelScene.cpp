@@ -5,6 +5,7 @@
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
+#include "rlgl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -15,11 +16,40 @@ using namespace duel;
 
 namespace {
     Vector3 Add3(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+    Vector3 Sub3(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
     Vector3 Scale3(Vector3 v, float s) { return {v.x * s, v.y * s, v.z * s}; }
+    float Dot3(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+    Vector3 Cross3(Vector3 a, Vector3 b) {
+        return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    }
+    float Len3(Vector3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+    Vector3 Norm3(Vector3 v, Vector3 fallback) {
+        float l = Len3(v);
+        if (l < 0.0001f) return fallback;
+        return {v.x / l, v.y / l, v.z / l};
+    }
+
+    // Analytical 2-bone IK solver so knees & elbows bend naturally like real human limbs!
+    Vector3 SolveTwoBoneIK(Vector3 root, Vector3 target, Vector3 poleDir, float len1, float len2) {
+        Vector3 toT = Sub3(target, root);
+        float rawDist = Len3(toT);
+        Vector3 dir = Norm3(toT, {0.0f, -1.0f, 0.0f});
+        float maxReach = (len1 + len2) * 0.992f;
+        float minReach = std::fabs(len1 - len2) + 0.04f;
+        float d = std::clamp(rawDist, minReach, maxReach);
+
+        float cosA = std::clamp((len1 * len1 + d * d - len2 * len2) / (2.0f * len1 * d), -1.0f, 1.0f);
+        float along = cosA * len1;
+        float perpDist = std::sqrt(std::max(0.0f, len1 * len1 - along * along));
+
+        // Orthogonalize poleDir against dir
+        Vector3 bend = Sub3(poleDir, Scale3(dir, Dot3(poleDir, dir)));
+        bend = Norm3(bend, {0.0f, 0.0f, 1.0f});
+        return Add3(Add3(root, Scale3(dir, along)), Scale3(bend, perpDist));
+    }
 
     Color AltColor(Color c, bool alt) {
         if (!alt) return c;
-        // Crisp 2P rival palette tint for mirror matches
         return Color{
             static_cast<unsigned char>(std::clamp(static_cast<int>(c.b) * 7 / 10 + 48, 0, 255)),
             static_cast<unsigned char>(std::clamp(static_cast<int>(c.g) * 8 / 10 + 28, 0, 255)),
@@ -28,12 +58,19 @@ namespace {
         };
     }
 
-    // Smooth limb pose helper (local robot space: fwd = forward, rgt = right, up = Y)
     Vector3 LocalToWorld(Vector3 origin, Vector3 fwd, Vector3 rgt, float f, float r, float u) {
         return {
             origin.x + fwd.x * f + rgt.x * r,
             origin.y + u,
             origin.z + fwd.z * f + rgt.z * r
+        };
+    }
+
+    Vector3 LocalBasisToWorld(Vector3 origin, Vector3 fwd, Vector3 rgt, Vector3 up, float f, float r, float u) {
+        return {
+            origin.x + fwd.x * f + rgt.x * r + up.x * u,
+            origin.y + fwd.y * f + rgt.y * r + up.y * u,
+            origin.z + fwd.z * f + rgt.z * r + up.z * u
         };
     }
 
@@ -59,11 +96,12 @@ void main() {
     vec3 n = normalize(fragNormal);
     vec3 lightDir = normalize(vec3(0.45, 0.82, 0.55));
     float ndl = dot(n, lightDir);
-    // Smooth painterly cartoon shading with soft sunlit highlight + warm shadow fill
-    float lit = 0.56 + 0.44 * smoothstep(-0.25, 0.85, ndl);
-    float spec = pow(max(dot(n, normalize(lightDir + vec3(0.0, 0.25, 0.95))), 0.0), 18.0) * 0.22;
-    vec3 shadeTint = mix(vec3(0.84, 0.86, 0.96), vec3(1.04, 1.02, 0.98), clamp(ndl * 0.5 + 0.5, 0.0, 1.0));
-    vec3 rgb = colDiffuse.rgb * lit * shadeTint + vec3(spec);
+    // Smooth painterly stylized 3D shading with soft sunlit key, cool fill & rim light!
+    float lit = 0.56 + 0.44 * smoothstep(-0.28, 0.82, ndl);
+    float spec = pow(max(dot(n, normalize(lightDir + vec3(0.0, 0.25, 0.95))), 0.0), 22.0) * 0.20;
+    float rim = pow(1.0 - max(abs(n.z), 0.0), 3.2) * 0.10;
+    vec3 shadeTint = mix(vec3(0.84, 0.85, 0.96), vec3(1.04, 1.02, 0.98), clamp(ndl * 0.5 + 0.5, 0.0, 1.0));
+    vec3 rgb = colDiffuse.rgb * lit * shadeTint + vec3(spec + rim * 0.75);
     finalColor = vec4(clamp(rgb, 0.0, 1.0), colDiffuse.a);
 }
 )";
@@ -81,12 +119,16 @@ DuelScene::~DuelScene() {
 void DuelScene::Init3DResources() {
     if (resourcesReady_) return;
     toonShader_ = LoadShaderFromMemory(TOON_VS_330, TOON_FS_330);
-    sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 18, 18));
-    cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 16));
+    sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 20, 20));
+    cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 18));
+    boxModel_ = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+    coneModel_ = LoadModelFromMesh(GenMeshCone(1.0f, 1.0f, 24));
     defaultShader_ = sphereModel_.materials[0].shader;
     if (toonShader_.id > 0) {
         sphereModel_.materials[0].shader = toonShader_;
         cylModel_.materials[0].shader = toonShader_;
+        boxModel_.materials[0].shader = toonShader_;
+        coneModel_.materials[0].shader = toonShader_;
     }
     resourcesReady_ = true;
 }
@@ -94,11 +136,14 @@ void DuelScene::Init3DResources() {
 void DuelScene::Unload3DResources() {
     if (!resourcesReady_) return;
     if (IsWindowReady()) {
-        // Restore default shader before UnloadModel so shared toonShader_ is unloaded exactly once
         sphereModel_.materials[0].shader = defaultShader_;
         cylModel_.materials[0].shader = defaultShader_;
+        boxModel_.materials[0].shader = defaultShader_;
+        coneModel_.materials[0].shader = defaultShader_;
         UnloadModel(sphereModel_);
         UnloadModel(cylModel_);
+        UnloadModel(boxModel_);
+        UnloadModel(coneModel_);
         if (toonShader_.id > 0) {
             UnloadShader(toonShader_);
         }
@@ -114,6 +159,61 @@ void DuelScene::DrawLitSphere(Vector3 pos, float radius, Color col) const {
     DrawModelEx(sphereModel_, pos, {0.0f, 1.0f, 0.0f}, 0.0f, {radius, radius, radius}, col);
 }
 
+void DuelScene::DrawLitEllipsoid(Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                                 float scaleF, float scaleR, float scaleU, Color col) const {
+    if (!resourcesReady_) {
+        DrawSphere(pos, (scaleF + scaleR + scaleU) / 3.0f, col);
+        return;
+    }
+    // Right-handed OpenGL column-major 4x4 matrix: X=fwd, Y=up, Z=rgt (Cross(fwd, up) = +rgt, det = +1!)
+    float mat[16] = {
+        fwd.x * scaleF, fwd.y * scaleF, fwd.z * scaleF, 0.0f,
+        up.x  * scaleU, up.y  * scaleU, up.z  * scaleU, 0.0f,
+        rgt.x * scaleR, rgt.y * scaleR, rgt.z * scaleR, 0.0f,
+        pos.x,          pos.y,          pos.z,          1.0f
+    };
+    rlPushMatrix();
+    rlMultMatrixf(mat);
+    DrawModel(sphereModel_, {0.0f, 0.0f, 0.0f}, 1.0f, col);
+    rlPopMatrix();
+}
+
+void DuelScene::DrawLitBox(Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                           float scaleF, float scaleR, float scaleU, Color col) const {
+    if (!resourcesReady_) {
+        DrawCube(pos, scaleF, scaleU, scaleR, col);
+        return;
+    }
+    float mat[16] = {
+        fwd.x * scaleF, fwd.y * scaleF, fwd.z * scaleF, 0.0f,
+        up.x  * scaleU, up.y  * scaleU, up.z  * scaleU, 0.0f,
+        rgt.x * scaleR, rgt.y * scaleR, rgt.z * scaleR, 0.0f,
+        pos.x,          pos.y,          pos.z,          1.0f
+    };
+    rlPushMatrix();
+    rlMultMatrixf(mat);
+    DrawModel(boxModel_, {0.0f, 0.0f, 0.0f}, 1.0f, col);
+    rlPopMatrix();
+}
+
+void DuelScene::DrawLitCone(Vector3 basePos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                            float radius, float height, Color col) const {
+    if (!resourcesReady_) {
+        DrawCylinderEx(basePos, Add3(basePos, Scale3(up, height)), radius, 0.01f, 16, col);
+        return;
+    }
+    float mat[16] = {
+        fwd.x * radius, fwd.y * radius, fwd.z * radius, 0.0f,
+        up.x  * height, up.y  * height, up.z  * height, 0.0f,
+        rgt.x * radius, rgt.y * radius, rgt.z * radius, 0.0f,
+        basePos.x,      basePos.y,      basePos.z,      1.0f
+    };
+    rlPushMatrix();
+    rlMultMatrixf(mat);
+    DrawModel(coneModel_, {0.0f, 0.0f, 0.0f}, 1.0f, col);
+    rlPopMatrix();
+}
+
 void DuelScene::DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const {
     if (!resourcesReady_) {
         DrawCylinder(basePos, radius, radius, height, 16, col);
@@ -127,13 +227,12 @@ void DuelScene::DrawLitLimb(Vector3 a, Vector3 b, float radius, Color col) const
         DrawCylinderEx(a, b, radius, radius, 12, col);
         return;
     }
-    Vector3 d{b.x - a.x, b.y - a.y, b.z - a.z};
-    float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    Vector3 d = Sub3(b, a);
+    float len = Len3(d);
     if (len < 0.001f) return;
 
-    Vector3 dir{d.x / len, d.y / len, d.z / len};
-    // GenMeshCylinder extends from y=0 to y=1 along +Y; compute rotation axis from +Y to dir
-    Vector3 axis{dir.z, 0.0f, -dir.x}; // cross((0,1,0), dir) = (dir.z, 0, -dir.x)
+    Vector3 dir = Scale3(d, 1.0f / len);
+    Vector3 axis{dir.z, 0.0f, -dir.x};
     float axisLen = std::sqrt(axis.x * axis.x + axis.z * axis.z);
     float angleDeg = std::acos(std::clamp(dir.y, -1.0f, 1.0f)) * RAD2DEG;
     if (axisLen < 0.0005f) {
@@ -146,12 +245,38 @@ void DuelScene::DrawLitLimb(Vector3 a, Vector3 b, float radius, Color col) const
     DrawModelEx(cylModel_, a, axis, angleDeg, {radius, len, radius}, col);
 }
 
+void DuelScene::DrawHumanLimb(Vector3 a, Vector3 b, float rA, float rB, Color col) const {
+    // Seamless smooth capsule limb with organic muscle taper & zero pinched gaps!
+    float rAvg = (rA + rB) * 0.5f;
+    DrawLitLimb(a, b, rAvg, col);
+    DrawLitSphere(a, rA, col);
+    DrawLitSphere(b, rB, col);
+    if (std::fabs(rA - rB) > 0.006f) {
+        // Subtle anatomical muscle fullness near the upper third of thigh/calf/bicep
+        Vector3 upperMid = Add3(Scale3(a, 0.65f), Scale3(b, 0.35f));
+        DrawLitSphere(upperMid, std::max(rA, rB) * 0.96f, col);
+    }
+}
+
+void DuelScene::DrawOrganicBone(Vector3 a, Vector3 b, float thickness, Color col) const {
+    Vector3 d = Sub3(b, a);
+    float len = Len3(d);
+    if (len < 0.004f) return;
+    Vector3 up = Scale3(d, 1.0f / len);
+    Vector3 ref = (std::fabs(up.y) < 0.92f) ? Vector3{0.0f, 1.0f, 0.0f} : Vector3{1.0f, 0.0f, 0.0f};
+    Vector3 rgt = Norm3(Cross3(ref, up), {0.0f, 0.0f, 1.0f});
+    Vector3 fwd = Norm3(Cross3(up, rgt), {1.0f, 0.0f, 0.0f});
+    Vector3 mid = Scale3(Add3(a, b), 0.5f);
+    DrawLitEllipsoid(mid, fwd, rgt, up, thickness, thickness, len * 0.54f, col);
+}
+
 void DuelScene::OnEnter(SceneManager& manager) {
     (void)manager;
     phase_ = DuelPhase::CharacterSelect;
     selectReady_ = {false, false};
     selectLockDelay_ = 0.0f;
     inputGuard_ = 0.30f;
+    demoActionFreeze_ = false;
     sparks3d_.clear();
     callouts_.clear();
     particles_.Clear();
@@ -159,20 +284,21 @@ void DuelScene::OnEnter(SceneManager& manager) {
 
 void DuelScene::Reset() {
     if (phase_ == DuelPhase::Fighting) {
-        StartFightWithSelectedMechas();
+        StartFightWithSelectedFighters();
     } else {
-        selectIndex_ = {0, 1};
+        selectIndex_ = {0, 1}; // Ryuji vs Alina!
         selectReady_ = {false, false};
         selectLockDelay_ = 0.0f;
         inputGuard_ = 0.30f;
+        demoActionFreeze_ = false;
     }
 }
 
-void DuelScene::StartFightWithSelectedMechas() {
+void DuelScene::StartFightWithSelectedFighters() {
     phase_ = DuelPhase::Fighting;
     sim_.SetArena(selectedArena_);
-    sim_.SetMechaSelection(static_cast<MechaId>(selectIndex_[0]),
-                           static_cast<MechaId>(selectIndex_[1]));
+    sim_.SetFighterSelection(static_cast<FighterId>(selectIndex_[0]),
+                             static_cast<FighterId>(selectIndex_[1]));
     particles_.Clear();
     sparks3d_.clear();
     callouts_.clear();
@@ -180,20 +306,57 @@ void DuelScene::StartFightWithSelectedMechas() {
     shakeIntensity_ = 0.0f;
     confettiTimer_ = 0.0f;
     inputGuard_ = 0.35f;
+    demoActionFreeze_ = false;
     resultRecorded_ = false;
     endSelection_ = 0;
-    camPos_ = {0.0f, 3.0f, 8.2f};
-    camTarget_ = {0.0f, 1.25f, 0.0f};
+    camPos_ = {0.0f, 2.55f, 7.2f};
+    camTarget_ = {0.0f, 1.15f, 0.0f};
 }
 
-void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage) {
+void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
+                                duel::FighterId p1, duel::FighterId p2, bool demoAction) {
     selectedArena_ = arena;
-    StartFightWithSelectedMechas();
+    selectIndex_[0] = static_cast<int>(p1);
+    selectIndex_[1] = static_cast<int>(p2);
+    StartFightWithSelectedFighters();
+    inputGuard_ = 0.0f;
+    demoActionFreeze_ = demoAction;
+
     if (demoRage) {
         auto& f0 = sim_.GetFighterMutable(PlayerId::Tupi);
         f0.hp = f0.maxHp * 0.24f;
-        f0.trailHp = f0.maxHp * 0.42f;
+        f0.trailHp = f0.maxHp * 0.44f;
         f0.trailHoldTimer = 1.2f;
+    }
+
+    if (demoAction) {
+        auto& f0 = sim_.GetFighterMutable(PlayerId::Tupi);
+        auto& f1 = sim_.GetFighterMutable(PlayerId::Rara);
+        f0.pos = {-1.10f, 0.0f, 0.0f};
+        f1.pos = {+1.10f, 0.0f, 0.0f};
+        f0.facingYaw = 0.0f;
+        f1.facingYaw = PI;
+        f0.hp = f0.maxHp * (demoRage ? 0.24f : 0.78f);
+        f0.trailHp = f0.maxHp * (demoRage ? 0.44f : 0.90f);
+        f0.trailHoldTimer = 2.0f;
+        f1.hp = f1.maxHp * 0.68f;
+        f1.trailHp = f1.maxHp * 0.85f;
+        f1.trailHoldTimer = 2.0f;
+
+        // Freeze both fighters in dramatic signature Tekken attacks (Electric Wind Fist vs Alina Chainsaw Rush!)
+        f0.state = FighterActionState::Attacking;
+        f0.currentMove = DuelSimulation::GetMove(f0.fighter, MoveId::ForwardPunch);
+        f0.moveTimer = f0.currentMove.startup + f0.currentMove.active * 0.45f;
+        f0.comboHits = 3;
+        f0.comboDamage = 41;
+        f0.comboDisplayTimer = 2.0f;
+
+        f1.state = FighterActionState::Attacking;
+        f1.currentMove = DuelSimulation::GetMove(f1.fighter, MoveId::ForwardPunch);
+        f1.moveTimer = f1.currentMove.startup + f1.currentMove.active * 0.45f;
+
+        camPos_ = {0.0f, 2.22f, 5.95f};
+        camTarget_ = {0.0f, 1.14f, 0.0f};
     }
 }
 
@@ -202,7 +365,10 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
     shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
     particles_.Update(dt);
 
-    // Update 3D hit sparks
+    if (demoActionFreeze_) {
+        return;
+    }
+
     for (auto it = sparks3d_.begin(); it != sparks3d_.end();) {
         it->life -= dt;
         it->pos.x += it->vel.x * dt;
@@ -216,7 +382,6 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         }
     }
 
-    // Update 2D callout banners
     for (auto it = callouts_.begin(); it != callouts_.end();) {
         it->life -= dt;
         if (it->life <= 0.0f) {
@@ -259,7 +424,6 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         cmd.moveX = s.move.x;
         cmd.sidestepUp = s.upPressed;
         cmd.crouchHeld = (s.move.y > 0.48f);
-        // Detect simultaneous P + K (Throw!)
         bool bothPressed = (s.action1Pressed && s.action2Down) || (s.action2Pressed && s.action1Down);
         if (bothPressed) {
             cmd.throwPressed = true;
@@ -273,24 +437,23 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
 
-    // Smooth Tekken 4 dynamic 3D side-orbiting camera!
+    // Smooth Tekken dynamic 3D side-orbiting camera!
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
     Vector3 mid{
         (f0.pos.x + f1.pos.x) * 0.5f,
-        1.18f + (f0.pos.y + f1.pos.y) * 0.35f,
+        1.14f + (f0.pos.y + f1.pos.y) * 0.35f,
         (f0.pos.z + f1.pos.z) * 0.5f
     };
     float sep = std::sqrt((f1.pos.x - f0.pos.x) * (f1.pos.x - f0.pos.x) +
                           (f1.pos.z - f0.pos.z) * (f1.pos.z - f0.pos.z));
-    float camDist = std::clamp(5.6f + sep * 0.72f, 6.2f, 9.6f);
+    float camDist = std::clamp(5.1f + sep * 0.68f, 5.7f, 9.2f);
     float camYaw = sim_.GetArenaCameraYaw();
-    // Side vector perpendicular to lineDir (so P0 stays on left, P1 on right!)
     Vector3 sideDir{-std::sin(camYaw), 0.0f, std::cos(camYaw)};
 
     Vector3 desiredPos{
         mid.x + sideDir.x * camDist,
-        2.55f + sep * 0.12f,
+        2.35f + sep * 0.11f,
         mid.z + sideDir.z * camDist
     };
 
@@ -313,7 +476,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
     if (selectReady_[0] && selectReady_[1]) {
         selectLockDelay_ += dt;
         if (selectLockDelay_ >= 0.65f) {
-            StartFightWithSelectedMechas();
+            StartFightWithSelectedFighters();
         }
         return;
     }
@@ -322,11 +485,11 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         const auto& s = input.GetState(static_cast<PlayerId>(i));
         if (!selectReady_[i]) {
             if (s.leftPressed || s.upPressed) {
-                selectIndex_[i] = (selectIndex_[i] + MECHA_COUNT - 1) % MECHA_COUNT;
+                selectIndex_[i] = (selectIndex_[i] + FIGHTER_COUNT - 1) % FIGHTER_COUNT;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
             if (s.rightPressed || s.downPressed) {
-                selectIndex_[i] = (selectIndex_[i] + 1) % MECHA_COUNT;
+                selectIndex_[i] = (selectIndex_[i] + 1) % FIGHTER_COUNT;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
             if (s.action1Pressed) {
@@ -340,14 +503,18 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // Mouse click support on center 4-robot roster strip, P1/P2 ready bars, and VS quick-start
-    float slotW = 80.0f;
-    float gap = 10.0f;
-    float stripW = MECHA_COUNT * slotW + (MECHA_COUNT - 1) * gap;
-    float stripX = (SCREEN_WIDTH - stripW) * 0.5f;
-    float stripY = 514.0f;
-    for (int m = 0; m < MECHA_COUNT; ++m) {
-        Rectangle slot{stripX + m * (slotW + gap), stripY, slotW, 88.0f};
+    // Mouse click support on 6-fighter roster strip (clean 3x2 grid in center panel!)
+    float slotW = 114.0f;
+    float slotH = 68.0f;
+    float gapX = 10.0f;
+    float gapY = 10.0f;
+    float gridW = 3.0f * slotW + 2.0f * gapX;
+    float gridX = (SCREEN_WIDTH - gridW) * 0.5f;
+    float gridY = 506.0f;
+    for (int m = 0; m < FIGHTER_COUNT; ++m) {
+        int col = m % 3;
+        int row = m / 3;
+        Rectangle slot{gridX + col * (slotW + gapX), gridY + row * (slotH + gapY), slotW, slotH};
         if (input.IsMouseClicked(slot)) {
             int targetP = !selectReady_[0] ? 0 : (!selectReady_[1] ? 1 : -1);
             if (targetP >= 0) {
@@ -356,9 +523,10 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
             }
         }
     }
+
     const Rectangle cardRects[2] = {
-        {36.0f, 434.0f, 412.0f, 226.0f},
-        {SCREEN_WIDTH - 448.0f, 434.0f, 412.0f, 226.0f}
+        {30.0f, 434.0f, 404.0f, 226.0f},
+        {SCREEN_WIDTH - 434.0f, 434.0f, 404.0f, 226.0f}
     };
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         Rectangle readyBar{cardRects[i].x + 16.0f, cardRects[i].y + cardRects[i].height - 44.0f, cardRects[i].width - 32.0f, 34.0f};
@@ -368,7 +536,8 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
             AudioManager::PlaySfx(selectReady_[i] ? SfxType::UiConfirm : SfxType::UiBack);
         }
     }
-    // 3-Arena selector buttons cleanly centered above the 4-robot roster strip
+
+    // 3-Arena selector buttons
     if (IsKeyPressed(KEY_TAB) || IsKeyPressed(KEY_E)) {
         selectedArena_ = static_cast<ArenaTheme>((static_cast<int>(selectedArena_) + 1) % ARENA_COUNT);
         AudioManager::PlaySfx(SfxType::UiMove);
@@ -377,7 +546,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         AudioManager::PlaySfx(SfxType::UiMove);
     }
     for (int a = 0; a < ARENA_COUNT; ++a) {
-        Rectangle aBtn{462.0f + a * 120.0f, 456.0f, 114.0f, 38.0f};
+        Rectangle aBtn{459.0f + a * 122.0f, 456.0f, 116.0f, 36.0f};
         if (input.IsMouseClicked(aBtn)) {
             selectedArena_ = static_cast<ArenaTheme>(a);
             AudioManager::PlaySfx(SfxType::UiMove);
@@ -402,7 +571,7 @@ void DuelScene::ProcessEvents() {
             sp.pos = origin;
             sp.vel = {std::cos(a) * std::cos(el) * spd, std::sin(el) * spd + 1.4f, std::sin(a) * std::cos(el) * spd};
             sp.color = col;
-            sp.radius = 0.09f + static_cast<float>(GetRandomValue(0, 10)) * 0.008f;
+            sp.radius = 0.085f + static_cast<float>(GetRandomValue(0, 10)) * 0.008f;
             sp.maxLife = 0.34f;
             sp.life = sp.maxLife;
             sparks3d_.push_back(sp);
@@ -419,6 +588,15 @@ void DuelScene::ProcessEvents() {
                 shakeIntensity_ = 0.14f;
                 break;
 
+            case DuelEventType::ChainsawHit:
+                spawnSparks(ev.pos, {255, 86, 188, 255}, 14, 6.2f);
+                spawnSparks(ev.pos, {68, 240, 255, 255}, 10, 5.4f);
+                AudioManager::PlaySfx(SfxType::FightHitHeavy);
+                shakeTimer_ = 0.16f;
+                shakeIntensity_ = 0.22f;
+                callouts_.push_back({ev.label, {255, 118, 206, 255}, side, 0.85f, 0.85f});
+                break;
+
             case DuelEventType::CounterHit:
                 spawnSparks(ev.pos, {255, 86, 62, 255}, 18, 6.2f);
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
@@ -433,6 +611,14 @@ void DuelScene::ProcessEvents() {
                 shakeTimer_ = 0.20f;
                 shakeIntensity_ = 0.26f;
                 callouts_.push_back({"LAUNCHER!", {96, 230, 255, 255}, side, 0.95f, 0.95f});
+                break;
+
+            case DuelEventType::JuggleHit:
+                spawnSparks(ev.pos, {255, 214, 88, 255}, 14, 5.8f);
+                AudioManager::PlaySfx(SfxType::FightHitLight);
+                shakeTimer_ = 0.12f;
+                shakeIntensity_ = 0.16f;
+                callouts_.push_back({"AIR JUGGLE!", Palette::UI_GOLD, side, 0.80f, 0.80f});
                 break;
 
             case DuelEventType::LowHit:
@@ -519,7 +705,7 @@ void DuelScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) 
     if (input.IsAnyConfirmPressed() || clicked) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
-            StartFightWithSelectedMechas();
+            StartFightWithSelectedFighters();
         } else if (endSelection_ == 1) {
             phase_ = DuelPhase::CharacterSelect;
             selectReady_ = {false, false};
@@ -535,7 +721,7 @@ void DuelScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) 
 }
 
 // ============================================================================
-// 3D RENDERING PASS (Full Hardware 4x MSAA, Smooth Articulated 3D Robots!)
+// 3D RENDERING PASS (Full Hardware 4x MSAA, Realistic 3D Human Tekken Fighters!)
 // ============================================================================
 
 void DuelScene::Draw3D(const InputManager& input) const {
@@ -543,20 +729,18 @@ void DuelScene::Draw3D(const InputManager& input) const {
     int w = GetScreenWidth();
     int h = GetScreenHeight();
     if (phase_ == DuelPhase::CharacterSelect) {
-        DrawRectangleGradientV(0, 0, w, h, {38, 62, 108, 255}, {20, 30, 52, 255});
+        DrawRectangleGradientV(0, 0, w, h, {30, 46, 86, 255}, {16, 22, 42, 255});
         Draw3DSelectStage();
     } else {
         ArenaTheme arena = sim_.GetArena();
         if (arena == ArenaTheme::AtapKastil) {
             DrawRectangleGradientV(0, 0, w, h, {24, 28, 66, 255}, {92, 64, 128, 255});
-            // Glowing full twilight moon on horizon
             DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.085f,
                        ColorAlpha({255, 246, 206, 255}, 0.25f));
             DrawCircle(static_cast<int>(w * 0.78f), static_cast<int>(h * 0.24f), static_cast<float>(h) * 0.055f,
                        {255, 248, 214, 255});
         } else if (arena == ArenaTheme::PantaiSunset) {
             DrawRectangleGradientV(0, 0, w, h, {128, 52, 118, 255}, {255, 152, 66, 255});
-            // Giant glowing tropical sunset sun!
             DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.145f,
                        ColorAlpha({255, 214, 88, 255}, 0.35f));
             DrawCircle(w / 2, static_cast<int>(h * 0.36f), static_cast<float>(h) * 0.095f,
@@ -570,28 +754,29 @@ void DuelScene::Draw3D(const InputManager& input) const {
 
 void DuelScene::Draw3DSelectStage() const {
     Camera3D cam{};
-    cam.position = {0.0f, 2.38f, 9.35f};
-    cam.target = {0.0f, 1.18f, 0.0f};
+    cam.position = {0.0f, 2.22f, 8.65f};
+    cam.target = {0.0f, 1.24f, 0.0f};
     cam.up = {0.0f, 1.0f, 0.0f};
-    cam.fovy = 38.0f;
+    cam.fovy = 36.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
     BeginMode3D(cam);
 
-    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {36, 52, 82, 255});
+    // Stage floor & subtle spot-lit tournament pedestals
+    DrawLitCylinder({0.0f, 0.30f, 0.0f}, 11.0f, 0.16f, {30, 42, 72, 255});
 
     auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
-        DrawLitCylinder({c.x, c.y - 0.22f, c.z}, 1.38f, 0.22f, {58, 76, 112, 255});
+        DrawLitCylinder({c.x, c.y - 0.22f, c.z}, 1.38f, 0.22f, {52, 68, 104, 255});
         DrawLitCylinder({c.x, c.y, c.z}, 1.18f, 0.08f, locked ? Palette::UI_GOLD : accent);
     };
-    drawPedestal({-2.55f, 0.68f, 0.4f}, Palette::TUPI_PRIMARY, selectReady_[0]);
-    drawPedestal({+2.55f, 0.68f, 0.4f}, Palette::RARA_PRIMARY, selectReady_[1]);
+    drawPedestal({-2.35f, 0.68f, 0.45f}, Palette::TUPI_PRIMARY, selectReady_[0]);
+    drawPedestal({+2.35f, 0.68f, 0.45f}, Palette::RARA_PRIMARY, selectReady_[1]);
 
     bool mirror = (selectIndex_[0] == selectIndex_[1]);
-    DrawMechaPreview3D(static_cast<MechaId>(selectIndex_[0]), {-2.55f, 0.76f, 0.4f},
-                       0.32f + std::sin(visualTime_ * 1.1f) * 0.42f, visualTime_, false, selectReady_[0]);
-    DrawMechaPreview3D(static_cast<MechaId>(selectIndex_[1]), {+2.55f, 0.76f, 0.4f},
-                       PI - 0.32f - std::sin(visualTime_ * 1.1f) * 0.42f, visualTime_ + 0.7f, mirror, selectReady_[1]);
+    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[0]), {-2.35f, 0.76f, 0.45f},
+                         0.82f + std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_, false, selectReady_[0]);
+    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[1]), {+2.35f, 0.76f, 0.45f},
+                         PI - 0.82f - std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_ + 0.7f, mirror, selectReady_[1]);
 
     EndMode3D();
 }
@@ -616,10 +801,10 @@ void DuelScene::Draw3DFightStage() const {
 
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
-    bool mirror = (f0.mecha == f1.mecha);
+    bool mirror = (f0.fighter == f1.fighter);
 
-    DrawMechaRobot3D(f0, false);
-    DrawMechaRobot3D(f1, mirror);
+    DrawHumanFighter3D(f0, false, false);
+    DrawHumanFighter3D(f1, mirror, false);
 
     for (const auto& sp : sparks3d_) {
         float alpha = std::clamp(sp.life / sp.maxLife, 0.0f, 1.0f);
@@ -632,7 +817,6 @@ void DuelScene::Draw3DFightStage() const {
 void DuelScene::Draw3DArenaEnvironment() const {
     ArenaTheme arena = sim_.GetArena();
 
-    // Theme palettes
     Color outerGround = {96, 184, 72, 255};
     Color rimCol      = Palette::WOOD_DARK;
     Color floorOuter  = {226, 192, 140, 255};
@@ -654,25 +838,22 @@ void DuelScene::Draw3DArenaEnvironment() const {
         orbCol      = {92, 218, 255, 255};
         railCol     = {134, 144, 166, 255};
     } else if (arena == ArenaTheme::PantaiSunset) {
-        outerGround = {46, 162, 206, 255}; // Sparkling turquoise sunset ocean!
+        outerGround = {46, 162, 206, 255};
         rimCol      = {146, 86, 42, 255};
-        floorOuter  = {222, 164, 96, 255}; // Warm boardwalk wood
-        floorInner  = {248, 208, 138, 255}; // Golden beach sand deck
+        floorOuter  = {222, 164, 96, 255};
+        floorInner  = {248, 208, 138, 255};
         centerRing  = {242, 114, 68, 255};
         centerCore  = {255, 224, 154, 255};
         pillarCol   = {168, 114, 56, 255};
-        orbCol      = {255, 138, 44, 255}; // Tiki torch flame!
+        orbCol      = {255, 138, 44, 255};
         railCol     = {208, 156, 86, 255};
     }
 
-    // Outer ground / ocean / castle vista
     DrawLitCylinder({0.0f, -0.35f, 0.0f}, 24.0f, 0.30f, outerGround);
     if (arena == ArenaTheme::PantaiSunset) {
-        // Sandy island beach apron around the circular boardwalk pier
         DrawCylinder({0.0f, -0.22f, 0.0f}, 8.8f, 9.2f, 0.14f, 36, {244, 210, 146, 255});
     }
 
-    // Main circular 3D Tekken-style battle arena floor
     DrawLitCylinder({0.0f, -0.18f, 0.0f}, ARENA_RADIUS + 0.38f, 0.20f, rimCol);
     DrawCylinder({0.0f, -0.02f, 0.0f}, ARENA_RADIUS, ARENA_RADIUS, 0.04f, 36, floorOuter);
     DrawCylinder({0.0f, 0.022f, 0.0f}, ARENA_RADIUS - 0.35f, ARENA_RADIUS - 0.35f, 0.01f, 36, floorInner);
@@ -686,7 +867,6 @@ void DuelScene::Draw3DArenaEnvironment() const {
         camDir.z /= camLen;
     }
 
-    // 8 Physical 3D Arena Walls & Theme Pillars (Wall-Splat boundary!)
     constexpr int sides = 8;
     for (int i = 0; i < sides; ++i) {
         float a0 = (static_cast<float>(i) / sides) * 2.0f * PI;
@@ -717,7 +897,6 @@ void DuelScene::Draw3DArenaEnvironment() const {
         }
     }
 
-    // Surrounding Theme Scenery (Park Trees / Castle Towers / Tropical Palm Trees!)
     for (int i = 0; i < 10; ++i) {
         float ang = (static_cast<float>(i) / 10.0f) * 2.0f * PI + 0.25f;
         float dist = 9.4f + (i % 2) * 1.6f;
@@ -726,12 +905,10 @@ void DuelScene::Draw3DArenaEnvironment() const {
         if (treeDot > 0.55f) continue;
 
         if (arena == ArenaTheme::AtapKastil) {
-            // Distant medieval stone castle spires with glowing royal roofs!
             DrawLitCylinder(base, 0.85f, 3.6f + (i % 3) * 0.7f, {78, 86, 112, 255});
             DrawLitSphere({base.x, 3.7f + (i % 3) * 0.7f, base.z}, 0.98f,
                           (i % 2 == 0) ? Color{64, 124, 212, 255} : Color{186, 54, 88, 255});
         } else if (arena == ArenaTheme::PantaiSunset) {
-            // Leaning tropical cartoon palm trees!
             Vector3 top{base.x * 0.94f, 3.2f, base.z * 0.94f};
             DrawLitLimb(base, top, 0.24f, {168, 112, 62, 255});
             for (int fr = 0; fr < 4; ++fr) {
@@ -749,107 +926,265 @@ void DuelScene::Draw3DArenaEnvironment() const {
     }
 }
 
-void DuelScene::DrawMechaPreview3D(MechaId mecha, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const {
+void DuelScene::DrawFighterPreview3D(FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const {
     FighterState preview{};
-    preview.mecha = mecha;
+    preview.fighter = fighter;
     preview.pos = pos;
     preview.facingYaw = yaw;
     preview.animTime = time;
     preview.state = locked ? FighterActionState::Victory : FighterActionState::Idle;
-    DrawMechaRobot3D(preview, altPalette);
+    // Preview Alina's signature glowing chainsaws subtly when locked or periodically!
+    bool showSaws = (fighter == FighterId::Alina) && (locked || std::fmod(time, 5.5f) > 3.2f);
+    DrawHumanFighter3D(preview, altPalette, showSaws);
 }
 
-void DuelScene::DrawMechaRobot3D(const FighterState& f, bool altPalette) const {
-    const auto& prof = DuelSimulation::GetProfile(f.mecha);
-    Color primary   = AltColor(prof.armorPrimary, altPalette);
-    Color secondary = prof.armorSecondary;
-    Color energy    = AltColor(prof.energyColor, altPalette);
-    Color jointCol  = {58, 66, 82, 255};
-    Color darkTrim  = {42, 34, 48, 255};
+// ============================================================================
+// REALISTIC 3D HUMAN FIGHTER RENDERER + 6 CHARACTER-SPECIFIC STANCES & 20 MOVES
+// ============================================================================
+void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool showPreviewChainsaws) const {
+    const auto& prof = DuelSimulation::GetProfile(f.fighter);
+    Color skinCol   = prof.skinColor;
+    Color hairCol   = prof.hairColor;
+    Color outfit1   = AltColor(prof.outfitPrimary, altPalette);
+    Color outfit2   = AltColor(prof.outfitSecondary, altPalette);
+    Color accent    = AltColor(prof.accentColor, altPalette);
+    Color darkCol   = {32, 30, 38, 255};
+    Color shoeCol   = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Kael) ? skinCol : darkCol;
+    if (f.fighter == FighterId::Alina) shoeCol = outfit2;
+    if (f.fighter == FighterId::Leon) shoeCol = {216, 48, 56, 255};
 
     if (f.hitFlashTimer > 0.04f) {
-        primary = WHITE;
-        secondary = WHITE;
+        outfit1 = WHITE;
+        outfit2 = WHITE;
+        skinCol = {255, 246, 240, 255};
     }
 
-    // Pulsing 3D Fiery Crimson-Gold Rage Aura when HP <= 30%!
+    // Pulsing 3D Crimson-Gold Rage Aura when HP <= 30%!
     if (f.IsInRage()) {
         float pulse = 0.88f + 0.18f * std::sin(visualTime_ * 14.0f);
-        DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.92f * pulse, 0.92f * pulse, 0.03f, 24,
+        DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.88f * pulse, 0.88f * pulse, 0.03f, 24,
                      ColorAlpha(Palette::UI_RED, 0.55f));
-        DrawCylinder({f.pos.x, 0.07f, f.pos.z}, 0.72f * pulse, 0.72f * pulse, 0.04f, 24,
+        DrawCylinder({f.pos.x, 0.07f, f.pos.z}, 0.68f * pulse, 0.68f * pulse, 0.04f, 24,
                      ColorAlpha(Palette::UI_GOLD, 0.65f));
     }
 
-    // Contact ground shadow directly under robot
-    float shadowScale = std::clamp(1.0f - f.pos.y * 0.18f, 0.45f, 1.0f);
-    DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.66f * shadowScale, 0.66f * shadowScale, 0.008f, 20,
+    // Ground contact shadow
+    float shadowScale = std::clamp(1.0f - f.pos.y * 0.16f, 0.42f, 1.0f);
+    DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.54f * shadowScale, 0.54f * shadowScale, 0.008f, 20,
                  ColorAlpha(BLACK, 0.36f * shadowScale));
 
-    Vector3 fwd{std::cos(f.facingYaw), 0.0f, std::sin(f.facingYaw)};
-    Vector3 rgt{-fwd.z, 0.0f, fwd.x};
+    // Human anatomical proportions by body type (~1.75m - 1.94m tall!)
+    float heightScale = 1.0f;
+    float shoulderHalf = 0.23f;
+    float hipHalf = 0.135f;
+    float waistR = 0.13f;
+    float chestR = 0.185f;
+    float limbScale = 1.0f;
+    bool isFemale = (prof.bodyType == FighterBodyType::AgileFemale);
 
-    float bodyW = (f.mecha == MechaId::MechaSapi || f.mecha == MechaId::MechaKastil) ? 1.14f : 0.98f;
-    float heightScale = (f.mecha == MechaId::MechaRara) ? 0.96f : (f.mecha == MechaId::MechaSapi ? 1.08f : 1.02f);
+    if (prof.bodyType == FighterBodyType::AgileFemale) {
+        heightScale = 0.96f;
+        shoulderHalf = 0.185f;
+        hipHalf = 0.13f;
+        waistR = 0.105f;
+        chestR = 0.145f;
+        limbScale = 0.84f;
+    } else if (prof.bodyType == FighterBodyType::HeavyMuscular) {
+        heightScale = 1.08f;
+        shoulderHalf = 0.275f;
+        hipHalf = 0.155f;
+        waistR = 0.165f;
+        chestR = 0.225f;
+        limbScale = 1.18f;
+    } else if (prof.bodyType == FighterBodyType::LeanMale) {
+        heightScale = 1.01f;
+        shoulderHalf = 0.215f;
+        hipHalf = 0.130f;
+        waistR = 0.125f;
+        chestR = 0.172f;
+        limbScale = 0.94f;
+    }
 
-    float breath = std::sin(f.animTime * 4.2f) * 0.035f;
-    float walkCycle = std::sin(f.animTime * 11.0f);
-
-    float hipY = 0.86f * heightScale + breath;
-    float torsoLean = 0.0f;
+    // Dynamic body orientation (supports 360-degree tornado kicks, backflips, and Capoeira cartwheels!)
+    float extraYaw = 0.0f;
+    float bodyPitch = 0.0f; // Forward/back tilt (radians)
+    float bodyRoll = 0.0f;  // Sideways tilt (for Capoeira Ginga & Cartwheel!)
     float torsoTwist = 0.0f;
+    float hoverLift = 0.0f;
 
-    Vector3 lHandOff{0.46f, -0.34f, 1.24f};
-    Vector3 rHandOff{0.34f,  0.38f, 1.18f};
-    Vector3 lFootOff{0.18f, -0.26f, 0.08f};
-    Vector3 rFootOff{-0.20f, 0.26f, 0.08f};
+    float t = f.animTime;
+    float breath = std::sin(t * 4.2f) * 0.022f;
+    float hipY = 0.92f * heightScale + breath;
+    float hipShiftR = 0.0f;
+    float hipShiftF = 0.0f;
 
+    // Default local target offsets: {forward, right, height_from_origin}
+    Vector3 lHandOff{0.34f, -0.22f, 1.30f};
+    Vector3 rHandOff{0.18f,  0.24f, 1.22f};
+    Vector3 lFootOff{0.18f, -0.17f, 0.07f};
+    Vector3 rFootOff{-0.22f, 0.19f, 0.07f};
+
+    bool chainsawsActive = showPreviewChainsaws;
+    bool wingsFlared = false;
+    bool electricFist = false;
+    bool fireFist = false;
+
+    // =========================================================================
+    // 1. CHARACTER-SPECIFIC FIGHTING IDLE STANCES (ZERO MOKUJIN FEEL!)
+    // =========================================================================
+    switch (prof.stance) {
+        case FighterStance::KarateMishima: {
+            // Ryuji: Low grounded Mishima stance — left lead guard extended, right fist chambered!
+            hipY = 0.87f * heightScale + std::sin(t * 4.4f) * 0.020f;
+            bodyPitch = 0.10f;
+            torsoTwist = 0.24f;
+            lHandOff = {0.42f, -0.18f, 1.32f + breath};
+            rHandOff = {0.14f,  0.22f, 1.10f - breath};
+            lFootOff = {0.26f, -0.18f, 0.07f};
+            rFootOff = {-0.28f, 0.20f, 0.07f};
+            break;
+        }
+        case FighterStance::AlisaHover: {
+            // Alina (Alisa-style): Graceful light floating cyber-valkyrie hover stance!
+            hoverLift = 0.10f + std::sin(t * 3.6f) * 0.045f;
+            hipY = 0.94f * heightScale + hoverLift;
+            bodyPitch = 0.06f;
+            bodyRoll = std::sin(t * 2.1f) * 0.04f;
+            torsoTwist = -0.14f;
+            lHandOff = {0.32f, -0.24f, 1.24f + hoverLift + std::sin(t * 3.6f) * 0.03f};
+            rHandOff = {0.24f,  0.26f, 1.18f + hoverLift - std::sin(t * 3.6f) * 0.03f};
+            lFootOff = {0.12f, -0.14f, 0.09f + hoverLift * 0.65f};
+            rFootOff = {-0.18f, 0.14f, 0.13f + hoverLift * 0.85f};
+            break;
+        }
+        case FighterStance::TaekwondoFlamingo: {
+            // Taiga (Hwoarang-style): Bouncy rhythmic Taekwondo guard, lead leg light & springy!
+            float bounce = std::fabs(std::sin(t * 6.8f));
+            hipY = 0.91f * heightScale + bounce * 0.065f;
+            torsoTwist = 0.34f;
+            lHandOff = {0.28f, -0.18f, 1.34f + bounce * 0.05f};
+            rHandOff = {0.06f,  0.24f, 1.24f + bounce * 0.05f};
+            lFootOff = {0.28f, -0.16f, 0.07f + bounce * 0.12f}; // Light flamingo lead foot!
+            rFootOff = {-0.26f, 0.18f, 0.07f};
+            break;
+        }
+        case FighterStance::PowerBrawler: {
+            // Bara (Paul/King-style): Heavy intimidating wide stance, rolled fists!
+            hipY = 0.89f * heightScale + std::sin(t * 3.4f) * 0.025f;
+            bodyPitch = 0.13f;
+            torsoTwist = -0.18f;
+            lHandOff = {0.36f, -0.32f, 1.26f + breath};
+            rHandOff = {0.28f,  0.34f, 1.16f - breath};
+            lFootOff = {0.24f, -0.26f, 0.08f};
+            rFootOff = {-0.26f, 0.26f, 0.08f};
+            break;
+        }
+        case FighterStance::BoxerPeekaboo: {
+            // Leon (Steve Fox-style): Continuous authentic boxing peek-a-boo bob & weave!
+            float weave = std::sin(t * 5.6f);
+            float bob = std::fabs(std::cos(t * 5.6f));
+            hipY = 0.88f * heightScale - bob * 0.055f;
+            hipShiftR = weave * 0.12f;
+            bodyPitch = 0.16f;
+            bodyRoll = weave * 0.14f;
+            torsoTwist = weave * 0.22f;
+            lHandOff = {0.38f, -0.12f + weave * 0.10f, 1.38f - bob * 0.06f};
+            rHandOff = {0.34f,  0.14f + weave * 0.10f, 1.36f - bob * 0.06f};
+            lFootOff = {0.22f, -0.22f, 0.07f};
+            rFootOff = {-0.24f, 0.22f, 0.07f};
+            break;
+        }
+        case FighterStance::CapoeiraGinga: {
+            // Kael (Eddy Gordo-style): Iconic continuous Capoeira Ginga dance sway!
+            float ginga = std::sin(t * 4.4f);
+            float stepDip = std::fabs(std::cos(t * 4.4f));
+            hipY = 0.83f * heightScale - stepDip * 0.06f;
+            hipShiftR = ginga * 0.19f;
+            bodyPitch = 0.15f;
+            bodyRoll = -ginga * 0.15f;
+            torsoTwist = ginga * 0.36f;
+            lHandOff = {0.34f - ginga * 0.16f, -0.24f + ginga * 0.18f, 1.24f + ginga * 0.08f};
+            rHandOff = {0.34f + ginga * 0.16f,  0.24f + ginga * 0.18f, 1.24f - ginga * 0.08f};
+            lFootOff = {0.16f + ginga * 0.26f, -0.24f, 0.07f + std::max(0.0f, -ginga) * 0.08f};
+            rFootOff = {0.16f - ginga * 0.26f,  0.24f, 0.07f + std::max(0.0f,  ginga) * 0.08f};
+            break;
+        }
+    }
+
+    // =========================================================================
+    // 2. MOVEMENT, DEFENSE, AIRBORNE & 20 EXPRESSIVE ATTACK ANIMATIONS
+    // =========================================================================
+    float walkCycle = std::sin(t * 11.5f);
     if (f.state == FighterActionState::WalkForward || f.state == FighterActionState::WalkBack) {
         float dir = (f.state == FighterActionState::WalkForward) ? 1.0f : -1.0f;
-        hipY += std::fabs(walkCycle) * 0.05f;
-        lFootOff.x = walkCycle * 0.34f * dir;
-        rFootOff.x = -walkCycle * 0.34f * dir;
-        lFootOff.z = 0.08f + std::max(0.0f, walkCycle * dir) * 0.14f;
-        rFootOff.z = 0.08f + std::max(0.0f, -walkCycle * dir) * 0.14f;
-        torsoLean = 0.12f * dir;
+        if (prof.hasWingsAndChainsaws) {
+            // Alina glides smoothly forward on her thruster wings!
+            wingsFlared = true;
+            bodyPitch = 0.24f * dir;
+            hipY = 0.96f * heightScale + 0.14f;
+            lFootOff = {-0.12f * dir, -0.14f, 0.16f};
+            rFootOff = {-0.26f * dir,  0.14f, 0.22f};
+        } else {
+            hipY += std::fabs(walkCycle) * 0.045f;
+            lFootOff.x = walkCycle * 0.36f * dir;
+            rFootOff.x = -walkCycle * 0.36f * dir;
+            lFootOff.z = 0.07f + std::max(0.0f, walkCycle * dir) * 0.15f;
+            rFootOff.z = 0.07f + std::max(0.0f, -walkCycle * dir) * 0.15f;
+            bodyPitch = 0.14f * dir;
+        }
     } else if (f.state == FighterActionState::Crouch) {
         hipY = 0.56f * heightScale;
-        lHandOff = {0.42f, -0.28f, 0.88f};
-        rHandOff = {0.38f,  0.28f, 0.88f};
-        lFootOff = {0.26f, -0.32f, 0.08f};
-        rFootOff = {-0.24f, 0.32f, 0.08f};
+        bodyPitch = 0.24f;
+        lHandOff = {0.38f, -0.20f, 0.96f};
+        rHandOff = {0.34f,  0.20f, 0.96f};
+        lFootOff = {0.28f, -0.24f, 0.07f};
+        rFootOff = {-0.24f, 0.24f, 0.07f};
     } else if (f.state == FighterActionState::Sidestep) {
-        torsoLean = 0.18f;
-        hipY -= 0.08f;
+        bodyPitch = 0.18f;
+        bodyRoll = 0.22f;
+        hipY -= 0.09f;
+        if (prof.hasWingsAndChainsaws) wingsFlared = true;
     } else if (f.state == FighterActionState::BlockStun) {
-        torsoLean = -0.18f;
-        lHandOff = {0.48f, -0.18f, 1.32f};
-        rHandOff = {0.48f,  0.18f, 1.32f};
+        bodyPitch = -0.14f;
+        lHandOff = {0.42f, -0.12f, 1.38f};
+        rHandOff = {0.42f,  0.12f, 1.38f};
     } else if (f.state == FighterActionState::HitStun || f.state == FighterActionState::WallSplat) {
-        torsoLean = -0.34f;
-        lHandOff = {-0.15f, -0.52f, 1.38f};
-        rHandOff = {-0.15f,  0.52f, 1.38f};
+        bodyPitch = -0.36f;
+        lHandOff = {-0.14f, -0.44f, 1.38f};
+        rHandOff = {-0.14f,  0.44f, 1.38f};
     } else if (f.state == FighterActionState::Airborne) {
-        float spin = std::sin(f.animTime * 10.0f);
-        torsoLean = -0.45f;
-        lHandOff = {-0.20f, -0.55f, 1.45f + spin * 0.15f};
-        rHandOff = {-0.20f,  0.55f, 1.45f - spin * 0.15f};
-        lFootOff = {0.35f, -0.26f, 0.35f};
-        rFootOff = {0.20f,  0.26f, 0.25f};
+        float spin = std::sin(t * 11.0f);
+        bodyPitch = -0.58f;
+        lHandOff = {-0.22f, -0.46f, 1.36f + spin * 0.16f};
+        rHandOff = {-0.22f,  0.46f, 1.36f - spin * 0.16f};
+        lFootOff = {0.38f, -0.20f, 0.42f};
+        rFootOff = {0.22f,  0.20f, 0.30f};
     } else if (f.state == FighterActionState::Knockdown) {
-        hipY = 0.26f;
-        torsoLean = -0.85f;
-        lHandOff = {-0.75f, -0.42f, 0.22f};
-        rHandOff = {-0.75f,  0.42f, 0.22f};
-        lFootOff = {0.65f, -0.24f, 0.12f};
-        rFootOff = {0.65f,  0.24f, 0.12f};
+        hipY = 0.22f;
+        bodyPitch = -1.32f;
+        lHandOff = {-0.62f, -0.36f, 0.18f};
+        rHandOff = {-0.62f,  0.36f, 0.18f};
+        lFootOff = {0.68f, -0.18f, 0.10f};
+        rFootOff = {0.68f,  0.18f, 0.10f};
     } else if (f.state == FighterActionState::Victory) {
-        float pump = std::fabs(std::sin(f.animTime * 6.5f)) * 0.22f;
-        hipY += pump * 0.5f;
-        lHandOff = {0.20f, -0.48f, 1.82f + pump};
-        rHandOff = {0.20f,  0.48f, 1.82f + pump};
+        float pump = std::fabs(std::sin(t * 5.5f)) * 0.14f;
+        if (prof.hasWingsAndChainsaws) {
+            wingsFlared = true;
+            hoverLift = 0.22f + std::sin(t * 4.0f) * 0.06f;
+            hipY = 0.96f * heightScale + hoverLift;
+            lHandOff = {0.24f, -0.42f, 1.56f + hoverLift};
+            rHandOff = {0.24f,  0.42f, 1.56f + hoverLift};
+            lFootOff = {0.06f, -0.14f, 0.18f + hoverLift};
+            rFootOff = {-0.16f, 0.14f, 0.26f + hoverLift};
+        } else {
+            hipY += pump * 0.45f;
+            lHandOff = {0.16f, -0.34f, 1.78f + pump};
+            rHandOff = {0.24f,  0.36f, 1.88f + pump};
+        }
     } else if (f.state == FighterActionState::Attacking) {
         const auto& mv = f.currentMove;
+        float totalDur = std::max(0.05f, mv.startup + mv.active + mv.recovery);
+        float progress = std::clamp(f.moveTimer / totalDur, 0.0f, 1.0f);
         float ext = 0.0f;
         if (f.moveTimer < mv.startup) {
             ext = -0.35f * (f.moveTimer / std::max(0.01f, mv.startup));
@@ -862,172 +1197,569 @@ void DuelScene::DrawMechaRobot3D(const FighterState& f, bool altPalette) const {
 
         switch (mv.anim) {
             case MoveAnimStyle::LeftJab:
-                lHandOff = {0.42f + ext * 0.92f, -0.12f, 1.32f};
-                torsoTwist = ext * 0.25f;
+                hipShiftF = ext * 0.16f;
+                lHandOff = {0.36f + ext * 0.44f, -0.06f, 1.38f};
+                rHandOff = {0.10f, 0.22f, 1.24f};
+                torsoTwist = ext * 0.38f;
+                bodyPitch = ext * 0.14f;
                 break;
+
             case MoveAnimStyle::RightStraight:
-                rHandOff = {0.38f + ext * 1.08f, 0.10f, 1.30f};
-                torsoLean = ext * 0.25f;
+                hipShiftF = ext * 0.26f;
+                rHandOff = {0.34f + ext * 0.56f, 0.04f, 1.36f};
+                lHandOff = {-0.08f, -0.26f, 1.24f};
+                bodyPitch = ext * 0.28f;
+                torsoTwist = -ext * 0.48f;
+                if (f.fighter == FighterId::Bara && mv.damage >= 22.0f) fireFist = (ext > 0.3f);
+                break;
+
+            case MoveAnimStyle::ElectricUppercut:
+                // Authentic Mishima crouch-dash Electric Wind God Fist!
+                hipShiftF = ext * 0.22f;
+                hipY = (0.76f + ext * 0.22f) * heightScale;
+                rHandOff = {0.38f + ext * 0.38f, 0.06f, 1.05f + ext * 0.80f};
+                lHandOff = {-0.10f, -0.26f, 1.12f};
+                bodyPitch = 0.16f - ext * 0.20f;
+                torsoTwist = -ext * 0.45f;
+                electricFist = (ext > 0.2f);
+                break;
+
+            case MoveAnimStyle::UppercutLaunch:
+                hipShiftF = ext * 0.18f;
+                hipY = (0.78f + ext * 0.20f) * heightScale;
+                rHandOff = {0.36f + ext * 0.38f, 0.08f, 1.02f + ext * 0.78f};
+                bodyPitch = ext * 0.12f;
                 torsoTwist = -ext * 0.35f;
                 break;
-            case MoveAnimStyle::UppercutLaunch:
-                rHandOff = {0.45f + ext * 0.65f, 0.14f, 1.00f + ext * 0.95f};
-                torsoLean = ext * 0.18f;
-                break;
+
             case MoveAnimStyle::SpinBackfist:
-                rHandOff = {0.35f + ext * 0.98f, -0.18f + ext * 0.45f, 1.32f};
+                extraYaw = progress * 2.0f * PI;
+                hipShiftF = ext * 0.18f;
+                rHandOff = {0.30f + ext * 0.50f, 0.14f, 1.36f};
+                lHandOff = {-0.16f, -0.28f, 1.22f};
                 torsoTwist = ext * 0.55f;
                 break;
+
+            case MoveAnimStyle::DoublePalmThrust:
+                hipShiftF = ext * 0.22f;
+                lHandOff = {0.38f + ext * 0.46f, -0.14f, 1.32f};
+                rHandOff = {0.38f + ext * 0.46f,  0.14f, 1.32f};
+                bodyPitch = ext * 0.30f;
+                break;
+
             case MoveAnimStyle::FrontKick:
-                rFootOff = {0.20f + ext * 1.15f, 0.12f, 0.15f + ext * 0.92f};
-                torsoLean = -ext * 0.22f;
+                rFootOff = {0.20f + ext * 0.76f, 0.06f, 0.14f + ext * 0.88f};
+                lFootOff = {-0.12f, -0.16f, 0.07f};
+                bodyPitch = -ext * 0.22f;
                 break;
+
             case MoveAnimStyle::HighKick:
-                rFootOff = {0.15f + ext * 1.08f, 0.18f, 0.20f + ext * 1.38f};
-                torsoLean = -ext * 0.32f;
+                rFootOff = {0.16f + ext * 0.72f, 0.10f, 0.20f + ext * 1.28f};
+                lFootOff = {-0.16f, -0.16f, 0.07f};
+                bodyPitch = -ext * 0.34f;
                 break;
+
+            case MoveAnimStyle::SpinHeelKick:
+                extraYaw = progress * 2.0f * PI;
+                hipY = (0.94f + std::sin(progress * PI) * 0.30f) * heightScale;
+                rFootOff = {0.18f + ext * 0.78f, 0.08f, 0.32f + ext * 1.18f};
+                lFootOff = {-0.16f, -0.18f, 0.18f + std::sin(progress * PI) * 0.24f};
+                bodyPitch = -ext * 0.26f;
+                break;
+
             case MoveAnimStyle::LowSweepKick:
-                hipY = 0.54f * heightScale;
-                rFootOff = {0.25f + ext * 1.22f, 0.15f, 0.14f};
-                lHandOff = {-0.10f, -0.45f, 0.72f};
+                hipY = 0.48f * heightScale;
+                extraYaw = progress * 1.35f * PI;
+                rFootOff = {0.24f + ext * 0.76f, 0.14f, 0.11f};
+                lFootOff = {-0.20f, -0.22f, 0.07f};
+                lHandOff = {0.12f, -0.32f, 0.38f};
+                rHandOff = {-0.14f, 0.30f, 0.62f};
+                bodyPitch = 0.26f;
                 break;
+
             case MoveAnimStyle::ShoulderRam:
-                torsoLean = ext * 0.48f;
-                lHandOff = {0.65f + ext * 0.35f, -0.20f, 1.18f};
-                rHandOff = {0.10f, 0.42f, 1.05f};
+                hipShiftF = ext * 0.28f;
+                bodyPitch = ext * 0.42f;
+                torsoTwist = 0.55f;
+                lHandOff = {0.48f + ext * 0.24f, -0.14f, 1.18f};
+                rHandOff = {-0.10f, 0.34f, 1.06f};
                 break;
+
             case MoveAnimStyle::OverheadSlam:
-                lHandOff = {0.45f + ext * 0.75f, -0.16f, 1.85f - ext * 0.85f};
-                rHandOff = {0.45f + ext * 0.75f,  0.16f, 1.85f - ext * 0.85f};
-                torsoLean = ext * 0.32f;
+                hipShiftF = ext * 0.20f;
+                lHandOff = {0.36f + ext * 0.44f, -0.14f, 1.82f - ext * 0.88f};
+                rHandOff = {0.36f + ext * 0.44f,  0.14f, 1.82f - ext * 0.88f};
+                bodyPitch = ext * 0.34f;
                 break;
-            case MoveAnimStyle::ShieldBash:
-                lHandOff = {0.50f + ext * 0.95f, -0.18f, 1.26f};
-                rHandOff = {0.50f + ext * 0.95f,  0.18f, 1.26f};
-                torsoLean = ext * 0.28f;
-                break;
+
             case MoveAnimStyle::ThrowSlam:
-                lHandOff = {0.55f + ext * 0.65f, -0.25f, 1.35f + ext * 0.35f};
-                rHandOff = {0.55f + ext * 0.65f,  0.25f, 1.35f + ext * 0.35f};
+                hipShiftF = ext * 0.18f;
+                lHandOff = {0.42f + ext * 0.38f, -0.20f, 1.34f + ext * 0.28f};
+                rHandOff = {0.42f + ext * 0.38f,  0.20f, 1.34f + ext * 0.28f};
+                bodyPitch = ext * 0.22f;
                 break;
+
+            // ---- ALINA (ALISA-STYLE) SIGNATURE ANIMATIONS ----
+            case MoveAnimStyle::DualSawSlash:
+                chainsawsActive = true;
+                wingsFlared = true;
+                hipShiftF = ext * 0.20f;
+                lHandOff = {0.34f + ext * 0.44f, -0.20f + ext * 0.10f, 1.30f};
+                rHandOff = {0.34f + ext * 0.44f,  0.20f - ext * 0.10f, 1.24f};
+                torsoTwist = ext * 0.38f;
+                bodyPitch = ext * 0.22f;
+                break;
+
+            case MoveAnimStyle::ChainsawRush:
+                // Iconic Alisa Destructive Form dual-chainsaw jet lunge (body leans in, realistic arm length!)
+                chainsawsActive = true;
+                wingsFlared = true;
+                hipShiftF = ext * 0.30f;
+                hipY = 0.92f * heightScale + 0.12f;
+                bodyPitch = 0.32f * ext;
+                lHandOff = {0.42f + ext * 0.42f, -0.20f, 1.26f + std::sin(t * 48.0f) * 0.03f};
+                rHandOff = {0.42f + ext * 0.42f,  0.20f, 1.26f - std::sin(t * 48.0f) * 0.03f};
+                lFootOff = {-0.14f, -0.15f, 0.16f};
+                rFootOff = {-0.28f,  0.15f, 0.24f};
+                break;
+
+            case MoveAnimStyle::FlyingWingKick:
+                wingsFlared = true;
+                hipShiftF = ext * 0.24f;
+                hipY = (0.98f + std::sin(progress * PI) * 0.56f) * heightScale;
+                bodyPitch = -0.35f * ext;
+                rFootOff = {0.26f + ext * 0.74f, 0.06f, 0.55f + std::sin(progress * PI) * 0.65f};
+                lFootOff = {-0.22f, -0.16f, 0.38f + std::sin(progress * PI) * 0.45f};
+                lHandOff = {-0.20f, -0.38f, 1.48f + std::sin(progress * PI) * 0.45f};
+                rHandOff = {-0.20f,  0.38f, 1.48f + std::sin(progress * PI) * 0.45f};
+                break;
+
+            case MoveAnimStyle::ThrusterSlide:
+                wingsFlared = true;
+                hipShiftF = ext * 0.22f;
+                hipY = 0.42f * heightScale;
+                bodyPitch = -0.52f * ext;
+                rFootOff = {0.34f + ext * 0.72f, 0.08f, 0.12f};
+                lFootOff = {-0.12f, -0.18f, 0.10f};
+                lHandOff = {-0.20f, -0.32f, 0.66f};
+                rHandOff = {-0.20f,  0.32f, 0.66f};
+                break;
+
+            // ---- LEON (STEVE FOX-STYLE) BOXING WEAVE HOOK ----
+            case MoveAnimStyle::WeaveHook: {
+                float dip = std::sin(progress * PI);
+                hipShiftF = ext * 0.24f;
+                hipY = (0.86f - (1.0f - ext) * 0.18f) * heightScale;
+                hipShiftR = -0.18f * dip;
+                bodyRoll = -0.22f * dip;
+                bodyPitch = 0.26f * ext;
+                torsoTwist = -0.54f * ext;
+                rHandOff = {0.34f + ext * 0.50f, 0.24f - ext * 0.24f, 1.30f};
+                lHandOff = {0.24f, -0.16f, 1.36f};
+                break;
+            }
+
+            // ---- KAEL (EDDY-STYLE) CAPOEIRA INVERTED HANDSTAND CARTWHEEL ----
+            case MoveAnimStyle::GingaCartwheel: {
+                float arc = std::sin(progress * PI);
+                hipY = (0.86f + arc * 0.36f) * heightScale;
+                bodyRoll = arc * 2.15f;
+                extraYaw = progress * PI;
+                lHandOff = {0.06f, -0.24f, std::max(0.08f, 1.15f - arc * 1.05f)};
+                rHandOff = {0.16f,  0.34f, 0.95f - arc * 0.45f};
+                rFootOff = {0.22f + ext * 0.76f, 0.12f, 0.22f + arc * 1.42f};
+                lFootOff = {-0.12f, -0.18f, 0.18f + arc * 0.90f};
+                break;
+            }
+
+            case MoveAnimStyle::BackflipKick: {
+                float arc = std::sin(progress * PI);
+                if (prof.hasWingsAndChainsaws) wingsFlared = true;
+                hipY = (0.94f + arc * 0.54f) * heightScale;
+                bodyPitch = -arc * 2.1f;
+                rFootOff = {0.18f + ext * 0.72f, 0.08f, 0.35f + arc * 1.40f};
+                lFootOff = {-0.14f, -0.14f, 0.25f + arc * 1.10f};
+                break;
+            }
+
             default: break;
         }
     }
 
+    // Build rotated local 3D frame (right-handed: Cross(up, rgt) = +fwd, Cross(fwd, up) = +rgt!)
+    float yaw = f.facingYaw + extraYaw;
+    Vector3 fwdFlat{std::cos(yaw), 0.0f, std::sin(yaw)};
+    Vector3 rgtFlat{-fwdFlat.z, 0.0f, fwdFlat.x};
+    Vector3 upWorld{0.0f, 1.0f, 0.0f};
+
+    float cp = std::cos(bodyPitch), sp = std::sin(bodyPitch);
+    Vector3 tUp = Add3(Scale3(upWorld, cp), Scale3(fwdFlat, sp));
+    Vector3 tFwd = Add3(Scale3(fwdFlat, cp), Scale3(upWorld, -sp));
+    float cr = std::cos(bodyRoll), sr = std::sin(bodyRoll);
+    Vector3 torsoUp  = Norm3(Add3(Scale3(tUp, cr), Scale3(rgtFlat, sr)), upWorld);
+    Vector3 torsoRgt = Norm3(Add3(Scale3(rgtFlat, cr), Scale3(tUp, -sr)), rgtFlat);
+    Vector3 torsoFwd = Norm3(Cross3(torsoUp, torsoRgt), tFwd);
+
+    float ct = std::cos(torsoTwist), st = std::sin(torsoTwist);
+    Vector3 chestFwd = Norm3(Add3(Scale3(torsoFwd, ct), Scale3(torsoRgt, st)), torsoFwd);
+    Vector3 chestRgt = Norm3(Add3(Scale3(torsoRgt, ct), Scale3(torsoFwd, -st)), torsoRgt);
+
     Vector3 origin = f.pos;
-    Vector3 pelvis = LocalToWorld(origin, fwd, rgt, 0.0f, 0.0f, hipY);
-    Vector3 chest  = LocalToWorld(origin, fwd, rgt, torsoLean * 0.55f, 0.0f, hipY + 0.44f * heightScale);
-    Vector3 head   = LocalToWorld(origin, fwd, rgt, torsoLean * 0.78f, 0.0f, hipY + 0.86f * heightScale);
+    Vector3 pelvis = LocalToWorld(origin, fwdFlat, rgtFlat, hipShiftF, hipShiftR, hipY);
+    Vector3 waist  = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.17f * heightScale);
+    Vector3 chest  = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.01f, 0.0f, 0.42f * heightScale);
+    Vector3 head   = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f, 0.0f, 0.74f * heightScale);
 
-    // 1. Articulated Toon-Lit 3D Legs & Armored Boots
-    Vector3 lHip = LocalToWorld(pelvis, fwd, rgt, 0.0f, -0.20f * bodyW, -0.05f);
-    Vector3 rHip = LocalToWorld(pelvis, fwd, rgt, 0.0f,  0.20f * bodyW, -0.05f);
-    Vector3 lFoot = LocalToWorld(origin, fwd, rgt, lFootOff.x, lFootOff.y, lFootOff.z);
-    Vector3 rFoot = LocalToWorld(origin, fwd, rgt, rFootOff.x, rFootOff.y, rFootOff.z);
-    Vector3 lKnee = Add3(Scale3(Add3(lHip, lFoot), 0.5f), Scale3(fwd, 0.14f));
-    Vector3 rKnee = Add3(Scale3(Add3(rHip, rFoot), 0.5f), Scale3(fwd, 0.14f));
+    // Clamp limb effector targets to exact human anatomical reach (NEVER rubber-stretches!)
+    auto clampReach = [&](Vector3 root, Vector3 target, float maxLen) {
+        Vector3 d = Sub3(target, root);
+        float len = Len3(d);
+        if (len > maxLen && len > 0.0001f) {
+            return Add3(root, Scale3(d, maxLen / len));
+        }
+        return target;
+    };
 
-    DrawLitLimb(lHip, lKnee, 0.11f * bodyW, secondary);
-    DrawLitLimb(lKnee, lFoot, 0.12f * bodyW, primary);
-    DrawLitSphere(lKnee, 0.11f, jointCol);
-    DrawLitSphere(lFoot, 0.15f * bodyW, darkTrim);
+    // =========================================================================
+    // 3. SEAMLESS ANATOMICAL 2-BONE IK LEGS & SHOES/BOOTS
+    // =========================================================================
+    float thighLen = 0.46f * heightScale;
+    float shinLen  = 0.45f * heightScale;
+    Vector3 lHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, -hipHalf, -0.04f);
+    Vector3 rHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f,  hipHalf, -0.04f);
+    Vector3 lFoot = clampReach(lHip, LocalToWorld(origin, fwdFlat, rgtFlat, lFootOff.x, lFootOff.y, lFootOff.z), (thighLen + shinLen) * 0.97f);
+    Vector3 rFoot = clampReach(rHip, LocalToWorld(origin, fwdFlat, rgtFlat, rFootOff.x, rFootOff.y, rFootOff.z), (thighLen + shinLen) * 0.97f);
 
-    DrawLitLimb(rHip, rKnee, 0.11f * bodyW, secondary);
-    DrawLitLimb(rKnee, rFoot, 0.12f * bodyW, primary);
-    DrawLitSphere(rKnee, 0.11f, jointCol);
-    DrawLitSphere(rFoot, 0.15f * bodyW, darkTrim);
+    Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, Add3(fwdFlat, Scale3(rgtFlat, -0.16f)), thighLen, shinLen);
+    Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, Add3(fwdFlat, Scale3(rgtFlat,  0.16f)), thighLen, shinLen);
 
-    // 2. Sculpted Toon-Lit 3D Mecha Pelvis & Torso Armor + Glowing Reactor Core!
-    DrawLitSphere(pelvis, 0.25f * bodyW, jointCol);
-    DrawLitLimb(pelvis, chest, 0.30f * bodyW, primary);
-    DrawLitSphere(chest, 0.35f * bodyW, primary);
-    // Chest armor bezel + bright protruding glowing reactor core
-    DrawLitSphere(LocalToWorld(chest, fwd, rgt, 0.29f * bodyW, 0.0f, 0.02f), 0.15f * bodyW, darkTrim);
-    DrawSphere(LocalToWorld(chest, fwd, rgt, 0.38f * bodyW, 0.0f, 0.02f), 0.105f * bodyW, energy);
+    Color pantsCol = outfit1;
+    if (f.fighter == FighterId::Bara) pantsCol = outfit2;
+    else if (f.fighter == FighterId::Kael) pantsCol = outfit2;
+    else if (f.fighter == FighterId::Alina) pantsCol = skinCol;
+    else if (f.fighter == FighterId::Leon) pantsCol = outfit1;
 
-    // 3. Articulated Toon-Lit 3D Arms, Shoulder Pauldrons & Oversized Fighting Gauntlets!
-    Vector3 lSh = LocalToWorld(chest, fwd, rgt, -torsoTwist * 0.2f, -0.40f * bodyW, 0.06f);
-    Vector3 rSh = LocalToWorld(chest, fwd, rgt,  torsoTwist * 0.2f,  0.40f * bodyW, 0.06f);
-    Vector3 lHand = LocalToWorld(origin, fwd, rgt, lHandOff.x, lHandOff.y, lHandOff.z * heightScale);
-    Vector3 rHand = LocalToWorld(origin, fwd, rgt, rHandOff.x, rHandOff.y, rHandOff.z * heightScale);
-    Vector3 lElb = Add3(Scale3(Add3(lSh, lHand), 0.5f), Scale3(rgt, -0.14f));
-    Vector3 rElb = Add3(Scale3(Add3(rSh, rHand), 0.5f), Scale3(rgt,  0.14f));
+    Color shinCol = pantsCol;
+    if (f.fighter == FighterId::Alina) shinCol = outfit2;
+    else if (f.fighter == FighterId::Leon) shinCol = skinCol;
+    else if (f.fighter == FighterId::Taiga) shinCol = outfit2;
 
-    DrawLitSphere(lSh, 0.19f * bodyW, primary);
-    DrawLitSphere(rSh, 0.19f * bodyW, primary);
-    DrawLitLimb(lSh, lElb, 0.095f * bodyW, jointCol);
-    DrawLitLimb(lElb, lHand, 0.115f * bodyW, secondary);
-    DrawLitLimb(rSh, rElb, 0.095f * bodyW, jointCol);
-    DrawLitLimb(rElb, rHand, 0.115f * bodyW, secondary);
+    float thighR = 0.080f * limbScale;
+    float kneeR  = 0.064f * limbScale;
+    float ankleR = 0.052f * limbScale;
+    if (f.fighter == FighterId::Kael) { thighR *= 1.12f; kneeR *= 1.16f; ankleR *= 1.18f; }
 
-    float fistR = (f.mecha == MechaId::MechaSapi || f.mecha == MechaId::MechaKastil) ? 0.22f : 0.17f;
-    DrawLitSphere(lHand, fistR, (f.mecha == MechaId::MechaKastil) ? secondary : primary);
-    DrawLitSphere(rHand, fistR, (f.mecha == MechaId::MechaKastil) ? secondary : primary);
-
-    if (f.mecha == MechaId::MechaKastil) {
-        DrawLitSphere(LocalToWorld(lHand, fwd, rgt, 0.08f, -0.10f, 0.0f), 0.22f, primary);
-        DrawLitSphere(LocalToWorld(rHand, fwd, rgt, 0.08f,  0.10f, 0.0f), 0.22f, primary);
+    DrawHumanLimb(lHip, lKnee, thighR, kneeR, pantsCol);
+    DrawHumanLimb(lKnee, lFoot, kneeR * 0.96f, ankleR, shinCol);
+    if (f.fighter == FighterId::Alina) {
+        DrawLitSphere(lKnee, kneeR * 1.08f, outfit1);
     }
 
-    if (f.state == FighterActionState::Attacking &&
-        f.moveTimer >= f.currentMove.startup &&
-        f.moveTimer <= f.currentMove.startup + f.currentMove.active + 0.05f) {
-        Vector3 auraPos = (f.currentMove.anim == MoveAnimStyle::FrontKick ||
+    DrawHumanLimb(rHip, rKnee, thighR, kneeR, pantsCol);
+    DrawHumanLimb(rKnee, rFoot, kneeR * 0.96f, ankleR, shinCol);
+    if (f.fighter == FighterId::Alina) {
+        DrawLitSphere(rKnee, kneeR * 1.08f, outfit1);
+    }
+
+    DrawLitEllipsoid(LocalToWorld(lFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
+                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, shoeCol);
+    DrawLitEllipsoid(LocalToWorld(rFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
+                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, shoeCol);
+
+    // =========================================================================
+    // 4. CONTINUOUS SCULPTED HUMAN TORSO, V-TAPER / HOURGLASS & COSTUMES!
+    // =========================================================================
+    Color hipCol = (f.fighter == FighterId::Alina) ? outfit2 : pantsCol;
+    Color torsoCol = outfit1;
+    DrawLitEllipsoid(pelvis, torsoFwd, torsoRgt, torsoUp, 0.120f * limbScale, hipHalf + 0.058f, 0.115f, hipCol);
+    DrawHumanLimb(pelvis, waist, waistR + 0.018f, waistR + 0.008f, (f.fighter == FighterId::Alina) ? outfit2 : torsoCol);
+    DrawHumanLimb(waist, chest, waistR + 0.015f, chestR * 0.92f, torsoCol);
+    DrawLitEllipsoid(chest, chestFwd, chestRgt, torsoUp, 0.138f * limbScale, chestR + 0.052f, 0.175f * heightScale, torsoCol);
+
+    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
+    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
+    Color shoulderBridgeCol = (f.fighter == FighterId::Bara) ? outfit1 : torsoCol;
+    DrawHumanLimb(lSh, rSh, 0.068f * limbScale, 0.068f * limbScale, shoulderBridgeCol);
+
+    if (f.fighter == FighterId::Ryuji) {
+        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.108f, 0.0f, 0.065f),
+                         chestFwd, chestRgt, torsoUp, 0.048f, 0.072f, 0.098f, skinCol);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.140f, waistR + 0.058f, 0.038f, outfit2);
+        float beltSway = std::sin(t * 6.0f) * 0.04f;
+        DrawHumanLimb(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.135f, -0.025f, 0.0f),
+                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.165f, -0.075f + beltSway, -0.25f),
+                      0.022f, 0.018f, outfit2);
+        DrawHumanLimb(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.135f,  0.025f, 0.0f),
+                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.160f,  0.080f - beltSway, -0.23f),
+                      0.022f, 0.018f, outfit2);
+    } else if (f.fighter == FighterId::Alina) {
+        // ALISA-STYLE ROSE-MAGENTA BATTLE DRESS + CRISP WHITE LACE PETTICOAT HEM + SLEEK FEATHERED WINGS!
+        DrawLitEllipsoid(waist, chestFwd, chestRgt, torsoUp, 0.115f, waistR + 0.048f, 0.074f, outfit2);
+        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.138f, 0.0f, 0.02f), 0.034f, accent);
+        // Inner white lace petticoat peeking right beneath the magenta battle skirt!
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.255f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.278f, 0.36f * heightScale, outfit1);
+        // Vibrant rose-magenta outer flared battle dress skirt!
+        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.205f * heightScale),
+                    torsoFwd, torsoRgt, torsoUp, 0.270f, 0.54f * heightScale, outfit2);
+
+        // SLEEK LAYERED CYBER-ANGEL THRUSTER WINGS (Alisa Bosconovitch style!)
+        float wingFlap = std::sin(t * (wingsFlared ? 18.0f : 4.8f)) * (wingsFlared ? 0.12f : 0.04f);
+        float wingSpread = wingsFlared ? 1.05f : 0.76f;
+        Vector3 wingHub = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.14f, 0.0f, 0.06f);
+        DrawLitSphere(wingHub, 0.070f, outfit1);
+        DrawSphere(LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.05f, 0.0f, 0.0f), 0.042f, accent);
+
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            // 3 sleek layered aerodynamic wing blades fanning backward & upward!
+            const float bladeAngles[3] = {0.42f, 0.14f, -0.18f};
+            const float bladeLengths[3] = {0.72f, 0.56f, 0.40f};
+            const float bladeWidths[3] = {0.11f, 0.095f, 0.080f};
+            const Color bladeCols[3] = {
+                ColorAlpha(accent, 0.88f),
+                outfit1,
+                ColorAlpha({255, 108, 194, 255}, 0.90f)
+            };
+            for (int b = 0; b < 3; ++b) {
+                float len = bladeLengths[b] * (0.85f + wingSpread * 0.25f);
+                Vector3 bTip = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp,
+                                                 -0.28f - len * 0.42f - wingFlap * (1.0f - b * 0.25f),
+                                                 s * (0.14f + len * 0.88f * wingSpread),
+                                                 bladeAngles[b] * len + wingFlap * 0.35f);
+                Vector3 bMid = Scale3(Add3(wingHub, bTip), 0.5f);
+                Vector3 bAxis = Norm3(Sub3(bTip, wingHub), chestRgt);
+                Vector3 bNorm = Norm3(Cross3(bAxis, torsoUp), chestFwd);
+                Vector3 bFlatUp = Norm3(Cross3(bNorm, bAxis), torsoUp);
+                DrawLitEllipsoid(bMid, bAxis, bNorm, bFlatUp, len * 0.52f, 0.018f, bladeWidths[b], bladeCols[b]);
+            }
+            if (wingsFlared) {
+                Vector3 jetBase = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.18f, s * 0.26f, -0.06f);
+                Vector3 jetEnd  = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.68f, s * 0.46f, -0.20f);
+                DrawCylinderEx(jetBase, jetEnd, 0.044f, 0.005f, 10, ColorAlpha(accent, 0.78f));
+            }
+        }
+    } else if (f.fighter == FighterId::Taiga) {
+        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.112f, 0.0f, 0.06f),
+                         chestFwd, chestRgt, torsoUp, 0.046f, 0.078f, 0.105f, outfit2);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.138f, waistR + 0.056f, 0.038f, darkCol);
+    } else if (f.fighter == FighterId::Bara) {
+        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.115f, 0.0f, 0.02f),
+                         chestFwd, chestRgt, torsoUp, 0.062f, 0.082f, 0.145f, skinCol);
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.168f, waistR + 0.064f, 0.045f, darkCol);
+        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.168f, 0.0f, 0.0f),
+                   torsoFwd, torsoRgt, torsoUp, 0.040f, 0.092f, 0.068f, Palette::UI_GOLD);
+    } else if (f.fighter == FighterId::Leon) {
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.050f, outfit2);
+    } else if (f.fighter == FighterId::Kael) {
+        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.044f, accent);
+    }
+
+    // =========================================================================
+    // 5. SEAMLESS 2-BONE IK ARMS (CLAMPED TO REAL HUMAN ARM LENGTH!), GLOVES & CHAINSAWS!
+    // =========================================================================
+    float uArmLen = 0.30f * heightScale;
+    float fArmLen = 0.28f * heightScale;
+    float maxArmReach = (uArmLen + fArmLen) * 0.96f;
+    Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
+    Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
+
+    Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+    Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+
+    Color sleeveCol = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga) ? outfit1 : skinCol;
+    Color foreArmCol = skinCol;
+    if (f.fighter == FighterId::Alina) {
+        sleeveCol = outfit1;
+        foreArmCol = outfit1;
+    }
+    Color handCol = skinCol;
+    if (f.fighter == FighterId::Ryuji) handCol = {212, 46, 52, 255};
+    else if (f.fighter == FighterId::Bara) handCol = {196, 42, 46, 255};
+    else if (f.fighter == FighterId::Leon) handCol = {224, 44, 52, 255};
+    else if (f.fighter == FighterId::Alina) handCol = outfit2;
+
+    float shR  = 0.064f * limbScale;
+    float elbR = 0.050f * limbScale;
+    float wrR  = 0.042f * limbScale;
+    DrawHumanLimb(lSh, lElb, shR, elbR, sleeveCol);
+    DrawHumanLimb(lElb, lHand, elbR * 0.96f, wrR, foreArmCol);
+    DrawHumanLimb(rSh, rElb, shR, elbR, sleeveCol);
+    DrawHumanLimb(rElb, rHand, elbR * 0.96f, wrR, foreArmCol);
+
+    float fistR = prof.hasBoxingGloves ? 0.112f : (0.062f * limbScale);
+    DrawLitSphere(lHand, fistR, handCol);
+    DrawLitSphere(rHand, fistR, handCol);
+    if (prof.hasBoxingGloves) {
+        DrawLitSphere(Add3(Scale3(lHand, 0.78f), Scale3(lElb, 0.22f)), 0.078f, outfit2);
+        DrawLitSphere(Add3(Scale3(rHand, 0.78f), Scale3(rElb, 0.22f)), 0.078f, outfit2);
+    }
+
+    // ALINA'S DEPLOYABLE TWIN FOREARM ENERGY CHAINSAWS (ALISA DESTRUCTIVE FORM!)
+    if (prof.hasWingsAndChainsaws && chainsawsActive) {
+        auto drawForearmChainsaw = [&](Vector3 elb, Vector3 hand) {
+            Vector3 sawDir = Norm3(Sub3(hand, elb), fwdFlat);
+            Vector3 sawRgt = Norm3(Cross3(sawDir, upWorld), rgtFlat);
+            Vector3 sawUp  = Norm3(Cross3(sawRgt, sawDir), upWorld);
+            Vector3 sawBase = Add3(hand, Scale3(sawDir, 0.04f));
+            Vector3 sawMid  = Add3(sawBase, Scale3(sawDir, 0.30f));
+            Vector3 sawTip  = Add3(sawBase, Scale3(sawDir, 0.58f));
+            DrawLitBox(Add3(sawBase, Scale3(sawDir, 0.06f)), sawDir, sawRgt, sawUp, 0.20f, 0.070f, 0.088f, outfit1);
+            DrawLitBox(sawMid, sawDir, sawRgt, sawUp, 0.52f, 0.024f, 0.090f, {255, 72, 174, 255});
+            DrawLitBox(sawMid, sawDir, sawRgt, sawUp, 0.56f, 0.012f, 0.124f, ColorAlpha(accent, 0.78f));
+            float spinPhase = std::fmod(visualTime_ * 26.0f, 1.0f);
+            for (int k = 0; k < 4; ++k) {
+                float u = std::fmod(spinPhase + k * 0.25f, 1.0f);
+                Vector3 toothTop = Add3(Add3(sawBase, Scale3(sawDir, 0.12f + u * 0.42f)), Scale3(sawUp,  0.070f));
+                Vector3 toothBot = Add3(Add3(sawBase, Scale3(sawDir, 0.54f - u * 0.42f)), Scale3(sawUp, -0.070f));
+                DrawSphere(toothTop, 0.020f, WHITE);
+                DrawSphere(toothBot, 0.020f, WHITE);
+            }
+            DrawSphere(sawTip, 0.048f, ColorAlpha(accent, 0.88f));
+        };
+        drawForearmChainsaw(lElb, lHand);
+        drawForearmChainsaw(rElb, rHand);
+    }
+
+    if (electricFist) {
+        DrawSphere(rHand, 0.21f, ColorAlpha({72, 212, 255, 255}, 0.64f));
+        for (int b = 0; b < 4; ++b) {
+            float a = visualTime_ * 22.0f + b * 1.57f;
+            Vector3 boltMid = Add3(rHand, {std::cos(a) * 0.18f, std::sin(a * 1.4f) * 0.20f, std::sin(a) * 0.18f});
+            Vector3 boltTip = Add3(rHand, {std::cos(a + 0.4f) * 0.36f, std::sin(a * 1.1f) * 0.34f, std::sin(a + 0.4f) * 0.36f});
+            DrawLitLimb(rHand, boltMid, 0.014f, WHITE);
+            DrawLitLimb(boltMid, boltTip, 0.012f, {88, 232, 255, 255});
+            DrawSphere(boltTip, 0.032f, WHITE);
+        }
+    } else if (fireFist) {
+        DrawSphere(rHand, 0.25f, ColorAlpha({255, 118, 36, 255}, 0.68f));
+        DrawSphere(rHand, 0.15f, ColorAlpha(Palette::UI_GOLD, 0.86f));
+    } else if (f.state == FighterActionState::Attacking &&
+               f.moveTimer >= f.currentMove.startup &&
+               f.moveTimer <= f.currentMove.startup + f.currentMove.active + 0.05f) {
+        bool isKickAnim = (f.currentMove.anim == MoveAnimStyle::FrontKick ||
                            f.currentMove.anim == MoveAnimStyle::HighKick ||
-                           f.currentMove.anim == MoveAnimStyle::LowSweepKick)
-                              ? rFoot
-                              : ((f.currentMove.anim == MoveAnimStyle::LeftJab) ? lHand : rHand);
-        DrawSphere(auraPos, 0.30f, ColorAlpha(energy, 0.58f));
+                           f.currentMove.anim == MoveAnimStyle::SpinHeelKick ||
+                           f.currentMove.anim == MoveAnimStyle::LowSweepKick ||
+                           f.currentMove.anim == MoveAnimStyle::FlyingWingKick ||
+                           f.currentMove.anim == MoveAnimStyle::ThrusterSlide ||
+                           f.currentMove.anim == MoveAnimStyle::GingaCartwheel ||
+                           f.currentMove.anim == MoveAnimStyle::BackflipKick);
+        Vector3 auraPos = isKickAnim ? rFoot : ((f.currentMove.anim == MoveAnimStyle::LeftJab) ? lHand : rHand);
+        DrawSphere(auraPos, 0.20f, ColorAlpha(accent, 0.50f));
     }
 
-    // 4. Expressive Tupi-Rara Styled Toon-Lit 3D Mecha Head + Glowing Visor + Unique Features!
-    DrawLitSphere(head, 0.30f, primary);
-    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.20f, 0.0f, -0.07f), 0.17f, secondary);
-    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.22f, -0.11f, 0.05f), 0.075f, darkTrim);
-    DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.22f,  0.11f, 0.05f), 0.075f, darkTrim);
-    DrawSphere(LocalToWorld(head, fwd, rgt, 0.27f, -0.11f, 0.06f), 0.048f, energy);
-    DrawSphere(LocalToWorld(head, fwd, rgt, 0.27f,  0.11f, 0.06f), 0.048f, energy);
+    // =========================================================================
+    // 6. REALISTIC SCULPTED 3D HUMAN HEAD, FLUSH EXPRESSIVE EYES & 6 HAIRSTYLES!
+    // =========================================================================
+    float headScale = isFemale ? 0.96f : 1.0f;
+    DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.14f * heightScale),
+                  LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, 0.0f, -0.08f),
+                  0.054f * (isFemale ? 0.84f : 1.0f), 0.048f * (isFemale ? 0.84f : 1.0f), skinCol);
 
-    if (f.mecha == MechaId::MechaTupi) {
-        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f, -0.16f, 0.20f),
-                       LocalToWorld(head, fwd, rgt, 0.04f, -0.26f, 0.54f), 0.11f, 0.02f, 10, primary);
-        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f,  0.16f, 0.20f),
-                       LocalToWorld(head, fwd, rgt, 0.04f,  0.26f, 0.54f), 0.11f, 0.02f, 10, primary);
-        float wag = std::sin(f.animTime * 6.0f) * 0.18f;
-        Vector3 tBase = LocalToWorld(pelvis, fwd, rgt, -0.25f, 0.0f, 0.05f);
-        Vector3 tMid  = LocalToWorld(pelvis, fwd, rgt, -0.62f, wag, 0.28f);
-        Vector3 tTip  = LocalToWorld(pelvis, fwd, rgt, -0.82f, wag * 1.4f, 0.55f);
-        DrawLitLimb(tBase, tMid, 0.15f, primary);
-        DrawLitSphere(tTip, 0.18f, secondary);
-    } else if (f.mecha == MechaId::MechaRara) {
-        float eBob = std::sin(f.animTime * 5.0f) * 0.05f;
-        DrawLitLimb(LocalToWorld(head, fwd, rgt, -0.02f, -0.14f, 0.22f),
-                    LocalToWorld(head, fwd, rgt, -0.06f, -0.18f, 0.72f + eBob), 0.085f, primary);
-        DrawLitLimb(LocalToWorld(head, fwd, rgt, -0.02f,  0.14f, 0.22f),
-                    LocalToWorld(head, fwd, rgt, -0.06f,  0.18f, 0.72f - eBob), 0.085f, primary);
-        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.06f, 0.14f, 0.28f), 0.09f, energy);
-        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.06f, 0.26f, 0.28f), 0.09f, energy);
-        DrawLitSphere(LocalToWorld(pelvis, fwd, rgt, -0.32f, 0.0f, 0.04f), 0.16f, secondary);
-    } else if (f.mecha == MechaId::MechaSapi) {
-        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f, -0.22f, 0.16f),
-                       LocalToWorld(head, fwd, rgt, 0.12f, -0.44f, 0.46f), 0.09f, 0.02f, 10, Palette::UI_GOLD);
-        DrawCylinderEx(LocalToWorld(head, fwd, rgt, 0.0f,  0.22f, 0.16f),
-                       LocalToWorld(head, fwd, rgt, 0.12f,  0.44f, 0.46f), 0.09f, 0.02f, 10, Palette::UI_GOLD);
-        DrawLitSphere(LocalToWorld(head, fwd, rgt, 0.24f, 0.0f, -0.09f), 0.18f, {255, 174, 194, 255});
-        DrawLitSphere(LocalToWorld(chest, fwd, rgt, -0.12f, -0.24f, 0.08f), 0.18f, secondary);
-    } else if (f.mecha == MechaId::MechaKastil) {
-        DrawLitCylinder({head.x, head.y + 0.24f, head.z}, 0.28f, 0.14f, Palette::UI_GOLD);
-        DrawLitLimb(LocalToWorld(head, fwd, rgt, 0.0f, 0.0f, 0.34f),
-                    LocalToWorld(head, fwd, rgt, -0.26f, 0.0f, 0.62f), 0.07f, Palette::UI_RED);
+    DrawLitEllipsoid(head, chestFwd, chestRgt, torsoUp,
+                     0.130f * headScale, 0.118f * headScale, 0.150f * headScale, skinCol);
+    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.036f, 0.0f, -0.086f),
+                     chestFwd, chestRgt, torsoUp, 0.078f * headScale, 0.068f * headScale, 0.062f * headScale, skinCol);
+    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, -0.114f * headScale, -0.01f), 0.025f, skinCol);
+    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f,  0.114f * headScale, -0.01f), 0.025f, skinCol);
+    DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.0f, -0.018f), 0.016f, skinCol);
+
+    Color lipCol = isFemale ? Color{226, 118, 134, 255} : Color{178, 116, 98, 255};
+    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f * headScale, 0.0f, -0.064f * headScale),
+                     chestFwd, chestRgt, torsoUp, 0.012f, 0.030f * headScale, 0.009f, lipCol);
+
+    // Flush Stylized Human Eyes (flattened along face normal so profile view looks natural!)
+    Color irisCol = {46, 86, 158, 255};
+    if (f.fighter == FighterId::Alina) irisCol = {54, 206, 132, 255};
+    else if (f.fighter == FighterId::Taiga) irisCol = {152, 72, 42, 255};
+    else if (f.fighter == FighterId::Bara) irisCol = {54, 122, 202, 255};
+    else if (f.fighter == FighterId::Kael) irisCol = {72, 46, 28, 255};
+
+    for (int side = -1; side <= 1; side += 2) {
+        float s = static_cast<float>(side);
+        Vector3 eyePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.114f * headScale, s * 0.044f * headScale, 0.012f);
+        DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.012f * headScale, 0.022f * headScale, 0.021f * headScale, WHITE);
+        DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.006f, 0.0f, 0.0f),
+                         chestFwd, chestRgt, torsoUp, 0.009f * headScale, 0.014f * headScale, 0.015f * headScale, irisCol);
+        DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.011f, 0.0f, 0.0f),
+                         chestFwd, chestRgt, torsoUp, 0.006f * headScale, 0.008f * headScale, 0.009f * headScale, darkCol);
+        Vector3 browA = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.120f * headScale, s * 0.020f, 0.042f);
+        Vector3 browB = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.112f * headScale, s * 0.066f, isFemale ? 0.046f : 0.052f);
+        DrawLitLimb(browA, browB, 0.007f, hairCol);
+    }
+
+    // Character-specific Sculpted 3D Hairstyles!
+    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.036f, 0.0f, 0.036f),
+                     chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.126f * headScale, 0.132f * headScale, hairCol);
+
+    if (f.fighter == FighterId::Ryuji) {
+        for (int sp = 0; sp < 5; ++sp) {
+            float offR = (sp - 2) * 0.044f;
+            Vector3 baseH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, offR, 0.105f);
+            Vector3 tipH  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.18f - (sp % 2) * 0.04f, offR * 1.3f, 0.25f - std::fabs(offR) * 0.35f);
+            Vector3 spUp  = Norm3(Sub3(tipH, baseH), torsoUp);
+            Vector3 spRgt = Norm3(Cross3(chestFwd, spUp), chestRgt);
+            Vector3 spFwd = Norm3(Cross3(spUp, spRgt), chestFwd);
+            DrawLitCone(baseH, spFwd, spRgt, spUp, 0.048f, Len3(Sub3(tipH, baseH)), hairCol);
+        }
+    } else if (f.fighter == FighterId::Alina) {
+        float hSway = std::sin(t * 4.5f) * 0.028f;
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.056f, 0.0f, 0.102f),
+                         chestFwd, chestRgt, torsoUp, 0.086f, 0.112f, 0.044f, hairCol);
+        for (int side = -1; side <= 1; side += 2) {
+            float s = static_cast<float>(side);
+            Vector3 lTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, s * 0.112f, 0.04f);
+            Vector3 lBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.02f, s * 0.126f + hSway * 0.4f, -0.18f);
+            DrawHumanLimb(lTop, lBot, 0.036f, 0.022f, hairCol);
+            DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.128f, 0.095f), 0.034f, outfit2);
+        }
+        for (int k = -1; k <= 1; ++k) {
+            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.095f, k * 0.062f, 0.03f);
+            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.145f, k * 0.078f + hSway, -0.24f);
+            DrawHumanLimb(bTop, bBot, 0.048f, 0.032f, hairCol);
+        }
+    } else if (f.fighter == FighterId::Taiga) {
+        for (int sp = 0; sp < 4; ++sp) {
+            float offR = (sp - 1.5f) * 0.048f;
+            Vector3 bH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, offR, 0.115f);
+            Vector3 tH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.06f, offR * 1.15f, 0.23f);
+            Vector3 spUp  = Norm3(Sub3(tH, bH), torsoUp);
+            Vector3 spRgt = Norm3(Cross3(chestFwd, spUp), chestRgt);
+            Vector3 spFwd = Norm3(Cross3(spUp, spRgt), chestFwd);
+            DrawLitCone(bH, spFwd, spRgt, spUp, 0.042f, Len3(Sub3(tH, bH)), hairCol);
+        }
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.002f, 0.0f, 0.078f),
+                         chestFwd, chestRgt, torsoUp, 0.132f, 0.126f, 0.024f, WHITE);
+        float hbFlap = std::sin(t * 9.0f) * 0.055f;
+        Vector3 knot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.13f, 0.0f, 0.072f);
+        DrawHumanLimb(knot, LocalBasisToWorld(knot, chestFwd, chestRgt, torsoUp, -0.22f, -0.05f + hbFlap, -0.14f), 0.018f, 0.012f, WHITE);
+        DrawHumanLimb(knot, LocalBasisToWorld(knot, chestFwd, chestRgt, torsoUp, -0.20f,  0.06f - hbFlap, -0.18f), 0.018f, 0.012f, WHITE);
+    } else if (f.fighter == FighterId::Bara) {
+        DrawLitBox(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.008f, 0.0f, 0.185f),
+                   chestFwd, chestRgt, torsoUp, 0.148f, 0.148f, 0.205f, hairCol);
+    } else if (f.fighter == FighterId::Leon) {
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.008f, 0.0f, 0.115f),
+                         chestFwd, chestRgt, torsoUp, 0.132f, 0.122f, 0.062f, hairCol);
+    } else if (f.fighter == FighterId::Kael) {
+        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.002f, 0.0f, 0.076f),
+                         chestFwd, chestRgt, torsoUp, 0.132f, 0.126f, 0.026f, accent);
+        float locSway = std::sin(t * 5.2f) * 0.055f;
+        for (int k = -2; k <= 2; ++k) {
+            Vector3 lTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, k * 0.046f, 0.04f);
+            Vector3 lBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.18f, k * 0.060f + locSway, -0.22f);
+            DrawHumanLimb(lTop, lBot, 0.024f, 0.018f, hairCol);
+        }
     }
 
     if (f.state == FighterActionState::BlockStun) {
-        DrawSphere(LocalToWorld(chest, fwd, rgt, 0.52f, 0.0f, 0.05f), 0.56f, ColorAlpha({104, 214, 255, 255}, 0.42f));
+        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.44f, 0.0f, 0.05f),
+                   0.48f, ColorAlpha({104, 214, 255, 255}, 0.40f));
     }
 }
 
 // ============================================================================
-// 2D FIGHTING HUD, CHARACTER SELECT & VICTORY OVERLAY
+// 2D FIGHTING HUD, 6-FIGHTER CHARACTER SELECT & VICTORY OVERLAY
 // ============================================================================
 
 void DuelScene::Draw(const InputManager& input) const {
@@ -1038,7 +1770,6 @@ void DuelScene::Draw(const InputManager& input) const {
 
     particles_.Draw();
 
-    // Floating side callouts (COUNTER!, LAUNCHER!, WALL SPLAT!, LOW!, 3D SIDESTEP!)
     for (const auto& c : callouts_) {
         float alpha = std::clamp(c.life / c.maxLife, 0.0f, 1.0f);
         float rise = (1.0f - alpha) * 28.0f;
@@ -1047,7 +1778,6 @@ void DuelScene::Draw(const InputManager& input) const {
                                            28, ColorAlpha(c.color, alpha), ColorAlpha(Palette::INK, alpha), 3);
     }
 
-    // Classic Tekken-style Round Start / K.O. / PERFECT! Center Callouts!
     if (sim_.IsRoundOver() && !sim_.IsMatchOver()) {
         const char* bigTxt = sim_.WasPerfectRound() ? "PERFECT!!" : "K.O.!!";
         const char* subTxt = (sim_.GetRoundWinner() == PlayerId::Tupi) ? "RONDE UNTUK TUPI!" : "RONDE UNTUK RARA!";
@@ -1056,7 +1786,7 @@ void DuelScene::Draw(const InputManager& input) const {
                                      ColorAlpha(Palette::UI_GOLD, 0.36f), ColorAlpha(winCol, 0.36f));
         UIHelper::DrawCenteredOutlinedText(bigTxt, SCREEN_WIDTH / 2, 244, 62, Palette::UI_GOLD, Palette::INK, 4);
         UIHelper::DrawCenteredOutlinedText(subTxt, SCREEN_WIDTH / 2, 316, 26, WHITE, Palette::INK, 2);
-    } else if (sim_.GetRoundBannerTimer() > 0.01f && !sim_.IsMatchOver()) {
+    } else if (sim_.GetRoundBannerTimer() > 0.01f && !sim_.IsMatchOver() && !demoActionFreeze_) {
         float t = sim_.GetRoundBannerTimer();
         char rBuf[32];
         std::snprintf(rBuf, sizeof(rBuf), "ROUND %d", sim_.GetRoundNumber());
@@ -1073,39 +1803,43 @@ void DuelScene::Draw(const InputManager& input) const {
 }
 
 void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
-    // Top Wooden Banner
-    Rectangle header{270.0f, 10.0f, 740.0f, 72.0f};
+    Rectangle header{240.0f, 10.0f, 800.0f, 72.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
-    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - PILIH ROBOT", SCREEN_WIDTH / 2, 18, 30, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Tupi & Rara mengendalikan robot tarung 3D! Pilih robot & tekan Aksi 1 (F / K / A) untuk Siap.",
+    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - PILIH PETARUNG", SCREEN_WIDTH / 2, 18, 30, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! Tekan Aksi 1 (F / K / A) untuk Siap.",
                                        SCREEN_WIDTH / 2, 54, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
-    // Center "VS" Starburst Emblem between the two live 3D rotating robots!
-    UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 260.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
+    UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 252.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
                                  Palette::UI_GOLD, Palette::INK);
-    UIHelper::DrawCenteredOutlinedText("VS", SCREEN_WIDTH / 2, 240, 38, WHITE, Palette::INK, 3);
+    UIHelper::DrawCenteredOutlinedText("VS", SCREEN_WIDTH / 2, 232, 38, WHITE, Palette::INK, 3);
 
-    // P1 & P2 Selected Robot Info Cards (below their live 3D pedestals)
     auto drawInfoCard = [&](int idx, Rectangle r) {
         const bool isTupi = (idx == 0);
         const Color accent = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-        const auto& prof = DuelSimulation::GetProfile(static_cast<MechaId>(selectIndex_[idx]));
+        const auto& prof = DuelSimulation::GetProfile(static_cast<FighterId>(selectIndex_[idx]));
         bool ready = selectReady_[idx];
 
-        UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.92f), ready ? Palette::UI_GREEN : accent, 0.14f, 3.0f);
+        UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.93f), ready ? Palette::UI_GREEN : accent, 0.14f, 3.0f);
 
-        // Pilot Portrait + Name
+        // Coach Tupi/Rara Portrait + Chosen Human Fighter Name + Style Badge
         CharacterRenderer::DrawPortrait(static_cast<PlayerId>(idx), {r.x + 34.0f, r.y + 30.0f}, 18.0f);
-        std::string title = std::string(isTupi ? "P1 TUPI - " : "P2 RARA - ") + prof.name;
-        UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 12.0f),
-                                   20, accent, Palette::INK, 1);
-        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 38.0f), 13, Palette::UI_TEXT);
+        std::string title = std::string(isTupi ? "TUPI > " : "RARA > ") + prof.name;
+        UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 11.0f),
+                                   21, accent, Palette::INK, 1);
 
-        // Stat bars (Power / Speed / Defense)
+        // Style badge pill on top right of info card
+        Rectangle badgeR{r.x + r.width - 116.0f, r.y + 12.0f, 102.0f, 22.0f};
+        DrawRectangleRounded(badgeR, 0.45f, 6, ColorAlpha(prof.accentColor, 0.28f));
+        DrawRectangleRoundedLinesEx(badgeR, 0.45f, 6, 1.4f, prof.accentColor);
+        UIHelper::DrawCenteredOutlinedText(prof.badge, static_cast<int>(badgeR.x + badgeR.width * 0.5f),
+                                           static_cast<int>(badgeR.y + 4.0f), 11, WHITE, Palette::INK, 1);
+
+        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 62.0f), static_cast<int>(r.y + 38.0f), 12, Palette::UI_TEXT);
+
         auto drawStatRow = [&](const char* lbl, int val, float y, Color col) {
             UIHelper::DrawTextSmooth(lbl, static_cast<int>(r.x + 18.0f), static_cast<int>(y), 13, Palette::UI_MUTED);
             for (int b = 0; b < 5; ++b) {
-                Rectangle seg{r.x + 96.0f + b * 36.0f, y + 1.0f, 30.0f, 12.0f};
+                Rectangle seg{r.x + 94.0f + b * 36.0f, y + 1.0f, 30.0f, 12.0f};
                 DrawRectangleRounded(seg, 0.4f, 4, (b < val) ? col : Color{42, 52, 72, 255});
                 DrawRectangleRoundedLinesEx(seg, 0.4f, 4, 1.4f, Palette::INK);
             }
@@ -1114,78 +1848,92 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
         drawStatRow("SPEED",   prof.statSpeed,   r.y + 88.0f, {74, 206, 252, 255});
         drawStatRow("DEFENSE", prof.statDefense, r.y + 110.0f, {92, 224, 126, 255});
 
-        // Signature move callout
-        Rectangle sigBox{r.x + 16.0f, r.y + 136.0f, r.width - 32.0f, 34.0f};
-        DrawRectangleRounded(sigBox, 0.35f, 6, ColorAlpha(prof.energyColor, 0.22f));
-        DrawRectangleRoundedLinesEx(sigBox, 0.35f, 6, 1.6f, prof.energyColor);
+        Rectangle sigBox{r.x + 14.0f, r.y + 135.0f, r.width - 28.0f, 34.0f};
+        DrawRectangleRounded(sigBox, 0.35f, 6, ColorAlpha(prof.accentColor, 0.22f));
+        DrawRectangleRoundedLinesEx(sigBox, 0.35f, 6, 1.6f, prof.accentColor);
         UIHelper::DrawCenteredOutlinedText(prof.signatureMove, static_cast<int>(r.x + r.width * 0.5f),
-                                           static_cast<int>(sigBox.y + 9.0f), 14, WHITE, Palette::INK, 1);
+                                           static_cast<int>(sigBox.y + 9.0f), 12, WHITE, Palette::INK, 1);
 
-        // Ready badge
-        Rectangle readyBar{r.x + 16.0f, r.y + r.height - 40.0f, r.width - 32.0f, 28.0f};
+        Rectangle readyBar{r.x + 14.0f, r.y + r.height - 40.0f, r.width - 28.0f, 28.0f};
         if (ready) {
             UIHelper::DrawGlossyRect(readyBar, {88, 224, 112, 255}, {46, 162, 68, 255}, WHITE, 0.5f, 1.8f);
             UIHelper::DrawCenteredOutlinedText("SIAP BERTARUNG! (Aksi 2: Batal)", static_cast<int>(r.x + r.width * 0.5f),
-                                               static_cast<int>(readyBar.y + 6.0f), 14, WHITE, Palette::INK, 1);
+                                               static_cast<int>(readyBar.y + 6.0f), 13, WHITE, Palette::INK, 1);
         } else {
             const auto& st = input.GetState(static_cast<PlayerId>(idx));
             const char* hint = st.gamepadConnected
-                ? "Kiri/Kanan: Ganti Robot  |  Tombol A: PILIH"
-                : (isTupi ? "A/D: Ganti Robot  |  F: PILIH" : "Panah: Ganti Robot  |  K: PILIH");
+                ? "Kiri/Kanan: Ganti Petarung  |  Tombol A: PILIH"
+                : (isTupi ? "A/D: Ganti Petarung  |  F: PILIH" : "Panah: Ganti Petarung  |  K: PILIH");
             UIHelper::DrawCenteredText(hint, static_cast<int>(r.x + r.width * 0.5f),
-                                       static_cast<int>(readyBar.y + 6.0f), 13, Palette::UI_GOLD);
+                                       static_cast<int>(readyBar.y + 6.0f), 12, Palette::UI_GOLD);
         }
     };
 
-    drawInfoCard(0, {36.0f, 434.0f, 412.0f, 226.0f});
-    drawInfoCard(1, {SCREEN_WIDTH - 448.0f, 434.0f, 412.0f, 226.0f});
+    drawInfoCard(0, {30.0f, 434.0f, 404.0f, 226.0f});
+    drawInfoCard(1, {SCREEN_WIDTH - 434.0f, 434.0f, 404.0f, 226.0f});
 
-    // 3-Arena Picker Strip cleanly centered above the 4-Robot Roster Strip!
+    // 3-Arena Picker Strip cleanly centered above the 6-Fighter 3x2 Roster Grid!
     UIHelper::DrawCenteredText("PILIH ARENA 3D (Tab / Klik):", SCREEN_WIDTH / 2, 437, 12, Palette::UI_GOLD);
     const char* arenaShort[ARENA_COUNT] = {"DOJO TAMAN", "ATAP KASTIL", "PANTAI SUNSET"};
     const Color arenaCols[ARENA_COUNT] = {{88, 188, 82, 255}, {116, 134, 212, 255}, {252, 146, 64, 255}};
     for (int a = 0; a < ARENA_COUNT; ++a) {
-        Rectangle aBtn{462.0f + a * 120.0f, 456.0f, 114.0f, 38.0f};
+        Rectangle aBtn{459.0f + a * 122.0f, 456.0f, 116.0f, 36.0f};
         bool sel = (static_cast<int>(selectedArena_) == a);
         bool hov = input.IsMouseHovered(aBtn);
         Color bg = sel ? ColorBrightness(arenaCols[a], -0.15f) : (hov ? Color{54, 68, 96, 240} : Color{32, 42, 62, 235});
         UIHelper::DrawPanel(aBtn, bg, sel ? Palette::UI_GOLD : ColorAlpha(arenaCols[a], 0.55f), 0.30f, sel ? 2.8f : 1.5f);
         UIHelper::DrawCenteredOutlinedText(arenaShort[a], static_cast<int>(aBtn.x + aBtn.width * 0.5f),
-                                           static_cast<int>(aBtn.y + 12.0f), 11, WHITE, Palette::INK, 1);
+                                           static_cast<int>(aBtn.y + 11.0f), 11, WHITE, Palette::INK, 1);
     }
 
-    // Center 4-Robot Roster Strip
-    float slotW = 80.0f;
-    float gap = 10.0f;
-    float stripW = MECHA_COUNT * slotW + (MECHA_COUNT - 1) * gap;
-    float stripX = (SCREEN_WIDTH - stripW) * 0.5f;
-    float stripY = 514.0f;
-    for (int m = 0; m < MECHA_COUNT; ++m) {
-        const auto& prof = DuelSimulation::GetProfile(static_cast<MechaId>(m));
-        Rectangle slot{stripX + m * (slotW + gap), stripY, slotW, 88.0f};
+    // Center 6-Fighter 3x2 Roster Grid (Cleanly spaced, zero overlap!)
+    float slotW = 114.0f;
+    float slotH = 68.0f;
+    float gapX = 10.0f;
+    float gapY = 10.0f;
+    float gridW = 3.0f * slotW + 2.0f * gapX;
+    float gridX = (SCREEN_WIDTH - gridW) * 0.5f;
+    float gridY = 506.0f;
+    for (int m = 0; m < FIGHTER_COUNT; ++m) {
+        int col = m % 3;
+        int row = m / 3;
+        const auto& prof = DuelSimulation::GetProfile(static_cast<FighterId>(m));
+        Rectangle slot{gridX + col * (slotW + gapX), gridY + row * (slotH + gapY), slotW, slotH};
         bool p1On = (selectIndex_[0] == m);
         bool p2On = (selectIndex_[1] == m);
-        Color rim = (p1On && p2On) ? Palette::UI_GOLD : (p1On ? Palette::TUPI_PRIMARY : (p2On ? Palette::RARA_PRIMARY : Palette::UI_BORDER));
-        UIHelper::DrawPanel(slot, ColorAlpha(prof.armorPrimary, 0.35f), rim, 0.22f, (p1On || p2On) ? 3.2f : 1.6f);
-        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 20.0f, Palette::INK);
-        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 17.0f, prof.armorPrimary);
-        DrawCircleV({slot.x + slot.width * 0.5f, slot.y + 34.0f}, 8.0f, prof.energyColor);
-        UIHelper::DrawCenteredOutlinedText(prof.codename, static_cast<int>(slot.x + slot.width * 0.5f),
-                                           static_cast<int>(slot.y + 62.0f), 11, WHITE, Palette::INK, 1);
+        bool hov = input.IsMouseHovered(slot);
+        Color rim = (p1On && p2On) ? Palette::UI_GOLD : (p1On ? Palette::TUPI_PRIMARY : (p2On ? Palette::RARA_PRIMARY : (hov ? WHITE : Palette::UI_BORDER)));
+        Color bg = ColorAlpha(prof.outfitSecondary, 0.38f);
+        if (m == static_cast<int>(FighterId::Alina)) bg = ColorAlpha({212, 62, 138, 255}, 0.42f);
+        UIHelper::DrawPanel(slot, bg, rim, 0.22f, (p1On || p2On) ? 3.0f : 1.6f);
+
+        // Mini stylized human portrait medallion (skin + hair + accent!)
+        Vector2 pCen{slot.x + 26.0f, slot.y + 34.0f};
+        DrawCircleV(pCen, 17.0f, Palette::INK);
+        DrawCircleV(pCen, 14.5f, prof.outfitPrimary);
+        DrawCircleV({pCen.x, pCen.y + 2.0f}, 10.5f, prof.skinColor);
+        DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.5f, 185.0f, 355.0f, 12, prof.hairColor);
+        DrawCircleV({pCen.x - 3.5f, pCen.y + 1.0f}, 1.8f, Palette::INK);
+        DrawCircleV({pCen.x + 3.5f, pCen.y + 1.0f}, 1.8f, Palette::INK);
+
+        UIHelper::DrawOutlinedText(prof.name, static_cast<int>(slot.x + 48.0f), static_cast<int>(slot.y + 15.0f),
+                                   14, WHITE, Palette::INK, 1);
+        UIHelper::DrawTextSmooth(prof.title, static_cast<int>(slot.x + 48.0f), static_cast<int>(slot.y + 37.0f),
+                                 11, prof.accentColor);
+
         if (p1On) {
-            DrawCircleV({slot.x + 14.0f, slot.y + 12.0f}, 9.0f, Palette::TUPI_PRIMARY);
-            UIHelper::DrawCenteredText("1", static_cast<int>(slot.x + 14.0f), static_cast<int>(slot.y + 7.0f), 11, WHITE);
+            DrawCircleV({slot.x + 12.0f, slot.y + 11.0f}, 8.5f, Palette::TUPI_PRIMARY);
+            UIHelper::DrawCenteredText("1", static_cast<int>(slot.x + 12.0f), static_cast<int>(slot.y + 6.0f), 11, WHITE);
         }
         if (p2On) {
-            DrawCircleV({slot.x + slot.width - 14.0f, slot.y + 12.0f}, 9.0f, Palette::RARA_PRIMARY);
-            UIHelper::DrawCenteredText("2", static_cast<int>(slot.x + slot.width - 14.0f), static_cast<int>(slot.y + 7.0f), 11, WHITE);
+            DrawCircleV({slot.x + slot.width - 12.0f, slot.y + 11.0f}, 8.5f, Palette::RARA_PRIMARY);
+            UIHelper::DrawCenteredText("2", static_cast<int>(slot.x + slot.width - 12.0f), static_cast<int>(slot.y + 6.0f), 11, WHITE);
         }
     }
 
-    // Bottom footer bar
-    DrawRectangle(0, SCREEN_HEIGHT - 40, SCREEN_WIDTH, 40, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("Pilih Robot (Tupi: A/D+F | Rara: Panah+K)  |  Tab/Klik: Ganti Arena 3D  |  Enter: Mulai  |  Esc: Kembali",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 27, 13, Palette::UI_TEXT);
+    DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, ColorAlpha(Palette::UI_PANEL, 0.94f));
+    UIHelper::DrawCenteredText("Pilih Petarung (Tupi: A/D+F | Rara: Panah+K)  |  Tab/Klik: Ganti Arena  |  Enter: Mulai  |  Esc: Kembali",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 25, 13, Palette::UI_TEXT);
 }
 
 void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac,
@@ -1193,26 +1941,22 @@ void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFra
     float hp = std::clamp(hpFrac, 0.0f, 1.0f);
     float tr = std::clamp(trailFrac, hp, 1.0f);
 
-    // Outer fighting-game dark beveled frame + metallic rim
     DrawRectangleRounded({rect.x - 4.0f, rect.y - 4.0f, rect.width + 8.0f, rect.height + 8.0f}, 0.28f, 10, Palette::INK);
     DrawRectangleRounded({rect.x - 2.0f, rect.y - 2.0f, rect.width + 4.0f, rect.height + 4.0f}, 0.28f, 10,
                          lowRage ? Palette::UI_RED : Color{216, 224, 238, 255});
     DrawRectangleRounded(rect, 0.24f, 10, {28, 24, 34, 255});
 
-    // Helper to compute inner bar rect draining toward center (authentic Tekken 4 look!)
     auto subRect = [&](float frac) {
         float w = (rect.width - 6.0f) * frac;
         float x = drainRightToLeft ? (rect.x + rect.width - 3.0f - w) : (rect.x + 3.0f);
         return Rectangle{x, rect.y + 3.0f, std::max(0.0f, w), rect.height - 6.0f};
     };
 
-    // 1. Smooth trailing crimson-red damage bar
     if (tr > 0.004f) {
         Rectangle trR = subRect(tr);
         DrawRectangleRounded(trR, 0.22f, 8, {226, 46, 56, 255});
     }
 
-    // 2. Active health fill (vibrant emerald -> amber -> flashing rage crimson!)
     if (hp > 0.004f) {
         Rectangle hpR = subRect(hp);
         Color topCol = {98, 234, 92, 255};
@@ -1227,19 +1971,16 @@ void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFra
         }
         DrawRectangleRounded(hpR, 0.22f, 8, botCol);
         DrawRectangleRounded({hpR.x, hpR.y, hpR.width, hpR.height * 0.52f}, 0.22f, 8, topCol);
-        // Gloss highlight line
         if (hpR.width > 12.0f) {
             DrawRectangleRounded({hpR.x + 4.0f, hpR.y + 2.0f, hpR.width - 8.0f, 5.0f}, 0.6f, 6, ColorAlpha(WHITE, 0.42f));
         }
     }
 
-    // Subtle 25% / 50% / 75% fighting-game tick marks
     for (int t = 1; t <= 3; ++t) {
         float tx = rect.x + rect.width * (static_cast<float>(t) * 0.25f);
         DrawLineEx({tx, rect.y + 3.0f}, {tx, rect.y + rect.height - 3.0f}, 1.5f, ColorAlpha(Palette::INK, 0.35f));
     }
 
-    // Subtle team accent underline
     DrawLineEx({rect.x + 6.0f, rect.y + rect.height + 5.0f}, {rect.x + rect.width - 6.0f, rect.y + rect.height + 5.0f},
                3.0f, accent);
 }
@@ -1247,13 +1988,11 @@ void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFra
 void DuelScene::DrawFightingHUD(const InputManager& input) const {
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
-    const auto& p0 = DuelSimulation::GetProfile(f0.mecha);
-    const auto& p1 = DuelSimulation::GetProfile(f1.mecha);
+    const auto& p0 = DuelSimulation::GetProfile(f0.fighter);
+    const auto& p1 = DuelSimulation::GetProfile(f1.fighter);
 
-    // Subtle dark gradient header vignette (keeps 3D stage airy & cinematic like Tekken 4!)
     DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 118, ColorAlpha({14, 18, 28, 255}, 0.78f), ColorAlpha(BLACK, 0.0f));
 
-    // Classic Fighting-Game Center 99s Timer Medallion
     Rectangle timerBox{SCREEN_WIDTH * 0.5f - 52.0f, 12.0f, 104.0f, 76.0f};
     UIHelper::DrawWoodBanner(timerBox, 0.30f);
     char rBuf[20], tBuf[16];
@@ -1262,13 +2001,12 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText(rBuf, SCREEN_WIDTH / 2, 18, 13, Palette::UI_GOLD, Palette::INK, 1);
     UIHelper::DrawCenteredOutlinedText(tBuf, SCREEN_WIDTH / 2, 36, 36, WHITE, Palette::INK, 2);
 
-    // P1 Symmetrical Fighting Health Bar (drains left -> right toward center timer!)
+    // P1 Tekken Health Bar (Coach Tupi -> Chosen Human Fighter!)
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {48.0f, 48.0f}, 26.0f);
-    std::string p1Title = std::string("TUPI - ") + p0.name;
-    UIHelper::DrawOutlinedText(p1Title.c_str(), 88, 12, 18, Palette::TUPI_PRIMARY, Palette::INK, 2);
+    std::string p1Title = std::string("TUPI > ") + p0.name + " (" + p0.badge + ")";
+    UIHelper::DrawOutlinedText(p1Title.c_str(), 88, 12, 17, Palette::TUPI_PRIMARY, Palette::INK, 2);
     DrawTekkenHealthBar({88.0f, 38.0f, 484.0f, 28.0f}, f0.hp / f0.maxHp, f0.trailHp / f0.maxHp,
                         true, f0.IsInRage(), Palette::TUPI_PRIMARY);
-    // P1 Round Win Orbs
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Tupi);
         Vector2 c{554.0f - r * 30.0f, 80.0f};
@@ -1284,14 +2022,13 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
                                            static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
     }
 
-    // P2 Symmetrical Fighting Health Bar (drains right -> left toward center timer!)
+    // P2 Tekken Health Bar (Chosen Human Fighter < Coach Rara!)
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 48.0f}, 26.0f);
-    std::string p2Title = std::string(p1.name) + " - RARA";
-    int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 18);
-    UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 88 - p2W, 12, 18, Palette::RARA_PRIMARY, Palette::INK, 2);
+    std::string p2Title = std::string("(") + p1.badge + ") " + p1.name + " < RARA";
+    int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 17);
+    UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 88 - p2W, 12, 17, Palette::RARA_PRIMARY, Palette::INK, 2);
     DrawTekkenHealthBar({SCREEN_WIDTH - 572.0f, 38.0f, 484.0f, 28.0f}, f1.hp / f1.maxHp, f1.trailHp / f1.maxHp,
                         false, f1.IsInRage(), Palette::RARA_PRIMARY);
-    // P2 Round Win Orbs
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Rara);
         Vector2 c{SCREEN_WIDTH - 554.0f + r * 30.0f, 80.0f};
@@ -1307,10 +2044,8 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
                                            static_cast<int>(rPill.y + 5.0f), 12, WHITE, Palette::INK, 1);
     }
 
-    // Subtle Arena name pill underneath center timer
     UIHelper::DrawCenteredOutlinedText(GetArenaName(sim_.GetArena()), SCREEN_WIDTH / 2, 92, 11, Palette::UI_GOLD, Palette::INK, 1);
 
-    // Dynamic Fighting-Game Combo Counters!
     auto drawComboCounter = [&](const FighterState& f, int x, Color accent) {
         if (f.comboHits >= 2 && f.comboDisplayTimer > 0.01f) {
             char hitBuf[24], dmgBuf[32];
@@ -1323,7 +2058,6 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     drawComboCounter(f0, 170, Palette::TUPI_SECONDARY);
     drawComboCounter(f1, SCREEN_WIDTH - 170, Palette::RARA_SECONDARY);
 
-    // Bottom Tekken 4 Moveset Quick-Guide Strip
     DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.90f));
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
@@ -1336,7 +2070,7 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     UIHelper::DrawTextSmooth(h1.c_str(), 18, SCREEN_HEIGHT - 38, 12, Palette::TUPI_SECONDARY);
     int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 12);
     UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 18 - w2, SCREEN_HEIGHT - 38, 12, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Kombo: P-P-P  |  P-P-K  |  K-K  |  Maju+P / Maju+K (Launcher/Wall Splat!)  |  Bawah+K (Low Sweep)  |  Start/Esc: Jeda",
+    UIHelper::DrawCenteredText("Kombo: P-P-P / K-K-K-K  |  Sidestep+P/K (Counter!)  |  Maju+P/K (Launcher/Chainsaw!)  |  Bawah+K (Low Slide/Sweep)",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 18, 12, Palette::UI_GOLD);
 }
 
@@ -1346,7 +2080,7 @@ void DuelScene::DrawMatchOverOverlay() const {
     bool tupiWon = (sim_.GetMatchWinner() == PlayerId::Tupi);
     Color winColor = tupiWon ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     const auto& winFighter = sim_.GetFighter(sim_.GetMatchWinner());
-    const auto& winProf = DuelSimulation::GetProfile(winFighter.mecha);
+    const auto& winProf = DuelSimulation::GetProfile(winFighter.fighter);
 
     Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 88.0f, 660.0f, 544.0f};
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, winColor, 0.10f, 3.5f);
@@ -1377,7 +2111,7 @@ void DuelScene::DrawMatchOverOverlay() const {
     UIHelper::DrawStatPill({modal.x + 100.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO TUPI", tCmb, Palette::TUPI_PRIMARY);
     UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO RARA", rCmb, Palette::RARA_PRIMARY);
 
-    const char* opts[3] = {"Tanding Ulang", "Ganti Robot", "Kembali ke Playground"};
+    const char* opts[3] = {"Tanding Ulang", "Ganti Petarung", "Kembali ke Playground"};
     for (int i = 0; i < 3; ++i) {
         Rectangle btn{modal.x + 115.0f, 376.0f + i * 64.0f, modal.width - 230.0f, 50.0f};
         UIHelper::DrawMenuButton(btn, opts[i], i == endSelection_, winColor, visualTime_);

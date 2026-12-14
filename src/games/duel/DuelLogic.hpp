@@ -14,7 +14,7 @@ constexpr float ARENA_RADIUS = 5.4f;
 constexpr float GRAVITY_3D = 18.5f;
 constexpr int ROUNDS_TO_WIN = 2; // Best of 3
 constexpr float ROUND_TIME_LIMIT = 99.0f;
-constexpr int MECHA_COUNT = 4;
+constexpr int FIGHTER_COUNT = 6;
 constexpr int ARENA_COUNT = 3;
 constexpr float RAGE_HP_THRESHOLD = 0.30f;
 
@@ -26,11 +26,29 @@ enum class ArenaTheme : int {
 
 const char* GetArenaName(ArenaTheme theme);
 
-enum class MechaId : int {
-    MechaTupi = 0,   // Kitsune-01: Mishima karate rushdown + Electric Launcher
-    MechaRara = 1,   // Sakura-02: Fast acrobatic kick specialist (K-K-K)
-    MechaSapi = 2,   // Rodeo-03: Heavy powerhouse + Deathfist Wall-Splat + Giant Swing Throw
-    MechaKastil = 3  // Aegis-04: Shield-boxing knight (4-hit P-P-P-P rush)
+enum class FighterId : int {
+    Ryuji = 0, // Karate Mishima (Kazuya/Jin style): Electric Wind Fist, Hell Sweep, 1-1-2
+    Alina = 1, // Cyber-Valkyrie (Alisa style): Thruster Wings, Twin Forearm Chainsaws, Jet Slide
+    Taiga = 2, // Taekwondo Master (Hwoarang style): 4-Hit Flamingo Kicks, Sky Tornado Heel
+    Bara  = 3, // Power Brawler & Grappler (Paul/King style): Burning Deathfist, Giant Swing
+    Leon  = 4, // Championship Boxer (Steve Fox style): 4-Hit Flicker Rush, Gazelle Weave Hook
+    Kael  = 5  // Capoeira Acrobat (Eddy style): Flowing Ginga Stance, Handstand Cartwheel Kick
+};
+
+enum class FighterStance : int {
+    KarateMishima,
+    AlisaHover,
+    TaekwondoFlamingo,
+    PowerBrawler,
+    BoxerPeekaboo,
+    CapoeiraGinga
+};
+
+enum class FighterBodyType : int {
+    AthleticMale,
+    AgileFemale,
+    LeanMale,
+    HeavyMuscular
 };
 
 enum class HitLevel {
@@ -44,15 +62,24 @@ enum class MoveAnimStyle {
     None,
     LeftJab,
     RightStraight,
+    ElectricUppercut,
     UppercutLaunch,
     SpinBackfist,
     FrontKick,
     HighKick,
+    SpinHeelKick,
     LowSweepKick,
     ShoulderRam,
     OverheadSlam,
-    ShieldBash,
-    ThrowSlam
+    DoublePalmThrust,
+    ThrowSlam,
+    DualSawSlash,
+    ChainsawRush,
+    FlyingWingKick,
+    ThrusterSlide,
+    WeaveHook,
+    GingaCartwheel,
+    BackflipKick
 };
 
 enum class MoveId : int {
@@ -65,11 +92,13 @@ enum class MoveId : int {
     Kick1,
     Kick2,
     Kick3,
+    Kick4,
     ForwardPunch,
     ForwardKick,
     CrouchPunch,
     LowSweep,
     BackStrike,
+    SidestepStrike,
     Throw,
     RageArt
 };
@@ -89,23 +118,31 @@ struct MoveDef {
     float launchVelY = 0.0f;
     bool homing = false;
     bool wallSplat = false;
+    bool multiHit = false; // Lands 2 rapid hits during active window (e.g. Alina Chainsaw Rush!)
 };
 
-struct MechaProfile {
-    MechaId id = MechaId::MechaTupi;
+struct FighterProfile {
+    FighterId id = FighterId::Ryuji;
     const char* name = "";
-    const char* codename = "";
+    const char* title = "";
     const char* style = "";
     const char* signatureMove = "";
+    const char* badge = "";
+    FighterStance stance = FighterStance::KarateMishima;
+    FighterBodyType bodyType = FighterBodyType::AthleticMale;
+    bool hasWingsAndChainsaws = false; // Alina (Alisa-style) cyber-valkyrie wings & chainsaws!
+    bool hasBoxingGloves = false;      // Leon (Steve-style) boxing gloves
     float maxHp = 100.0f;
     float walkSpeed = 4.0f;
     float sidestepSpeed = 5.6f;
     int statPower = 3;   // 1..5 for Character Select UI
     int statSpeed = 3;   // 1..5
     int statDefense = 3; // 1..5
-    Color armorPrimary{WHITE};
-    Color armorSecondary{WHITE};
-    Color energyColor{WHITE};
+    Color skinColor{242, 202, 174, 255};
+    Color hairColor{36, 32, 42, 255};
+    Color outfitPrimary{WHITE};
+    Color outfitSecondary{WHITE};
+    Color accentColor{WHITE};
 };
 
 struct DuelCommand {
@@ -134,7 +171,7 @@ enum class FighterActionState {
 
 struct FighterState {
     PlayerId player = PlayerId::Tupi;
-    MechaId mecha = MechaId::MechaTupi;
+    FighterId fighter = FighterId::Ryuji;
 
     Vector3 pos{0.0f, 0.0f, 0.0f};
     Vector3 vel{0.0f, 0.0f, 0.0f};
@@ -155,7 +192,7 @@ struct FighterState {
     // Active move tracking
     MoveDef currentMove{};
     float moveTimer = 0.0f;
-    bool moveHitConnected = false;
+    int moveHitsConnected = 0; // Supports single-hit (1) & rapid 2-hit chainsaw/flurry moves!
     Vector3 attackDir{1.0f, 0.0f, 0.0f}; // Locked direction at startup (allows 3D sidestep whiffing!)
     MoveId bufferedMove = MoveId::None;
 
@@ -168,6 +205,7 @@ struct FighterState {
     float hitFlashTimer = 0.0f;
     float wallSplatTimer = 0.0f;
     float knockdownTimer = 0.0f;
+    int juggleHitsTaken = 0;
     bool isCrouching = false;
     bool isGuardActive = false;
 
@@ -186,12 +224,14 @@ enum class DuelEventType {
     HitLanded,
     CounterHit,
     LauncherHit,
+    JuggleHit,
     LowHit,
     ThrowLanded,
     RageArtUsed,
     HitBlocked,
     WallSplat,
     SidestepEvade,
+    ChainsawHit,
     RoundEnded,
     MatchEnded
 };
@@ -208,10 +248,10 @@ class DuelSimulation {
 public:
     DuelSimulation();
 
-    static const MechaProfile& GetProfile(MechaId id);
-    static MoveDef GetMove(MechaId mecha, MoveId move);
+    static const FighterProfile& GetProfile(FighterId id);
+    static MoveDef GetMove(FighterId fighter, MoveId move);
 
-    void SetMechaSelection(MechaId p1Mecha, MechaId p2Mecha);
+    void SetFighterSelection(FighterId p1Fighter, FighterId p2Fighter);
     void SetArena(ArenaTheme arena) { arenaTheme_ = arena; }
     ArenaTheme GetArena() const { return arenaTheme_; }
     void ResetMatch();
@@ -243,7 +283,7 @@ private:
     void FinishRound(PlayerId winner);
 
     ArenaTheme arenaTheme_ = ArenaTheme::DojoTaman;
-    std::array<MechaId, PLAYER_COUNT> selectedMechas_{MechaId::MechaTupi, MechaId::MechaRara};
+    std::array<FighterId, PLAYER_COUNT> selectedFighters_{FighterId::Ryuji, FighterId::Alina};
     std::array<FighterState, PLAYER_COUNT> fighters_{};
     std::array<int, PLAYER_COUNT> roundsWon_{0, 0};
 

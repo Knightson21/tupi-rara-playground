@@ -58,7 +58,7 @@ void HubScene::InitEnvironment() {
     attractions_[3] = PhysicalAttraction{
         SceneType::DuelTaman,
         "DUEL TAMAN",
-        "Versus - 3D Mecha Fight",
+        "Versus - 3D Tekken Fight",
         {256.0f, 494.0f},
         {256.0f, 570.0f},
         488.0f,

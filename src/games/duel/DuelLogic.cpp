@@ -24,42 +24,108 @@ namespace {
         return d - PI;
     }
 
-    const std::array<MechaProfile, MECHA_COUNT> PROFILES = {{
+    const std::array<FighterProfile, FIGHTER_COUNT> PROFILES = {{
         {
-            MechaId::MechaTupi,
-            "MECHA-TUPI",
-            "Kitsune-01",
-            "Karate Mishima (Seimbang & Launcher)",
-            "Maju + Pukul: Electric Fox Fist (Launcher!)",
-            100.0f, 4.1f, 5.8f, 4, 4, 3,
-            {250, 128, 42, 255}, {255, 232, 194, 255}, {58, 190, 255, 255}
+            FighterId::Ryuji,
+            "RYUJI",
+            "Karateka",
+            "Karate Mishima (Electric Fist & Hell Sweep)",
+            "Maju+P: Electric Wind Fist (Petir Launcher!)",
+            "MISHIMA",
+            FighterStance::KarateMishima,
+            FighterBodyType::AthleticMale,
+            false, false,
+            102.0f, 4.15f, 5.9f, 4, 4, 3,
+            {238, 198, 166, 255}, // Warm fair skin
+            {28, 30, 42, 255},    // Spiky jet-black hair
+            {246, 244, 240, 255}, // Crisp white Karate Gi
+            {34, 34, 42, 255},    // Black belt & trim
+            {62, 186, 255, 255}   // Electric cyan-blue spark
         },
         {
-            MechaId::MechaRara,
-            "MECHA-RARA",
-            "Sakura-02",
-            "Tendangan Akrobatik (Kombo Cepat K-K-K)",
-            "Maju + Tendang: Sky Rabbit Kick (Launcher!)",
-            95.0f, 4.6f, 6.4f, 3, 5, 3,
-            {248, 112, 174, 255}, {255, 232, 244, 255}, {68, 232, 172, 255}
+            FighterId::Alina,
+            "ALINA",
+            "Valkyrie",
+            "Cyber-Valkyrie (Sayap Jet & Gergaji Ganda!)",
+            "Maju+P: Chainsaw Rush | Maju+K: Rocket Wing Kick!",
+            "ALISA STYLE",
+            FighterStance::AlisaHover,
+            FighterBodyType::AgileFemale,
+            true, false,
+            96.0f, 4.65f, 6.7f, 4, 5, 3,
+            {250, 218, 204, 255}, // Porcelain anime-human skin
+            {246, 134, 182, 255}, // Signature Alisa rose-pink hair!
+            {248, 244, 252, 255}, // Cyber battle dress pearl-white
+            {194, 44, 118, 255},  // Deep rose-magenta dress bodice/skirt
+            {58, 236, 255, 255}   // Luminous cyber cyan thruster & chainsaw glow!
         },
         {
-            MechaId::MechaSapi,
-            "MECHA-SAPI",
-            "Rodeo-03",
-            "Powerhouse & Bantingan (Wall Splat!)",
-            "Maju + Pukul: Deathfist Horn Smash!",
-            115.0f, 3.5f, 5.0f, 5, 3, 5,
-            {244, 242, 238, 255}, {92, 62, 52, 255}, {255, 206, 56, 255}
+            FighterId::Taiga,
+            "TAIGA",
+            "Flamingo",
+            "Taekwondo Master (Kombo 4-Tendangan K-K-K-K)",
+            "Maju+K: Sky Tornado Heel | K-K-K-K: Flamingo Rush!",
+            "TAEKWONDO",
+            FighterStance::TaekwondoFlamingo,
+            FighterBodyType::LeanMale,
+            false, false,
+            98.0f, 4.55f, 6.3f, 3, 5, 3,
+            {236, 194, 158, 255}, // Athletic tan skin
+            {208, 62, 42, 255},   // Fiery crimson-orange spiky hair
+            {242, 244, 250, 255}, // Taekwondo white dobok
+            {38, 64, 138, 255},   // Navy dobok trim & pants accent
+            {255, 98, 68, 255}    // Crimson kick trail
         },
         {
-            MechaId::MechaKastil,
-            "MECHA-KASTIL",
-            "Aegis-04",
-            "Tinju Perisai (Kombo 4-Hit P-P-P-P)",
-            "Maju + Tendang: Drawbridge Uppercut!",
-            110.0f, 3.7f, 5.2f, 4, 3, 5,
-            {82, 146, 224, 255}, {198, 212, 228, 255}, {255, 92, 102, 255}
+            FighterId::Bara,
+            "BARA",
+            "Deathfist",
+            "Brawler & Grappler (Deathfist & Giant Swing!)",
+            "Maju+P: Burning Deathfist (Wall Splat!) | P+K: Giant Swing",
+            "POWER",
+            FighterStance::PowerBrawler,
+            FighterBodyType::HeavyMuscular,
+            false, false,
+            116.0f, 3.60f, 5.1f, 5, 3, 5,
+            {228, 178, 136, 255}, // Sun-tanned rugged skin
+            {242, 198, 68, 255},  // Tall golden-blond spiky hair
+            {196, 42, 46, 255},   // Crimson leather brawler vest
+            {44, 46, 58, 255},    // Dark denim trousers & boots
+            {255, 168, 42, 255}   // Fiery burning fist aura
+        },
+        {
+            FighterId::Leon,
+            "LEON",
+            "Champ",
+            "Tinju Juara (4-Hit Flicker P-P-P-P & Weave!)",
+            "P-P-P-P: Sonic Flicker | Maju+P: Gazelle Weave Hook!",
+            "BOXING",
+            FighterStance::BoxerPeekaboo,
+            FighterBodyType::AthleticMale,
+            false, true,
+            106.0f, 4.35f, 6.4f, 4, 5, 4,
+            {240, 202, 172, 255}, // Fair athletic skin
+            {236, 194, 88, 255},  // Sleek swept-back blonde hair
+            {44, 108, 214, 255},  // Championship royal-blue boxing vest/shorts
+            {246, 196, 52, 255},  // Championship gold trim
+            {255, 76, 82, 255}    // Boxing glove crimson impact
+        },
+        {
+            FighterId::Kael,
+            "KAEL",
+            "Capoeira",
+            "Capoeira Akrobat (Ginga Sway & Handstand Kick!)",
+            "Maju+K: Handstand Cartwheel | Bawah+K: Negativa Sweep!",
+            "CAPOEIRA",
+            FighterStance::CapoeiraGinga,
+            FighterBodyType::LeanMale,
+            false, false,
+            98.0f, 4.50f, 6.5f, 3, 5, 3,
+            {168, 114, 78, 255},  // Warm bronze skin
+            {34, 28, 26, 255},    // Dark braided Capoeira locs
+            {48, 168, 86, 255},   // Brazilian emerald athletic top
+            {244, 240, 224, 255}, // Flowing white Capoeira pants
+            {252, 214, 54, 255}   // Golden sash & acrobat trail
         }
     }};
 }
@@ -73,87 +139,156 @@ const char* GetArenaName(ArenaTheme theme) {
     return "DOJO TAMAN";
 }
 
-const MechaProfile& DuelSimulation::GetProfile(MechaId id) {
-    int idx = std::clamp(static_cast<int>(id), 0, MECHA_COUNT - 1);
+const FighterProfile& DuelSimulation::GetProfile(FighterId id) {
+    int idx = std::clamp(static_cast<int>(id), 0, FIGHTER_COUNT - 1);
     return PROFILES[idx];
 }
 
-MoveDef DuelSimulation::GetMove(MechaId mecha, MoveId move) {
-    switch (mecha) {
-        case MechaId::MechaTupi:
+MoveDef DuelSimulation::GetMove(FighterId fighter, MoveId move) {
+    switch (fighter) {
+        // ================================================================
+        // 1. RYUJI — Karate Mishima (Kazuya / Jin inspired)
+        // ================================================================
+        case FighterId::Ryuji:
             switch (move) {
-                case MoveId::Jab1:         return {move, "Fox Jab",            HitLevel::High,  MoveAnimStyle::LeftJab,        0.09f, 0.08f, 0.17f,  8.0f, 1.85f, 1.8f, 1.6f, 0.0f, false, false};
-                case MoveId::Jab2:         return {move, "Kitsune Straight",   HitLevel::High,  MoveAnimStyle::RightStraight,  0.09f, 0.08f, 0.19f, 10.0f, 1.95f, 2.2f, 2.0f, 0.0f, false, false};
-                case MoveId::Jab3:         return {move, "Tail Backfist",      HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.13f, 0.10f, 0.25f, 14.0f, 2.05f, 2.6f, 4.4f, 0.0f, true,  true};
-                case MoveId::MixupKick:    return {move, "Fox Fang Low",       HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.14f, 0.09f, 0.26f, 12.0f, 2.00f, 2.0f, 2.5f, 0.0f, true,  false};
-                case MoveId::Kick1:        return {move, "Karate Front Kick",  HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.12f, 0.09f, 0.22f, 11.0f, 2.05f, 2.2f, 2.4f, 0.0f, false, false};
-                case MoveId::Kick2:        return {move, "Crescent Spin Kick", HitLevel::High,  MoveAnimStyle::HighKick,       0.13f, 0.10f, 0.26f, 15.0f, 2.15f, 2.5f, 4.8f, 0.0f, true,  true};
-                case MoveId::ForwardPunch: return {move, "Electric Fox Fist!", HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.13f, 0.10f, 0.26f, 16.0f, 2.05f, 3.2f, 2.2f, 6.8f, false, false};
-                case MoveId::ForwardKick:  return {move, "Demon Steel Pedal",  HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.15f, 0.10f, 0.28f, 18.0f, 2.25f, 3.4f, 5.8f, 0.0f, false, true};
-                case MoveId::CrouchPunch:  return {move, "Rising Fox Upper",   HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.11f, 0.08f, 0.20f, 11.0f, 1.75f, 1.4f, 2.2f, 0.0f, false, false};
-                case MoveId::LowSweep:     return {move, "Hell Fox Sweep",     HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.14f, 0.10f, 0.28f, 13.0f, 2.10f, 2.6f, 2.8f, 0.0f, true,  false};
-                case MoveId::BackStrike:   return {move, "Counter Palm",       HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.12f, 0.09f, 0.24f, 14.0f, 1.95f, 1.6f, 4.6f, 0.0f, true,  true};
-                case MoveId::Throw:        return {move, "Ippon Fox Throw",    HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.11f, 0.09f, 0.30f, 20.0f, 1.75f, 1.2f, 4.5f, 3.2f, true,  true};
-                case MoveId::RageArt:      return {move, "RAGE ART: ELECTRO NOVA!", HitLevel::Mid, MoveAnimStyle::UppercutLaunch, 0.14f, 0.14f, 0.34f, 32.0f, 2.45f, 4.4f, 6.4f, 7.6f, true, true};
+                case MoveId::Jab1:           return {move, "Flash Jab 1",          HitLevel::High,  MoveAnimStyle::LeftJab,          0.08f, 0.08f, 0.16f,  8.0f, 1.88f, 1.9f, 1.5f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Flash Punch 2",        HitLevel::High,  MoveAnimStyle::RightStraight,    0.09f, 0.08f, 0.18f, 10.0f, 1.98f, 2.3f, 2.0f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "Mishima Spin Fist",    HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.12f, 0.10f, 0.24f, 14.0f, 2.08f, 2.8f, 4.6f, 0.0f, true,  true,  false};
+                case MoveId::MixupKick:      return {move, "Demon Fang Low",       HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.13f, 0.09f, 0.25f, 12.0f, 2.05f, 2.1f, 2.4f, 0.0f, true,  false, false};
+                case MoveId::Kick1:          return {move, "Karate Front Kick",    HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.11f, 0.09f, 0.21f, 11.0f, 2.08f, 2.2f, 2.4f, 0.0f, false, false, false};
+                case MoveId::Kick2:          return {move, "Tsunami Heel Kick",    HitLevel::High,  MoveAnimStyle::SpinHeelKick,     0.13f, 0.10f, 0.25f, 15.0f, 2.20f, 2.7f, 4.9f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "ELECTRIC WIND FIST!",  HitLevel::Mid,   MoveAnimStyle::ElectricUppercut, 0.12f, 0.10f, 0.25f, 17.0f, 2.12f, 3.6f, 2.2f, 7.2f, false, false, false};
+                case MoveId::ForwardKick:    return {move, "Demon Steel Pedal",    HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.14f, 0.10f, 0.27f, 18.0f, 2.28f, 3.5f, 5.8f, 0.0f, false, true,  false};
+                case MoveId::CrouchPunch:    return {move, "Twin Piston Upper",    HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.10f, 0.08f, 0.20f, 11.0f, 1.80f, 1.6f, 2.2f, 0.0f, false, false, false};
+                case MoveId::LowSweep:       return {move, "HELL SWEEP!",          HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.13f, 0.10f, 0.27f, 14.0f, 2.18f, 2.9f, 3.0f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Demon Counter Palm",   HitLevel::Mid,   MoveAnimStyle::DoublePalmThrust, 0.12f, 0.09f, 0.23f, 15.0f, 2.00f, 1.8f, 4.8f, 0.0f, true,  true,  false};
+                case MoveId::SidestepStrike: return {move, "Lightning Step Hook",  HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.11f, 0.09f, 0.22f, 15.0f, 2.15f, 2.8f, 3.8f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "Ippon Seoi Throw!",    HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.11f, 0.09f, 0.30f, 21.0f, 1.78f, 1.3f, 4.6f, 3.3f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: LIGHTNING GOD FIST!", HitLevel::Mid, MoveAnimStyle::ElectricUppercut, 0.14f, 0.16f, 0.34f, 33.0f, 2.52f, 4.6f, 6.6f, 7.8f, true, true, false};
                 default: break;
             }
             break;
 
-        case MechaId::MechaRara:
+        // ================================================================
+        // 2. ALINA — Cyber-Valkyrie (Alisa Bosconovitch inspired!)
+        //    Twin back thruster wings + deployable twin forearm chainsaws!
+        // ================================================================
+        case FighterId::Alina:
             switch (move) {
-                case MoveId::Jab1:         return {move, "Sakura Palm 1",      HitLevel::High,  MoveAnimStyle::LeftJab,        0.08f, 0.07f, 0.15f,  7.0f, 1.78f, 2.0f, 1.4f, 0.0f, false, false};
-                case MoveId::Jab2:         return {move, "Sakura Palm 2",      HitLevel::High,  MoveAnimStyle::RightStraight,  0.08f, 0.07f, 0.16f,  8.0f, 1.85f, 2.2f, 1.6f, 0.0f, false, false};
-                case MoveId::Jab3:         return {move, "Ribbon Spin Palm",   HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.11f, 0.09f, 0.22f, 12.0f, 1.95f, 2.6f, 4.0f, 0.0f, true,  true};
-                case MoveId::MixupKick:    return {move, "Ribbon Launch Kick", HitLevel::Mid,   MoveAnimStyle::HighKick,       0.12f, 0.09f, 0.25f, 13.0f, 2.05f, 2.5f, 2.0f, 6.5f, false, false};
-                case MoveId::Kick1:        return {move, "Flamingo Snap",      HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.10f, 0.08f, 0.18f,  9.0f, 2.10f, 2.4f, 1.8f, 0.0f, false, false};
-                case MoveId::Kick2:        return {move, "Flamingo Low",       HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.11f, 0.08f, 0.20f, 10.0f, 2.15f, 2.2f, 1.8f, 0.0f, true,  false};
-                case MoveId::Kick3:        return {move, "Sky Roundhouse!",    HitLevel::High,  MoveAnimStyle::HighKick,       0.12f, 0.10f, 0.25f, 15.0f, 2.25f, 3.0f, 5.2f, 0.0f, true,  true};
-                case MoveId::ForwardPunch: return {move, "Mint Jet Palm",      HitLevel::Mid,   MoveAnimStyle::RightStraight,  0.11f, 0.09f, 0.22f, 13.0f, 2.05f, 3.8f, 4.2f, 0.0f, false, true};
-                case MoveId::ForwardKick:  return {move, "Sky Rabbit Launch!", HitLevel::Mid,   MoveAnimStyle::HighKick,       0.13f, 0.10f, 0.25f, 15.0f, 2.20f, 3.2f, 2.0f, 7.1f, false, false};
-                case MoveId::CrouchPunch:  return {move, "Bunny Upper Palm",   HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.10f, 0.08f, 0.18f, 10.0f, 1.72f, 1.5f, 2.0f, 0.0f, false, false};
-                case MoveId::LowSweep:     return {move, "Ballerina Sweep",    HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.12f, 0.10f, 0.25f, 12.0f, 2.25f, 2.8f, 2.4f, 0.0f, true,  false};
-                case MoveId::BackStrike:   return {move, "Backflip Crescent",  HitLevel::Mid,   MoveAnimStyle::HighKick,       0.12f, 0.10f, 0.24f, 14.0f, 2.10f, 1.8f, 4.8f, 0.0f, true,  true};
-                case MoveId::Throw:        return {move, "Hurricanrana Flip",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.10f, 0.09f, 0.28f, 19.0f, 1.75f, 1.5f, 4.8f, 3.6f, true,  true};
-                case MoveId::RageArt:      return {move, "RAGE ART: SAKURA TEMPEST!", HitLevel::Mid, MoveAnimStyle::HighKick, 0.13f, 0.14f, 0.34f, 31.0f, 2.50f, 4.8f, 6.2f, 7.8f, true, true};
+                case MoveId::Jab1:           return {move, "Cyber Saw Slash 1",    HitLevel::High,  MoveAnimStyle::DualSawSlash,     0.08f, 0.08f, 0.15f,  8.0f, 2.02f, 2.2f, 1.5f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Cross Saw Slash 2",    HitLevel::Mid,   MoveAnimStyle::DualSawSlash,     0.09f, 0.08f, 0.17f,  9.0f, 2.12f, 2.5f, 1.8f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "TWIN SHREDDER SAW!",   HitLevel::Mid,   MoveAnimStyle::ChainsawRush,     0.11f, 0.14f, 0.24f,  9.0f, 2.25f, 3.2f, 4.4f, 0.0f, true,  true,  true};
+                case MoveId::MixupKick:      return {move, "Thruster Launch Kick", HitLevel::Mid,   MoveAnimStyle::FlyingWingKick,   0.12f, 0.10f, 0.25f, 13.0f, 2.20f, 3.0f, 2.0f, 6.8f, false, false, false};
+                case MoveId::Kick1:          return {move, "Valkyrie Snap Kick",   HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.10f, 0.08f, 0.18f,  9.0f, 2.12f, 2.4f, 1.8f, 0.0f, false, false, false};
+                case MoveId::Kick2:          return {move, "Wing Crescent Heel",   HitLevel::High,  MoveAnimStyle::SpinHeelKick,     0.11f, 0.09f, 0.20f, 11.0f, 2.22f, 2.6f, 2.4f, 0.0f, true,  false, false};
+                case MoveId::Kick3:          return {move, "Aerial Wing Finish!",  HitLevel::Mid,   MoveAnimStyle::FlyingWingKick,   0.12f, 0.11f, 0.25f, 15.0f, 2.38f, 3.8f, 5.4f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "CHAINSAW DESTRUCTIVE!",HitLevel::Mid,   MoveAnimStyle::ChainsawRush,     0.12f, 0.16f, 0.26f, 10.0f, 2.38f, 4.4f, 5.2f, 0.0f, false, true,  true};
+                case MoveId::ForwardKick:    return {move, "ROCKET WING DIVE!",    HitLevel::Mid,   MoveAnimStyle::FlyingWingKick,   0.13f, 0.11f, 0.26f, 16.0f, 2.48f, 4.9f, 2.3f, 7.2f, false, false, false};
+                case MoveId::CrouchPunch:    return {move, "Rising Cyber Saw",     HitLevel::Mid,   MoveAnimStyle::DualSawSlash,     0.10f, 0.08f, 0.19f, 11.0f, 1.95f, 1.9f, 2.2f, 0.0f, false, false, false};
+                case MoveId::LowSweep:       return {move, "JET BOOSTER SLIDE!",   HitLevel::Low,   MoveAnimStyle::ThrusterSlide,    0.12f, 0.12f, 0.26f, 13.0f, 2.50f, 5.2f, 2.8f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Backflip Thruster!",   HitLevel::Mid,   MoveAnimStyle::BackflipKick,     0.12f, 0.10f, 0.24f, 15.0f, 2.20f, 1.6f, 5.0f, 6.2f, true,  true,  false};
+                case MoveId::SidestepStrike: return {move, "Wing Cyclone Saw!",    HitLevel::Mid,   MoveAnimStyle::ChainsawRush,     0.11f, 0.12f, 0.22f, 14.0f, 2.28f, 3.2f, 4.0f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "Rocket Boost Slam!",   HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.10f, 0.09f, 0.28f, 20.0f, 1.82f, 1.6f, 5.0f, 3.8f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: VALKYRIE CHAINSAW!", HitLevel::Mid, MoveAnimStyle::ChainsawRush, 0.13f, 0.18f, 0.34f, 19.0f, 2.68f, 5.4f, 6.6f, 7.8f, true, true, true};
                 default: break;
             }
             break;
 
-        case MechaId::MechaSapi:
+        // ================================================================
+        // 3. TAIGA — Taekwondo & Kick Master (Hwoarang inspired!)
+        //    4-Hit Flamingo Kick Barrage (K-K-K-K) & Sky Tornado Heel!
+        // ================================================================
+        case FighterId::Taiga:
             switch (move) {
-                case MoveId::Jab1:         return {move, "Bull Hook Left",     HitLevel::High,  MoveAnimStyle::LeftJab,        0.11f, 0.09f, 0.20f, 10.0f, 1.92f, 1.8f, 2.0f, 0.0f, false, false};
-                case MoveId::Jab2:         return {move, "Bull Hook Right",    HitLevel::Mid,   MoveAnimStyle::RightStraight,  0.12f, 0.09f, 0.22f, 12.0f, 2.00f, 2.2f, 2.6f, 0.0f, false, false};
-                case MoveId::Jab3:         return {move, "Rodeo Hammer",       HitLevel::Mid,   MoveAnimStyle::OverheadSlam,   0.16f, 0.11f, 0.30f, 18.0f, 2.15f, 2.6f, 5.5f, 0.0f, true,  true};
-                case MoveId::MixupKick:    return {move, "Stampede Knee",      HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.14f, 0.10f, 0.26f, 15.0f, 2.05f, 2.8f, 4.5f, 0.0f, false, true};
-                case MoveId::Kick1:        return {move, "Iron Hoof Kick",     HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.14f, 0.10f, 0.24f, 13.0f, 2.05f, 2.2f, 3.0f, 0.0f, false, false};
-                case MoveId::Kick2:        return {move, "Titan Stampede",     HitLevel::Mid,   MoveAnimStyle::OverheadSlam,   0.16f, 0.10f, 0.30f, 17.0f, 2.15f, 2.8f, 5.8f, 0.0f, true,  true};
-                case MoveId::ForwardPunch: return {move, "DEATHFIST HORN!!",   HitLevel::Mid,   MoveAnimStyle::RightStraight,  0.16f, 0.11f, 0.32f, 25.0f, 2.30f, 4.2f, 7.2f, 0.0f, false, true};
-                case MoveId::ForwardKick:  return {move, "Rodeo Shoulder Ram", HitLevel::Mid,   MoveAnimStyle::ShoulderRam,    0.15f, 0.12f, 0.29f, 20.0f, 2.25f, 4.5f, 6.2f, 0.0f, false, true};
-                case MoveId::CrouchPunch:  return {move, "Horn Uppercut",      HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.13f, 0.09f, 0.24f, 14.0f, 1.85f, 1.5f, 2.4f, 6.4f, false, false};
-                case MoveId::LowSweep:     return {move, "Earthquake Stomp",   HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.16f, 0.11f, 0.30f, 16.0f, 2.20f, 2.2f, 3.2f, 0.0f, true,  false};
-                case MoveId::BackStrike:   return {move, "Demolition Launch!", HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.15f, 0.10f, 0.28f, 18.0f, 2.05f, 2.0f, 2.2f, 7.2f, true,  false};
-                case MoveId::Throw:        return {move, "GIANT SWING SLAM!",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.12f, 0.10f, 0.34f, 26.0f, 1.88f, 1.4f, 6.2f, 3.8f, true,  true};
-                case MoveId::RageArt:      return {move, "RAGE ART: RODEO METEOR!", HitLevel::Mid, MoveAnimStyle::OverheadSlam, 0.16f, 0.15f, 0.36f, 36.0f, 2.55f, 4.5f, 7.6f, 7.2f, true, true};
+                case MoveId::Jab1:           return {move, "Quick Snap Jab",       HitLevel::High,  MoveAnimStyle::LeftJab,          0.08f, 0.07f, 0.15f,  7.0f, 1.82f, 1.9f, 1.4f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Cross Fist",           HitLevel::High,  MoveAnimStyle::RightStraight,    0.08f, 0.07f, 0.17f,  9.0f, 1.92f, 2.2f, 1.6f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "Spin Back Kick",       HitLevel::Mid,   MoveAnimStyle::SpinHeelKick,     0.11f, 0.09f, 0.23f, 14.0f, 2.18f, 2.8f, 4.8f, 0.0f, true,  true,  false};
+                case MoveId::MixupKick:      return {move, "Peacekeeper Launch",   HitLevel::Mid,   MoveAnimStyle::HighKick,         0.12f, 0.09f, 0.25f, 14.0f, 2.18f, 2.8f, 2.1f, 6.8f, false, false, false};
+                case MoveId::Kick1:          return {move, "Flamingo Snap 1",      HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.09f, 0.08f, 0.16f,  8.0f, 2.15f, 2.4f, 1.6f, 0.0f, false, false, false};
+                case MoveId::Kick2:          return {move, "Flamingo Low 2",       HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.10f, 0.08f, 0.18f,  9.0f, 2.18f, 2.2f, 1.6f, 0.0f, true,  false, false};
+                case MoveId::Kick3:          return {move, "Flamingo High 3",      HitLevel::High,  MoveAnimStyle::HighKick,         0.10f, 0.08f, 0.20f, 10.0f, 2.25f, 2.5f, 2.0f, 0.0f, true,  false, false};
+                case MoveId::Kick4:          return {move, "SKY TORNADO FINISH!",  HitLevel::Mid,   MoveAnimStyle::SpinHeelKick,     0.12f, 0.10f, 0.27f, 16.0f, 2.36f, 3.2f, 6.0f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "Plasma Blade Palm",    HitLevel::Mid,   MoveAnimStyle::DoublePalmThrust, 0.11f, 0.09f, 0.22f, 13.0f, 2.08f, 3.6f, 4.4f, 0.0f, false, true,  false};
+                case MoveId::ForwardKick:    return {move, "SKY TORNADO HEEL!",    HitLevel::Mid,   MoveAnimStyle::SpinHeelKick,     0.12f, 0.10f, 0.26f, 16.0f, 2.30f, 3.4f, 2.2f, 7.3f, false, false, false};
+                case MoveId::CrouchPunch:    return {move, "Rising Elbow Cut",     HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.10f, 0.08f, 0.19f, 10.0f, 1.78f, 1.5f, 2.0f, 0.0f, false, false, false};
+                case MoveId::LowSweep:       return {move, "Whipping Low Kick",    HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.12f, 0.10f, 0.24f, 12.0f, 2.28f, 2.7f, 2.4f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Backlash Crescent!",   HitLevel::Mid,   MoveAnimStyle::BackflipKick,     0.12f, 0.10f, 0.24f, 15.0f, 2.22f, 1.9f, 5.2f, 0.0f, true,  true,  false};
+                case MoveId::SidestepStrike: return {move, "Flamingo Step Kick",   HitLevel::Mid,   MoveAnimStyle::SpinHeelKick,     0.10f, 0.09f, 0.22f, 14.0f, 2.25f, 3.0f, 3.8f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "Hurricanrana Flip!",   HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.10f, 0.09f, 0.28f, 20.0f, 1.78f, 1.5f, 4.8f, 3.6f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: FLAMINGO HURRICANE!", HitLevel::Mid, MoveAnimStyle::SpinHeelKick, 0.13f, 0.16f, 0.34f, 32.0f, 2.55f, 4.9f, 6.4f, 7.9f, true, true, false};
                 default: break;
             }
             break;
 
-        case MechaId::MechaKastil:
+        // ================================================================
+        // 4. BARA — Power Brawler & Grappler (Paul / King inspired!)
+        // ================================================================
+        case FighterId::Bara:
             switch (move) {
-                case MoveId::Jab1:         return {move, "Aegis Jab 1",        HitLevel::High,  MoveAnimStyle::LeftJab,        0.09f, 0.08f, 0.16f,  8.0f, 1.98f, 1.9f, 1.5f, 0.0f, false, false};
-                case MoveId::Jab2:         return {move, "Aegis Cross 2",      HitLevel::High,  MoveAnimStyle::RightStraight,  0.09f, 0.08f, 0.17f,  9.0f, 2.05f, 2.0f, 1.6f, 0.0f, false, false};
-                case MoveId::Jab3:         return {move, "Bastion Hook 3",     HitLevel::Mid,   MoveAnimStyle::LeftJab,        0.10f, 0.08f, 0.19f, 10.0f, 2.10f, 2.2f, 2.0f, 0.0f, true,  false};
-                case MoveId::Jab4:         return {move, "FORTRESS FINISHER!", HitLevel::Mid,   MoveAnimStyle::ShieldBash,     0.13f, 0.10f, 0.28f, 16.0f, 2.25f, 3.0f, 6.0f, 0.0f, true,  true};
-                case MoveId::MixupKick:    return {move, "Shield Breaker",     HitLevel::Mid,   MoveAnimStyle::ShieldBash,     0.14f, 0.10f, 0.26f, 16.0f, 2.15f, 2.8f, 5.6f, 0.0f, false, true};
-                case MoveId::Kick1:        return {move, "Iron Boot Kick",     HitLevel::Mid,   MoveAnimStyle::FrontKick,      0.13f, 0.09f, 0.22f, 11.0f, 2.05f, 2.2f, 2.4f, 0.0f, false, false};
-                case MoveId::Kick2:        return {move, "Knight Slam Boot",   HitLevel::Mid,   MoveAnimStyle::OverheadSlam,   0.15f, 0.10f, 0.28f, 16.0f, 2.15f, 2.6f, 5.0f, 0.0f, true,  true};
-                case MoveId::ForwardPunch: return {move, "Aegis Shield Ram!",  HitLevel::Mid,   MoveAnimStyle::ShieldBash,     0.14f, 0.11f, 0.28f, 20.0f, 2.25f, 3.8f, 6.4f, 0.0f, false, true};
-                case MoveId::ForwardKick:  return {move, "Drawbridge Launch!", HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.14f, 0.10f, 0.27f, 17.0f, 2.15f, 3.0f, 2.0f, 6.9f, false, false};
-                case MoveId::CrouchPunch:  return {move, "Gauntlet Upper",     HitLevel::Mid,   MoveAnimStyle::UppercutLaunch, 0.11f, 0.08f, 0.20f, 11.0f, 1.90f, 1.6f, 2.2f, 0.0f, false, false};
-                case MoveId::LowSweep:     return {move, "Castle Low Sweep",   HitLevel::Low,   MoveAnimStyle::LowSweepKick,   0.14f, 0.10f, 0.27f, 14.0f, 2.20f, 2.2f, 2.8f, 0.0f, true,  false};
-                case MoveId::BackStrike:   return {move, "Counter Shield Hook",HitLevel::Mid,   MoveAnimStyle::SpinBackfist,   0.12f, 0.09f, 0.24f, 16.0f, 2.10f, 1.8f, 5.2f, 0.0f, true,  true};
-                case MoveId::Throw:        return {move, "Tower Driver Slam",  HitLevel::Throw, MoveAnimStyle::ThrowSlam,      0.12f, 0.10f, 0.32f, 22.0f, 1.82f, 1.2f, 5.0f, 3.4f, true,  true};
-                case MoveId::RageArt:      return {move, "RAGE ART: AEGIS JUDGMENT!", HitLevel::Mid, MoveAnimStyle::ShieldBash, 0.15f, 0.14f, 0.35f, 34.0f, 2.50f, 4.6f, 7.2f, 7.4f, true, true};
+                case MoveId::Jab1:           return {move, "Heavy Hook Left",      HitLevel::High,  MoveAnimStyle::LeftJab,          0.11f, 0.09f, 0.20f, 10.0f, 1.96f, 1.8f, 2.0f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Heavy Cross Right",    HitLevel::Mid,   MoveAnimStyle::RightStraight,    0.12f, 0.09f, 0.22f, 12.0f, 2.05f, 2.3f, 2.6f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "Demolition Hammer!",   HitLevel::Mid,   MoveAnimStyle::OverheadSlam,     0.15f, 0.11f, 0.29f, 18.0f, 2.18f, 2.7f, 5.6f, 0.0f, true,  true,  false};
+                case MoveId::MixupKick:      return {move, "Titan Knee Smash",     HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.14f, 0.10f, 0.25f, 15.0f, 2.08f, 2.8f, 4.6f, 0.0f, false, true,  false};
+                case MoveId::Kick1:          return {move, "Iron Boot Kick",       HitLevel::Mid,   MoveAnimStyle::FrontKick,        0.14f, 0.10f, 0.23f, 13.0f, 2.08f, 2.2f, 3.0f, 0.0f, false, false, false};
+                case MoveId::Kick2:          return {move, "Brawler Axe Slam",     HitLevel::Mid,   MoveAnimStyle::OverheadSlam,     0.16f, 0.10f, 0.29f, 17.0f, 2.18f, 2.8f, 5.8f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "BURNING DEATHFIST!!",  HitLevel::Mid,   MoveAnimStyle::RightStraight,    0.15f, 0.11f, 0.31f, 26.0f, 2.36f, 4.4f, 7.4f, 0.0f, false, true,  false};
+                case MoveId::ForwardKick:    return {move, "Iron Shoulder Ram",    HitLevel::Mid,   MoveAnimStyle::ShoulderRam,      0.15f, 0.12f, 0.28f, 20.0f, 2.28f, 4.6f, 6.4f, 0.0f, false, true,  false};
+                case MoveId::CrouchPunch:    return {move, "Shredder Uppercut!",   HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.13f, 0.09f, 0.24f, 14.0f, 1.90f, 1.6f, 2.4f, 6.6f, false, false, false};
+                case MoveId::LowSweep:       return {move, "Earthquake Stomp",     HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.15f, 0.11f, 0.29f, 16.0f, 2.22f, 2.2f, 3.2f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Phoenix Upper Launch!",HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.14f, 0.10f, 0.27f, 18.0f, 2.08f, 2.1f, 2.2f, 7.3f, true,  false, false};
+                case MoveId::SidestepStrike: return {move, "Lariat Clothesline!",  HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.13f, 0.10f, 0.26f, 18.0f, 2.22f, 3.2f, 5.6f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "GIANT SWING SLAM!!",   HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.12f, 0.10f, 0.34f, 27.0f, 1.92f, 1.5f, 6.4f, 3.9f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: PHOENIX METEOR!", HitLevel::Mid, MoveAnimStyle::OverheadSlam, 0.16f, 0.16f, 0.36f, 36.0f, 2.60f, 4.7f, 7.8f, 7.4f, true, true, false};
+                default: break;
+            }
+            break;
+
+        // ================================================================
+        // 5. LEON — Championship Boxer (Steve Fox inspired!)
+        //    4-Hit Sonic Flicker Rush (P-P-P-P), Peekaboo Weave & Gazelle Hook!
+        // ================================================================
+        case FighterId::Leon:
+            switch (move) {
+                case MoveId::Jab1:           return {move, "Flicker Jab 1",        HitLevel::High,  MoveAnimStyle::LeftJab,          0.08f, 0.07f, 0.14f,  8.0f, 1.98f, 2.1f, 1.4f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Speed Cross 2",        HitLevel::High,  MoveAnimStyle::RightStraight,    0.08f, 0.07f, 0.15f,  9.0f, 2.06f, 2.2f, 1.6f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "Body Hook 3",          HitLevel::Mid,   MoveAnimStyle::WeaveHook,        0.09f, 0.08f, 0.17f, 10.0f, 2.12f, 2.4f, 2.0f, 0.0f, true,  false, false};
+                case MoveId::Jab4:           return {move, "SONIC UPPER FINISH!",  HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.12f, 0.10f, 0.26f, 16.0f, 2.24f, 3.2f, 5.8f, 0.0f, true,  true,  false};
+                case MoveId::MixupKick:      return {move, "Weave Liver Blow",     HitLevel::Mid,   MoveAnimStyle::WeaveHook,        0.11f, 0.09f, 0.22f, 15.0f, 2.10f, 2.8f, 5.0f, 0.0f, false, true,  false};
+                case MoveId::Kick1:          return {move, "Peekaboo Duck Hook",   HitLevel::Mid,   MoveAnimStyle::WeaveHook,        0.10f, 0.08f, 0.19f, 11.0f, 2.06f, 2.6f, 2.2f, 0.0f, false, false, false};
+                case MoveId::Kick2:          return {move, "Champion Straight",    HitLevel::High,  MoveAnimStyle::RightStraight,    0.11f, 0.09f, 0.22f, 14.0f, 2.18f, 3.0f, 4.8f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "GAZELLE WEAVE HOOK!",  HitLevel::Mid,   MoveAnimStyle::WeaveHook,        0.12f, 0.10f, 0.25f, 20.0f, 2.30f, 4.2f, 6.2f, 0.0f, false, true,  false};
+                case MoveId::ForwardKick:    return {move, "DEMPSEY UPPER LAUNCH!",HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.13f, 0.10f, 0.25f, 16.0f, 2.15f, 3.3f, 2.1f, 7.1f, false, false, false};
+                case MoveId::CrouchPunch:    return {move, "Crouch Bolo Upper",    HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.10f, 0.08f, 0.19f, 11.0f, 1.92f, 1.7f, 2.2f, 0.0f, false, false, false};
+                case MoveId::LowSweep:       return {move, "Low Ankle Hook",       HitLevel::Low,   MoveAnimStyle::WeaveHook,        0.12f, 0.09f, 0.23f, 12.0f, 2.10f, 2.5f, 2.4f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Counter Bolo Hook!",   HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.11f, 0.09f, 0.22f, 16.0f, 2.12f, 1.9f, 5.2f, 0.0f, true,  true,  false};
+                case MoveId::SidestepStrike: return {move, "Sway Counter Hook!",   HitLevel::Mid,   MoveAnimStyle::WeaveHook,        0.10f, 0.09f, 0.20f, 16.0f, 2.20f, 3.2f, 4.4f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "Clinch Body Breaker!", HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.11f, 0.09f, 0.30f, 21.0f, 1.82f, 1.3f, 5.0f, 3.4f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: DEMPSEY RUSH!", HitLevel::Mid, MoveAnimStyle::WeaveHook,       0.13f, 0.18f, 0.34f, 18.0f, 2.52f, 4.9f, 6.8f, 7.5f, true, true, true};
+                default: break;
+            }
+            break;
+
+        // ================================================================
+        // 6. KAEL — Capoeira Acrobat (Eddy Gordo inspired!)
+        //    Flowing Ginga Sway, Handstand Cartwheel Kick & Negativa Sweep!
+        // ================================================================
+        case FighterId::Kael:
+            switch (move) {
+                case MoveId::Jab1:           return {move, "Ginga Palm 1",         HitLevel::High,  MoveAnimStyle::LeftJab,          0.09f, 0.08f, 0.16f,  8.0f, 1.86f, 2.0f, 1.5f, 0.0f, false, false, false};
+                case MoveId::Jab2:           return {move, "Capoeira Elbow 2",     HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.10f, 0.08f, 0.18f, 10.0f, 1.96f, 2.3f, 2.0f, 0.0f, false, false, false};
+                case MoveId::Jab3:           return {move, "Roda Backhand!",       HitLevel::Mid,   MoveAnimStyle::SpinBackfist,     0.12f, 0.09f, 0.23f, 14.0f, 2.12f, 2.8f, 4.6f, 0.0f, true,  true,  false};
+                case MoveId::MixupKick:      return {move, "Handstand Launch!",    HitLevel::Mid,   MoveAnimStyle::GingaCartwheel,   0.12f, 0.10f, 0.25f, 14.0f, 2.24f, 3.0f, 2.2f, 6.9f, false, false, false};
+                case MoveId::Kick1:          return {move, "Ginga Low Kick 1",     HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.11f, 0.08f, 0.18f,  9.0f, 2.16f, 2.5f, 1.8f, 0.0f, true,  false, false};
+                case MoveId::Kick2:          return {move, "Inverted Spin 2",      HitLevel::Mid,   MoveAnimStyle::GingaCartwheel,   0.11f, 0.09f, 0.21f, 11.0f, 2.24f, 2.8f, 2.4f, 0.0f, true,  false, false};
+                case MoveId::Kick3:          return {move, "RODA ROUNDHOUSE!",     HitLevel::High,  MoveAnimStyle::SpinHeelKick,     0.12f, 0.10f, 0.26f, 16.0f, 2.36f, 3.4f, 5.6f, 0.0f, true,  true,  false};
+                case MoveId::ForwardPunch:   return {move, "Acrobatic Dive Palm",  HitLevel::Mid,   MoveAnimStyle::DoublePalmThrust, 0.11f, 0.09f, 0.23f, 14.0f, 2.15f, 3.9f, 4.6f, 0.0f, false, true,  false};
+                case MoveId::ForwardKick:    return {move, "CARTWHEEL LAUNCHER!",  HitLevel::Mid,   MoveAnimStyle::GingaCartwheel,   0.13f, 0.11f, 0.26f, 16.0f, 2.38f, 3.8f, 2.2f, 7.4f, true,  false, false};
+                case MoveId::CrouchPunch:    return {move, "Negativa Rising Palm", HitLevel::Mid,   MoveAnimStyle::UppercutLaunch,   0.10f, 0.08f, 0.19f, 10.0f, 1.85f, 1.7f, 2.0f, 0.0f, false, false, false};
+                case MoveId::LowSweep:       return {move, "NEGATIVA LOW SWEEP!",  HitLevel::Low,   MoveAnimStyle::LowSweepKick,     0.12f, 0.11f, 0.25f, 14.0f, 2.42f, 3.6f, 2.8f, 0.0f, true,  false, false};
+                case MoveId::BackStrike:     return {move, "Back-Handspring Kick!",HitLevel::Mid,   MoveAnimStyle::BackflipKick,     0.12f, 0.10f, 0.24f, 15.0f, 2.24f, 1.8f, 5.2f, 6.2f, true,  true,  false};
+                case MoveId::SidestepStrike: return {move, "Ginga Tornado Spin!",  HitLevel::Mid,   MoveAnimStyle::GingaCartwheel,   0.11f, 0.10f, 0.23f, 15.0f, 2.30f, 3.2f, 4.2f, 0.0f, true,  true,  false};
+                case MoveId::Throw:          return {move, "Scissors Takedown!",   HitLevel::Throw, MoveAnimStyle::ThrowSlam,        0.10f, 0.09f, 0.29f, 21.0f, 1.84f, 1.6f, 5.0f, 3.7f, true,  true,  false};
+                case MoveId::RageArt:        return {move, "RAGE ART: RODA TORNADO!", HitLevel::Mid, MoveAnimStyle::GingaCartwheel,  0.13f, 0.17f, 0.34f, 33.0f, 2.60f, 5.0f, 6.6f, 8.0f, true, true, false};
                 default: break;
             }
             break;
@@ -165,9 +300,9 @@ DuelSimulation::DuelSimulation() {
     ResetMatch();
 }
 
-void DuelSimulation::SetMechaSelection(MechaId p1Mecha, MechaId p2Mecha) {
-    selectedMechas_[0] = p1Mecha;
-    selectedMechas_[1] = p2Mecha;
+void DuelSimulation::SetFighterSelection(FighterId p1Fighter, FighterId p2Fighter) {
+    selectedFighters_[0] = p1Fighter;
+    selectedFighters_[1] = p2Fighter;
     ResetMatch();
 }
 
@@ -192,11 +327,11 @@ void DuelSimulation::StartRound() {
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         int prevTotalHits = fighters_[i].totalHitsLanded;
         int prevMaxCombo = fighters_[i].maxCombo;
-        const auto& prof = GetProfile(selectedMechas_[i]);
+        const auto& prof = GetProfile(selectedFighters_[i]);
 
         fighters_[i] = FighterState{};
         fighters_[i].player = static_cast<PlayerId>(i);
-        fighters_[i].mecha = selectedMechas_[i];
+        fighters_[i].fighter = selectedFighters_[i];
         fighters_[i].maxHp = prof.maxHp;
         fighters_[i].hp = prof.maxHp;
         fighters_[i].trailHp = prof.maxHp;
@@ -251,7 +386,7 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
 
     roundTimer_ = std::max(0.0f, roundTimer_ - dt);
 
-    // Compute dynamic 3D combat axis between Fighter 0 and Fighter 1 (Tekken 4 3D orbit!)
+    // Compute dynamic 3D combat axis between Fighter 0 and Fighter 1 (Tekken 3D orbit!)
     Vector3 axis01 = NormalizeXZ({fighters_[1].pos.x - fighters_[0].pos.x, 0.0f,
                                   fighters_[1].pos.z - fighters_[0].pos.z},
                                  {1.0f, 0.0f, 0.0f});
@@ -278,7 +413,7 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
         fighters_[1].pos.z += n.z * push;
     }
 
-    // Enforce circular 3D arena walls & detect Tekken 4 Wall Splat!
+    // Enforce circular 3D arena walls & detect Tekken Wall Splat!
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         auto& f = fighters_[i];
         float r = VecLenXZ(f.pos);
@@ -288,7 +423,6 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
             f.pos.x = -inward.x * maxR;
             f.pos.z = -inward.z * maxR;
 
-            // If slammed into the wall while in heavy hitstun or airborne juggle -> TEKKEN 4 WALL SPLAT!
             float impactSpeed = VecLenXZ(f.vel);
             if ((f.state == FighterActionState::HitStun || f.state == FighterActionState::Airborne) &&
                 impactSpeed > 2.2f && f.wallSplatTimer <= 0.0f) {
@@ -314,7 +448,6 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
                 ev.label = "WALL SPLAT!";
                 frameEvents_.push_back(ev);
             } else {
-                // Smooth slide along wall
                 f.vel.x *= 0.35f;
                 f.vel.z *= 0.35f;
             }
@@ -347,6 +480,11 @@ MoveId DuelSimulation::ChooseMove(const FighterState& f, const DuelCommand& cmd,
         return MoveId::Throw;
     }
 
+    // Tekken Sidestep Attack: pressing Punch or Kick during a 3D sidestep performs a special tracking Sidestep Strike!
+    if (f.state == FighterActionState::Sidestep && (cmd.punchPressed || cmd.kickPressed)) {
+        return MoveId::SidestepStrike;
+    }
+
     if (cmd.punchPressed) {
         if (cmd.crouchHeld) return MoveId::CrouchPunch;
         if (forwardInput > 0.45f) return MoveId::ForwardPunch;
@@ -365,13 +503,13 @@ MoveId DuelSimulation::ChooseMove(const FighterState& f, const DuelCommand& cmd,
 }
 
 void DuelSimulation::StartMove(FighterState& f, MoveId moveId, Vector3 dirToOpp) {
-    MoveDef mv = GetMove(f.mecha, moveId);
+    MoveDef mv = GetMove(f.fighter, moveId);
     if (mv.id == MoveId::None) return;
 
     f.state = FighterActionState::Attacking;
     f.currentMove = mv;
     f.moveTimer = 0.0f;
-    f.moveHitConnected = false;
+    f.moveHitsConnected = 0;
     f.bufferedMove = MoveId::None;
     f.attackDir = dirToOpp;
     f.isCrouching = (mv.id == MoveId::LowSweep || mv.id == MoveId::CrouchPunch);
@@ -394,20 +532,17 @@ void DuelSimulation::StartMove(FighterState& f, MoveId moveId, Vector3 dirToOpp)
 
 void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Vector3 toOpp, Vector3 sidestepAxis) {
     auto& f = fighters_[idx];
-    const auto& prof = GetProfile(f.mecha);
+    const auto& prof = GetProfile(f.fighter);
     f.animTime += dt;
 
-    // For P0 (left side of screen), moveX > 0 is Forward toward opponent; for P1 (right side), moveX < 0 is Forward!
     float forwardInput = (idx == 0) ? cmd.moveX : -cmd.moveX;
     float targetYaw = std::atan2(toOpp.z, toOpp.x);
 
-    // Smoothly track opponent when grounded & able
     if (f.state != FighterActionState::Knockdown && f.state != FighterActionState::Airborne &&
         f.state != FighterActionState::WallSplat && f.state != FighterActionState::Attacking) {
         f.facingYaw += AngleDiff(targetYaw, f.facingYaw) * std::min(1.0f, dt * 14.0f);
     }
 
-    // Handle Wall Splat / Stun / Airborne / Knockdown states
     if (f.state == FighterActionState::WallSplat) {
         f.wallSplatTimer = std::max(0.0f, f.wallSplatTimer - dt);
         f.stunTimer = std::max(0.0f, f.stunTimer - dt);
@@ -420,6 +555,7 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         if (f.stunTimer <= 0.0f) {
             f.pos.y = 0.0f;
             f.vel = {0.0f, 0.0f, 0.0f};
+            f.juggleHitsTaken = 0;
             f.state = FighterActionState::Idle;
         }
         return;
@@ -435,6 +571,7 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         if (f.pos.y <= 0.0f) {
             f.pos.y = 0.0f;
             f.vel = {0.0f, 0.0f, 0.0f};
+            f.juggleHitsTaken = 0;
             f.state = FighterActionState::Knockdown;
             f.knockdownTimer = 0.36f;
         }
@@ -444,6 +581,7 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
     if (f.state == FighterActionState::Knockdown) {
         f.knockdownTimer -= dt;
         if (f.knockdownTimer <= 0.0f) {
+            f.juggleHitsTaken = 0;
             f.state = FighterActionState::Idle;
         }
         return;
@@ -462,32 +600,34 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         return;
     }
 
-    // Active Attacking state + Tekken 4 Dial-a-Combo buffering!
+    // Active Attacking state + Tekken Dial-a-Combo buffering (up to 4-hit Punch & 4-hit Kick strings!)
     if (f.state == FighterActionState::Attacking) {
         f.moveTimer += dt;
         float totalDur = f.currentMove.startup + f.currentMove.active + f.currentMove.recovery;
 
-        // Buffer next hit in combo string during startup/active/early recovery
         if (f.moveTimer >= f.currentMove.startup * 0.5f) {
             if (cmd.punchPressed) {
                 if (f.currentMove.id == MoveId::Jab1) f.bufferedMove = MoveId::Jab2;
                 else if (f.currentMove.id == MoveId::Jab2) f.bufferedMove = MoveId::Jab3;
-                else if (f.currentMove.id == MoveId::Jab3 && f.mecha == MechaId::MechaKastil) f.bufferedMove = MoveId::Jab4;
+                else if (f.currentMove.id == MoveId::Jab3 && f.fighter == FighterId::Leon) f.bufferedMove = MoveId::Jab4;
             } else if (cmd.kickPressed) {
                 if (f.currentMove.id == MoveId::Jab2) f.bufferedMove = MoveId::MixupKick;
                 else if (f.currentMove.id == MoveId::Kick1) f.bufferedMove = MoveId::Kick2;
-                else if (f.currentMove.id == MoveId::Kick2 && f.mecha == MechaId::MechaRara) f.bufferedMove = MoveId::Kick3;
+                else if (f.currentMove.id == MoveId::Kick2 &&
+                         (f.fighter == FighterId::Alina || f.fighter == FighterId::Taiga || f.fighter == FighterId::Kael)) {
+                    f.bufferedMove = MoveId::Kick3;
+                } else if (f.currentMove.id == MoveId::Kick3 && f.fighter == FighterId::Taiga) {
+                    f.bufferedMove = MoveId::Kick4;
+                }
             }
         }
 
-        // Smooth lunge deceleration during attack
-        float lungeFade = (f.moveTimer < f.currentMove.startup + f.currentMove.active) ? 4.5f : 11.0f;
+        float lungeFade = (f.moveTimer < f.currentMove.startup + f.currentMove.active) ? 4.2f : 11.0f;
         f.pos.x += f.vel.x * dt;
         f.pos.z += f.vel.z * dt;
         f.vel.x *= std::max(0.0f, 1.0f - dt * lungeFade);
         f.vel.z *= std::max(0.0f, 1.0f - dt * lungeFade);
 
-        // Chain buffered combo right as active frames end!
         float chainPoint = f.currentMove.startup + f.currentMove.active + 0.04f;
         if (f.bufferedMove != MoveId::None && f.moveTimer >= chainPoint) {
             MoveId nextMv = f.bufferedMove;
@@ -503,7 +643,7 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         return;
     }
 
-    // Active 3D Sidestep state (can cancel into an attack for classic Tekken Sidestep Punish!)
+    // Active 3D Sidestep state (can cancel into a tracking Sidestep Strike!)
     if (f.state == FighterActionState::Sidestep) {
         f.sidestepTimer -= dt;
         f.pos.x += f.sidestepDir.x * prof.sidestepSpeed * dt;
@@ -520,7 +660,6 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         return;
     }
 
-    // Neutral / Walking / Crouching -> check Attacks, 3D Sidestep, or Movement!
     MoveId reqMove = ChooseMove(f, cmd, forwardInput);
     if (reqMove != MoveId::None) {
         StartMove(f, reqMove, toOpp);
@@ -539,7 +678,7 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
     if (cmd.crouchHeld) {
         f.state = FighterActionState::Crouch;
         f.isCrouching = true;
-        f.isGuardActive = true; // Crouching guards Low attacks & ducks High attacks!
+        f.isGuardActive = true;
         f.vel = {0.0f, 0.0f, 0.0f};
         return;
     }
@@ -553,14 +692,14 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         f.pos.z += f.vel.z * dt;
     } else if (forwardInput < -0.16f) {
         f.state = FighterActionState::WalkBack;
-        f.isGuardActive = true; // Tekken-style Back-to-Block (guards High & Mid!)
+        f.isGuardActive = true;
         float backSpeed = prof.walkSpeed * 0.78f * (-forwardInput);
         f.vel = {-toOpp.x * backSpeed, 0.0f, -toOpp.z * backSpeed};
         f.pos.x += f.vel.x * dt;
         f.pos.z += f.vel.z * dt;
     } else {
         f.state = FighterActionState::Idle;
-        f.isGuardActive = true; // Tekken 4 Neutral Auto-Guard against standing highs/mids!
+        f.isGuardActive = true;
         f.vel = {0.0f, 0.0f, 0.0f};
     }
 }
@@ -571,24 +710,27 @@ void DuelSimulation::ResolveAttacks() {
         int vicIdx = 1 - i;
         auto& vic = fighters_[vicIdx];
 
-        if (atk.state != FighterActionState::Attacking || atk.moveHitConnected) continue;
+        if (atk.state != FighterActionState::Attacking) continue;
 
         const auto& mv = atk.currentMove;
-        if (atk.moveTimer < mv.startup || atk.moveTimer > mv.startup + mv.active) continue;
+        int maxHits = mv.multiHit ? 2 : 1;
+        if (atk.moveHitsConnected >= maxHits) continue;
 
-        // Invulnerable while lying knocked down on floor
+        // Multi-hit moves (e.g. Alina's Chainsaw Destructive Rush) connect hit #1 at startup and hit #2 halfway through active!
+        float hitWindowStart = mv.startup + (atk.moveHitsConnected > 0 ? mv.active * 0.52f : 0.0f);
+        if (atk.moveTimer < hitWindowStart || atk.moveTimer > mv.startup + mv.active) continue;
+
         if (vic.state == FighterActionState::Knockdown) continue;
 
         Vector3 toVic{vic.pos.x - atk.pos.x, 0.0f, vic.pos.z - atk.pos.z};
         float dist = VecLenXZ(toVic);
         if (dist > mv.range) continue;
 
-        // 3D Alignment check -> Sidestepping perpendicular evades linear attacks!
         Vector3 dirToVic = NormalizeXZ(toVic, atk.attackDir);
         float alignDot = atk.attackDir.x * dirToVic.x + atk.attackDir.z * dirToVic.z;
         float minDot = mv.homing ? 0.45f : 0.88f;
         if (vic.state == FighterActionState::Sidestep && !mv.homing && alignDot < 0.94f) {
-            atk.moveHitConnected = true; // Whiffed cleanly!
+            atk.moveHitsConnected = maxHits;
             DuelEvent ev;
             ev.type = DuelEventType::SidestepEvade;
             ev.pos = {vic.pos.x, 1.1f, vic.pos.z};
@@ -599,43 +741,41 @@ void DuelSimulation::ResolveAttacks() {
         }
         if (alignDot < minDot) continue;
 
-        // High attacks & Throws cleanly whiff over crouching opponents!
         if ((mv.level == HitLevel::High || mv.level == HitLevel::Throw) && vic.isCrouching && vic.pos.y < 0.2f) {
             continue;
         }
-
-        // Throws don't grab airborne opponents
         if (mv.level == HitLevel::Throw && vic.pos.y > 0.25f) {
             continue;
         }
 
-        atk.moveHitConnected = true;
+        atk.moveHitsConnected++;
         Vector3 hitPos{(atk.pos.x + vic.pos.x) * 0.5f,
                        (mv.level == HitLevel::Low) ? 0.45f : (1.15f + vic.pos.y),
                        (atk.pos.z + vic.pos.z) * 0.5f};
 
-        // Check Tekken 4 High/Mid/Low Blocking rules!
         bool blocked = false;
         if (vic.isGuardActive && vic.pos.y < 0.1f && vic.state != FighterActionState::Attacking &&
             vic.state != FighterActionState::HitStun && vic.state != FighterActionState::WallSplat) {
             if (mv.level == HitLevel::Low) {
-                blocked = vic.isCrouching; // Only Crouch blocks Low!
+                blocked = vic.isCrouching;
             } else if (mv.level == HitLevel::High || mv.level == HitLevel::Mid) {
-                blocked = !vic.isCrouching; // Standing / Walking Back blocks High & Mid!
+                blocked = !vic.isCrouching;
             } else if (mv.level == HitLevel::Throw) {
-                blocked = false; // Throws break standing guard!
+                blocked = false;
             }
         }
 
         if (blocked) {
-            float chip = (mv.id == MoveId::RageArt) ? 10.0f : ((mv.wallSplat || mv.damage >= 18.0f) ? 2.0f : 0.0f);
+            float chip = (mv.id == MoveId::RageArt) ? 6.0f
+                         : ((mv.anim == MoveAnimStyle::ChainsawRush || mv.wallSplat || mv.damage >= 18.0f) ? 2.0f : 0.0f);
             if (chip > 0.0f) {
-                vic.hp = std::max(1.0f, vic.hp - chip); // Chip never KOs
+                vic.hp = std::max(1.0f, vic.hp - chip);
                 vic.trailHoldTimer = 0.25f;
             }
             vic.state = FighterActionState::BlockStun;
             vic.stunTimer = 0.16f;
-            vic.vel = {dirToVic.x * mv.pushback * 0.65f, 0.0f, dirToVic.z * mv.pushback * 0.65f};
+            float pbScale = (mv.multiHit && atk.moveHitsConnected == 1) ? 0.25f : 0.65f;
+            vic.vel = {dirToVic.x * mv.pushback * pbScale, 0.0f, dirToVic.z * mv.pushback * pbScale};
             hitstopTimer_ = 0.045f;
 
             DuelEvent ev;
@@ -646,7 +786,6 @@ void DuelSimulation::ResolveAttacks() {
             ev.label = "GUARD";
             frameEvents_.push_back(ev);
         } else {
-            // Counter-Hit if victim was in attack startup!
             bool counterHit = (vic.state == FighterActionState::Attacking &&
                                vic.moveTimer < vic.currentMove.startup);
             ApplyCleanHit(i, vicIdx, mv, counterHit, hitPos);
@@ -660,7 +799,6 @@ void DuelSimulation::ApplyCleanHit(int atkIdx, int vicIdx, const MoveDef& mv, bo
 
     Vector3 dir = NormalizeXZ({vic.pos.x - atk.pos.x, 0.0f, vic.pos.z - atk.pos.z}, atk.attackDir);
 
-    // Tekken-style combo damage scaling so juggles are rewarding & fair
     int hitNum = atk.comboHits + 1;
     float scale = (hitNum == 1) ? 1.0f : (hitNum == 2 ? 0.85f : (hitNum == 3 ? 0.70f : 0.55f));
     if (counterHit) scale *= 1.25f;
@@ -679,25 +817,33 @@ void DuelSimulation::ApplyCleanHit(int atkIdx, int vicIdx, const MoveDef& mv, bo
     atk.totalHitsLanded++;
     if (atk.comboHits > atk.maxCombo) atk.maxCombo = atk.comboHits;
 
+    bool isFirstOfMulti = (mv.multiHit && atk.moveHitsConnected == 1);
     bool launched = false;
-    if (mv.launchVelY > 0.1f) {
+    bool juggled = false;
+
+    if (mv.launchVelY > 0.1f && !isFirstOfMulti) {
         vic.state = FighterActionState::Airborne;
         vic.vel = {dir.x * mv.pushback, mv.launchVelY, dir.z * mv.pushback};
         vic.pos.y = std::max(vic.pos.y, 0.12f);
+        vic.juggleHitsTaken = 0;
         launched = true;
     } else if (vic.pos.y > 0.12f || vic.state == FighterActionState::Airborne) {
-        // Air Juggle follow-up pop!
-        float juggleUp = std::max(2.0f, 4.6f - static_cast<float>(hitNum) * 0.55f);
+        // Authentic Tekken Air Juggle pop (capped cleanly at 4 air extensions!)
+        vic.juggleHitsTaken++;
+        float juggleUp = (vic.juggleHitsTaken <= 4)
+            ? std::max(2.2f, 4.8f - static_cast<float>(vic.juggleHitsTaken) * 0.55f)
+            : 1.0f;
         vic.state = FighterActionState::Airborne;
-        vic.vel = {dir.x * (mv.pushback * 1.15f), juggleUp, dir.z * (mv.pushback * 1.15f)};
+        vic.vel = {dir.x * (mv.pushback * 1.08f), juggleUp, dir.z * (mv.pushback * 1.08f)};
+        juggled = true;
     } else {
         vic.state = FighterActionState::HitStun;
-        vic.stunTimer = (mv.wallSplat || counterHit) ? 0.34f : 0.24f;
-        float kb = mv.pushback * (counterHit ? 1.2f : 1.0f);
+        vic.stunTimer = isFirstOfMulti ? 0.22f : ((mv.wallSplat || counterHit) ? 0.34f : 0.24f);
+        float kb = isFirstOfMulti ? (mv.pushback * 0.22f) : (mv.pushback * (counterHit ? 1.2f : 1.0f));
         vic.vel = {dir.x * kb, 0.0f, dir.z * kb};
     }
 
-    hitstopTimer_ = (launched || counterHit || mv.wallSplat || mv.level == HitLevel::Throw) ? 0.085f : 0.050f;
+    hitstopTimer_ = (launched || counterHit || mv.wallSplat || mv.level == HitLevel::Throw) ? 0.085f : 0.048f;
 
     DuelEvent ev;
     ev.pos = hitPos;
@@ -706,9 +852,15 @@ void DuelSimulation::ApplyCleanHit(int atkIdx, int vicIdx, const MoveDef& mv, bo
     if (mv.level == HitLevel::Throw) {
         ev.type = DuelEventType::ThrowLanded;
         ev.label = mv.name;
+    } else if (mv.anim == MoveAnimStyle::ChainsawRush || mv.anim == MoveAnimStyle::DualSawSlash) {
+        ev.type = DuelEventType::ChainsawHit;
+        ev.label = (mv.anim == MoveAnimStyle::ChainsawRush) ? "CHAINSAW!" : mv.name;
     } else if (launched) {
         ev.type = DuelEventType::LauncherHit;
         ev.label = "LAUNCHER!";
+    } else if (juggled) {
+        ev.type = DuelEventType::JuggleHit;
+        ev.label = "AIR JUGGLE!";
     } else if (counterHit) {
         ev.type = DuelEventType::CounterHit;
         ev.label = "COUNTER!";

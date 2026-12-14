@@ -22,7 +22,10 @@ public:
     void Draw(const InputManager& input) const override;
 
     bool CanPauseNow() const override { return phase_ == DuelPhase::Fighting && !sim_.IsMatchOver(); }
-    void QuickStartFight(duel::ArenaTheme arena = duel::ArenaTheme::DojoTaman, bool demoRage = false);
+    void QuickStartFight(duel::ArenaTheme arena = duel::ArenaTheme::DojoTaman, bool demoRage = false,
+                         duel::FighterId p1 = duel::FighterId::Ryuji,
+                         duel::FighterId p2 = duel::FighterId::Alina,
+                         bool demoAction = false);
 
 private:
     enum class DuelPhase {
@@ -50,11 +53,19 @@ private:
     void Init3DResources();
     void Unload3DResources();
     void DrawLitSphere(Vector3 pos, float radius, Color col) const;
+    void DrawLitEllipsoid(Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                          float scaleF, float scaleR, float scaleU, Color col) const;
+    void DrawLitBox(Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                    float scaleF, float scaleR, float scaleU, Color col) const;
+    void DrawLitCone(Vector3 basePos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                     float radius, float height, Color col) const;
     void DrawLitLimb(Vector3 a, Vector3 b, float radius, Color col) const;
+    void DrawHumanLimb(Vector3 a, Vector3 b, float rA, float rB, Color col) const;
+    void DrawOrganicBone(Vector3 a, Vector3 b, float thickness, Color col) const;
     void DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const;
 
     void UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager);
-    void StartFightWithSelectedMechas();
+    void StartFightWithSelectedFighters();
     void ProcessEvents();
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
@@ -62,8 +73,8 @@ private:
     void Draw3DSelectStage() const;
     void Draw3DFightStage() const;
     void Draw3DArenaEnvironment() const;
-    void DrawMechaRobot3D(const duel::FighterState& f, bool altPalette) const;
-    void DrawMechaPreview3D(duel::MechaId mecha, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
+    void DrawHumanFighter3D(const duel::FighterState& f, bool altPalette, bool showPreviewChainsaws = false) const;
+    void DrawFighterPreview3D(duel::FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
 
     // 2D Fighting HUD & UI Overlays
     void DrawCharacterSelectUI(const InputManager& input) const;
@@ -73,7 +84,7 @@ private:
     void DrawMatchOverOverlay() const;
 
     DuelPhase phase_ = DuelPhase::CharacterSelect;
-    std::array<int, PLAYER_COUNT> selectIndex_{0, 1};
+    std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // Defaults to Ryuji (Mishima) vs Alina (Alisa-style!)
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
     duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;
     float selectLockDelay_ = 0.0f;
@@ -89,18 +100,21 @@ private:
     Shader toonShader_{};
     Model sphereModel_{};
     Model cylModel_{};
+    Model boxModel_{};
+    Model coneModel_{};
 
     // Smooth 3D camera state
-    Vector3 camPos_{0.0f, 3.1f, 8.2f};
-    Vector3 camTarget_{0.0f, 1.25f, 0.0f};
+    Vector3 camPos_{0.0f, 2.7f, 7.6f};
+    Vector3 camTarget_{0.0f, 1.15f, 0.0f};
 
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
     float confettiTimer_ = 0.0f;
     float inputGuard_ = 0.0f;
+    bool demoActionFreeze_ = false;
     bool resultRecorded_ = false;
-    int endSelection_ = 0; // 0=Rematch, 1=Ganti Robot, 2=Playground
+    int endSelection_ = 0; // 0=Rematch, 1=Ganti Petarung, 2=Playground
 };
 
 } // namespace trp

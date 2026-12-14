@@ -41,46 +41,91 @@ void Step(DuelSimulation& sim, int frames, const DuelCommand& c1 = {}, const Due
     }
 }
 
-void TestFourDistinctMechaRosters() {
-    const auto& tupi = DuelSimulation::GetProfile(MechaId::MechaTupi);
-    const auto& rara = DuelSimulation::GetProfile(MechaId::MechaRara);
-    const auto& sapi = DuelSimulation::GetProfile(MechaId::MechaSapi);
-    const auto& kastil = DuelSimulation::GetProfile(MechaId::MechaKastil);
+void TestSixDistinctHumanTekkenFighters() {
+    const auto& ryuji = DuelSimulation::GetProfile(FighterId::Ryuji);
+    const auto& alina = DuelSimulation::GetProfile(FighterId::Alina);
+    const auto& taiga = DuelSimulation::GetProfile(FighterId::Taiga);
+    const auto& bara  = DuelSimulation::GetProfile(FighterId::Bara);
+    const auto& leon  = DuelSimulation::GetProfile(FighterId::Leon);
+    const auto& kael  = DuelSimulation::GetProfile(FighterId::Kael);
 
-    Expect(rara.walkSpeed > tupi.walkSpeed && sapi.maxHp > tupi.maxHp && kastil.maxHp > rara.maxHp,
-           "All 4 Mecha fighters have distinct HP and speed profiles");
+    Expect(FIGHTER_COUNT == 6 && alina.hasWingsAndChainsaws && leon.hasBoxingGloves &&
+           alina.walkSpeed > ryuji.walkSpeed && bara.maxHp > leon.maxHp &&
+           ryuji.stance != alina.stance && taiga.stance != kael.stance,
+           "All 6 human fighters have unique stances, stats, and signature gear (Alisa wings/chainsaws, boxing gloves)");
 
-    MoveDef tupiFwdP = DuelSimulation::GetMove(MechaId::MechaTupi, MoveId::ForwardPunch);
-    MoveDef raraFwdK = DuelSimulation::GetMove(MechaId::MechaRara, MoveId::ForwardKick);
-    MoveDef sapiFwdP = DuelSimulation::GetMove(MechaId::MechaSapi, MoveId::ForwardPunch);
-    MoveDef kastilJab4 = DuelSimulation::GetMove(MechaId::MechaKastil, MoveId::Jab4);
+    MoveDef ryujiEwgf = DuelSimulation::GetMove(FighterId::Ryuji, MoveId::ForwardPunch);
+    MoveDef alinaSaw  = DuelSimulation::GetMove(FighterId::Alina, MoveId::ForwardPunch);
+    MoveDef alinaDive = DuelSimulation::GetMove(FighterId::Alina, MoveId::ForwardKick);
+    MoveDef taigaK4   = DuelSimulation::GetMove(FighterId::Taiga, MoveId::Kick4);
+    MoveDef baraDeath = DuelSimulation::GetMove(FighterId::Bara,  MoveId::ForwardPunch);
+    MoveDef leonJab4  = DuelSimulation::GetMove(FighterId::Leon,  MoveId::Jab4);
+    MoveDef kaelCart  = DuelSimulation::GetMove(FighterId::Kael,  MoveId::ForwardKick);
 
-    Expect(tupiFwdP.launchVelY > 6.0f && raraFwdK.launchVelY > 6.0f &&
-           sapiFwdP.damage >= 24.0f && sapiFwdP.wallSplat && kastilJab4.id == MoveId::Jab4,
-           "Each Mecha has unique Tekken 4 signature movesets (Launchers, Deathfist, 4-hit rush)");
+    Expect(ryujiEwgf.anim == MoveAnimStyle::ElectricUppercut && ryujiEwgf.launchVelY > 6.5f &&
+           alinaSaw.anim == MoveAnimStyle::ChainsawRush && alinaSaw.multiHit &&
+           alinaDive.anim == MoveAnimStyle::FlyingWingKick && alinaDive.launchVelY > 6.5f &&
+           taigaK4.id == MoveId::Kick4 && baraDeath.damage >= 25.0f && baraDeath.wallSplat &&
+           leonJab4.id == MoveId::Jab4 && kaelCart.anim == MoveAnimStyle::GingaCartwheel,
+           "Every fighter has authentic distinct Tekken movesets & non-Mokujin animations");
+}
+
+void TestAlinaMultiHitChainsawAndSidestepStrike() {
+    DuelSimulation sim;
+    sim.SetFighterSelection(FighterId::Alina, FighterId::Ryuji);
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.75f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {+0.75f, 0.0f, 0.0f};
+
+    // Alina Forward+Punch = Chainsaw Destructive Rush (multi-hit 2x!)
+    DuelCommand sawRush;
+    sawRush.moveX = 1.0f;
+    sawRush.punchPressed = true;
+    DuelCommand walkIn;
+    walkIn.moveX = -1.0f;
+
+    int sawEvents = 0;
+    for (int f = 0; f < 35; ++f) {
+        DuelCommand c1 = (f == 0) ? sawRush : DuelCommand{};
+        sim.Update(1.0f / 60.0f, c1, walkIn);
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == DuelEventType::ChainsawHit) sawEvents++;
+        }
+    }
+    Expect(sawEvents >= 2 && sim.GetFighter(PlayerId::Tupi).comboHits >= 2,
+           "Alina's Alisa-style Chainsaw Destructive Rush lands rapid multi-hit combo");
+
+    // Tekken Sidestep Strike (Up -> Punch cancels sidestep into SidestepStrike!)
+    sim.ResetMatch();
+    sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.80f, 0.0f, 0.0f};
+    sim.GetFighterMutable(PlayerId::Rara).pos = {+0.80f, 0.0f, 0.0f};
+    DuelCommand ss;
+    ss.sidestepUp = true;
+    Step(sim, 4, ss, {});
+    DuelCommand ssPunch;
+    ssPunch.punchPressed = true;
+    sim.Update(1.0f / 60.0f, ssPunch, {});
+    Expect(sim.GetFighter(PlayerId::Tupi).state == FighterActionState::Attacking &&
+           sim.GetFighter(PlayerId::Tupi).currentMove.id == MoveId::SidestepStrike,
+           "Pressing Attack during 3D Sidestep executes special tracking Tekken Sidestep Strike");
 }
 
 void TestHighMidLowGuardAndThrow() {
     DuelSimulation sim;
-    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+    sim.SetFighterSelection(FighterId::Ryuji, FighterId::Alina);
 
-    // Position fighters in close melee range (1.3m apart)
     sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
 
-    // 1. Standing back-guard blocks High Jab cleanly!
     DuelCommand jab;
     jab.punchPressed = true;
     DuelCommand standGuard;
-    standGuard.moveX = 1.0f; // P2 walks right (away from P1) -> active standing guard
+    standGuard.moveX = 1.0f;
     Step(sim, 14, jab, standGuard);
     Expect(std::fabs(sim.GetFighter(PlayerId::Rara).hp - sim.GetFighter(PlayerId::Rara).maxHp) < 0.1f,
            "Standing guard blocks High Jab cleanly with 0 damage");
 
-    // Let stun/recovery clear
     Step(sim, 30);
 
-    // 2. Low Sweep breaks Standing Guard!
     sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
     DuelCommand lowSweep;
@@ -89,11 +134,10 @@ void TestHighMidLowGuardAndThrow() {
     float hpBeforeLow = sim.GetFighter(PlayerId::Rara).hp;
     Step(sim, 18, lowSweep, standGuard);
     Expect(sim.GetFighter(PlayerId::Rara).hp < hpBeforeLow - 8.0f,
-           "Tekken Low Sweep breaks standing guard and deals damage");
+           "Tekken Hell Sweep breaks standing guard and deals damage");
     Expect(sim.GetFighter(PlayerId::Rara).trailHp > sim.GetFighter(PlayerId::Rara).hp,
            "Trailing damage HP bar lags smoothly behind real HP on clean hit");
 
-    // 3. Crouching blocks Low Sweep!
     Step(sim, 40);
     sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
@@ -104,7 +148,6 @@ void TestHighMidLowGuardAndThrow() {
     Expect(std::fabs(sim.GetFighter(PlayerId::Rara).hp - hpBeforeCrouchBlock) < 0.1f,
            "Crouching Low Guard blocks Low Sweep cleanly");
 
-    // 4. Throw breaks Standing Guard!
     Step(sim, 35);
     sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
@@ -118,17 +161,16 @@ void TestHighMidLowGuardAndThrow() {
 
 void TestLauncherAirJuggleAndWallSplat() {
     DuelSimulation sim;
-    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaSapi);
+    sim.SetFighterSelection(FighterId::Ryuji, FighterId::Bara);
 
-    // Put Rara walking forward (unguarded) in front of Tupi
     sim.GetFighterMutable(PlayerId::Tupi).pos = {-0.65f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {0.65f, 0.0f, 0.0f};
 
     DuelCommand launcher;
-    launcher.moveX = 1.0f; // Forward + Punch = Electric Fox Fist Launcher!
+    launcher.moveX = 1.0f;
     launcher.punchPressed = true;
     DuelCommand walkIn;
-    walkIn.moveX = -1.0f; // P2 walks forward (not guarding)
+    walkIn.moveX = -1.0f;
 
     bool sawAirborne = false;
     for (int f = 0; f < 30; ++f) {
@@ -139,10 +181,10 @@ void TestLauncherAirJuggleAndWallSplat() {
             sawAirborne = true;
         }
     }
-    Expect(sawAirborne, "Forward+Punch Launcher pops opponent cleanly into air for juggle combos");
+    Expect(sawAirborne, "Ryuji Electric Wind Fist pops opponent cleanly into air for juggle combos");
 
-    // Test Tekken 4 Wall Splat with Mecha-Sapi's Deathfist near right arena wall!
-    sim.SetMechaSelection(MechaId::MechaSapi, MechaId::MechaTupi);
+    // Test Tekken Wall Splat with Bara's Burning Deathfist near right arena wall!
+    sim.SetFighterSelection(FighterId::Bara, FighterId::Ryuji);
     sim.GetFighterMutable(PlayerId::Tupi).pos = {ARENA_RADIUS - 2.0f, 0.0f, 0.0f};
     sim.GetFighterMutable(PlayerId::Rara).pos = {ARENA_RADIUS - 0.85f, 0.0f, 0.0f};
 
@@ -154,14 +196,13 @@ void TestLauncherAirJuggleAndWallSplat() {
             if (ev.type == DuelEventType::WallSplat) sawWallSplat = true;
         }
     }
-    Expect(sawWallSplat, "Heavy knockback into 3D arena edge triggers Tekken 4 Wall Splat");
+    Expect(sawWallSplat, "Bara's Burning Deathfist triggers Tekken Wall Splat against 3D arena edge");
 }
 
 void TestSidestepAndBestOfThreeRounds() {
     DuelSimulation sim;
-    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+    sim.SetFighterSelection(FighterId::Taiga, FighterId::Kael);
 
-    // Test 3D Sidestep moves fighter along Z depth axis
     DuelCommand ss;
     ss.sidestepUp = true;
     float zBefore = sim.GetFighter(PlayerId::Tupi).pos.z;
@@ -169,7 +210,6 @@ void TestSidestepAndBestOfThreeRounds() {
     Expect(std::fabs(sim.GetFighter(PlayerId::Tupi).pos.z - zBefore) > 0.5f,
            "Up press executes smooth 3D Sidestep moving into 3D arena depth");
 
-    // Best-of-3 rounds KO progression
     sim.ResetMatch();
     sim.GetFighterMutable(PlayerId::Rara).hp = 0.0f;
     sim.Update(1.0f / 60.0f, {}, {});
@@ -195,24 +235,22 @@ void TestArenasAndRageArt() {
            std::string(GetArenaName(ArenaTheme::AtapKastil)) == "ATAP KASTIL",
            "DuelSimulation supports selecting all 3 3D Arenas");
 
-    sim.SetMechaSelection(MechaId::MechaTupi, MechaId::MechaRara);
+    sim.SetFighterSelection(FighterId::Alina, FighterId::Ryuji);
     auto& p1 = sim.GetFighterMutable(PlayerId::Tupi);
     auto& p2 = sim.GetFighterMutable(PlayerId::Rara);
     p1.pos = {-0.75f, 0.0f, 0.0f};
     p2.pos = {+0.75f, 0.0f, 0.0f};
 
-    // Drop P1 HP below 30% -> Rage activates!
     p1.hp = p1.maxHp * 0.25f;
     Expect(p1.IsInRage(), "Fighter enters Rage mode when HP drops to or below 30%");
 
-    // Press P+K while in Rage against an unguarded walking opponent -> triggers Rage Art once per round!
     DuelCommand rageCmd;
     rageCmd.throwPressed = true;
     DuelCommand walkIn;
     walkIn.moveX = -1.0f;
     float p2HpBefore = p2.hp;
     bool sawRageEvent = false;
-    for (int f = 0; f < 40; ++f) {
+    for (int f = 0; f < 45; ++f) {
         DuelCommand c1 = (f == 0) ? rageCmd : DuelCommand{};
         sim.Update(1.0f / 60.0f, c1, walkIn);
         for (const auto& ev : sim.GetFrameEvents()) {
@@ -222,13 +260,14 @@ void TestArenasAndRageArt() {
     Expect(sawRageEvent && !p1.IsInRage() && p1.rageArtUsed,
            "P+K in Rage executes character-specific Rage Art and consumes Rage for the round");
     Expect(p2.hp <= p2HpBefore - 28.0f,
-           "Clean Rage Art hit deals massive super damage (>= 28 dmg)");
+           "Alina's multi-hit Valkyrie Chainsaw Rage Art deals massive super damage (>= 28 dmg)");
 }
 
 } // namespace
 
 int main() {
-    TestFourDistinctMechaRosters();
+    TestSixDistinctHumanTekkenFighters();
+    TestAlinaMultiHitChainsawAndSidestepStrike();
     TestHighMidLowGuardAndThrow();
     TestLauncherAirJuggleAndWallSplat();
     TestSidestepAndBestOfThreeRounds();
