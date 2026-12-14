@@ -42,6 +42,10 @@ struct HumanRigPose {
     std::array<BoneFrame, BONE_COUNT> bones{};
     float animTime = 0.0f;
     float swayPhase = 0.0f;
+    Vector3 clothSway{0.0f, 0.0f, 0.0f}; // Critically-damped spring offset (belt tails, pleated skirt, gi hem!)
+    Vector3 hairSway{0.0f, 0.0f, 0.0f};  // Critically-damped spring offset for hair locks!
+    float wingSpread = 0.84f;            // Spring-smoothed wing flare [0.70..1.25]
+    float wingFlapBoost = 0.0f;          // Velocity/thrust-driven wing deflection
     bool wingsFlared = false;
     bool chainsawsActive = false;
     bool electricFist = false;

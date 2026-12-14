@@ -5,6 +5,7 @@
 #include "games/duel/DuelLogic.hpp"
 #include "games/duel/DuelPBR.hpp"
 #include "games/duel/DuelHumanMesh.hpp"
+#include "games/duel/DuelAnimation.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -44,8 +45,29 @@ private:
         Vector3 vel{0.0f, 0.0f, 0.0f};
         Color color{WHITE};
         float radius = 0.14f;
+        float streakLen = 0.28f; // Directional elongated impact spark needle!
         float life = 0.0f;
         float maxLife = 0.35f;
+    };
+
+    struct GroundDust3D {
+        Vector3 pos{0.0f, 0.05f, 0.0f};
+        Vector3 vel{0.0f, 0.2f, 0.0f};
+        Color color{230, 212, 184, 255};
+        float radius = 0.12f;
+        float growRate = 0.65f;
+        float life = 0.0f;
+        float maxLife = 0.42f;
+    };
+
+    struct MotionTrailQuad {
+        Vector3 tipA{0.0f, 0.0f, 0.0f};
+        Vector3 baseA{0.0f, 0.0f, 0.0f};
+        Vector3 tipB{0.0f, 0.0f, 0.0f};
+        Vector3 baseB{0.0f, 0.0f, 0.0f};
+        Color color{WHITE};
+        float life = 0.0f;
+        float maxLife = 0.16f;
     };
 
     struct CalloutBanner {
@@ -73,6 +95,7 @@ private:
     void UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager);
     void StartFightWithSelectedFighters();
     void ProcessEvents();
+    void SpawnGroundDust(Vector3 pos, int count, float speed, float baseRadius, Color col);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
     // 3D Rendering
@@ -80,7 +103,9 @@ private:
     void Draw3DFightStage() const;
     void Draw3DInspectStage() const;
     void Draw3DArenaEnvironment() const;
-    void DrawHumanFighter3D(const duel::FighterState& f, bool altPalette, bool showPreviewChainsaws = false) const;
+    void DrawCombatVFX3D() const;
+    void DrawHumanFighter3D(const duel::FighterState& f, bool altPalette, bool showPreviewChainsaws = false,
+                            const duel::FighterPoseParams* poseOverride = nullptr) const;
     void DrawFighterPreview3D(duel::FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
 
     // 2D Fighting HUD & UI Overlays
@@ -100,8 +125,14 @@ private:
     float selectLockDelay_ = 0.0f;
 
     duel::DuelSimulation sim_;
+    std::array<duel::FighterAnimController, PLAYER_COUNT> animControllers_{};
     ParticleSystem particles_;
     std::vector<Spark3D> sparks3d_;
+    std::vector<GroundDust3D> dust3d_;
+    mutable std::vector<MotionTrailQuad> trails3d_;
+    mutable std::array<Vector3, 8> prevTrailTips_{};
+    mutable std::array<Vector3, 8> prevTrailBases_{};
+    mutable std::array<bool, 8> prevTrailValid_{false, false, false, false, false, false, false, false};
     std::vector<CalloutBanner> callouts_;
 
     // AAA PBR lighting pipeline & Seamless High-Poly Skinned Humanoid Models

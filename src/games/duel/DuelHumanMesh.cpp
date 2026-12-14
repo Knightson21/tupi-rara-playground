@@ -1693,9 +1693,11 @@ void HDFighterRig::SkinAndUploadSubMesh(SkinnedSubMesh& sub, const HumanRigPose&
         M.tz = w.origin.z - (M.m20 * r.origin.x + M.m21 * r.origin.y + M.m22 * r.origin.z);
     }
 
-    float swaySin = std::sin(pose.animTime * 6.2f + pose.swayPhase);
-    float swayCos = std::cos(pose.animTime * 4.8f + pose.swayPhase);
+    float swaySin = std::sin(pose.animTime * 5.2f + pose.swayPhase);
+    float swayCos = std::cos(pose.animTime * 4.1f + pose.swayPhase);
     const BoneFrame& pelvisW = pose.bones[static_cast<int>(BoneId::Pelvis)];
+    const bool isHairSub = (sub.colorSlot == ColorSlot::Hair);
+    const Vector3 springOff = isHairSub ? pose.hairSway : pose.clothSway;
     const SkinnedVertex* verts = sub.vertices.data();
 
     for (int i = 0; i < count; ++i) {
@@ -1705,7 +1707,6 @@ void HDFighterRig::SkinAndUploadSubMesh(SkinnedSubMesh& sub, const HumanRigPose&
 
         float ax, ay, az, anx, any, anz;
         if (sv.boneWeight[0] > 0.999f) {
-            // Fast path for single-bone vertices (~70% of mesh: head, hair, hands, feet, armor!)
             const Mat3x4& M = mats[sv.boneIdx[0]];
             ax  = M.m00 * px + M.m01 * py + M.m02 * pz + M.tx;
             ay  = M.m10 * px + M.m11 * py + M.m12 * pz + M.ty;
@@ -1736,10 +1737,16 @@ void HDFighterRig::SkinAndUploadSubMesh(SkinnedSubMesh& sub, const HumanRigPose&
         }
 
         if (sv.swayFactor > 0.0001f) {
-            float phase = pz * 8.0f + px * 6.0f;
-            float wave = std::sin(pose.animTime * 5.8f + phase) * sv.swayFactor;
-            ax += pelvisW.fwd.x * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.x * (swaySin * sv.swayFactor);
-            az += pelvisW.fwd.z * (wave * 0.6f + swayCos * sv.swayFactor * 0.35f) + pelvisW.rgt.z * (swaySin * sv.swayFactor);
+            float phase = pz * 7.5f + px * 5.5f;
+            float ambientWave = std::sin(pose.animTime * 4.8f + phase) * sv.swayFactor * 0.42f;
+            float dynScale = sv.swayFactor * 18.0f; // Amplifies critically-damped momentum lag naturally!
+            ax += pelvisW.fwd.x * (ambientWave + swayCos * sv.swayFactor * 0.20f)
+                + pelvisW.rgt.x * (swaySin * sv.swayFactor * 0.25f)
+                + springOff.x * dynScale;
+            ay += springOff.y * dynScale * 0.65f;
+            az += pelvisW.fwd.z * (ambientWave + swayCos * sv.swayFactor * 0.20f)
+                + pelvisW.rgt.z * (swaySin * sv.swayFactor * 0.25f)
+                + springOff.z * dynScale;
         }
 
         int idx3 = i * 3;
@@ -1834,9 +1841,9 @@ void HDFighterRig::DrawDynamicEquipment(const HumanRigPose& pose, const HDFighte
     const BoneFrame& chest = pose.bones[static_cast<int>(BoneId::Chest)];
     float t = pose.animTime;
 
-    // 1. ALINA'S SCULPTED ARTICULATED AERODYNAMIC CYBER-VALKYRIE THRUSTER WINGS!
-    float wingFlap = std::sin(t * (pose.wingsFlared ? 18.0f : 4.2f)) * (pose.wingsFlared ? 0.14f : 0.045f);
-    float spread = pose.wingsFlared ? 1.12f : 0.84f;
+    // 1. ALINA'S SCULPTED ARTICULATED AERODYNAMIC CYBER-VALKYRIE THRUSTER WINGS (Spring-Driven!)
+    float wingFlap = std::sin(t * (pose.wingsFlared ? 18.0f : 4.2f)) * (pose.wingsFlared ? 0.12f : 0.042f) + pose.wingFlapBoost;
+    float spread = std::clamp(pose.wingSpread, 0.70f, 1.30f);
     Vector3 hub = Add3(chest.origin, Add3(Scale3(chest.fwd, -0.15f), Scale3(chest.up, 0.05f)));
 
     drawMat_.shader = pbr.GetShader();

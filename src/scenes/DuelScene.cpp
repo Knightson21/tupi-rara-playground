@@ -269,8 +269,13 @@ void DuelScene::StartFightWithSelectedFighters() {
     sim_.SetArena(selectedArena_);
     sim_.SetFighterSelection(static_cast<FighterId>(selectIndex_[0]),
                              static_cast<FighterId>(selectIndex_[1]));
+    animControllers_[0].Reset(sim_.GetFighter(PlayerId::Tupi));
+    animControllers_[1].Reset(sim_.GetFighter(PlayerId::Rara));
     particles_.Clear();
     sparks3d_.clear();
+    dust3d_.clear();
+    trails3d_.clear();
+    prevTrailValid_.fill(false);
     callouts_.clear();
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
@@ -329,6 +334,40 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
             f1.moveTimer = f1.currentMove.startup + f1.currentMove.active * 0.45f;
         }
 
+        animControllers_[0].SnapToState(f0, false);
+        animControllers_[1].SnapToState(f1, false);
+
+        // Seed expressive Phase 3 Combat VFX (swept 3D motion arc, directional hit sparks & ground dust!)
+        for (int k = 0; k < 6; ++k) {
+            float u0 = static_cast<float>(k) / 6.0f;
+            float u1 = static_cast<float>(k + 1) / 6.0f;
+            float a0 = -0.95f + u0 * 1.45f;
+            float a1 = -0.95f + u1 * 1.45f;
+            MotionTrailQuad q{};
+            q.tipA  = {-0.62f + std::cos(a0) * 0.62f, 1.38f + std::sin(a0) * 0.56f, 0.06f};
+            q.baseA = {-0.62f + std::cos(a0) * 0.34f, 1.32f + std::sin(a0) * 0.30f, 0.06f};
+            q.tipB  = {-0.62f + std::cos(a1) * 0.62f, 1.38f + std::sin(a1) * 0.56f, 0.06f};
+            q.baseB = {-0.62f + std::cos(a1) * 0.34f, 1.32f + std::sin(a1) * 0.30f, 0.06f};
+            q.color = {92, 224, 255, 255};
+            q.maxLife = 0.22f;
+            q.life = q.maxLife * (0.35f + 0.65f * u1);
+            trails3d_.push_back(q);
+        }
+        for (int k = 0; k < 10; ++k) {
+            float ang = static_cast<float>(k) * (2.0f * PI / 10.0f) + 0.3f;
+            Spark3D sp{};
+            sp.pos = {-0.08f, 1.44f, 0.08f};
+            sp.vel = {std::cos(ang) * 5.2f, std::sin(ang) * 4.4f, std::sin(ang * 2.0f) * 2.2f};
+            sp.color = (k % 2 == 0) ? Color{255, 232, 128, 255} : Color{98, 230, 255, 255};
+            sp.radius = 0.055f;
+            sp.streakLen = 0.32f;
+            sp.maxLife = 0.32f;
+            sp.life = 0.26f;
+            sparks3d_.push_back(sp);
+        }
+        SpawnGroundDust({-1.15f, 0.05f, 0.0f}, 6, 1.8f, 0.14f, {236, 214, 178, 255});
+        SpawnGroundDust({+1.15f, 0.05f, 0.0f}, 5, 1.6f, 0.13f, {236, 214, 178, 255});
+
         camPos_ = {0.0f, 2.25f, 6.05f};
         camTarget_ = {0.0f, 1.14f, 0.0f};
     }
@@ -365,20 +404,32 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         it->pos.y += it->vel.y * dt;
         it->pos.z += it->vel.z * dt;
         it->vel.y -= 9.8f * dt;
-        if (it->life <= 0.0f) {
-            it = sparks3d_.erase(it);
-        } else {
-            ++it;
-        }
+        if (it->life <= 0.0f) it = sparks3d_.erase(it);
+        else ++it;
+    }
+
+    for (auto it = dust3d_.begin(); it != dust3d_.end();) {
+        it->life -= dt;
+        it->pos.x += it->vel.x * dt;
+        it->pos.y += it->vel.y * dt;
+        it->pos.z += it->vel.z * dt;
+        it->vel.x *= (1.0f - std::min(1.0f, dt * 3.8f));
+        it->vel.z *= (1.0f - std::min(1.0f, dt * 3.8f));
+        it->radius += it->growRate * dt;
+        if (it->life <= 0.0f) it = dust3d_.erase(it);
+        else ++it;
+    }
+
+    for (auto it = trails3d_.begin(); it != trails3d_.end();) {
+        it->life -= dt;
+        if (it->life <= 0.0f) it = trails3d_.erase(it);
+        else ++it;
     }
 
     for (auto it = callouts_.begin(); it != callouts_.end();) {
         it->life -= dt;
-        if (it->life <= 0.0f) {
-            it = callouts_.erase(it);
-        } else {
-            ++it;
-        }
+        if (it->life <= 0.0f) it = callouts_.erase(it);
+        else ++it;
     }
 
     if (inputGuard_ > 0.0f) {
@@ -396,6 +447,11 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
             manager.RecordDuelWin(sim_.GetMatchWinner());
             resultRecorded_ = true;
             inputGuard_ = 0.40f;
+        }
+        for (int p = 0; p < PLAYER_COUNT; ++p) {
+            PlayerId pid = static_cast<PlayerId>(p);
+            animControllers_[p].Update(dt, sim_.GetFighter(pid), 0.0f, true,
+                                       sim_.GetMatchWinner() == pid, false, false);
         }
         confettiTimer_ -= dt;
         if (confettiTimer_ <= 0.0f) {
@@ -426,6 +482,31 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
 
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
+
+    // Update Phase 3 modular Animation Controllers (layered crossfading, hit-stop sync, spring secondary motion!)
+    bool inHitStop = (sim_.GetHitstopTimer() > 0.0f);
+    Color stageDustCol = (sim_.GetArena() == ArenaTheme::AtapKastil)
+        ? Color{176, 186, 206, 255}
+        : Color{234, 212, 174, 255};
+    for (int p = 0; p < PLAYER_COUNT; ++p) {
+        PlayerId pid = static_cast<PlayerId>(p);
+        const auto& f = sim_.GetFighter(pid);
+        animControllers_[p].Update(dt, f, sim_.GetRoundBannerTimer(), sim_.IsMatchOver(),
+                                   sim_.GetMatchWinner() == pid, inHitStop, false);
+        for (const auto& aev : animControllers_[p].GetFrameEvents()) {
+            if (aev.type == AnimEventType::Footstep) {
+                SpawnGroundDust({f.pos.x, 0.05f, f.pos.z}, 3, 1.1f, 0.08f, stageDustCol);
+            } else if (aev.type == AnimEventType::SweepDust) {
+                SpawnGroundDust({f.pos.x, 0.05f, f.pos.z}, 8, 2.4f, 0.13f, stageDustCol);
+            } else if (aev.type == AnimEventType::GroundSlamImpact) {
+                SpawnGroundDust({f.pos.x, 0.06f, f.pos.z}, 12, 3.2f, 0.16f, stageDustCol);
+                shakeTimer_ = std::max(shakeTimer_, 0.14f);
+                shakeIntensity_ = std::max(shakeIntensity_, 0.16f);
+            } else if (aev.type == AnimEventType::WingJetBurst) {
+                SpawnGroundDust({f.pos.x, 0.35f, f.pos.z}, 6, 2.2f, 0.10f, {118, 232, 255, 255});
+            }
+        }
+    }
 
     // Smooth Tekken dynamic 3D side-orbiting camera!
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
@@ -560,36 +641,74 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
     }
 }
 
+void DuelScene::SpawnGroundDust(Vector3 pos, int count, float speed, float baseRadius, Color col) {
+    for (int i = 0; i < count; ++i) {
+        float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
+        float spd = speed * (0.45f + static_cast<float>(GetRandomValue(0, 100)) / 120.0f);
+        GroundDust3D d;
+        d.pos = {pos.x + std::cos(a) * 0.14f, std::max(0.05f, pos.y), pos.z + std::sin(a) * 0.14f};
+        d.vel = {std::cos(a) * spd, 0.35f + static_cast<float>(GetRandomValue(0, 60)) * 0.014f, std::sin(a) * spd};
+        d.color = col;
+        d.radius = baseRadius * (0.75f + static_cast<float>(GetRandomValue(0, 50)) * 0.01f);
+        d.growRate = 0.55f + baseRadius * 2.1f;
+        d.maxLife = 0.36f + static_cast<float>(GetRandomValue(0, 22)) * 0.01f;
+        d.life = d.maxLife;
+        dust3d_.push_back(d);
+    }
+    if (dust3d_.size() > 96) {
+        dust3d_.erase(dust3d_.begin(), dust3d_.begin() + static_cast<std::ptrdiff_t>(dust3d_.size() - 96));
+    }
+}
+
 void DuelScene::ProcessEvents() {
-    auto spawnSparks = [&](Vector3 origin, Color col, int count, float speed) {
+    auto spawnSparks = [&](Vector3 origin, Color col, int count, float speed, Vector3 biasDir, float streak) {
         for (int i = 0; i < count; ++i) {
             float a = static_cast<float>(GetRandomValue(0, 359)) * DEG2RAD;
-            float el = static_cast<float>(GetRandomValue(-20, 75)) * DEG2RAD;
+            float el = static_cast<float>(GetRandomValue(-20, 72)) * DEG2RAD;
             float spd = speed * (0.55f + static_cast<float>(GetRandomValue(0, 100)) / 120.0f);
             Spark3D sp;
             sp.pos = origin;
-            sp.vel = {std::cos(a) * std::cos(el) * spd, std::sin(el) * spd + 1.4f, std::sin(a) * std::cos(el) * spd};
+            sp.vel = {
+                std::cos(a) * std::cos(el) * spd + biasDir.x * speed * 0.45f,
+                std::sin(el) * spd + 1.35f + biasDir.y * speed * 0.25f,
+                std::sin(a) * std::cos(el) * spd + biasDir.z * speed * 0.45f
+            };
             sp.color = col;
-            sp.radius = 0.085f + static_cast<float>(GetRandomValue(0, 10)) * 0.008f;
-            sp.maxLife = 0.34f;
+            sp.radius = 0.068f + static_cast<float>(GetRandomValue(0, 10)) * 0.007f;
+            sp.streakLen = streak * (0.70f + static_cast<float>(GetRandomValue(0, 60)) * 0.01f);
+            sp.maxLife = 0.32f;
             sp.life = sp.maxLife;
             sparks3d_.push_back(sp);
         }
     };
 
+    Color stageDustCol = (sim_.GetArena() == ArenaTheme::AtapKastil)
+        ? Color{176, 186, 206, 255}
+        : Color{234, 212, 174, 255};
+
     for (const auto& ev : sim_.GetFrameEvents()) {
-        int side = (ev.actor == PlayerId::Tupi) ? -1 : 1;
+        int actorIdx = (ev.actor == PlayerId::Tupi) ? 0 : 1;
+        int victimIdx = 1 - actorIdx;
+        int side = (actorIdx == 0) ? -1 : 1;
+
+        const auto& actorF = sim_.GetFighter(ev.actor);
+        const auto& victimF = sim_.GetFighter(victimIdx == 0 ? PlayerId::Tupi : PlayerId::Rara);
+        Vector3 knockDir = Norm3(Sub3(victimF.pos, actorF.pos), {std::cos(actorF.facingYaw), 0.0f, std::sin(actorF.facingYaw)});
+        Vector3 vicGround{victimF.pos.x, 0.06f, victimF.pos.z};
+
         switch (ev.type) {
             case DuelEventType::HitLanded:
-                spawnSparks(ev.pos, Palette::UI_GOLD, 10, 4.8f);
+                spawnSparks(ev.pos, Palette::UI_GOLD, 12, 5.2f, knockDir, 0.32f);
+                animControllers_[victimIdx].OnHitReceived(false, false, knockDir);
                 AudioManager::PlaySfx(SfxType::FightHitLight);
                 shakeTimer_ = 0.10f;
                 shakeIntensity_ = 0.14f;
                 break;
 
             case DuelEventType::ChainsawHit:
-                spawnSparks(ev.pos, {255, 86, 188, 255}, 14, 6.2f);
-                spawnSparks(ev.pos, {68, 240, 255, 255}, 10, 5.4f);
+                spawnSparks(ev.pos, {255, 86, 188, 255}, 16, 6.6f, knockDir, 0.44f);
+                spawnSparks(ev.pos, {68, 240, 255, 255}, 12, 5.8f, knockDir, 0.38f);
+                animControllers_[victimIdx].OnHitReceived(true, false, knockDir);
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.16f;
                 shakeIntensity_ = 0.22f;
@@ -597,7 +716,9 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::CounterHit:
-                spawnSparks(ev.pos, {255, 86, 62, 255}, 18, 6.2f);
+                spawnSparks(ev.pos, {255, 86, 62, 255}, 20, 6.8f, knockDir, 0.48f);
+                SpawnGroundDust(vicGround, 7, 2.2f, 0.12f, stageDustCol);
+                animControllers_[victimIdx].OnHitReceived(true, false, knockDir);
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.22f;
                 shakeIntensity_ = 0.28f;
@@ -605,7 +726,9 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::LauncherHit:
-                spawnSparks(ev.pos, {76, 224, 255, 255}, 18, 6.5f);
+                spawnSparks(ev.pos, {76, 224, 255, 255}, 20, 7.0f, {knockDir.x * 0.4f, 1.0f, knockDir.z * 0.4f}, 0.46f);
+                SpawnGroundDust(vicGround, 10, 2.8f, 0.14f, stageDustCol);
+                animControllers_[victimIdx].OnHitReceived(true, true, {knockDir.x, 1.1f, knockDir.z});
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.20f;
                 shakeIntensity_ = 0.26f;
@@ -613,7 +736,8 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::JuggleHit:
-                spawnSparks(ev.pos, {255, 214, 88, 255}, 14, 5.8f);
+                spawnSparks(ev.pos, {255, 214, 88, 255}, 15, 6.0f, {knockDir.x, 0.6f, knockDir.z}, 0.36f);
+                animControllers_[victimIdx].OnHitReceived(false, true, knockDir);
                 AudioManager::PlaySfx(SfxType::FightHitLight);
                 shakeTimer_ = 0.12f;
                 shakeIntensity_ = 0.16f;
@@ -621,7 +745,9 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::LowHit:
-                spawnSparks(ev.pos, Palette::UI_AMBER, 12, 4.5f);
+                spawnSparks(ev.pos, Palette::UI_AMBER, 13, 4.8f, knockDir, 0.30f);
+                SpawnGroundDust(vicGround, 7, 2.1f, 0.11f, stageDustCol);
+                animControllers_[victimIdx].OnHitReceived(false, false, knockDir);
                 AudioManager::PlaySfx(SfxType::FightHitLight);
                 shakeTimer_ = 0.12f;
                 shakeIntensity_ = 0.16f;
@@ -629,7 +755,10 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::ThrowLanded:
-                spawnSparks(ev.pos, Palette::RARA_PRIMARY, 20, 6.0f);
+                spawnSparks(ev.pos, Palette::RARA_PRIMARY, 22, 6.4f, {knockDir.x, -0.5f, knockDir.z}, 0.42f);
+                SpawnGroundDust(vicGround, 14, 3.4f, 0.16f, stageDustCol);
+                animControllers_[victimIdx].OnHitReceived(true, false, knockDir);
+                animControllers_[victimIdx].OnGroundSlam();
                 AudioManager::PlaySfx(SfxType::FightThrow);
                 shakeTimer_ = 0.24f;
                 shakeIntensity_ = 0.30f;
@@ -637,8 +766,9 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::RageArtUsed:
-                spawnSparks(ev.pos, Palette::UI_RED, 22, 7.6f);
-                spawnSparks(ev.pos, Palette::UI_GOLD, 16, 6.4f);
+                spawnSparks(ev.pos, Palette::UI_RED, 24, 8.0f, knockDir, 0.56f);
+                spawnSparks(ev.pos, Palette::UI_GOLD, 18, 6.8f, knockDir, 0.46f);
+                SpawnGroundDust({actorF.pos.x, 0.06f, actorF.pos.z}, 14, 3.6f, 0.18f, stageDustCol);
                 AudioManager::PlaySfx(SfxType::FightBell);
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
                 shakeTimer_ = 0.34f;
@@ -647,12 +777,15 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::HitBlocked:
-                spawnSparks(ev.pos, {112, 212, 255, 255}, 8, 3.6f);
+                spawnSparks(ev.pos, {112, 212, 255, 255}, 10, 4.0f, Scale3(knockDir, -1.0f), 0.24f);
+                animControllers_[actorIdx].OnGuardHit(false, Scale3(knockDir, -1.0f));
                 AudioManager::PlaySfx(SfxType::FightBlock);
                 break;
 
             case DuelEventType::WallSplat:
-                spawnSparks(ev.pos, {255, 130, 48, 255}, 22, 6.8f);
+                spawnSparks(ev.pos, {255, 130, 48, 255}, 24, 7.0f, Scale3(knockDir, -0.6f), 0.48f);
+                SpawnGroundDust(vicGround, 12, 3.0f, 0.15f, stageDustCol);
+                animControllers_[victimIdx].OnHitReceived(true, false, Scale3(knockDir, -1.0f));
                 AudioManager::PlaySfx(SfxType::FightWallSplat);
                 shakeTimer_ = 0.28f;
                 shakeIntensity_ = 0.34f;
@@ -660,13 +793,15 @@ void DuelScene::ProcessEvents() {
                 break;
 
             case DuelEventType::SidestepEvade:
-                spawnSparks(ev.pos, Palette::UI_GREEN, 8, 3.4f);
+                spawnSparks(ev.pos, Palette::UI_GREEN, 8, 3.6f, {0.0f, 0.4f, 0.0f}, 0.22f);
+                SpawnGroundDust({actorF.pos.x, 0.05f, actorF.pos.z}, 5, 1.6f, 0.09f, stageDustCol);
                 AudioManager::PlaySfx(SfxType::FightSidestep);
                 callouts_.push_back({"3D SIDESTEP!", Palette::UI_GREEN, side, 0.75f, 0.75f});
                 break;
 
             case DuelEventType::RoundEnded:
-                spawnSparks(ev.pos, Palette::UI_GOLD, 26, 7.2f);
+                spawnSparks(ev.pos, Palette::UI_GOLD, 28, 7.5f, {0.0f, 0.8f, 0.0f}, 0.52f);
+                SpawnGroundDust(vicGround, 14, 3.2f, 0.17f, stageDustCol);
                 AudioManager::PlaySfx(SfxType::FightBell);
                 shakeTimer_ = 0.32f;
                 shakeIntensity_ = 0.36f;
@@ -985,15 +1120,67 @@ void DuelScene::Draw3DFightStage() const {
 
     bool mirror = (f0.fighter == f1.fighter);
 
-    DrawHumanFighter3D(f0, false, false);
-    DrawHumanFighter3D(f1, mirror, false);
+    DrawHumanFighter3D(f0, false, false, &animControllers_[0].GetCurrentPose());
+    DrawHumanFighter3D(f1, mirror, false, &animControllers_[1].GetCurrentPose());
 
-    for (const auto& sp : sparks3d_) {
-        float alpha = std::clamp(sp.life / sp.maxLife, 0.0f, 1.0f);
-        DrawSphere(sp.pos, sp.radius * alpha, ColorAlpha(sp.color, alpha));
-    }
+    DrawCombatVFX3D();
 
     EndMode3D();
+}
+
+void DuelScene::DrawCombatVFX3D() const {
+    // 1. Soft Expanding 3D Ground Dust Puffs (Footsteps, Sweeps, Landings, Throws!)
+    for (const auto& d : dust3d_) {
+        float t = std::clamp(d.life / std::max(0.01f, d.maxLife), 0.0f, 1.0f);
+        float alpha = t * t * 0.44f;
+        DrawSphere(d.pos, d.radius, ColorAlpha(d.color, alpha));
+    }
+
+    // 2. Smooth Glowing 3D Swept Ribbon Motion Trails (Fists, Kicks, Chainsaws, Katana!)
+    if (!trails3d_.empty()) {
+        rlDrawRenderBatchActive();
+        rlDisableBackfaceCulling();
+        rlDisableDepthMask();
+        rlBegin(RL_TRIANGLES);
+        for (const auto& q : trails3d_) {
+            float alpha = std::clamp(q.life / std::max(0.01f, q.maxLife), 0.0f, 1.0f);
+            unsigned char aTip  = static_cast<unsigned char>(std::clamp(alpha * 205.0f, 0.0f, 255.0f));
+            unsigned char aBase = static_cast<unsigned char>(std::clamp(alpha * 78.0f, 0.0f, 255.0f));
+            unsigned char coreR = static_cast<unsigned char>(std::min(255, static_cast<int>(q.color.r) + 60));
+            unsigned char coreG = static_cast<unsigned char>(std::min(255, static_cast<int>(q.color.g) + 60));
+            unsigned char coreB = static_cast<unsigned char>(std::min(255, static_cast<int>(q.color.b) + 60));
+
+            // Triangle 1: baseA -> tipA -> tipB
+            rlColor4ub(q.color.r, q.color.g, q.color.b, aBase);
+            rlVertex3f(q.baseA.x, q.baseA.y, q.baseA.z);
+            rlColor4ub(coreR, coreG, coreB, aTip);
+            rlVertex3f(q.tipA.x, q.tipA.y, q.tipA.z);
+            rlColor4ub(coreR, coreG, coreB, aTip);
+            rlVertex3f(q.tipB.x, q.tipB.y, q.tipB.z);
+
+            // Triangle 2: baseA -> tipB -> baseB
+            rlColor4ub(q.color.r, q.color.g, q.color.b, aBase);
+            rlVertex3f(q.baseA.x, q.baseA.y, q.baseA.z);
+            rlColor4ub(coreR, coreG, coreB, aTip);
+            rlVertex3f(q.tipB.x, q.tipB.y, q.tipB.z);
+            rlColor4ub(q.color.r, q.color.g, q.color.b, aBase);
+            rlVertex3f(q.baseB.x, q.baseB.y, q.baseB.z);
+        }
+        rlEnd();
+        rlDrawRenderBatchActive();
+        rlEnableDepthMask();
+        rlEnableBackfaceCulling();
+    }
+
+    // 3. Directional Elongated Tekken Impact Spark Streaks + Bright Core Flash!
+    for (const auto& sp : sparks3d_) {
+        float alpha = std::clamp(sp.life / std::max(0.01f, sp.maxLife), 0.0f, 1.0f);
+        Vector3 dir = Norm3(sp.vel, {0.0f, 1.0f, 0.0f});
+        float len = sp.streakLen * (0.45f + 0.55f * alpha);
+        Vector3 tail = Sub3(sp.pos, Scale3(dir, len));
+        DrawCylinderEx(sp.pos, tail, sp.radius * 0.42f * alpha, 0.004f, 6, ColorAlpha(sp.color, alpha * 0.92f));
+        DrawSphere(sp.pos, sp.radius * 0.65f * alpha, ColorAlpha(WHITE, alpha * 0.95f));
+    }
 }
 
 void DuelScene::Draw3DArenaEnvironment() const {
@@ -1121,9 +1308,10 @@ void DuelScene::DrawFighterPreview3D(FighterId fighter, Vector3 pos, float yaw, 
 }
 
 // ============================================================================
-// REALISTIC 3D HUMAN FIGHTER RENDERER + 6 CHARACTER-SPECIFIC STANCES & 20 MOVES
+// REALISTIC 3D HUMAN FIGHTER RENDERER (POWERED BY PHASE 3 MODULAR ANIMATION)
 // ============================================================================
-void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool showPreviewChainsaws) const {
+void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool showPreviewChainsaws,
+                                   const FighterPoseParams* poseOverride) const {
     const auto& prof = DuelSimulation::GetProfile(f.fighter);
     Color skinCol   = prof.skinColor;
     Color hairCol   = prof.hairColor;
@@ -1157,616 +1345,43 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
                      ColorAlpha(BLACK, 0.36f * shadowScale));
     }
 
-    // Human anatomical proportions by body type (~1.75m - 1.94m tall!)
-    float heightScale = 1.0f;
-    float shoulderHalf = 0.23f;
-    float hipHalf = 0.135f;
-    float waistR = 0.13f;
-    float chestR = 0.185f;
-    float limbScale = 1.0f;
-    bool isFemale = (prof.bodyType == FighterBodyType::AgileFemale);
-
-    if (prof.bodyType == FighterBodyType::AgileFemale) {
-        heightScale = 0.96f;
-        shoulderHalf = 0.185f;
-        hipHalf = 0.13f;
-        waistR = 0.105f;
-        chestR = 0.145f;
-        limbScale = 0.84f;
-    } else if (prof.bodyType == FighterBodyType::HeavyMuscular) {
-        heightScale = 1.08f;
-        shoulderHalf = 0.275f;
-        hipHalf = 0.155f;
-        waistR = 0.165f;
-        chestR = 0.225f;
-        limbScale = 1.18f;
-    } else if (prof.bodyType == FighterBodyType::LeanMale) {
-        heightScale = 1.01f;
-        shoulderHalf = 0.215f;
-        hipHalf = 0.130f;
-        waistR = 0.125f;
-        chestR = 0.172f;
-        limbScale = 0.94f;
+    // Resolve Phase 3 modular pose (blended crossfade pose during fight, or direct clip eval for Select/Inspect!)
+    FighterPoseParams pose;
+    if (poseOverride != nullptr) {
+        pose = *poseOverride;
+    } else {
+        AnimClipId fallbackClip = AnimClipId::Idle;
+        if (f.state == FighterActionState::Victory) fallbackClip = AnimClipId::Victory;
+        else if (f.state == FighterActionState::Attacking) fallbackClip = AnimClipId::Attack;
+        pose = FighterAnimController::EvaluateTargetPose(f, fallbackClip, f.animTime, 0.0f, showPreviewChainsaws);
     }
 
-    // Dynamic body orientation (supports 360-degree tornado kicks, backflips, and Capoeira cartwheels!)
-    float extraYaw = 0.0f;
-    float bodyPitch = 0.0f; // Forward/back tilt (radians)
-    float bodyRoll = 0.0f;  // Sideways tilt (for Capoeira Ginga & Cartwheel!)
-    float torsoTwist = 0.0f;
-    float hoverLift = 0.0f;
+    const float t = f.animTime;
+    const float heightScale = pose.heightScale;
+    const float shoulderHalf = pose.shoulderHalf;
+    const float hipHalf = pose.hipHalf;
+    const float waistR = pose.waistR;
+    const float chestR = pose.chestR;
+    const float limbScale = pose.limbScale;
+    const bool isFemale = pose.isFemale;
 
-    float t = f.animTime;
-    float breath = std::sin(t * 4.2f) * 0.022f;
-    float hipY = 0.92f * heightScale + breath;
-    float hipShiftR = 0.0f;
-    float hipShiftF = 0.0f;
+    const float extraYaw = pose.extraYaw;
+    const float bodyPitch = pose.bodyPitch;
+    const float bodyRoll = pose.bodyRoll;
+    const float torsoTwist = pose.torsoTwist;
+    const float hipY = pose.hipY;
+    const float hipShiftF = pose.hipShiftF;
+    const float hipShiftR = pose.hipShiftR;
 
-    // Default local target offsets: {forward, right, height_from_origin}
-    Vector3 lHandOff{0.34f, -0.22f, 1.30f};
-    Vector3 rHandOff{0.18f,  0.24f, 1.22f};
-    Vector3 lFootOff{0.18f, -0.17f, 0.07f};
-    Vector3 rFootOff{-0.22f, 0.19f, 0.07f};
+    const Vector3 lHandOff = pose.lHandOff;
+    const Vector3 rHandOff = pose.rHandOff;
+    const Vector3 lFootOff = pose.lFootOff;
+    const Vector3 rFootOff = pose.rFootOff;
 
-    bool chainsawsActive = showPreviewChainsaws;
-    bool wingsFlared = false;
-    bool electricFist = false;
-    bool fireFist = false;
-
-    // =========================================================================
-    // 1. CHARACTER-SPECIFIC FIGHTING IDLE STANCES (ZERO MOKUJIN FEEL!)
-    // =========================================================================
-    switch (prof.stance) {
-        case FighterStance::KarateMishima: {
-            // Ryuji: Low grounded Mishima stance — left lead guard extended, right fist chambered!
-            hipY = 0.87f * heightScale + std::sin(t * 4.4f) * 0.020f;
-            bodyPitch = 0.10f;
-            torsoTwist = 0.24f;
-            lHandOff = {0.42f, -0.18f, 1.32f + breath};
-            rHandOff = {0.14f,  0.22f, 1.10f - breath};
-            lFootOff = {0.26f, -0.18f, 0.07f};
-            rFootOff = {-0.28f, 0.20f, 0.07f};
-            break;
-        }
-        case FighterStance::AlisaHover: {
-            // Alina (Alisa-style): Graceful light floating cyber-valkyrie hover stance!
-            hoverLift = 0.10f + std::sin(t * 3.6f) * 0.045f;
-            hipY = 0.94f * heightScale + hoverLift;
-            bodyPitch = 0.06f;
-            bodyRoll = std::sin(t * 2.1f) * 0.04f;
-            torsoTwist = -0.14f;
-            lHandOff = {0.32f, -0.24f, 1.24f + hoverLift + std::sin(t * 3.6f) * 0.03f};
-            rHandOff = {0.24f,  0.26f, 1.18f + hoverLift - std::sin(t * 3.6f) * 0.03f};
-            lFootOff = {0.12f, -0.14f, 0.09f + hoverLift * 0.65f};
-            rFootOff = {-0.18f, 0.14f, 0.13f + hoverLift * 0.85f};
-            break;
-        }
-        case FighterStance::TaekwondoFlamingo: {
-            // Taiga (Hwoarang-style): Bouncy rhythmic Taekwondo guard, lead leg light & springy!
-            float bounce = std::fabs(std::sin(t * 6.8f));
-            hipY = 0.91f * heightScale + bounce * 0.065f;
-            torsoTwist = 0.34f;
-            lHandOff = {0.28f, -0.18f, 1.34f + bounce * 0.05f};
-            rHandOff = {0.06f,  0.24f, 1.24f + bounce * 0.05f};
-            lFootOff = {0.28f, -0.16f, 0.07f + bounce * 0.12f}; // Light flamingo lead foot!
-            rFootOff = {-0.26f, 0.18f, 0.07f};
-            break;
-        }
-        case FighterStance::PowerBrawler: {
-            // Bara (Paul/King-style): Heavy intimidating wide stance, rolled fists!
-            hipY = 0.89f * heightScale + std::sin(t * 3.4f) * 0.025f;
-            bodyPitch = 0.13f;
-            torsoTwist = -0.18f;
-            lHandOff = {0.36f, -0.32f, 1.26f + breath};
-            rHandOff = {0.28f,  0.34f, 1.16f - breath};
-            lFootOff = {0.24f, -0.26f, 0.08f};
-            rFootOff = {-0.26f, 0.26f, 0.08f};
-            break;
-        }
-        case FighterStance::BoxerPeekaboo: {
-            // Leon (Steve Fox-style): Continuous authentic boxing peek-a-boo bob & weave!
-            float weave = std::sin(t * 5.6f);
-            float bob = std::fabs(std::cos(t * 5.6f));
-            hipY = 0.88f * heightScale - bob * 0.055f;
-            hipShiftR = weave * 0.12f;
-            bodyPitch = 0.16f;
-            bodyRoll = weave * 0.14f;
-            torsoTwist = weave * 0.22f;
-            lHandOff = {0.38f, -0.12f + weave * 0.10f, 1.38f - bob * 0.06f};
-            rHandOff = {0.34f,  0.14f + weave * 0.10f, 1.36f - bob * 0.06f};
-            lFootOff = {0.22f, -0.22f, 0.07f};
-            rFootOff = {-0.24f, 0.22f, 0.07f};
-            break;
-        }
-        case FighterStance::CapoeiraGinga: {
-            float ginga = std::sin(t * 4.4f);
-            float stepDip = std::fabs(std::cos(t * 4.4f));
-            hipY = 0.83f * heightScale - stepDip * 0.06f;
-            hipShiftR = ginga * 0.19f;
-            bodyPitch = 0.15f;
-            bodyRoll = -ginga * 0.15f;
-            torsoTwist = ginga * 0.36f;
-            lHandOff = {0.34f - ginga * 0.16f, -0.24f + ginga * 0.18f, 1.24f + ginga * 0.08f};
-            rHandOff = {0.34f + ginga * 0.16f,  0.24f + ginga * 0.18f, 1.24f - ginga * 0.08f};
-            lFootOff = {0.16f + ginga * 0.26f, -0.24f, 0.07f + std::max(0.0f, -ginga) * 0.08f};
-            rFootOff = {0.16f - ginga * 0.26f,  0.24f, 0.07f + std::max(0.0f,  ginga) * 0.08f};
-            break;
-        }
-        case FighterStance::DesertFalcon: {
-            // Tariq (Shaheen-style): Composed upright military CQC stance, sharp knife-hand guard!
-            hipY = 0.91f * heightScale + std::sin(t * 3.8f) * 0.018f;
-            bodyPitch = 0.08f;
-            torsoTwist = 0.28f;
-            lHandOff = {0.42f, -0.14f, 1.38f + breath};
-            rHandOff = {0.22f,  0.18f, 1.22f - breath};
-            lFootOff = {0.24f, -0.18f, 0.07f};
-            rFootOff = {-0.26f, 0.18f, 0.07f};
-            break;
-        }
-        case FighterStance::ZafinaTarantula: {
-            // Zara (Zafina-style): Eerie low crouched Mantis / Tarantula predatory sway!
-            float sway = std::sin(t * 3.2f);
-            hipY = 0.68f * heightScale + std::sin(t * 6.4f) * 0.025f;
-            hipShiftR = sway * 0.14f;
-            bodyPitch = 0.36f;
-            bodyRoll = sway * 0.14f;
-            torsoTwist = -0.32f + sway * 0.18f;
-            lHandOff = {0.44f, -0.26f + sway * 0.08f, 0.98f + sway * 0.06f};
-            rHandOff = {0.36f,  0.30f + sway * 0.08f, 1.18f - sway * 0.06f}; // Raised cursed Azazel claw!
-            lFootOff = {0.32f, -0.24f, 0.07f};
-            rFootOff = {-0.30f, 0.24f, 0.07f};
-            break;
-        }
-        case FighterStance::SamuraiSword: {
-            // Kenshin (Yoshimitsu-style): Mystical Manji ninja-samurai katana-drawn stance!
-            float sway = std::sin(t * 3.4f);
-            hipY = 0.86f * heightScale + std::sin(t * 3.4f) * 0.03f;
-            bodyPitch = 0.12f;
-            torsoTwist = -0.36f;
-            lHandOff = {0.38f, -0.16f, 1.36f + sway * 0.03f};
-            rHandOff = {0.28f,  0.30f, 1.04f - sway * 0.03f}; // Holding glowing Energy Katana!
-            lFootOff = {0.26f, -0.20f, 0.07f};
-            rFootOff = {-0.26f, 0.22f, 0.07f};
-            break;
-        }
-        case FighterStance::PhoenixKungFu: {
-            // Meilin (Xiaoyu-style): Agile low Art of Phoenix / Baguazhang circular palm stance!
-            float circle = std::sin(t * 5.0f);
-            float cosC = std::cos(t * 5.0f);
-            hipY = 0.78f * heightScale + std::fabs(circle) * 0.035f;
-            bodyPitch = 0.16f;
-            torsoTwist = 0.22f + circle * 0.14f;
-            lHandOff = {0.38f + cosC * 0.06f, -0.18f + circle * 0.06f, 1.18f + circle * 0.05f};
-            rHandOff = {0.22f - cosC * 0.06f,  0.22f - circle * 0.06f, 1.06f - circle * 0.05f};
-            lFootOff = {0.24f, -0.16f, 0.07f};
-            rFootOff = {-0.24f, 0.18f, 0.07f};
-            break;
-        }
-        case FighterStance::DragonJKD: {
-            // Drago (Marshall Law-style): Fast rhythmic Bruce Lee Jeet Kune Do bounce!
-            float hop = std::fabs(std::sin(t * 8.2f));
-            hipY = 0.89f * heightScale + hop * 0.055f;
-            bodyPitch = 0.10f;
-            torsoTwist = 0.36f;
-            lHandOff = {0.44f + hop * 0.05f, -0.14f, 1.34f + hop * 0.04f};
-            rHandOff = {0.16f,  0.22f, 1.24f + hop * 0.04f};
-            lFootOff = {0.28f, -0.18f, 0.07f + hop * 0.07f};
-            rFootOff = {-0.26f, 0.18f, 0.07f};
-            break;
-        }
-        case FighterStance::SamboCommando: {
-            // Sergei (Dragunov-style): Cold hunched military Sambo grappling stance!
-            hipY = 0.86f * heightScale + std::sin(t * 3.0f) * 0.016f;
-            bodyPitch = 0.22f;
-            torsoTwist = 0.24f;
-            lHandOff = {0.44f, -0.16f, 1.26f};
-            rHandOff = {0.10f,  0.26f, 1.14f};
-            lFootOff = {0.26f, -0.22f, 0.07f};
-            rFootOff = {-0.28f, 0.22f, 0.07f};
-            break;
-        }
-        case FighterStance::LuchaWrestler: {
-            // Titan (King-style): Heavy pro-wrestler crouching grappling bounce!
-            float bounce = std::fabs(std::sin(t * 5.2f));
-            hipY = 0.83f * heightScale + bounce * 0.045f;
-            bodyPitch = 0.24f;
-            torsoTwist = -0.12f;
-            lHandOff = {0.40f, -0.34f, 1.18f + bounce * 0.04f};
-            rHandOff = {0.36f,  0.34f, 1.14f + bounce * 0.04f};
-            lFootOff = {0.26f, -0.28f, 0.08f};
-            rFootOff = {-0.26f, 0.28f, 0.08f};
-            break;
-        }
-        case FighterStance::ElegantSavate: {
-            // Claire (Lili-style): Tall aristocratic ballet-Savate poise!
-            float grace = std::sin(t * 4.0f);
-            hipY = 0.94f * heightScale + std::fabs(grace) * 0.032f;
-            bodyPitch = -0.02f;
-            torsoTwist = 0.26f;
-            lHandOff = {0.32f, -0.20f, 1.38f + grace * 0.03f};
-            rHandOff = {0.16f,  0.24f, 1.22f - grace * 0.03f};
-            lFootOff = {0.22f, -0.14f, 0.07f};
-            rFootOff = {-0.22f, 0.14f, 0.09f + std::max(0.0f, grace) * 0.05f};
-            break;
-        }
-    }
-
-    // =========================================================================
-    // 2. MOVEMENT, DEFENSE, AIRBORNE & 29 EXPRESSIVE ATTACK ANIMATIONS
-    // =========================================================================
-    float walkCycle = std::sin(t * 11.5f);
-    if (f.state == FighterActionState::WalkForward || f.state == FighterActionState::WalkBack) {
-        float dir = (f.state == FighterActionState::WalkForward) ? 1.0f : -1.0f;
-        if (prof.hasWingsAndChainsaws) {
-            wingsFlared = true;
-            bodyPitch = 0.24f * dir;
-            hipY = 0.96f * heightScale + 0.14f;
-            lFootOff = {-0.12f * dir, -0.14f, 0.16f};
-            rFootOff = {-0.26f * dir,  0.14f, 0.22f};
-        } else {
-            hipY += std::fabs(walkCycle) * 0.045f;
-            lFootOff.x = walkCycle * 0.36f * dir;
-            rFootOff.x = -walkCycle * 0.36f * dir;
-            lFootOff.z = 0.07f + std::max(0.0f, walkCycle * dir) * 0.15f;
-            rFootOff.z = 0.07f + std::max(0.0f, -walkCycle * dir) * 0.15f;
-            bodyPitch = 0.14f * dir;
-        }
-    } else if (f.state == FighterActionState::Crouch) {
-        hipY = 0.56f * heightScale;
-        bodyPitch = 0.24f;
-        lHandOff = {0.38f, -0.20f, 0.96f};
-        rHandOff = {0.34f,  0.20f, 0.96f};
-        lFootOff = {0.28f, -0.24f, 0.07f};
-        rFootOff = {-0.24f, 0.24f, 0.07f};
-    } else if (f.state == FighterActionState::Sidestep) {
-        bodyPitch = 0.18f;
-        bodyRoll = 0.22f;
-        hipY -= 0.09f;
-        if (prof.hasWingsAndChainsaws) wingsFlared = true;
-    } else if (f.state == FighterActionState::BlockStun) {
-        bodyPitch = -0.14f;
-        lHandOff = {0.42f, -0.12f, 1.38f};
-        rHandOff = {0.42f,  0.12f, 1.38f};
-    } else if (f.state == FighterActionState::HitStun || f.state == FighterActionState::WallSplat) {
-        bodyPitch = -0.36f;
-        lHandOff = {-0.14f, -0.44f, 1.38f};
-        rHandOff = {-0.14f,  0.44f, 1.38f};
-    } else if (f.state == FighterActionState::Airborne) {
-        float spin = std::sin(t * 11.0f);
-        bodyPitch = -0.58f;
-        lHandOff = {-0.22f, -0.46f, 1.36f + spin * 0.16f};
-        rHandOff = {-0.22f,  0.46f, 1.36f - spin * 0.16f};
-        lFootOff = {0.38f, -0.20f, 0.42f};
-        rFootOff = {0.22f,  0.20f, 0.30f};
-    } else if (f.state == FighterActionState::Knockdown) {
-        hipY = 0.22f;
-        bodyPitch = -1.32f;
-        lHandOff = {-0.62f, -0.36f, 0.18f};
-        rHandOff = {-0.62f,  0.36f, 0.18f};
-        lFootOff = {0.68f, -0.18f, 0.10f};
-        rFootOff = {0.68f,  0.18f, 0.10f};
-    } else if (f.state == FighterActionState::Victory) {
-        float pump = std::fabs(std::sin(t * 5.5f)) * 0.14f;
-        if (prof.hasWingsAndChainsaws) {
-            wingsFlared = true;
-            hoverLift = 0.22f + std::sin(t * 4.0f) * 0.06f;
-            hipY = 0.96f * heightScale + hoverLift;
-            lHandOff = {0.24f, -0.42f, 1.56f + hoverLift};
-            rHandOff = {0.24f,  0.42f, 1.56f + hoverLift};
-            lFootOff = {0.06f, -0.14f, 0.18f + hoverLift};
-            rFootOff = {-0.16f, 0.14f, 0.26f + hoverLift};
-        } else {
-            hipY += pump * 0.45f;
-            lHandOff = {0.16f, -0.34f, 1.78f + pump};
-            rHandOff = {0.24f,  0.36f, 1.88f + pump};
-        }
-    } else if (f.state == FighterActionState::Attacking) {
-        const auto& mv = f.currentMove;
-        float totalDur = std::max(0.05f, mv.startup + mv.active + mv.recovery);
-        float progress = std::clamp(f.moveTimer / totalDur, 0.0f, 1.0f);
-        float ext = 0.0f;
-        if (f.moveTimer < mv.startup) {
-            ext = -0.35f * (f.moveTimer / std::max(0.01f, mv.startup));
-        } else if (f.moveTimer <= mv.startup + mv.active) {
-            ext = 1.0f;
-        } else {
-            float recT = (f.moveTimer - mv.startup - mv.active) / std::max(0.01f, mv.recovery);
-            ext = std::max(0.0f, 1.0f - recT);
-        }
-
-        switch (mv.anim) {
-            case MoveAnimStyle::LeftJab:
-                hipShiftF = ext * 0.16f;
-                lHandOff = {0.36f + ext * 0.44f, -0.06f, 1.38f};
-                rHandOff = {0.10f, 0.22f, 1.24f};
-                torsoTwist = ext * 0.38f;
-                bodyPitch = ext * 0.14f;
-                break;
-
-            case MoveAnimStyle::RightStraight:
-                hipShiftF = ext * 0.26f;
-                rHandOff = {0.34f + ext * 0.56f, 0.04f, 1.36f};
-                lHandOff = {-0.08f, -0.26f, 1.24f};
-                bodyPitch = ext * 0.28f;
-                torsoTwist = -ext * 0.48f;
-                if (f.fighter == FighterId::Bara && mv.damage >= 22.0f) fireFist = (ext > 0.3f);
-                break;
-
-            case MoveAnimStyle::ElectricUppercut:
-                hipShiftF = ext * 0.22f;
-                hipY = (0.76f + ext * 0.22f) * heightScale;
-                rHandOff = {0.38f + ext * 0.38f, 0.06f, 1.05f + ext * 0.80f};
-                lHandOff = {-0.10f, -0.26f, 1.12f};
-                bodyPitch = 0.16f - ext * 0.20f;
-                torsoTwist = -ext * 0.45f;
-                electricFist = (ext > 0.2f);
-                break;
-
-            case MoveAnimStyle::UppercutLaunch:
-                hipShiftF = ext * 0.18f;
-                hipY = (0.78f + ext * 0.20f) * heightScale;
-                rHandOff = {0.36f + ext * 0.38f, 0.08f, 1.02f + ext * 0.78f};
-                bodyPitch = ext * 0.12f;
-                torsoTwist = -ext * 0.35f;
-                break;
-
-            case MoveAnimStyle::SpinBackfist:
-                extraYaw = progress * 2.0f * PI;
-                hipShiftF = ext * 0.18f;
-                rHandOff = {0.30f + ext * 0.50f, 0.14f, 1.36f};
-                lHandOff = {-0.16f, -0.28f, 1.22f};
-                torsoTwist = ext * 0.55f;
-                break;
-
-            case MoveAnimStyle::DoublePalmThrust:
-                hipShiftF = ext * 0.22f;
-                lHandOff = {0.38f + ext * 0.46f, -0.14f, 1.32f};
-                rHandOff = {0.38f + ext * 0.46f,  0.14f, 1.32f};
-                bodyPitch = ext * 0.30f;
-                break;
-
-            case MoveAnimStyle::FrontKick:
-                rFootOff = {0.20f + ext * 0.76f, 0.06f, 0.14f + ext * 0.88f};
-                lFootOff = {-0.12f, -0.16f, 0.07f};
-                bodyPitch = -ext * 0.22f;
-                break;
-
-            case MoveAnimStyle::HighKick:
-                rFootOff = {0.16f + ext * 0.72f, 0.10f, 0.20f + ext * 1.28f};
-                lFootOff = {-0.16f, -0.16f, 0.07f};
-                bodyPitch = -ext * 0.34f;
-                break;
-
-            case MoveAnimStyle::SpinHeelKick:
-                extraYaw = progress * 2.0f * PI;
-                hipY = (0.94f + std::sin(progress * PI) * 0.30f) * heightScale;
-                rFootOff = {0.18f + ext * 0.78f, 0.08f, 0.32f + ext * 1.18f};
-                lFootOff = {-0.16f, -0.18f, 0.18f + std::sin(progress * PI) * 0.24f};
-                bodyPitch = -ext * 0.26f;
-                break;
-
-            case MoveAnimStyle::LowSweepKick:
-                hipY = 0.48f * heightScale;
-                extraYaw = progress * 1.35f * PI;
-                rFootOff = {0.24f + ext * 0.76f, 0.14f, 0.11f};
-                lFootOff = {-0.20f, -0.22f, 0.07f};
-                lHandOff = {0.12f, -0.32f, 0.38f};
-                rHandOff = {-0.14f, 0.30f, 0.62f};
-                bodyPitch = 0.26f;
-                break;
-
-            case MoveAnimStyle::ShoulderRam:
-                hipShiftF = ext * 0.28f;
-                bodyPitch = ext * 0.42f;
-                torsoTwist = 0.55f;
-                lHandOff = {0.48f + ext * 0.24f, -0.14f, 1.18f};
-                rHandOff = {-0.10f, 0.34f, 1.06f};
-                break;
-
-            case MoveAnimStyle::OverheadSlam:
-                hipShiftF = ext * 0.20f;
-                lHandOff = {0.36f + ext * 0.44f, -0.14f, 1.82f - ext * 0.88f};
-                rHandOff = {0.36f + ext * 0.44f,  0.14f, 1.82f - ext * 0.88f};
-                bodyPitch = ext * 0.34f;
-                break;
-
-            case MoveAnimStyle::ThrowSlam:
-                hipShiftF = ext * 0.18f;
-                lHandOff = {0.42f + ext * 0.38f, -0.20f, 1.34f + ext * 0.28f};
-                rHandOff = {0.42f + ext * 0.38f,  0.20f, 1.34f + ext * 0.28f};
-                bodyPitch = ext * 0.22f;
-                break;
-
-            case MoveAnimStyle::DualSawSlash:
-                chainsawsActive = true;
-                wingsFlared = true;
-                hipShiftF = ext * 0.20f;
-                lHandOff = {0.34f + ext * 0.44f, -0.20f + ext * 0.10f, 1.30f};
-                rHandOff = {0.34f + ext * 0.44f,  0.20f - ext * 0.10f, 1.24f};
-                torsoTwist = ext * 0.38f;
-                bodyPitch = ext * 0.22f;
-                break;
-
-            case MoveAnimStyle::ChainsawRush:
-                chainsawsActive = true;
-                wingsFlared = true;
-                hipShiftF = ext * 0.30f;
-                hipY = 0.92f * heightScale + 0.12f;
-                bodyPitch = 0.32f * ext;
-                lHandOff = {0.42f + ext * 0.42f, -0.20f, 1.26f + std::sin(t * 48.0f) * 0.03f};
-                rHandOff = {0.42f + ext * 0.42f,  0.20f, 1.26f - std::sin(t * 48.0f) * 0.03f};
-                lFootOff = {-0.14f, -0.15f, 0.16f};
-                rFootOff = {-0.28f,  0.15f, 0.24f};
-                break;
-
-            case MoveAnimStyle::FlyingWingKick:
-                wingsFlared = true;
-                hipShiftF = ext * 0.24f;
-                hipY = (0.98f + std::sin(progress * PI) * 0.56f) * heightScale;
-                bodyPitch = -0.35f * ext;
-                rFootOff = {0.26f + ext * 0.74f, 0.06f, 0.55f + std::sin(progress * PI) * 0.65f};
-                lFootOff = {-0.22f, -0.16f, 0.38f + std::sin(progress * PI) * 0.45f};
-                lHandOff = {-0.20f, -0.38f, 1.48f + std::sin(progress * PI) * 0.45f};
-                rHandOff = {-0.20f,  0.38f, 1.48f + std::sin(progress * PI) * 0.45f};
-                break;
-
-            case MoveAnimStyle::ThrusterSlide:
-                wingsFlared = true;
-                hipShiftF = ext * 0.22f;
-                hipY = 0.42f * heightScale;
-                bodyPitch = -0.52f * ext;
-                rFootOff = {0.34f + ext * 0.72f, 0.08f, 0.12f};
-                lFootOff = {-0.12f, -0.18f, 0.10f};
-                lHandOff = {-0.20f, -0.32f, 0.66f};
-                rHandOff = {-0.20f,  0.32f, 0.66f};
-                break;
-
-            case MoveAnimStyle::WeaveHook: {
-                float dip = std::sin(progress * PI);
-                hipShiftF = ext * 0.24f;
-                hipY = (0.86f - (1.0f - ext) * 0.18f) * heightScale;
-                hipShiftR = -0.18f * dip;
-                bodyRoll = -0.22f * dip;
-                bodyPitch = 0.26f * ext;
-                torsoTwist = -0.54f * ext;
-                rHandOff = {0.34f + ext * 0.50f, 0.24f - ext * 0.24f, 1.30f};
-                lHandOff = {0.24f, -0.16f, 1.36f};
-                break;
-            }
-
-            case MoveAnimStyle::GingaCartwheel: {
-                float arc = std::sin(progress * PI);
-                hipY = (0.86f + arc * 0.36f) * heightScale;
-                bodyRoll = arc * 2.15f;
-                extraYaw = progress * PI;
-                lHandOff = {0.06f, -0.24f, std::max(0.08f, 1.15f - arc * 1.05f)};
-                rHandOff = {0.16f,  0.34f, 0.95f - arc * 0.45f};
-                rFootOff = {0.22f + ext * 0.76f, 0.12f, 0.22f + arc * 1.42f};
-                lFootOff = {-0.12f, -0.18f, 0.18f + arc * 0.90f};
-                break;
-            }
-
-            case MoveAnimStyle::BackflipKick: {
-                float arc = std::sin(progress * PI);
-                if (prof.hasWingsAndChainsaws) wingsFlared = true;
-                hipY = (0.94f + arc * 0.54f) * heightScale;
-                bodyPitch = -arc * 2.1f;
-                rFootOff = {0.18f + ext * 0.72f, 0.08f, 0.35f + arc * 1.40f};
-                lFootOff = {-0.14f, -0.14f, 0.25f + arc * 1.10f};
-                break;
-            }
-
-            // ---- 9 NEW TEKKEN FIGHTER SIGNATURE ANIMATIONS ----
-            case MoveAnimStyle::DesertSlide:
-                // Shaheen iconic fast low Desert Slide!
-                hipShiftF = ext * 0.32f;
-                hipY = 0.34f * heightScale;
-                bodyPitch = -0.68f * ext;
-                rFootOff = {0.42f + ext * 0.68f, 0.06f, 0.10f};
-                lFootOff = {-0.08f, -0.20f, 0.09f};
-                lHandOff = {-0.22f, -0.34f, 0.42f};
-                rHandOff = {0.18f,   0.30f, 0.72f};
-                break;
-
-            case MoveAnimStyle::HopkickLaunch: {
-                // Shaheen / Dragunov soaring Tekken Hopkick!
-                float arc = std::sin(progress * PI);
-                hipShiftF = ext * 0.22f;
-                hipY = (0.94f + arc * 0.46f) * heightScale;
-                bodyPitch = -0.28f * ext;
-                rFootOff = {0.24f + ext * 0.76f, 0.06f, 0.34f + arc * 1.18f};
-                lFootOff = {-0.12f, -0.18f, 0.22f + arc * 0.58f};
-                lHandOff = {0.20f, -0.28f, 1.38f + arc * 0.35f};
-                rHandOff = {-0.12f, 0.32f, 1.24f + arc * 0.35f};
-                break;
-            }
-
-            case MoveAnimStyle::MysticClaw:
-                // Zafina surging Azazel cursed mystic claw lunge!
-                hipShiftF = ext * 0.30f;
-                hipY = 0.80f * heightScale;
-                bodyPitch = 0.34f * ext;
-                torsoTwist = -0.52f * ext;
-                rHandOff = {0.44f + ext * 0.52f, 0.08f, 1.26f + ext * 0.14f};
-                lHandOff = {-0.12f, -0.32f, 1.08f};
-                break;
-
-            case MoveAnimStyle::SpiderCrawl:
-                // Zafina iconic eerie Tarantula low floor crawl!
-                hipShiftF = ext * 0.30f;
-                hipY = 0.42f * heightScale;
-                bodyPitch = 0.72f * ext;
-                lHandOff = {0.38f + ext * 0.34f, -0.26f, 0.22f};
-                rHandOff = {0.46f + ext * 0.44f,  0.20f, 0.34f};
-                lFootOff = {-0.26f, -0.24f, 0.07f};
-                rFootOff = {-0.38f,  0.24f, 0.09f};
-                break;
-
-            case MoveAnimStyle::KatanaSlash:
-                // Kenshin (Yoshimitsu) wide glowing Energy Katana horizontal slash!
-                hipShiftF = ext * 0.24f;
-                torsoTwist = -0.65f + ext * 1.20f;
-                bodyPitch = 0.22f * ext;
-                rHandOff = {0.40f + ext * 0.46f, 0.26f - ext * 0.42f, 1.30f};
-                lHandOff = {-0.08f, -0.30f, 1.20f};
-                break;
-
-            case MoveAnimStyle::BladeSpin: {
-                // Kenshin (Yoshimitsu) airborne spinning Dragonfly Katana Helicopter!
-                float arc = std::sin(progress * PI);
-                extraYaw = progress * 4.0f * PI;
-                hipShiftF = ext * 0.24f;
-                hipY = (0.96f + arc * 0.54f) * heightScale;
-                rHandOff = {0.40f, 0.26f, 1.62f + arc * 0.40f};
-                lHandOff = {-0.26f, -0.34f, 1.38f + arc * 0.40f};
-                lFootOff = {0.08f, -0.16f, 0.24f + arc * 0.45f};
-                rFootOff = {-0.12f, 0.16f, 0.28f + arc * 0.45f};
-                break;
-            }
-
-            case MoveAnimStyle::SupermanPunch: {
-                // Sergei Dragunov iconic Running Wrath (WR2) leaping Superman Punch!
-                float arc = std::sin(progress * PI);
-                hipShiftF = ext * 0.34f;
-                hipY = (0.96f + arc * 0.34f) * heightScale;
-                bodyPitch = 0.42f * ext;
-                torsoTwist = -0.48f * ext;
-                rHandOff = {0.42f + ext * 0.54f, 0.04f, 1.38f + arc * 0.22f};
-                lHandOff = {-0.18f, -0.32f, 1.18f + arc * 0.18f};
-                rFootOff = {-0.38f, 0.18f, 0.28f + arc * 0.32f};
-                lFootOff = {0.06f, -0.18f, 0.18f + arc * 0.24f};
-                break;
-            }
-
-            case MoveAnimStyle::DropKick: {
-                // Titan (King) full horizontal mid-air double-foot Jaguar Drop Kick!
-                float arc = std::sin(progress * PI);
-                hipShiftF = ext * 0.28f;
-                hipY = (0.98f + arc * 0.38f) * heightScale;
-                bodyPitch = -1.15f * ext;
-                lFootOff = {0.40f + ext * 0.62f, -0.12f, 0.85f + arc * 0.38f};
-                rFootOff = {0.40f + ext * 0.62f,  0.12f, 0.85f + arc * 0.38f};
-                lHandOff = {-0.36f, -0.32f, 0.92f + arc * 0.20f};
-                rHandOff = {-0.36f,  0.32f, 0.92f + arc * 0.20f};
-                break;
-            }
-
-            case MoveAnimStyle::MatterhornKick: {
-                // Claire (Lili) iconic soaring vertical Matterhorn split-kick launcher!
-                float arc = std::sin(progress * PI);
-                hipShiftF = ext * 0.18f;
-                hipY = (0.84f + arc * 0.34f) * heightScale;
-                bodyPitch = -0.36f * ext;
-                rFootOff = {0.28f + ext * 0.56f, 0.06f, 0.34f + ext * 1.56f};
-                lFootOff = {-0.14f, -0.14f, 0.07f + arc * 0.16f};
-                lHandOff = {0.14f, -0.28f, 0.72f};
-                rHandOff = {-0.16f, 0.32f, 1.32f};
-                break;
-            }
-
-            default: break;
-        }
-    }
+    const bool chainsawsActive = pose.chainsawsActive || showPreviewChainsaws;
+    const bool wingsFlared = pose.wingsFlared;
+    const bool electricFist = pose.electricFist;
+    const bool fireFist = pose.fireFist;
 
     // Build rotated local 3D frame (right-handed: Cross(up, rgt) = +fwd, Cross(fwd, up) = +rgt!)
     float yaw = f.facingYaw + extraYaw;
@@ -1803,7 +1418,7 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     };
 
     // =========================================================================
-    // 3. SEAMLESS ANATOMICAL 2-BONE IK LEGS & SHOES/BOOTS
+    // 3. SEAMLESS ANATOMICAL 2-BONE IK (LEGS + ARMS SHARED BY HD & CLASSIC RIGS)
     // =========================================================================
     float thighLen = 0.46f * heightScale;
     float shinLen  = 0.45f * heightScale;
@@ -1815,20 +1430,64 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, Add3(fwdFlat, Scale3(rgtFlat, -0.16f)), thighLen, shinLen);
     Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, Add3(fwdFlat, Scale3(rgtFlat,  0.16f)), thighLen, shinLen);
 
+    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
+    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
+    float uArmLen = 0.30f * heightScale;
+    float fArmLen = 0.28f * heightScale;
+    float maxArmReach = (uArmLen + fArmLen) * 0.96f;
+    Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
+    Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
+    Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+    Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+
+    // Record live 3D Swept Ribbon Motion Trails during active attack phases!
+    if (phase_ == DuelPhase::Fighting && poseOverride != nullptr && !demoActionFreeze_ && sim_.GetHitstopTimer() <= 0.0f) {
+        int pIdx = (f.player == PlayerId::Tupi) ? 0 : 1;
+        Color trailCol = accent;
+        if (electricFist) trailCol = {88, 224, 255, 255};
+        else if (fireFist) trailCol = {255, 134, 42, 255};
+        else if (chainsawsActive) trailCol = {255, 86, 188, 255};
+
+        auto recordLimbTrail = [&](int limbSlot, bool active, Vector3 jointA, Vector3 jointB, float tipExtend) {
+            int slot = pIdx * 4 + limbSlot;
+            if (!active) {
+                prevTrailValid_[slot] = false;
+                return;
+            }
+            Vector3 dir = Norm3(Sub3(jointB, jointA), fwdFlat);
+            Vector3 tip = Add3(jointB, Scale3(dir, tipExtend));
+            Vector3 base = Add3(Scale3(jointA, 0.45f), Scale3(jointB, 0.55f));
+            if (prevTrailValid_[slot] && Len3(Sub3(tip, prevTrailTips_[slot])) > 0.035f) {
+                MotionTrailQuad q{};
+                q.tipA = prevTrailTips_[slot];
+                q.baseA = prevTrailBases_[slot];
+                q.tipB = tip;
+                q.baseB = base;
+                q.color = trailCol;
+                q.maxLife = 0.14f;
+                q.life = q.maxLife;
+                trails3d_.push_back(q);
+                if (trails3d_.size() > 72) {
+                    trails3d_.erase(trails3d_.begin());
+                }
+            }
+            prevTrailTips_[slot] = tip;
+            prevTrailBases_[slot] = base;
+            prevTrailValid_[slot] = true;
+        };
+
+        float rHandExt = chainsawsActive ? 0.54f : (prof.hasKatana ? 0.84f : 0.16f);
+        float lHandExt = chainsawsActive ? 0.54f : 0.16f;
+        recordLimbTrail(0, pose.trailRightHand, rElb, rHand, rHandExt);
+        recordLimbTrail(1, pose.trailLeftHand,  lElb, lHand, lHandExt);
+        recordLimbTrail(2, pose.trailRightFoot, rKnee, rFoot, 0.18f);
+        recordLimbTrail(3, pose.trailLeftFoot,  lKnee, lFoot, 0.18f);
+    }
+
     // =========================================================================
-    // AAA SEAMLESS HIGH-POLY SKINNED PBR HUMANOID PATH (PHASE 2 — STEP BY STEP)
+    // AAA SEAMLESS HIGH-POLY SKINNED PBR HUMANOID PATH (PHASE 2 & 3)
     // =========================================================================
     if (const HDFighterRig* hdRig = hdModels_.GetModel(f.fighter); hdRig != nullptr) {
-        Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
-        Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
-        float uArmLen = 0.30f * heightScale;
-        float fArmLen = 0.28f * heightScale;
-        float maxArmReach = (uArmLen + fArmLen) * 0.96f;
-        Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
-        Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
-        Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
-        Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
-
         HumanRigPose rigPose = HDModelRegistry::BuildRigPoseFromJoints(
             pelvis, waist, chest, head,
             torsoFwd, torsoRgt, torsoUp,
@@ -1840,6 +1499,12 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             fwdFlat, rgtFlat,
             visualTime_, wingsFlared, chainsawsActive,
             electricFist, fireFist, (f.hitFlashTimer > 0.04f));
+
+        // Forward Phase 3 critically-damped secondary motion springs (cloth, hair, wings)!
+        rigPose.clothSway = pose.clothSway;
+        rigPose.hairSway = pose.hairSway;
+        rigPose.wingSpread = pose.wingSpread;
+        rigPose.wingFlapBoost = pose.wingFlapBoost;
 
         HDFighterPalette pal{};
         pal.skin = prof.skinColor;
@@ -1857,7 +1522,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
 
         // 2. Real-time Directional Projected Ground Shadow on Fight Arena Floor (Zero Z-fighting!)
         if (phase_ == DuelPhase::Fighting && f.pos.y < 1.8f) {
-            // Soft planted foot contact AO
             if (lFoot.y < 0.25f) {
                 DrawCylinder({lFoot.x, 0.045f, lFoot.z}, 0.20f, 0.20f, 0.004f, 16, ColorAlpha(BLACK, 0.22f));
             }
@@ -1958,8 +1622,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     DrawHumanLimb(waist, chest, waistR + 0.015f, chestR * 0.92f, torsoCol);
     DrawLitEllipsoid(chest, chestFwd, chestRgt, torsoUp, 0.138f * limbScale, chestR + 0.052f, 0.175f * heightScale, torsoCol);
 
-    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
-    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
     Color shoulderBridgeCol = (f.fighter == FighterId::Bara) ? outfit1 : torsoCol;
     DrawHumanLimb(lSh, rSh, 0.068f * limbScale, 0.068f * limbScale, shoulderBridgeCol);
 
@@ -2107,15 +1769,6 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     // =========================================================================
     // 5. SEAMLESS 2-BONE IK ARMS, GLOVES, CHAINSAWS, ENERGY KATANA & AZAZEL CLAW!
     // =========================================================================
-    float uArmLen = 0.30f * heightScale;
-    float fArmLen = 0.28f * heightScale;
-    float maxArmReach = (uArmLen + fArmLen) * 0.96f;
-    Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
-    Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
-
-    Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
-    Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
-
     Color sleeveCol = skinCol;
     Color foreArmCol = skinCol;
     if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga || f.fighter == FighterId::Tariq ||

@@ -41,6 +41,7 @@ set(SOURCES
     src/games/duel/DuelLogic.cpp
     src/games/duel/DuelPBR.cpp
     src/games/duel/DuelHumanMesh.cpp
+    src/games/duel/DuelAnimation.cpp
     src/games/bola/BolaLogic.cpp
     src/games/zombie/ZombieLogic.cpp
     src/scenes/MainMenuScene.cpp
@@ -141,6 +142,20 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_duel PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME DuelFightingTests COMMAND test_duel)
+
+    add_executable(test_duel_anim
+        tests/test_duel_anim.cpp
+        src/games/duel/DuelLogic.cpp
+        src/games/duel/DuelAnimation.cpp
+    )
+    target_include_directories(test_duel_anim PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_duel_anim PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME DuelAnimationTests COMMAND test_duel_anim)
 
     add_executable(test_bola
         tests/test_bola.cpp
