@@ -274,6 +274,8 @@ public:
     static MoveDef GetMove(FighterId fighter, MoveId move);
 
     void SetFighterSelection(FighterId p1Fighter, FighterId p2Fighter);
+    void SetMokujinMode(bool p1Mokujin, bool p2Mokujin, unsigned int seed = 1337u);
+    bool IsMokujinMode(PlayerId id) const { return mokujinMode_[static_cast<int>(id)]; }
     void SetArena(ArenaTheme arena) { arenaTheme_ = arena; }
     ArenaTheme GetArena() const { return arenaTheme_; }
     void ResetMatch();
@@ -306,6 +308,8 @@ private:
 
     ArenaTheme arenaTheme_ = ArenaTheme::DojoTaman;
     std::array<FighterId, PLAYER_COUNT> selectedFighters_{FighterId::Ryuji, FighterId::Alina};
+    std::array<bool, PLAYER_COUNT> mokujinMode_{false, false};
+    unsigned int mokujinRng_ = 1337u;
     std::array<FighterState, PLAYER_COUNT> fighters_{};
     std::array<int, PLAYER_COUNT> roundsWon_{0, 0};
 

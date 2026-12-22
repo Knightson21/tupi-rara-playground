@@ -1,6 +1,7 @@
 #include "scenes/DuelScene.hpp"
 
 #include "core/AudioManager.hpp"
+#include "core/Customization.hpp"
 #include "core/InputManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -15,6 +16,35 @@ namespace trp {
 using namespace duel;
 
 namespace {
+    struct FightingStyleMeta {
+        const char* shortName;
+        const char* fullName;
+        const char* tag;
+        const char* summary;
+    };
+
+    const std::array<FightingStyleMeta, FIGHTER_COUNT> STYLE_META = {{
+        {"PETIR",     "GAYA KARATE PETIR",  "KARATE",    "Pukulan Petir & Sapuan Bawah Kilat"},
+        {"SAYAP JET", "GAYA SAYAP JET",     "CYBER JET", "Sayap Roket & Gergaji Energi Kembar"},
+        {"TAEKWONDO", "GAYA TAEKWONDO",     "KICK RUSH", "Kombo 4 Tendangan Cepat & Tornado"},
+        {"TINJU API", "GAYA TINJU API",     "POWER",     "Pukulan Api Berat & Bantingan Kuat"},
+        {"BOXING",    "GAYA TINJU CEPAT",   "BOXING",    "Kombo 4 Pukulan Kilat & Hindar Lincah"},
+        {"CAPOEIRA",  "GAYA CAPOEIRA",      "AKROBAT",   "Goyang Ginga & Tendangan Jungkir Balik"},
+        {"GURUN",     "GAYA ELANG GURUN",   "ELANG",     "Seluncur Gurun & Tendangan Loncat"},
+        {"MISTIS",    "GAYA CAKAR MISTIS",  "MISTIS",    "Cakar Energi Ungu & Gerak Laba-Laba"},
+        {"SAMURAI",   "GAYA SAMURAI CAHAYA","SAMURAI",   "Pedang Energi & Putaran Baling-Baling"},
+        {"KUNG FU",   "GAYA KUNG FU PHOENIX","KUNG FU",  "Kuda-Kuda Rendah & Jurus Bunga Badai"},
+        {"NAGA",      "GAYA NAGA CEPAT",    "NAGA",      "4 Pukulan Naga & Tendangan Salto"},
+        {"SAMBO",     "GAYA KOMANDO SAMBO", "SAMBO",     "Pukulan Terbang & Sapuan Taktis"},
+        {"GULAT",     "GAYA PEGULAT JAGUAR","GULAT",     "Bantingan Gulat & Dropkick Terbang"},
+        {"SAVATE",    "GAYA SAVATE ANGGUN", "SAVATE",    "Tendangan Elegan & Langkah Berputar"}
+    }};
+
+    const FightingStyleMeta& GetStyleMeta(FighterId id) {
+        int idx = std::clamp(static_cast<int>(id), 0, FIGHTER_COUNT - 1);
+        return STYLE_META[idx];
+    }
+
     Vector3 Add3(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
     Vector3 Sub3(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
     Vector3 Scale3(Vector3 v, float s) { return {v.x * s, v.y * s, v.z * s}; }
@@ -29,33 +59,22 @@ namespace {
         return {v.x / l, v.y / l, v.z / l};
     }
 
-    // Analytical 2-bone IK solver so knees & elbows bend naturally like real human limbs!
+    // Analytical 2-bone IK solver so chibi elbows & knees bend smoothly!
     Vector3 SolveTwoBoneIK(Vector3 root, Vector3 target, Vector3 poleDir, float len1, float len2) {
         Vector3 toT = Sub3(target, root);
         float rawDist = Len3(toT);
         Vector3 dir = Norm3(toT, {0.0f, -1.0f, 0.0f});
         float maxReach = (len1 + len2) * 0.992f;
-        float minReach = std::fabs(len1 - len2) + 0.04f;
+        float minReach = std::fabs(len1 - len2) + 0.03f;
         float d = std::clamp(rawDist, minReach, maxReach);
 
         float cosA = std::clamp((len1 * len1 + d * d - len2 * len2) / (2.0f * len1 * d), -1.0f, 1.0f);
         float along = cosA * len1;
         float perpDist = std::sqrt(std::max(0.0f, len1 * len1 - along * along));
 
-        // Orthogonalize poleDir against dir
         Vector3 bend = Sub3(poleDir, Scale3(dir, Dot3(poleDir, dir)));
         bend = Norm3(bend, {0.0f, 0.0f, 1.0f});
         return Add3(Add3(root, Scale3(dir, along)), Scale3(bend, perpDist));
-    }
-
-    Color AltColor(Color c, bool alt) {
-        if (!alt) return c;
-        return Color{
-            static_cast<unsigned char>(std::clamp(static_cast<int>(c.b) * 7 / 10 + 48, 0, 255)),
-            static_cast<unsigned char>(std::clamp(static_cast<int>(c.g) * 8 / 10 + 28, 0, 255)),
-            static_cast<unsigned char>(std::clamp(static_cast<int>(c.r) * 9 / 10 + 30, 0, 255)),
-            c.a
-        };
     }
 
     Vector3 LocalToWorld(Vector3 origin, Vector3 fwd, Vector3 rgt, float f, float r, float u) {
@@ -74,6 +93,30 @@ namespace {
         };
     }
 
+    // Helper for drawing crisp angled/beveled 2D quads (AAA fighting HUD bars & badges!)
+    void DrawSlantedQuad(Vector2 tl, Vector2 tr, Vector2 br, Vector2 bl, Color cTop, Color cBot) {
+        rlBegin(RL_TRIANGLES);
+        // Triangle 1: tl -> bl -> br
+        rlColor4ub(cTop.r, cTop.g, cTop.b, cTop.a); rlVertex2f(tl.x, tl.y);
+        rlColor4ub(cBot.r, cBot.g, cBot.b, cBot.a); rlVertex2f(bl.x, bl.y);
+        rlColor4ub(cBot.r, cBot.g, cBot.b, cBot.a); rlVertex2f(br.x, br.y);
+        // Triangle 2: tl -> br -> tr
+        rlColor4ub(cTop.r, cTop.g, cTop.b, cTop.a); rlVertex2f(tl.x, tl.y);
+        rlColor4ub(cBot.r, cBot.g, cBot.b, cBot.a); rlVertex2f(br.x, br.y);
+        rlColor4ub(cTop.r, cTop.g, cTop.b, cTop.a); rlVertex2f(tr.x, tr.y);
+        rlEnd();
+    }
+
+    void DrawSlantedQuadH(Vector2 tl, Vector2 tr, Vector2 br, Vector2 bl, Color cLeft, Color cRight) {
+        rlBegin(RL_TRIANGLES);
+        rlColor4ub(cLeft.r, cLeft.g, cLeft.b, cLeft.a);   rlVertex2f(tl.x, tl.y);
+        rlColor4ub(cLeft.r, cLeft.g, cLeft.b, cLeft.a);   rlVertex2f(bl.x, bl.y);
+        rlColor4ub(cRight.r, cRight.g, cRight.b, cRight.a); rlVertex2f(br.x, br.y);
+        rlColor4ub(cLeft.r, cLeft.g, cLeft.b, cLeft.a);   rlVertex2f(tl.x, tl.y);
+        rlColor4ub(cRight.r, cRight.g, cRight.b, cRight.a); rlVertex2f(br.x, br.y);
+        rlColor4ub(cRight.r, cRight.g, cRight.b, cRight.a); rlVertex2f(tr.x, tr.y);
+        rlEnd();
+    }
 }
 
 DuelScene::DuelScene() {
@@ -88,7 +131,6 @@ DuelScene::~DuelScene() {
 void DuelScene::Init3DResources() {
     if (resourcesReady_) return;
     pbr_.Init();
-    hdModels_.Init();
     arenaRenderer_.Init(pbr_);
     sphereModel_ = LoadModelFromMesh(GenMeshSphere(1.0f, 24, 24));
     cylModel_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 24));
@@ -117,7 +159,6 @@ void DuelScene::Unload3DResources() {
         UnloadModel(boxModel_);
         UnloadModel(coneModel_);
         arenaRenderer_.Unload();
-        hdModels_.Unload();
         pbr_.Unload();
     }
     resourcesReady_ = false;
@@ -258,7 +299,8 @@ void DuelScene::Reset() {
     if (phase_ == DuelPhase::Fighting) {
         StartFightWithSelectedFighters();
     } else {
-        selectIndex_ = {0, 1}; // Ryuji vs Alina!
+        selectIndex_ = {0, 1}; // Karate Petir vs Sayap Jet!
+        mokujinMode_ = {false, false};
         selectReady_ = {false, false};
         selectLockDelay_ = 0.0f;
         inputGuard_ = 0.30f;
@@ -271,6 +313,13 @@ void DuelScene::StartFightWithSelectedFighters() {
     sim_.SetArena(selectedArena_);
     sim_.SetFighterSelection(static_cast<FighterId>(selectIndex_[0]),
                              static_cast<FighterId>(selectIndex_[1]));
+    unsigned int seed = static_cast<unsigned int>(visualTime_ * 1000.0f) ^
+                        static_cast<unsigned int>(GetRandomValue(1, 999999));
+    sim_.SetMokujinMode(mokujinMode_[0], mokujinMode_[1], seed);
+    if (mokujinMode_[0] || mokujinMode_[1]) {
+        sim_.ResetMatch();
+    }
+    lastObservedRound_ = sim_.GetRoundNumber();
     animControllers_[0].Reset(sim_.GetFighter(PlayerId::Tupi));
     animControllers_[1].Reset(sim_.GetFighter(PlayerId::Rara));
     particles_.Clear();
@@ -279,6 +328,14 @@ void DuelScene::StartFightWithSelectedFighters() {
     trails3d_.clear();
     prevTrailValid_.fill(false);
     callouts_.clear();
+    if (mokujinMode_[0]) {
+        std::string txt = std::string("MOKUJIN: ") + GetStyleMeta(sim_.GetFighter(PlayerId::Tupi).fighter).shortName + "!";
+        callouts_.push_back({txt, Palette::TUPI_SECONDARY, -1, 1.45f, 1.45f});
+    }
+    if (mokujinMode_[1]) {
+        std::string txt = std::string("MOKUJIN: ") + GetStyleMeta(sim_.GetFighter(PlayerId::Rara).fighter).shortName + "!";
+        callouts_.push_back({txt, Palette::RARA_SECONDARY, +1, 1.45f, 1.45f});
+    }
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
     confettiTimer_ = 0.0f;
@@ -286,8 +343,8 @@ void DuelScene::StartFightWithSelectedFighters() {
     demoActionFreeze_ = false;
     resultRecorded_ = false;
     endSelection_ = 0;
-    camPos_ = {0.0f, 2.55f, 7.2f};
-    camTarget_ = {0.0f, 1.15f, 0.0f};
+    camPos_ = {0.0f, 1.98f, 5.75f};
+    camTarget_ = {0.0f, 0.84f, 0.0f};
 }
 
 void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
@@ -296,6 +353,7 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
     selectedArena_ = arena;
     selectIndex_[0] = static_cast<int>(p1);
     selectIndex_[1] = static_cast<int>(p2);
+    mokujinMode_ = {false, false};
     StartFightWithSelectedFighters();
     inputGuard_ = 0.0f;
     demoActionFreeze_ = demoAction;
@@ -310,8 +368,8 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
     if (demoAction) {
         auto& f0 = sim_.GetFighterMutable(PlayerId::Tupi);
         auto& f1 = sim_.GetFighterMutable(PlayerId::Rara);
-        f0.pos = {-1.15f, 0.0f, 0.0f};
-        f1.pos = {+1.15f, 0.0f, 0.0f};
+        f0.pos = {-0.98f, 0.0f, 0.0f};
+        f1.pos = {+0.98f, 0.0f, 0.0f};
         f0.facingYaw = 0.0f;
         f1.facingYaw = PI;
         f0.hp = f0.maxHp * (demoRage ? 0.24f : 0.78f);
@@ -339,17 +397,17 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
         animControllers_[0].SnapToState(f0, false);
         animControllers_[1].SnapToState(f1, false);
 
-        // Seed expressive Phase 3 Combat VFX (swept 3D motion arc, directional hit sparks & ground dust!)
+        // Seed expressive Combat VFX at Chibi clash height!
         for (int k = 0; k < 6; ++k) {
             float u0 = static_cast<float>(k) / 6.0f;
             float u1 = static_cast<float>(k + 1) / 6.0f;
             float a0 = -0.95f + u0 * 1.45f;
             float a1 = -0.95f + u1 * 1.45f;
             MotionTrailQuad q{};
-            q.tipA  = {-0.62f + std::cos(a0) * 0.62f, 1.38f + std::sin(a0) * 0.56f, 0.06f};
-            q.baseA = {-0.62f + std::cos(a0) * 0.34f, 1.32f + std::sin(a0) * 0.30f, 0.06f};
-            q.tipB  = {-0.62f + std::cos(a1) * 0.62f, 1.38f + std::sin(a1) * 0.56f, 0.06f};
-            q.baseB = {-0.62f + std::cos(a1) * 0.34f, 1.32f + std::sin(a1) * 0.30f, 0.06f};
+            q.tipA  = {-0.48f + std::cos(a0) * 0.50f, 0.88f + std::sin(a0) * 0.44f, 0.06f};
+            q.baseA = {-0.48f + std::cos(a0) * 0.26f, 0.84f + std::sin(a0) * 0.22f, 0.06f};
+            q.tipB  = {-0.48f + std::cos(a1) * 0.50f, 0.88f + std::sin(a1) * 0.44f, 0.06f};
+            q.baseB = {-0.48f + std::cos(a1) * 0.26f, 0.84f + std::sin(a1) * 0.22f, 0.06f};
             q.color = {92, 224, 255, 255};
             q.maxLife = 0.22f;
             q.life = q.maxLife * (0.35f + 0.65f * u1);
@@ -358,20 +416,20 @@ void DuelScene::QuickStartFight(duel::ArenaTheme arena, bool demoRage,
         for (int k = 0; k < 10; ++k) {
             float ang = static_cast<float>(k) * (2.0f * PI / 10.0f) + 0.3f;
             Spark3D sp{};
-            sp.pos = {-0.08f, 1.44f, 0.08f};
-            sp.vel = {std::cos(ang) * 5.2f, std::sin(ang) * 4.4f, std::sin(ang * 2.0f) * 2.2f};
+            sp.pos = {-0.04f, 0.94f, 0.08f};
+            sp.vel = {std::cos(ang) * 4.8f, std::sin(ang) * 4.0f, std::sin(ang * 2.0f) * 2.0f};
             sp.color = (k % 2 == 0) ? Color{255, 232, 128, 255} : Color{98, 230, 255, 255};
-            sp.radius = 0.055f;
-            sp.streakLen = 0.32f;
+            sp.radius = 0.052f;
+            sp.streakLen = 0.28f;
             sp.maxLife = 0.32f;
             sp.life = 0.26f;
             sparks3d_.push_back(sp);
         }
-        SpawnGroundDust({-1.15f, 0.05f, 0.0f}, 6, 1.8f, 0.14f, {236, 214, 178, 255});
-        SpawnGroundDust({+1.15f, 0.05f, 0.0f}, 5, 1.6f, 0.13f, {236, 214, 178, 255});
+        SpawnGroundDust({-0.98f, 0.05f, 0.0f}, 6, 1.6f, 0.13f, {236, 214, 178, 255});
+        SpawnGroundDust({+0.98f, 0.05f, 0.0f}, 5, 1.5f, 0.12f, {236, 214, 178, 255});
 
-        camPos_ = {0.0f, 2.25f, 6.05f};
-        camTarget_ = {0.0f, 1.14f, 0.0f};
+        camPos_ = {0.0f, 1.88f, 5.10f};
+        camTarget_ = {0.0f, 0.80f, 0.0f};
     }
 }
 
@@ -379,7 +437,6 @@ void DuelScene::QuickStartInspect(FighterId fighter) {
     Reset();
     phase_ = DuelPhase::Inspection;
     inspectFighter_ = fighter;
-    inspectLogged_ = false;
     demoActionFreeze_ = true;
 }
 
@@ -473,7 +530,7 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
         cmd.sidestepUp = s.upPressed || s.l1Pressed;
         cmd.crouchHeld = (s.move.y > 0.48f);
 
-        // Authentic PlayStation Tekken layout: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, R1 / P+K = Banting / Rage Art!
+        // Authentic PlayStation layout: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, R1 / P+K = Banting / Rage Art!
         bool psPunchPressed = s.psSquarePressed || s.psTrianglePressed;
         bool psPunchDown    = s.psSquareDown    || s.psTriangleDown;
         bool psKickPressed  = s.psCrossPressed  || s.psCirclePressed;
@@ -495,7 +552,23 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
     sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
     ProcessEvents();
 
-    // Update Phase 3 modular Animation Controllers (layered crossfading, hit-stop sync, spring secondary motion!)
+    // Detect round transition for Mokujin style roll announcements!
+    if (sim_.GetRoundNumber() != lastObservedRound_) {
+        lastObservedRound_ = sim_.GetRoundNumber();
+        animControllers_[0].Reset(sim_.GetFighter(PlayerId::Tupi));
+        animControllers_[1].Reset(sim_.GetFighter(PlayerId::Rara));
+        prevTrailValid_.fill(false);
+        if (mokujinMode_[0]) {
+            std::string txt = std::string("MOKUJIN: ") + GetStyleMeta(sim_.GetFighter(PlayerId::Tupi).fighter).shortName + "!";
+            callouts_.push_back({txt, Palette::TUPI_SECONDARY, -1, 1.55f, 1.55f});
+        }
+        if (mokujinMode_[1]) {
+            std::string txt = std::string("MOKUJIN: ") + GetStyleMeta(sim_.GetFighter(PlayerId::Rara).fighter).shortName + "!";
+            callouts_.push_back({txt, Palette::RARA_SECONDARY, +1, 1.55f, 1.55f});
+        }
+    }
+
+    // Update modular Animation Controllers (layered crossfading, hit-stop sync, spring secondary motion!)
     bool inHitStop = (sim_.GetHitstopTimer() > 0.0f);
     Color stageDustCol = (sim_.GetArena() == ArenaTheme::AtapKastil)
         ? Color{176, 186, 206, 255}
@@ -515,28 +588,28 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
                 shakeTimer_ = std::max(shakeTimer_, 0.14f);
                 shakeIntensity_ = std::max(shakeIntensity_, 0.16f);
             } else if (aev.type == AnimEventType::WingJetBurst) {
-                SpawnGroundDust({f.pos.x, 0.35f, f.pos.z}, 6, 2.2f, 0.10f, {118, 232, 255, 255});
+                SpawnGroundDust({f.pos.x, 0.30f, f.pos.z}, 6, 2.2f, 0.10f, {118, 232, 255, 255});
             }
         }
     }
 
-    // Smooth Tekken dynamic 3D side-orbiting camera!
+    // Smooth dynamic 3D side-orbiting camera framed for Chibi Tupi & Rara!
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
     Vector3 mid{
         (f0.pos.x + f1.pos.x) * 0.5f,
-        1.14f + (f0.pos.y + f1.pos.y) * 0.35f,
+        0.82f + (f0.pos.y + f1.pos.y) * 0.35f,
         (f0.pos.z + f1.pos.z) * 0.5f
     };
     float sep = std::sqrt((f1.pos.x - f0.pos.x) * (f1.pos.x - f0.pos.x) +
                           (f1.pos.z - f0.pos.z) * (f1.pos.z - f0.pos.z));
-    float camDist = std::clamp(5.1f + sep * 0.68f, 5.7f, 9.2f);
+    float camDist = std::clamp(4.25f + sep * 0.65f, 4.75f, 7.65f);
     float camYaw = sim_.GetArenaCameraYaw();
     Vector3 sideDir{-std::sin(camYaw), 0.0f, std::cos(camYaw)};
 
     Vector3 desiredPos{
         mid.x + sideDir.x * camDist,
-        2.35f + sep * 0.11f,
+        1.92f + sep * 0.09f,
         mid.z + sideDir.z * camDist
     };
 
@@ -550,7 +623,7 @@ void DuelScene::Update(float dt, const InputManager& input, SceneManager& manage
 }
 
 void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager) {
-    // Allow locked player to unready with [Bulat]/Circle before backing out to Hub
+    // Allow locked player to unready with [Bulat]/Circle or Aksi 2 before backing out to Hub
     bool anyUnready = false;
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         const auto& s = input.GetState(static_cast<PlayerId>(i));
@@ -583,17 +656,25 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
             if (s.leftPressed) {
                 col = (col + 6) % 7;
                 selectIndex_[i] = row * 7 + col;
+                mokujinMode_[i] = false;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
             if (s.rightPressed) {
                 col = (col + 1) % 7;
                 selectIndex_[i] = row * 7 + col;
+                mokujinMode_[i] = false;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
             if (s.upPressed || s.downPressed) {
                 row = 1 - row;
                 selectIndex_[i] = row * 7 + col;
+                mokujinMode_[i] = false;
                 AudioManager::PlaySfx(SfxType::UiMove);
+            }
+            // Toggle Mokujin Mode (Acak Gaya Tiap Ronde!) with Action 2 (G / L / [Kotak])!
+            if (s.action2Pressed) {
+                mokujinMode_[i] = !mokujinMode_[i];
+                AudioManager::PlaySfx(SfxType::UiConfirm);
             }
             if (s.action1Pressed) {
                 selectReady_[i] = true;
@@ -602,7 +683,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         }
     }
 
-    // Mouse click support on 14-fighter 7x2 roster grid!
+    // Mouse click support on 14-style 7x2 roster grid!
     float slotW = 68.0f;
     float slotH = 82.0f;
     float gapX = 5.0f;
@@ -618,6 +699,7 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
             int targetP = !selectReady_[0] ? 0 : (!selectReady_[1] ? 1 : -1);
             if (targetP >= 0) {
                 selectIndex_[targetP] = m;
+                mokujinMode_[targetP] = false;
                 AudioManager::PlaySfx(SfxType::UiMove);
             }
         }
@@ -628,6 +710,13 @@ void DuelScene::UpdateCharacterSelect(float dt, const InputManager& input, Scene
         {SCREEN_WIDTH - 374.0f, 434.0f, 352.0f, 232.0f}
     };
     for (int i = 0; i < PLAYER_COUNT; ++i) {
+        // Clickable Mode Mokujin pill in top-right of each player card!
+        Rectangle mokuBtn{cardRects[i].x + cardRects[i].width - 126.0f, cardRects[i].y + 10.0f, 114.0f, 24.0f};
+        if (input.IsMouseClicked(mokuBtn) && !selectReady_[i]) {
+            mokujinMode_[i] = !mokujinMode_[i];
+            AudioManager::PlaySfx(SfxType::UiConfirm);
+        }
+
         Rectangle readyBar{cardRects[i].x + 14.0f, cardRects[i].y + cardRects[i].height - 42.0f, cardRects[i].width - 28.0f, 32.0f};
         if (input.IsMouseClicked(readyBar)) {
             selectReady_[i] = !selectReady_[i];
@@ -911,20 +1000,17 @@ void DuelScene::Draw3DInspectStage() const {
         float fighterYaw;
         bool showChainsaws;
     };
-    // 6 Neutral Studio Audit Views:
-    // Row 0: Front (0 deg), Three-Quarter (38 deg), Side Profile (90 deg)
-    // Row 1: Back (180 deg), Facial & Hair Close-Up, Torso/Hands/Materials Close-Up
     const ViewSpec views[6] = {
-        {3.75f, 1.08f, 0.96f, 34.0f, PI * 0.5f,          false}, // 0: Front
-        {3.75f, 1.08f, 0.96f, 34.0f, PI * 0.5f - 0.66f,  false}, // 1: Three-Quarter
-        {3.75f, 1.08f, 0.96f, 34.0f, 0.0f,               false}, // 2: Side Profile
-        {3.75f, 1.08f, 0.96f, 34.0f, -PI * 0.5f,         false}, // 3: Back View
-        {1.05f, 1.62f, 1.58f, 28.0f, PI * 0.5f - 0.24f,  false}, // 4: Facial & Hair Close-Up
-        {1.85f, 1.24f, 1.10f, 30.0f, PI * 0.5f - 0.42f,  true}   // 5: Torso/Hands/Materials Close-Up
+        {3.10f, 0.92f, 0.72f, 34.0f, PI * 0.5f,         false}, // 0: Front
+        {3.10f, 0.92f, 0.72f, 34.0f, PI * 0.5f - 0.66f, false}, // 1: Three-Quarter
+        {3.10f, 0.92f, 0.72f, 34.0f, 0.0f,              false}, // 2: Side Profile
+        {3.10f, 0.92f, 0.72f, 34.0f, -PI * 0.5f,        false}, // 3: Back View
+        {1.35f, 1.06f, 0.98f, 30.0f, PI * 0.5f - 0.24f, false}, // 4: Face Close-Up
+        {2.25f, 0.95f, 0.76f, 32.0f, PI * 0.5f - 0.42f, true}   // 5: Style Gear Close-Up
     };
 
     int cellW = w / 3;
-    int cellH = (h - 56) / 2; // Leave crisp 56px bottom telemetry bar
+    int cellH = (h - 56) / 2;
     StageLightingRig studioRig = DuelPBRRenderer::GetNeutralStudioRig();
 
     for (int idx = 0; idx < 6; ++idx) {
@@ -932,7 +1018,6 @@ void DuelScene::Draw3DInspectStage() const {
         int row = idx / 3;
         int vx = col * cellW;
         int vyTop = row * cellH;
-        // OpenGL viewport Y is bottom-up
         int vyGL = h - (vyTop + cellH);
 
         rlDrawRenderBatchActive();
@@ -949,55 +1034,41 @@ void DuelScene::Draw3DInspectStage() const {
         pbr_.BeginStage(cam, studioRig);
 
         BeginMode3D(cam);
-        // Clean neutral matte studio floor disc + subtle grid lines
         pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.90f, 0.05f));
-        DrawLitCylinder({0.0f, -0.06f, 0.0f}, 1.35f, 0.06f, {92, 96, 104, 255});
+        DrawLitCylinder({0.0f, -0.06f, 0.0f}, 1.25f, 0.06f, {92, 96, 104, 255});
         DrawGrid(10, 0.5f);
 
         FighterState f{};
+        f.player = (inspectFighter_ == FighterId::Alina) ? PlayerId::Rara : PlayerId::Tupi;
         f.fighter = inspectFighter_;
         f.pos = {0.0f, 0.0f, 0.0f};
         f.facingYaw = views[idx].fighterYaw;
-        f.animTime = 0.45f; // Stable neutral breathing phase for clean inspection
+        f.animTime = 0.45f;
         f.state = FighterActionState::Idle;
-        DrawHumanFighter3D(f, false, views[idx].showChainsaws && (inspectFighter_ == FighterId::Alina));
+        DrawChibiFighter3D(f, views[idx].showChainsaws && (inspectFighter_ == FighterId::Alina));
         EndMode3D();
 
         EndScissorMode();
     }
 
-    // Restore full window viewport for 2D overlay labels!
     rlDrawRenderBatchActive();
     rlViewport(0, 0, w, h);
-
-    // Log exact telemetry once to stdout for Phase 2.5 audit report
-    if (!inspectLogged_) {
-        inspectLogged_ = true;
-        if (const HDFighterRig* rig = hdModels_.GetModel(inspectFighter_)) {
-            HDModelStats st = rig->GetStats();
-            std::printf("[AUDIT_TELEMETRY] Fighter=%s Verts=%d Tris=%d SubMeshes=%d SkinMs=%.3f PBRUniforms=%d/%d\n",
-                        DuelSimulation::GetProfile(inspectFighter_).name,
-                        st.vertexCount, st.triangleCount, st.subMeshCount, st.lastSkinMs,
-                        pbr_.CountBoundUniforms(), DuelPBRRenderer::TOTAL_CUSTOM_UNIFORMS);
-            std::fflush(stdout);
-        }
-    }
 }
 
 void DuelScene::Draw3DSelectStage() const {
     Camera3D cam{};
-    cam.position = {0.0f, 2.20f, 8.55f};
-    cam.target = {0.0f, 1.32f, 0.0f};
+    cam.position = {0.0f, 1.98f, 6.85f};
+    cam.target = {0.0f, 1.10f, 0.0f};
     cam.up = {0.0f, 1.0f, 0.0f};
     cam.fovy = 35.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
     pbr_.BeginStage(cam, DuelPBRRenderer::GetSelectStageRig());
-    pbr_.SetImpactLight({0.0f, 2.6f, -1.8f}, {255, 198, 120, 255}, 2.4f);
+    pbr_.SetImpactLight({0.0f, 2.5f, -1.6f}, {255, 206, 134, 255}, 2.4f);
 
     BeginMode3D(cam);
 
-    // 1. Tiered Obsidian-Slate Tournament Hall Floor + Brushed Gold Center Inlay Ring!
+    // 1. Tiered Obsidian-Slate Tournament Hall Floor + Brushed Gold Center Inlay Ring
     pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.72f, 0.08f));
     DrawLitCylinder({0.0f, 0.24f, 0.0f}, 14.0f, 0.22f, {20, 25, 42, 255});
     pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.32f, 0.85f));
@@ -1005,66 +1076,61 @@ void DuelScene::Draw3DSelectStage() const {
     pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.08f));
     DrawLitCylinder({0.0f, 0.485f, -0.4f}, 4.88f, 0.020f, {26, 33, 54, 255});
 
-    // 2. Background Architectural Tournament Hall Columns, Crossbeams & Warm Glowing Lanterns!
-    const float colX[4] = {-6.2f, -3.5f, 3.5f, 6.2f};
-    const float colZ[4] = {-3.6f, -4.8f, -4.8f, -3.6f};
+    // 2. Background Architectural Tournament Hall Columns & Warm Glowing Lanterns
+    const float colX[4] = {-5.4f, -3.0f, 3.0f, 5.4f};
+    const float colZ[4] = {-3.4f, -4.5f, -4.5f, -3.4f};
     for (int i = 0; i < 4; ++i) {
-        // Stone plinth base
         pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.86f, 0.06f));
-        DrawLitCylinder({colX[i], 0.45f, colZ[i]}, 0.56f, 0.55f, {48, 56, 78, 255});
-        // Tall dark-lacquer architectural dojo pillar
+        DrawLitCylinder({colX[i], 0.45f, colZ[i]}, 0.52f, 0.50f, {48, 56, 78, 255});
         pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.38f));
-        DrawLitCylinder({colX[i], 0.98f, colZ[i]}, 0.36f, 5.4f, {42, 34, 48, 255});
-        // Brushed gold collar band
+        DrawLitCylinder({colX[i], 0.94f, colZ[i]}, 0.34f, 5.2f, {42, 34, 48, 255});
         pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.24f, 0.92f));
-        DrawLitCylinder({colX[i], 1.15f, colZ[i]}, 0.40f, 0.14f, {218, 174, 76, 255});
-        DrawLitCylinder({colX[i], 4.05f, colZ[i]}, 0.40f, 0.14f, {218, 174, 76, 255});
-        // Warm glowing paper tournament lantern suspended in front of each column!
-        Vector3 lPos{colX[i] * 0.88f, 3.25f + std::sin(visualTime_ * 1.8f + i) * 0.04f, colZ[i] + 0.65f};
+        DrawLitCylinder({colX[i], 1.12f, colZ[i]}, 0.38f, 0.13f, {218, 174, 76, 255});
+        DrawLitCylinder({colX[i], 3.75f, colZ[i]}, 0.38f, 0.13f, {218, 174, 76, 255});
+        Vector3 lPos{colX[i] * 0.88f, 2.95f + std::sin(visualTime_ * 1.8f + i) * 0.04f, colZ[i] + 0.65f};
         pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.25f, 0.88f));
-        DrawLitCylinder({lPos.x, lPos.y + 0.30f, lPos.z}, 0.14f, 0.08f, {36, 38, 48, 255});
-        DrawLitCylinder({lPos.x, lPos.y - 0.34f, lPos.z}, 0.14f, 0.08f, {36, 38, 48, 255});
+        DrawLitCylinder({lPos.x, lPos.y + 0.28f, lPos.z}, 0.13f, 0.07f, {36, 38, 48, 255});
+        DrawLitCylinder({lPos.x, lPos.y - 0.32f, lPos.z}, 0.13f, 0.07f, {36, 38, 48, 255});
         pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.9f));
-        DrawLitSphere(lPos, 0.24f, {255, 188, 92, 255});
+        DrawLitSphere(lPos, 0.22f, {255, 192, 98, 255});
     }
-    // Grand Tournament Torii/Archway lintel spanning behind the fighters!
-    pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.42f));
-    DrawLitBox({0.0f, 4.45f, -4.8f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f},
-               8.4f, 0.36f, 0.38f, {136, 32, 42, 255});
-    pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.26f, 0.90f));
-    DrawLitBox({0.0f, 4.72f, -4.8f}, {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f},
-               9.0f, 0.48f, 0.16f, {36, 42, 62, 255});
 
-    // 3. Sculpted Multi-Tier Metallic Character Presentation Pedestals + Glowing Energy Trim!
-    auto drawPedestal = [&](Vector3 c, Color accent, bool locked) {
-        Color rimGlow = locked ? Palette::UI_GOLD : accent;
+    // 3. Sculpted Multi-Tier Metallic Character Presentation Pedestals
+    auto drawPedestal = [&](Vector3 c, Color accent, bool locked, bool mokujin) {
+        Color rimGlow = locked ? Palette::UI_GOLD : (mokujin ? Color{255, 212, 82, 255} : accent);
         pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.26f, 0.88f));
-        DrawLitCylinder({c.x, c.y - 0.24f, c.z}, 1.44f, 0.16f, {42, 52, 78, 255});
-        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(locked ? 2.1f : 1.5f));
-        DrawLitCylinder({c.x, c.y - 0.08f, c.z}, 1.28f, 0.055f, rimGlow);
+        DrawLitCylinder({c.x, c.y - 0.24f, c.z}, 1.32f, 0.16f, {42, 52, 78, 255});
+        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive((locked || mokujin) ? 2.1f : 1.5f));
+        DrawLitCylinder({c.x, c.y - 0.08f, c.z}, 1.18f, 0.055f, rimGlow);
         pbr_.SetMaterial(DuelPBRRenderer::PresetLeather(0.38f));
-        DrawLitCylinder({c.x, c.y - 0.02f, c.z}, 1.20f, 0.08f, {36, 44, 68, 255});
-        // Grounded soft contact shadow under fighter
-        DrawCylinder({c.x, c.y + 0.065f, c.z}, 0.56f, 0.56f, 0.006f, 20, ColorAlpha(BLACK, 0.42f));
+        DrawLitCylinder({c.x, c.y - 0.02f, c.z}, 1.10f, 0.08f, {36, 44, 68, 255});
+        DrawCylinder({c.x, c.y + 0.065f, c.z}, 0.48f, 0.48f, 0.006f, 20, ColorAlpha(BLACK, 0.40f));
     };
-    drawPedestal({-2.35f, 0.68f, 0.45f}, Palette::TUPI_PRIMARY, selectReady_[0]);
-    drawPedestal({+2.35f, 0.68f, 0.45f}, Palette::RARA_PRIMARY, selectReady_[1]);
+    drawPedestal({-1.92f, 0.64f, 0.42f}, Palette::TUPI_PRIMARY, selectReady_[0], mokujinMode_[0]);
+    drawPedestal({+1.92f, 0.64f, 0.42f}, Palette::RARA_PRIMARY, selectReady_[1], mokujinMode_[1]);
 
-    // 4. Subtle Floating Golden Tournament Dust Motes / Embers
+    // 4. Floating Golden Tournament Sparks
     pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.8f));
     for (int m = 0; m < 14; ++m) {
         float fm = static_cast<float>(m);
-        float mx = std::sin(fm * 2.3f + visualTime_ * 0.35f) * 4.8f;
-        float my = 0.9f + std::fmod(fm * 0.47f + visualTime_ * 0.28f, 3.2f);
-        float mz = -1.6f + std::cos(fm * 1.7f) * 2.2f;
-        DrawSphere({mx, my, mz}, 0.024f, ColorAlpha({255, 212, 128, 255}, 0.68f));
+        float mx = std::sin(fm * 2.3f + visualTime_ * 0.35f) * 4.2f;
+        float my = 0.85f + std::fmod(fm * 0.47f + visualTime_ * 0.28f, 2.8f);
+        float mz = -1.5f + std::cos(fm * 1.7f) * 2.0f;
+        DrawSphere({mx, my, mz}, 0.022f, ColorAlpha({255, 214, 132, 255}, 0.68f));
     }
 
-    bool mirror = (selectIndex_[0] == selectIndex_[1]);
-    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[0]), {-2.35f, 0.74f, 0.45f},
-                         0.82f + std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_, false, selectReady_[0]);
-    DrawFighterPreview3D(static_cast<FighterId>(selectIndex_[1]), {+2.35f, 0.74f, 0.45f},
-                         PI - 0.82f - std::sin(visualTime_ * 0.85f) * 0.28f, visualTime_ + 0.7f, mirror, selectReady_[1]);
+    // If Mode Mokujin is active, preview cycles through styles every 1.6s right on the podium!
+    FighterId p1Style = mokujinMode_[0]
+        ? static_cast<FighterId>(static_cast<int>(visualTime_ / 1.6f) % FIGHTER_COUNT)
+        : static_cast<FighterId>(selectIndex_[0]);
+    FighterId p2Style = mokujinMode_[1]
+        ? static_cast<FighterId>((static_cast<int>(visualTime_ / 1.6f) + 5) % FIGHTER_COUNT)
+        : static_cast<FighterId>(selectIndex_[1]);
+
+    DrawFighterPreview3D(PlayerId::Tupi, p1Style, {-1.92f, 0.70f, 0.42f},
+                         0.90f + std::sin(visualTime_ * 0.90f) * 0.26f, visualTime_, selectReady_[0]);
+    DrawFighterPreview3D(PlayerId::Rara, p2Style, {+1.92f, 0.70f, 0.42f},
+                         PI - 0.90f - std::sin(visualTime_ * 0.90f) * 0.26f, visualTime_ + 0.7f, selectReady_[1]);
 
     EndMode3D();
 }
@@ -1074,7 +1140,7 @@ void DuelScene::Draw3DFightStage() const {
     cam.position = camPos_;
     cam.target = camTarget_;
     cam.up = {0.0f, 1.0f, 0.0f};
-    cam.fovy = 40.0f;
+    cam.fovy = 39.0f;
     cam.projection = CAMERA_PERSPECTIVE;
 
     if (shakeTimer_ > 0.0f) {
@@ -1088,8 +1154,8 @@ void DuelScene::Draw3DFightStage() const {
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
 
-    // Dynamic real-time PBR combat impact point light (illuminates fighters & arena during special attacks!)
-    Vector3 midPos{(f0.pos.x + f1.pos.x) * 0.5f, 1.35f, (f0.pos.z + f1.pos.z) * 0.5f};
+    // Dynamic real-time PBR combat impact point light
+    Vector3 midPos{(f0.pos.x + f1.pos.x) * 0.5f, 1.05f, (f0.pos.z + f1.pos.z) * 0.5f};
     Color impactCol{108, 224, 255, 255};
     float impactInt = 0.0f;
     for (const auto* f : {&f0, &f1}) {
@@ -1097,19 +1163,19 @@ void DuelScene::Draw3DFightStage() const {
             if (f->currentMove.anim == MoveAnimStyle::ElectricUppercut) {
                 impactCol = {88, 214, 255, 255};
                 impactInt = 4.2f;
-                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.7f, 1.55f, f->pos.z + std::sin(f->facingYaw) * 0.7f};
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.6f, 1.15f, f->pos.z + std::sin(f->facingYaw) * 0.6f};
             } else if (f->currentMove.anim == MoveAnimStyle::ChainsawRush || f->currentMove.id == MoveId::RageArt) {
                 impactCol = {255, 92, 198, 255};
                 impactInt = 4.6f;
-                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.75f, 1.25f, f->pos.z + std::sin(f->facingYaw) * 0.75f};
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.65f, 0.95f, f->pos.z + std::sin(f->facingYaw) * 0.65f};
             } else if (f->currentMove.anim == MoveAnimStyle::MysticClaw) {
                 impactCol = {192, 68, 255, 255};
                 impactInt = 4.0f;
-                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.65f, 1.25f, f->pos.z + std::sin(f->facingYaw) * 0.65f};
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.55f, 0.95f, f->pos.z + std::sin(f->facingYaw) * 0.55f};
             } else if (f->currentMove.anim == MoveAnimStyle::KatanaSlash || f->currentMove.anim == MoveAnimStyle::BladeSpin) {
                 impactCol = {72, 255, 192, 255};
                 impactInt = 3.8f;
-                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.75f, 1.30f, f->pos.z + std::sin(f->facingYaw) * 0.75f};
+                midPos = {f->pos.x + std::cos(f->facingYaw) * 0.65f, 1.00f, f->pos.z + std::sin(f->facingYaw) * 0.65f};
             }
         }
     }
@@ -1126,10 +1192,8 @@ void DuelScene::Draw3DFightStage() const {
     pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
     Draw3DArenaEnvironment();
 
-    bool mirror = (f0.fighter == f1.fighter);
-
-    DrawHumanFighter3D(f0, false, false, &animControllers_[0].GetCurrentPose());
-    DrawHumanFighter3D(f1, mirror, false, &animControllers_[1].GetCurrentPose());
+    DrawChibiFighter3D(f0, false, &animControllers_[0].GetCurrentPose());
+    DrawChibiFighter3D(f1, false, &animControllers_[1].GetCurrentPose());
 
     DrawCombatVFX3D();
 
@@ -1196,57 +1260,57 @@ void DuelScene::Draw3DArenaEnvironment() const {
     pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
 }
 
-void DuelScene::DrawFighterPreview3D(FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const {
+void DuelScene::DrawFighterPreview3D(PlayerId player, FighterId style, Vector3 pos,
+                                     float yaw, float time, bool locked) const {
     FighterState preview{};
-    preview.fighter = fighter;
+    preview.player = player;
+    preview.fighter = style;
     preview.pos = pos;
     preview.facingYaw = yaw;
     preview.animTime = time;
     preview.state = locked ? FighterActionState::Victory : FighterActionState::Idle;
-    // Preview Alina's signature glowing chainsaws subtly when locked or periodically!
-    bool showSaws = (fighter == FighterId::Alina) && (locked || std::fmod(time, 5.5f) > 3.2f);
-    DrawHumanFighter3D(preview, altPalette, showSaws);
+    bool showSaws = (style == FighterId::Alina) && (locked || std::fmod(time, 5.0f) > 2.8f);
+    DrawChibiFighter3D(preview, showSaws);
 }
 
 // ============================================================================
-// REALISTIC 3D HUMAN FIGHTER RENDERER (POWERED BY PHASE 3 MODULAR ANIMATION)
+// CHIBI 3D TUPI & RARA RENDERER WITH 14 MOKUJIN FIGHTING STYLE COSTUMES/GEAR!
 // ============================================================================
-void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool showPreviewChainsaws,
+void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChainsaws,
                                    const FighterPoseParams* poseOverride) const {
+    const bool isTupi = (f.player == PlayerId::Tupi);
     const auto& prof = DuelSimulation::GetProfile(f.fighter);
-    Color skinCol   = prof.skinColor;
-    Color hairCol   = prof.hairColor;
-    Color outfit1   = AltColor(prof.outfitPrimary, altPalette);
-    Color outfit2   = AltColor(prof.outfitSecondary, altPalette);
-    Color accent    = AltColor(prof.accentColor, altPalette);
-    Color darkCol   = {32, 30, 38, 255};
-    Color shoeCol   = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Kael) ? skinCol : darkCol;
-    if (f.fighter == FighterId::Alina) shoeCol = outfit2;
-    if (f.fighter == FighterId::Leon) shoeCol = {216, 48, 56, 255};
+    const auto& loadout = CustomizationStore::Get(f.player);
+
+    // Core Tupi (warm orange squirrel) & Rara (soft pink bunny) palettes!
+    Color furMain  = isTupi ? Color{242, 134, 44, 255}  : Color{248, 152, 196, 255};
+    Color furLight = isTupi ? Color{255, 236, 206, 255} : Color{255, 236, 246, 255};
+    Color furDark  = isTupi ? Color{176, 76, 22, 255}   : Color{216, 98, 152, 255};
+    Color cheekCol = isTupi ? Color{255, 162, 138, 255} : Color{255, 134, 178, 255};
+    Color bowCol   = {72, 220, 178, 255}; // Rara's iconic mint-green bow!
+    Color styleSec = prof.outfitSecondary;
+    Color accent   = prof.accentColor;
+    Color darkInk  = {36, 28, 34, 255};
+    Color gloveCol = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Bara)
+        ? Color{208, 42, 46, 255}
+        : ((f.fighter == FighterId::Leon) ? Color{44, 108, 224, 255} : styleSec);
 
     if (f.hitFlashTimer > 0.04f) {
-        outfit1 = WHITE;
-        outfit2 = WHITE;
-        skinCol = {255, 246, 240, 255};
+        furMain = WHITE;
+        furLight = {255, 250, 246, 255};
+        styleSec = WHITE;
     }
 
     // Pulsing 3D Crimson-Gold Rage Aura when HP <= 30%!
     if (f.IsInRage()) {
-        float pulse = 0.88f + 0.18f * std::sin(visualTime_ * 14.0f);
-        DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.88f * pulse, 0.88f * pulse, 0.03f, 24,
-                     ColorAlpha(Palette::UI_RED, 0.55f));
-        DrawCylinder({f.pos.x, 0.07f, f.pos.z}, 0.68f * pulse, 0.68f * pulse, 0.04f, 24,
-                     ColorAlpha(Palette::UI_GOLD, 0.65f));
+        float pulse = 0.88f + 0.16f * std::sin(visualTime_ * 14.0f);
+        DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.74f * pulse, 0.74f * pulse, 0.025f, 24,
+                     ColorAlpha(Palette::UI_RED, 0.52f));
+        DrawCylinder({f.pos.x, 0.068f, f.pos.z}, 0.56f * pulse, 0.56f * pulse, 0.032f, 24,
+                     ColorAlpha(Palette::UI_GOLD, 0.62f));
     }
 
-    // Ground contact shadow (HD models cast full directional planar shadows + soft foot AO!)
-    if (!HDModelRegistry::HasHDModel(f.fighter)) {
-        float shadowScale = std::clamp(1.0f - f.pos.y * 0.16f, 0.42f, 1.0f);
-        DrawCylinder({f.pos.x, 0.042f, f.pos.z}, 0.54f * shadowScale, 0.54f * shadowScale, 0.008f, 20,
-                     ColorAlpha(BLACK, 0.36f * shadowScale));
-    }
-
-    // Resolve Phase 3 modular pose (blended crossfade pose during fight, or direct clip eval for Select/Inspect!)
+    // Resolve modular animation pose (shared with all 14 movesets & 6-phase attacks!)
     FighterPoseParams pose;
     if (poseOverride != nullptr) {
         pose = *poseOverride;
@@ -1258,57 +1322,36 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
     }
 
     const float t = f.animTime;
-    const float heightScale = pose.heightScale;
-    const float shoulderHalf = pose.shoulderHalf;
-    const float hipHalf = pose.hipHalf;
-    const float waistR = pose.waistR;
-    const float chestR = pose.chestR;
-    const float limbScale = pose.limbScale;
-    const bool isFemale = pose.isFemale;
-
-    const float extraYaw = pose.extraYaw;
-    const float bodyPitch = pose.bodyPitch;
-    const float bodyRoll = pose.bodyRoll;
-    const float torsoTwist = pose.torsoTwist;
-    const float hipY = pose.hipY;
-    const float hipShiftF = pose.hipShiftF;
-    const float hipShiftR = pose.hipShiftR;
-
-    const Vector3 lHandOff = pose.lHandOff;
-    const Vector3 rHandOff = pose.rHandOff;
-    const Vector3 lFootOff = pose.lFootOff;
-    const Vector3 rFootOff = pose.rFootOff;
-
     const bool chainsawsActive = pose.chainsawsActive || showPreviewChainsaws;
-    const bool wingsFlared = pose.wingsFlared;
+    const bool wingsFlared = pose.wingsFlared || (f.fighter == FighterId::Alina);
     const bool electricFist = pose.electricFist;
     const bool fireFist = pose.fireFist;
 
-    // Build rotated local 3D frame (right-handed: Cross(up, rgt) = +fwd, Cross(fwd, up) = +rgt!)
-    float yaw = f.facingYaw + extraYaw;
+    // Build rotated local 3D frame (right-handed: Cross(up, rgt) = +fwd, Cross(fwd, up) = +rgt)
+    float yaw = f.facingYaw + pose.extraYaw;
     Vector3 fwdFlat{std::cos(yaw), 0.0f, std::sin(yaw)};
     Vector3 rgtFlat{-fwdFlat.z, 0.0f, fwdFlat.x};
     Vector3 upWorld{0.0f, 1.0f, 0.0f};
 
-    float cp = std::cos(bodyPitch), sp = std::sin(bodyPitch);
+    float cp = std::cos(pose.bodyPitch), sp = std::sin(pose.bodyPitch);
     Vector3 tUp = Add3(Scale3(upWorld, cp), Scale3(fwdFlat, sp));
     Vector3 tFwd = Add3(Scale3(fwdFlat, cp), Scale3(upWorld, -sp));
-    float cr = std::cos(bodyRoll), sr = std::sin(bodyRoll);
+    float cr = std::cos(pose.bodyRoll), sr = std::sin(pose.bodyRoll);
     Vector3 torsoUp  = Norm3(Add3(Scale3(tUp, cr), Scale3(rgtFlat, sr)), upWorld);
     Vector3 torsoRgt = Norm3(Add3(Scale3(rgtFlat, cr), Scale3(tUp, -sr)), rgtFlat);
     Vector3 torsoFwd = Norm3(Cross3(torsoUp, torsoRgt), tFwd);
 
-    float ct = std::cos(torsoTwist), st = std::sin(torsoTwist);
+    float ct = std::cos(pose.torsoTwist), st = std::sin(pose.torsoTwist);
     Vector3 chestFwd = Norm3(Add3(Scale3(torsoFwd, ct), Scale3(torsoRgt, st)), torsoFwd);
     Vector3 chestRgt = Norm3(Add3(Scale3(torsoRgt, ct), Scale3(torsoFwd, -st)), torsoRgt);
 
+    // Map animation pose seamlessly to expressive Chibi 3D proportions (~1.36m tall!)
     Vector3 origin = f.pos;
-    Vector3 pelvis = LocalToWorld(origin, fwdFlat, rgtFlat, hipShiftF, hipShiftR, hipY);
-    Vector3 waist  = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.17f * heightScale);
-    Vector3 chest  = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.01f, 0.0f, 0.42f * heightScale);
-    Vector3 head   = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f, 0.0f, 0.74f * heightScale);
+    float chibiHipY = std::clamp(pose.hipY * 0.51f, 0.24f, 0.72f) + pose.hoverLift * 0.55f;
+    Vector3 pelvis = LocalToWorld(origin, fwdFlat, rgtFlat, pose.hipShiftF * 0.72f, pose.hipShiftR * 0.72f, chibiHipY);
+    Vector3 chest  = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.01f, 0.0f, 0.24f);
+    Vector3 head   = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f, 0.0f, 0.60f);
 
-    // Clamp limb effector targets to exact human anatomical reach (NEVER rubber-stretches!)
     auto clampReach = [&](Vector3 root, Vector3 target, float maxLen) {
         Vector3 d = Sub3(target, root);
         float len = Len3(d);
@@ -1318,32 +1361,42 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
         return target;
     };
 
-    // =========================================================================
-    // 3. SEAMLESS ANATOMICAL 2-BONE IK (LEGS + ARMS SHARED BY HD & CLASSIC RIGS)
-    // =========================================================================
-    float thighLen = 0.46f * heightScale;
-    float shinLen  = 0.45f * heightScale;
-    Vector3 lHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, -hipHalf, -0.04f);
-    Vector3 rHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f,  hipHalf, -0.04f);
-    Vector3 lFoot = clampReach(lHip, LocalToWorld(origin, fwdFlat, rgtFlat, lFootOff.x, lFootOff.y, lFootOff.z), (thighLen + shinLen) * 0.97f);
-    Vector3 rFoot = clampReach(rHip, LocalToWorld(origin, fwdFlat, rgtFlat, rFootOff.x, rFootOff.y, rFootOff.z), (thighLen + shinLen) * 0.97f);
+    // Chibi 2-Bone IK Legs (short, bouncy, super readable kicks & stances!)
+    float thighLen = 0.23f;
+    float shinLen  = 0.23f;
+    Vector3 lHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, -0.135f, -0.04f);
+    Vector3 rHip = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f,  0.135f, -0.04f);
+    Vector3 lFootTgt = LocalToWorld(origin, fwdFlat, rgtFlat,
+                                    pose.lFootOff.x * 0.68f, pose.lFootOff.y * 0.80f,
+                                    std::max(0.08f, pose.lFootOff.z * 0.68f));
+    Vector3 rFootTgt = LocalToWorld(origin, fwdFlat, rgtFlat,
+                                    pose.rFootOff.x * 0.68f, pose.rFootOff.y * 0.80f,
+                                    std::max(0.08f, pose.rFootOff.z * 0.68f));
+    Vector3 lFoot = clampReach(lHip, lFootTgt, (thighLen + shinLen) * 0.97f);
+    Vector3 rFoot = clampReach(rHip, rFootTgt, (thighLen + shinLen) * 0.97f);
+    Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, Add3(fwdFlat, Scale3(rgtFlat, -0.22f)), thighLen, shinLen);
+    Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, Add3(fwdFlat, Scale3(rgtFlat,  0.22f)), thighLen, shinLen);
 
-    Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, Add3(fwdFlat, Scale3(rgtFlat, -0.16f)), thighLen, shinLen);
-    Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, Add3(fwdFlat, Scale3(rgtFlat,  0.16f)), thighLen, shinLen);
-
-    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f, -shoulderHalf, 0.10f * heightScale);
-    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.0f,  shoulderHalf, 0.10f * heightScale);
-    float uArmLen = 0.30f * heightScale;
-    float fArmLen = 0.28f * heightScale;
+    // Chibi 2-Bone IK Arms (chunky cute gloves with clear punch arcs!)
+    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, -0.24f, 0.06f);
+    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f,  0.24f, 0.06f);
+    float uArmLen = 0.23f;
+    float fArmLen = 0.23f;
     float maxArmReach = (uArmLen + fArmLen) * 0.96f;
-    Vector3 lHand = clampReach(lSh, LocalToWorld(origin, fwdFlat, rgtFlat, lHandOff.x, lHandOff.y, lHandOff.z * heightScale), maxArmReach);
-    Vector3 rHand = clampReach(rSh, LocalToWorld(origin, fwdFlat, rgtFlat, rHandOff.x, rHandOff.y, rHandOff.z * heightScale), maxArmReach);
-    Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
-    Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.75f), Scale3(chestFwd, -0.55f)), uArmLen, fArmLen);
+    Vector3 lHandTgt = LocalToWorld(origin, fwdFlat, rgtFlat,
+                                    pose.lHandOff.x * 0.74f, pose.lHandOff.y * 0.92f,
+                                    std::clamp(0.32f + (pose.lHandOff.z - 0.65f) * 0.56f, 0.24f, 1.38f));
+    Vector3 rHandTgt = LocalToWorld(origin, fwdFlat, rgtFlat,
+                                    pose.rHandOff.x * 0.74f, pose.rHandOff.y * 0.92f,
+                                    std::clamp(0.32f + (pose.rHandOff.z - 0.65f) * 0.56f, 0.24f, 1.38f));
+    Vector3 lHand = clampReach(lSh, lHandTgt, maxArmReach);
+    Vector3 rHand = clampReach(rSh, rHandTgt, maxArmReach);
+    Vector3 lElb = SolveTwoBoneIK(lSh, lHand, Add3(Scale3(chestRgt, -0.78f), Scale3(chestFwd, -0.45f)), uArmLen, fArmLen);
+    Vector3 rElb = SolveTwoBoneIK(rSh, rHand, Add3(Scale3(chestRgt,  0.78f), Scale3(chestFwd, -0.45f)), uArmLen, fArmLen);
 
-    // Record live 3D Swept Ribbon Motion Trails during active attack phases!
+    // Record live 3D Swept Ribbon Motion Trails during active attacks!
     if (phase_ == DuelPhase::Fighting && poseOverride != nullptr && !demoActionFreeze_ && sim_.GetHitstopTimer() <= 0.0f) {
-        int pIdx = (f.player == PlayerId::Tupi) ? 0 : 1;
+        int pIdx = isTupi ? 0 : 1;
         Color trailCol = accent;
         if (electricFist) trailCol = {88, 224, 255, 255};
         else if (fireFist) trailCol = {255, 134, 42, 255};
@@ -1358,7 +1411,7 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             Vector3 dir = Norm3(Sub3(jointB, jointA), fwdFlat);
             Vector3 tip = Add3(jointB, Scale3(dir, tipExtend));
             Vector3 base = Add3(Scale3(jointA, 0.45f), Scale3(jointB, 0.55f));
-            if (prevTrailValid_[slot] && Len3(Sub3(tip, prevTrailTips_[slot])) > 0.035f) {
+            if (prevTrailValid_[slot] && Len3(Sub3(tip, prevTrailTips_[slot])) > 0.03f) {
                 MotionTrailQuad q{};
                 q.tipA = prevTrailTips_[slot];
                 q.baseA = prevTrailBases_[slot];
@@ -1377,631 +1430,411 @@ void DuelScene::DrawHumanFighter3D(const FighterState& f, bool altPalette, bool 
             prevTrailValid_[slot] = true;
         };
 
-        float rHandExt = chainsawsActive ? 0.54f : (prof.hasKatana ? 0.84f : 0.16f);
-        float lHandExt = chainsawsActive ? 0.54f : 0.16f;
+        float rHandExt = chainsawsActive ? 0.46f : (prof.hasKatana ? 0.68f : 0.16f);
+        float lHandExt = chainsawsActive ? 0.46f : 0.16f;
         recordLimbTrail(0, pose.trailRightHand, rElb, rHand, rHandExt);
         recordLimbTrail(1, pose.trailLeftHand,  lElb, lHand, lHandExt);
-        recordLimbTrail(2, pose.trailRightFoot, rKnee, rFoot, 0.18f);
-        recordLimbTrail(3, pose.trailLeftFoot,  lKnee, lFoot, 0.18f);
+        recordLimbTrail(2, pose.trailRightFoot, rKnee, rFoot, 0.16f);
+        recordLimbTrail(3, pose.trailLeftFoot,  lKnee, lFoot, 0.16f);
     }
 
-    // =========================================================================
-    // AAA SEAMLESS HIGH-POLY SKINNED PBR HUMANOID PATH (PHASE 2 & 3)
-    // =========================================================================
-    if (const HDFighterRig* hdRig = hdModels_.GetModel(f.fighter); hdRig != nullptr) {
-        HumanRigPose rigPose = HDModelRegistry::BuildRigPoseFromJoints(
-            pelvis, waist, chest, head,
-            torsoFwd, torsoRgt, torsoUp,
-            chestFwd, chestRgt,
-            lSh, lElb, lHand,
-            rSh, rElb, rHand,
-            lHip, lKnee, lFoot,
-            rHip, rKnee, rFoot,
-            fwdFlat, rgtFlat,
-            visualTime_, wingsFlared, chainsawsActive,
-            electricFist, fireFist, (f.hitFlashTimer > 0.04f));
+    // Silky-smooth plush/velvet fur material (zero woven cross-hatch lines on faces & fur!)
+    const PBRMaterialParams plushFur{PBRMaterialType::Standard, 0.72f, 0.0f, 0.14f, 0.0f};
 
-        // Forward Phase 3 critically-damped secondary motion springs (cloth, hair, wings)!
-        rigPose.clothSway = pose.clothSway;
-        rigPose.hairSway = pose.hairSway;
-        rigPose.wingSpread = pose.wingSpread;
-        rigPose.wingFlapBoost = pose.wingFlapBoost;
+    // Helper for computing a right-handed orthonormal basis aligned with an arbitrary bone axis (eUp)
+    auto makeAlignedBasis = [&](Vector3 dir, Vector3 fallbackFwd, Vector3& outFwd, Vector3& outRgt, Vector3& outUp) {
+        outUp = Norm3(dir, torsoUp);
+        outRgt = Norm3(Cross3(fallbackFwd, outUp), chestRgt);
+        outFwd = Norm3(Cross3(outUp, outRgt), fallbackFwd);
+    };
 
-        HDFighterPalette pal{};
-        pal.skin = prof.skinColor;
-        pal.hair = prof.hairColor;
-        pal.outfitPrimary = outfit1;
-        pal.outfitSecondary = outfit2;
-        pal.accent = accent;
-        pal.gloveLeather = (f.fighter == FighterId::Ryuji) ? Color{186, 32, 38, 255} : outfit2;
-        pal.eyeIris = (f.fighter == FighterId::Alina) ? Color{56, 198, 118, 255} : Color{86, 54, 34, 255};
-        pal.lipTone = (f.fighter == FighterId::Alina) ? Color{226, 128, 140, 255} : Color{198, 136, 120, 255};
-
-        // 1. Draw full Seamless High-Poly Skinned PBR Fighter!
-        pbr_.SetShadowPass(false);
-        hdRig->DrawPBR(rigPose, pal, pbr_, false);
-
-        // 2. Real-time Directional Projected Ground Shadow on Fight Arena Floor (Zero Z-fighting!)
-        if (phase_ == DuelPhase::Fighting && f.pos.y < 1.8f) {
-            if (lFoot.y < 0.25f) {
-                DrawCylinder({lFoot.x, 0.045f, lFoot.z}, 0.20f, 0.20f, 0.004f, 16, ColorAlpha(BLACK, 0.22f));
-            }
-            if (rFoot.y < 0.25f) {
-                DrawCylinder({rFoot.x, 0.045f, rFoot.z}, 0.20f, 0.20f, 0.004f, 16, ColorAlpha(BLACK, 0.22f));
-            }
-            StageLightingRig stageRig = DuelPBRRenderer::GetArenaRig(sim_.GetArena());
-            float shadowMat[16];
-            DuelPBRRenderer::BuildPlanarShadowMatrix(stageRig.keyDir, 0.052f, shadowMat);
-            rlDisableDepthMask();
-            pbr_.SetShadowPass(true);
-            rlPushMatrix();
-            rlMultMatrixf(shadowMat);
-            hdRig->DrawPBR(rigPose, pal, pbr_, true);
-            rlPopMatrix();
-            pbr_.SetShadowPass(false);
-            rlEnableDepthMask();
-        }
-
-        // 3. Signature Ryuji Electric Wind Fist crackling 3D lightning arcs!
-        if (electricFist) {
-            DrawSphere(rHand, 0.16f, ColorAlpha({92, 224, 255, 255}, 0.50f));
-            for (int arc = 0; arc < 5; ++arc) {
-                float a = visualTime_ * 22.0f + arc * (2.0f * PI / 5.0f);
-                Vector3 p1 = Add3(rHand, {std::cos(a) * 0.25f, std::sin(a * 1.4f) * 0.24f, std::sin(a) * 0.25f});
-                Vector3 p2 = Add3(rHand, {std::cos(a + 1.0f) * 0.30f, std::cos(a * 1.2f) * 0.22f, std::sin(a + 1.0f) * 0.30f});
-                DrawCylinderEx(rHand, p1, 0.015f, 0.008f, 6, {126, 238, 255, 255});
-                DrawCylinderEx(p1, p2, 0.011f, 0.005f, 6, WHITE);
-                DrawSphere(p2, 0.022f, WHITE);
-            }
-        }
-        return;
-    }
-
-    Color pantsCol = outfit1;
-    if (f.fighter == FighterId::Bara) pantsCol = outfit2;
-    else if (f.fighter == FighterId::Kael) pantsCol = outfit2;
-    else if (f.fighter == FighterId::Alina) pantsCol = skinCol;
-    else if (f.fighter == FighterId::Leon) pantsCol = outfit1;
-    else if (f.fighter == FighterId::Tariq) pantsCol = darkCol;          // Black tactical desert trousers
-    else if (f.fighter == FighterId::Zara) pantsCol = outfit2;           // Flowing purple mystic harem pants
-    else if (f.fighter == FighterId::Kenshin) pantsCol = outfit1;        // Dark samurai hakama
-    else if (f.fighter == FighterId::Meilin) pantsCol = {38, 34, 44, 255}; // Dark kung-fu leggings
-    else if (f.fighter == FighterId::Drago) pantsCol = outfit1;          // Iconic yellow JKD jumpsuit
-    else if (f.fighter == FighterId::Sergei) pantsCol = {34, 42, 62, 255}; // Dark commando trousers
-    else if (f.fighter == FighterId::Titan) pantsCol = skinCol;          // Bare muscular wrestler thighs!
-    else if (f.fighter == FighterId::Claire) pantsCol = skinCol;         // Elegant legs above white boots
-
-    Color shinCol = pantsCol;
-    if (f.fighter == FighterId::Alina) shinCol = outfit2;
-    else if (f.fighter == FighterId::Leon) shinCol = skinCol;
-    else if (f.fighter == FighterId::Taiga) shinCol = outfit2;
-    else if (f.fighter == FighterId::Titan) shinCol = {196, 42, 46, 255}; // Red-gold Lucha wrestling boots
-    else if (f.fighter == FighterId::Claire) shinCol = outfit1;           // Tall ivory-white Savate boots
-    else if (f.fighter == FighterId::Kenshin) shinCol = outfit2;          // Crimson samurai greaves
-
-    float thighR = 0.080f * limbScale;
-    float kneeR  = 0.064f * limbScale;
-    float ankleR = 0.052f * limbScale;
-    if (f.fighter == FighterId::Kael || f.fighter == FighterId::Zara) {
-        thighR *= 1.12f; kneeR *= 1.18f; ankleR *= 1.14f; // Loose flowing Capoeira / Harem trousers
-    }
-
-    DrawHumanLimb(lHip, lKnee, thighR, kneeR, pantsCol);
-    DrawHumanLimb(lKnee, lFoot, kneeR * 0.96f, ankleR, shinCol);
-    if (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) {
-        DrawLitSphere(lKnee, kneeR * 1.08f, (f.fighter == FighterId::Alina) ? outfit1 : outfit2);
-    } else if (f.fighter == FighterId::Titan) {
-        DrawLitSphere(lKnee, kneeR * 1.15f, outfit2); // Gold wrestler knee pads!
-    }
-
-    DrawHumanLimb(rHip, rKnee, thighR, kneeR, pantsCol);
-    DrawHumanLimb(rKnee, rFoot, kneeR * 0.96f, ankleR, shinCol);
-    if (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) {
-        DrawLitSphere(rKnee, kneeR * 1.08f, (f.fighter == FighterId::Alina) ? outfit1 : outfit2);
-    } else if (f.fighter == FighterId::Titan) {
-        DrawLitSphere(rKnee, kneeR * 1.15f, outfit2);
-    }
-
-    Color actualShoeCol = shoeCol;
-    if (f.fighter == FighterId::Claire) actualShoeCol = outfit1;
-    else if (f.fighter == FighterId::Titan) actualShoeCol = {196, 42, 46, 255};
-    else if (f.fighter == FighterId::Zara) actualShoeCol = Palette::UI_GOLD;
-    DrawLitEllipsoid(LocalToWorld(lFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
-                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, actualShoeCol);
-    DrawLitEllipsoid(LocalToWorld(rFoot, fwdFlat, rgtFlat, 0.055f, 0.0f, -0.01f),
-                     fwdFlat, rgtFlat, upWorld, 0.132f, 0.064f * limbScale, 0.050f, actualShoeCol);
-
-    // =========================================================================
-    // 4. CONTINUOUS SCULPTED HUMAN TORSO, V-TAPER / HOURGLASS & COSTUMES!
-    // =========================================================================
-    Color hipCol = (f.fighter == FighterId::Alina || f.fighter == FighterId::Claire) ? outfit2 : pantsCol;
-    if (f.fighter == FighterId::Titan) hipCol = outfit1; // Emerald wrestler trunks!
-    Color torsoCol = (f.fighter == FighterId::Titan) ? skinCol : outfit1; // Titan fights bare-chested like King!
-    DrawLitEllipsoid(pelvis, torsoFwd, torsoRgt, torsoUp, 0.120f * limbScale, hipHalf + 0.058f, 0.115f, hipCol);
-    DrawHumanLimb(pelvis, waist, waistR + 0.018f, waistR + 0.008f,
-                  (f.fighter == FighterId::Alina) ? outfit2 : ((f.fighter == FighterId::Zara) ? skinCol : torsoCol));
-    DrawHumanLimb(waist, chest, waistR + 0.015f, chestR * 0.92f, torsoCol);
-    DrawLitEllipsoid(chest, chestFwd, chestRgt, torsoUp, 0.138f * limbScale, chestR + 0.052f, 0.175f * heightScale, torsoCol);
-
-    Color shoulderBridgeCol = (f.fighter == FighterId::Bara) ? outfit1 : torsoCol;
-    DrawHumanLimb(lSh, rSh, 0.068f * limbScale, 0.068f * limbScale, shoulderBridgeCol);
-
-    if (f.fighter == FighterId::Ryuji) {
-        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.108f, 0.0f, 0.065f),
-                         chestFwd, chestRgt, torsoUp, 0.048f, 0.072f, 0.098f, skinCol);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.140f, waistR + 0.058f, 0.038f, outfit2);
-        float beltSway = std::sin(t * 6.0f) * 0.04f;
-        DrawHumanLimb(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.135f, -0.025f, 0.0f),
-                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.165f, -0.075f + beltSway, -0.25f),
-                      0.022f, 0.018f, outfit2);
-        DrawHumanLimb(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.135f,  0.025f, 0.0f),
-                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.160f,  0.080f - beltSway, -0.23f),
-                      0.022f, 0.018f, outfit2);
-    } else if (f.fighter == FighterId::Alina) {
-        // ALISA-STYLE ROSE-MAGENTA BATTLE DRESS + WHITE LACE PETTICOAT + SLEEK FEATHERED WINGS!
-        DrawLitEllipsoid(waist, chestFwd, chestRgt, torsoUp, 0.115f, waistR + 0.048f, 0.074f, outfit2);
-        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.138f, 0.0f, 0.02f), 0.034f, accent);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.255f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.278f, 0.36f * heightScale, outfit1);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.205f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.270f, 0.54f * heightScale, outfit2);
-
-        float wingFlap = std::sin(t * (wingsFlared ? 18.0f : 4.8f)) * (wingsFlared ? 0.12f : 0.04f);
-        float wingSpread = wingsFlared ? 1.05f : 0.76f;
-        Vector3 wingHub = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.14f, 0.0f, 0.06f);
-        DrawLitSphere(wingHub, 0.070f, outfit1);
-        DrawSphere(LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.05f, 0.0f, 0.0f), 0.042f, accent);
-
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            const float bladeAngles[3] = {0.42f, 0.14f, -0.18f};
-            const float bladeLengths[3] = {0.72f, 0.56f, 0.40f};
-            const float bladeWidths[3] = {0.11f, 0.095f, 0.080f};
-            const Color bladeCols[3] = {
-                ColorAlpha(accent, 0.88f),
-                outfit1,
-                ColorAlpha({255, 108, 194, 255}, 0.90f)
-            };
-            for (int b = 0; b < 3; ++b) {
-                float len = bladeLengths[b] * (0.85f + wingSpread * 0.25f);
-                Vector3 bTip = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp,
-                                                 -0.28f - len * 0.42f - wingFlap * (1.0f - b * 0.25f),
-                                                 s * (0.14f + len * 0.88f * wingSpread),
-                                                 bladeAngles[b] * len + wingFlap * 0.35f);
-                Vector3 bMid = Scale3(Add3(wingHub, bTip), 0.5f);
-                Vector3 bAxis = Norm3(Sub3(bTip, wingHub), chestRgt);
-                Vector3 bNorm = Norm3(Cross3(bAxis, torsoUp), chestFwd);
-                Vector3 bFlatUp = Norm3(Cross3(bNorm, bAxis), torsoUp);
-                DrawLitEllipsoid(bMid, bAxis, bNorm, bFlatUp, len * 0.52f, 0.018f, bladeWidths[b], bladeCols[b]);
-            }
-            if (wingsFlared) {
-                Vector3 jetBase = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.18f, s * 0.26f, -0.06f);
-                Vector3 jetEnd  = LocalBasisToWorld(wingHub, chestFwd, chestRgt, torsoUp, -0.68f, s * 0.46f, -0.20f);
-                DrawCylinderEx(jetBase, jetEnd, 0.044f, 0.005f, 10, ColorAlpha(accent, 0.78f));
-            }
-        }
-    } else if (f.fighter == FighterId::Taiga) {
-        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.112f, 0.0f, 0.06f),
-                         chestFwd, chestRgt, torsoUp, 0.046f, 0.078f, 0.105f, outfit2);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.138f, waistR + 0.056f, 0.038f, darkCol);
-    } else if (f.fighter == FighterId::Bara) {
-        DrawLitEllipsoid(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.115f, 0.0f, 0.02f),
-                         chestFwd, chestRgt, torsoUp, 0.062f, 0.082f, 0.145f, skinCol);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.168f, waistR + 0.064f, 0.045f, darkCol);
-        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.168f, 0.0f, 0.0f),
-                   torsoFwd, torsoRgt, torsoUp, 0.040f, 0.092f, 0.068f, Palette::UI_GOLD);
-    } else if (f.fighter == FighterId::Leon) {
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.050f, outfit2);
-    } else if (f.fighter == FighterId::Kael) {
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.142f, waistR + 0.058f, 0.044f, accent);
-    } else if (f.fighter == FighterId::Tariq) {
-        // SHAHEEN-STYLE DESERT TUNIC + BURGUNDY DIAGONAL SHOULDER SASH + GOLD BELT!
-        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.06f, -shoulderHalf * 0.75f, 0.10f),
-                      LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.10f,  waistR * 0.85f, -0.02f),
-                      0.042f, 0.042f, outfit2);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.148f, waistR + 0.060f, 0.046f, outfit2);
-        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.148f, 0.0f, 0.0f),
-                   torsoFwd, torsoRgt, torsoUp, 0.032f, 0.074f, 0.052f, accent);
-        // Draped desert scarf tail flowing down his left back shoulder!
-        float scarfSway = std::sin(t * 5.0f) * 0.06f;
-        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.10f, -0.12f, 0.12f),
-                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.26f, -0.18f + scarfSway, -0.06f),
-                      0.056f, 0.040f, outfit2);
-    } else if (f.fighter == FighterId::Zara) {
-        // ZAFINA-STYLE MYSTIC CRIMSON-GOLD TOP + GOLD WAIST COINS + PURPLE SASH!
-        DrawLitEllipsoid(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.04f),
-                         torsoFwd, torsoRgt, torsoUp, 0.132f, hipHalf + 0.064f, 0.036f, Palette::UI_GOLD);
-        DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.02f), 0.036f, Palette::UI_GOLD);
-        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.155f, 0.0f, 0.02f), 0.020f, accent);
-    } else if (f.fighter == FighterId::Kenshin) {
-        // YOSHIMITSU-STYLE CYBER-SAMURAI CHEST ARMOR PLATES + CRIMSON SASH + SHOULDER PAULDRONS!
-        DrawLitBox(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.10f, 0.0f, 0.02f),
-                   chestFwd, chestRgt, torsoUp, 0.10f, 0.24f, 0.22f, outfit2);
-        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.16f, 0.0f, 0.02f), 0.040f, accent);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.145f, waistR + 0.062f, 0.048f, outfit2);
-        DrawLitBox(LocalBasisToWorld(lSh, chestFwd, chestRgt, torsoUp, 0.0f, -0.04f, 0.04f),
-                   chestFwd, chestRgt, torsoUp, 0.14f, 0.13f, 0.06f, outfit2);
-        DrawLitBox(LocalBasisToWorld(rSh, chestFwd, chestRgt, torsoUp, 0.0f,  0.04f, 0.04f),
-                   chestFwd, chestRgt, torsoUp, 0.14f, 0.13f, 0.06f, outfit2);
-    } else if (f.fighter == FighterId::Meilin) {
-        // XIAOYU-STYLE CRIMSON & GOLD QIPAO KUNG-FU TUNIC + FLARED GOLD-TRIMMED SKIRT!
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.118f, waistR + 0.048f, 0.038f, outfit2);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.22f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.255f, 0.36f * heightScale, outfit2);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.18f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.245f, 0.48f * heightScale, outfit1);
-    } else if (f.fighter == FighterId::Drago) {
-        // MARSHALL LAW / BRUCE LEE ICONIC YELLOW-AND-BLACK JUMPSUIT STRIPES & BLACK WAIST SASH!
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.140f, waistR + 0.056f, 0.036f, outfit2);
-        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, -chestR, 0.08f),
-                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f, -hipHalf, -0.04f),
-                      0.026f, 0.026f, outfit2);
-        DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f,  chestR, 0.08f),
-                      LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.02f,  hipHalf, -0.04f),
-                      0.026f, 0.026f, outfit2);
-    } else if (f.fighter == FighterId::Sergei) {
-        // DRAGUNOV-STYLE DARK NAVY MILITARY TRENCH COAT + RED EPAULETTES + SILVER BUTTONS!
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.34f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.265f, 0.62f * heightScale, outfit1);
-        DrawLitBox(LocalBasisToWorld(lSh, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.06f),
-                   chestFwd, chestRgt, torsoUp, 0.08f, 0.11f, 0.03f, outfit2);
-        DrawLitBox(LocalBasisToWorld(rSh, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.06f),
-                   chestFwd, chestRgt, torsoUp, 0.08f, 0.11f, 0.03f, outfit2);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.150f, waistR + 0.062f, 0.044f, darkCol);
-        for (int b = 0; b < 3; ++b) {
-            DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.135f, -0.045f, 0.06f - b * 0.09f), 0.014f, {220, 228, 240, 255});
-            DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.135f,  0.045f, 0.06f - b * 0.09f), 0.014f, {220, 228, 240, 255});
-        }
-    } else if (f.fighter == FighterId::Titan) {
-        // KING-STYLE CHAMPIONSHIP GOLD WRESTLING BELT + EMERALD-GOLD TRUNKS!
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.174f, waistR + 0.068f, 0.056f, outfit2);
-        DrawLitBox(LocalBasisToWorld(waist, torsoFwd, torsoRgt, torsoUp, 0.178f, 0.0f, 0.0f),
-                   torsoFwd, torsoRgt, torsoUp, 0.045f, 0.125f, 0.085f, Palette::UI_GOLD);
-    } else if (f.fighter == FighterId::Claire) {
-        // LILI-STYLE ARISTOCRATIC IVORY JACKET + CRIMSON BOW + LAYERED FLARED SAVATE SKIRT!
-        DrawLitSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.04f), 0.042f, outfit2);
-        DrawLitEllipsoid(waist, torsoFwd, torsoRgt, torsoUp, 0.118f, waistR + 0.048f, 0.045f, outfit2);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.26f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.285f, 0.40f * heightScale, outfit2);
-        DrawLitCone(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.21f * heightScale),
-                    torsoFwd, torsoRgt, torsoUp, 0.270f, 0.54f * heightScale, outfit1);
-    }
-
-    // =========================================================================
-    // 5. SEAMLESS 2-BONE IK ARMS, GLOVES, CHAINSAWS, ENERGY KATANA & AZAZEL CLAW!
-    // =========================================================================
-    Color sleeveCol = skinCol;
-    Color foreArmCol = skinCol;
-    if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga || f.fighter == FighterId::Tariq ||
-        f.fighter == FighterId::Meilin || f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei ||
-        f.fighter == FighterId::Claire || f.fighter == FighterId::Kenshin) {
-        sleeveCol = outfit1;
-        if (f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei ||
-            f.fighter == FighterId::Claire || f.fighter == FighterId::Kenshin || f.fighter == FighterId::Tariq) {
-            foreArmCol = outfit1;
-        }
-    }
-    if (f.fighter == FighterId::Alina) {
-        sleeveCol = outfit1;
-        foreArmCol = outfit1;
-    }
-
-    Color handCol = skinCol;
-    if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Bara || f.fighter == FighterId::Leon ||
-        f.fighter == FighterId::Claire) handCol = {216, 44, 52, 255};
-    else if (f.fighter == FighterId::Alina) handCol = outfit2;
-    else if (f.fighter == FighterId::Tariq || f.fighter == FighterId::Sergei || f.fighter == FighterId::Kenshin) handCol = darkCol;
-    else if (f.fighter == FighterId::Zara) handCol = {148, 36, 206, 255}; // Cursed violet Azazel right hand!
-    else if (f.fighter == FighterId::Titan) handCol = outfit2;
-
-    float shR  = 0.064f * limbScale;
-    float elbR = 0.050f * limbScale;
-    float wrR  = 0.042f * limbScale;
-    DrawHumanLimb(lSh, lElb, shR, elbR, sleeveCol);
-    DrawHumanLimb(lElb, lHand, elbR * 0.96f, wrR, foreArmCol);
-    DrawHumanLimb(rSh, rElb, shR, elbR, sleeveCol);
-    DrawHumanLimb(rElb, rHand, elbR * 0.96f, wrR, (f.fighter == FighterId::Zara) ? Color{138, 38, 198, 255} : foreArmCol);
-
-    float fistR = prof.hasBoxingGloves ? 0.112f : (0.062f * limbScale);
-    DrawLitSphere(lHand, fistR, (f.fighter == FighterId::Zara) ? skinCol : handCol);
-    DrawLitSphere(rHand, fistR, handCol);
-    if (prof.hasBoxingGloves) {
-        DrawLitSphere(Add3(Scale3(lHand, 0.78f), Scale3(lElb, 0.22f)), 0.078f, outfit2);
-        DrawLitSphere(Add3(Scale3(rHand, 0.78f), Scale3(rElb, 0.22f)), 0.078f, outfit2);
-    }
-
-    // ZARA'S (ZAFINA-STYLE) CURSED GLOWING AZAZEL MYSTIC CLAW AURA!
-    if (prof.hasMysticClaw) {
-        bool clawSurging = (f.state == FighterActionState::Attacking &&
-                            (f.currentMove.anim == MoveAnimStyle::MysticClaw || f.currentMove.anim == MoveAnimStyle::SpiderCrawl));
-        float clawScale = clawSurging ? 1.55f : 0.92f;
-        Vector3 cDir = Norm3(Sub3(rHand, rElb), fwdFlat);
-        Vector3 cRgt = Norm3(Cross3(cDir, upWorld), rgtFlat);
-        Vector3 cUp  = Norm3(Cross3(cRgt, cDir), upWorld);
-        DrawSphere(rHand, 0.115f * clawScale, ColorAlpha({186, 46, 255, 255}, clawSurging ? 0.68f : 0.40f));
-        for (int cl = -1; cl <= 1; ++cl) {
-            Vector3 clBase = Add3(rHand, Scale3(cRgt, cl * 0.042f * clawScale));
-            Vector3 clTip  = Add3(Add3(clBase, Scale3(cDir, 0.26f * clawScale)), Scale3(cUp, (cl == 0 ? 0.04f : -0.02f)));
-            DrawCylinderEx(clBase, clTip, 0.022f * clawScale, 0.004f, 8, ColorAlpha({226, 78, 255, 255}, 0.92f));
-        }
-    }
-
-    // KENSHIN'S (YOSHIMITSU-STYLE) HELD GLOWING ENERGY KATANA!
-    if (prof.hasKatana) {
-        Vector3 kDir = Norm3(Sub3(rHand, rElb), fwdFlat);
-        if (f.state != FighterActionState::Attacking) {
-            // Angled dramatic ready katana pose!
-            kDir = Norm3(Add3(Scale3(chestFwd, 0.72f), Add3(Scale3(torsoUp, 0.56f), Scale3(chestRgt, 0.40f))), chestFwd);
-        }
-        Vector3 kRgt = Norm3(Cross3(kDir, upWorld), rgtFlat);
-        Vector3 kUp  = Norm3(Cross3(kRgt, kDir), upWorld);
-        Vector3 hilt = Add3(rHand, Scale3(kDir, -0.14f));
-        Vector3 guard = Add3(rHand, Scale3(kDir, 0.06f));
-        Vector3 bladeMid = Add3(guard, Scale3(kDir, 0.46f));
-        Vector3 bladeTip = Add3(guard, Scale3(kDir, 0.90f));
-        DrawHumanLimb(hilt, guard, 0.024f, 0.024f, darkCol);
-        DrawLitSphere(guard, 0.052f, Palette::UI_GOLD);
-        DrawLitBox(bladeMid, kDir, kRgt, kUp, 0.86f, 0.016f, 0.044f, WHITE);
-        DrawLitBox(bladeMid, kDir, kRgt, kUp, 0.92f, 0.028f, 0.072f, ColorAlpha(accent, 0.65f));
-        DrawSphere(bladeTip, 0.036f, ColorAlpha(accent, 0.88f));
-    }
-
-    // ALINA'S DEPLOYABLE TWIN FOREARM ENERGY CHAINSAWS (ALISA DESTRUCTIVE FORM!)
-    if (prof.hasWingsAndChainsaws && chainsawsActive) {
-        auto drawForearmChainsaw = [&](Vector3 elb, Vector3 hand) {
-            Vector3 sawDir = Norm3(Sub3(hand, elb), fwdFlat);
-            Vector3 sawRgt = Norm3(Cross3(sawDir, upWorld), rgtFlat);
-            Vector3 sawUp  = Norm3(Cross3(sawRgt, sawDir), upWorld);
-            Vector3 sawBase = Add3(hand, Scale3(sawDir, 0.04f));
-            Vector3 sawMid  = Add3(sawBase, Scale3(sawDir, 0.30f));
-            Vector3 sawTip  = Add3(sawBase, Scale3(sawDir, 0.58f));
-            DrawLitBox(Add3(sawBase, Scale3(sawDir, 0.06f)), sawDir, sawRgt, sawUp, 0.20f, 0.070f, 0.088f, outfit1);
-            DrawLitBox(sawMid, sawDir, sawRgt, sawUp, 0.52f, 0.024f, 0.090f, {255, 72, 174, 255});
-            DrawLitBox(sawMid, sawDir, sawRgt, sawUp, 0.56f, 0.012f, 0.124f, ColorAlpha(accent, 0.78f));
-            float spinPhase = std::fmod(visualTime_ * 26.0f, 1.0f);
-            for (int k = 0; k < 4; ++k) {
-                float u = std::fmod(spinPhase + k * 0.25f, 1.0f);
-                Vector3 toothTop = Add3(Add3(sawBase, Scale3(sawDir, 0.12f + u * 0.42f)), Scale3(sawUp,  0.070f));
-                Vector3 toothBot = Add3(Add3(sawBase, Scale3(sawDir, 0.54f - u * 0.42f)), Scale3(sawUp, -0.070f));
-                DrawSphere(toothTop, 0.020f, WHITE);
-                DrawSphere(toothBot, 0.020f, WHITE);
-            }
-            DrawSphere(sawTip, 0.048f, ColorAlpha(accent, 0.88f));
+    // Pass 1: Full PBR Chibi 3D Tupi / Rara!
+    pbr_.SetShadowPass(false);
+    {
+        auto setMat = [&](const PBRMaterialParams& mat) {
+            pbr_.SetMaterial(mat);
         };
-        drawForearmChainsaw(lElb, lHand);
-        drawForearmChainsaw(rElb, rHand);
+
+        // 1. Soft Plush Chibi Torso & Belly
+        setMat(plushFur);
+        Vector3 torsoMid = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.14f);
+        DrawLitEllipsoid(torsoMid, chestFwd, chestRgt, torsoUp, 0.22f, 0.25f, 0.26f, furMain);
+
+        // Cream belly patch (Tupi) or cute flared A-line chibi dress (Rara)
+        if (isTupi) {
+            Vector3 bellyPos = LocalBasisToWorld(pelvis, chestFwd, chestRgt, torsoUp, 0.135f, 0.0f, 0.13f);
+            DrawLitEllipsoid(bellyPos, chestFwd, chestRgt, torsoUp, 0.13f, 0.16f, 0.19f, furLight);
+        } else {
+            setMat(DuelPBRRenderer::PresetFabric(0.76f, 0.16f));
+            Color dressCol = {236, 92, 156, 255};
+            Vector3 dressSway = Scale3(pose.clothSway, 0.35f);
+            // Upper bodice cleanly hugging chest
+            Vector3 bodicePos = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.15f);
+            DrawLitEllipsoid(bodicePos, chestFwd, chestRgt, torsoUp, 0.228f, 0.255f, 0.185f, dressCol);
+            // Cute flared A-line skirt cone (wide at hem, tapering smoothly up into waist!)
+            Vector3 skirtHem = Add3(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, -0.10f), dressSway);
+            DrawLitCone(skirtHem, chestFwd, chestRgt, torsoUp, 0.295f, 0.34f, dressCol);
+            // Soft cream-white lace hem & crisp Peter Pan collar
+            DrawLitEllipsoid(Add3(skirtHem, Scale3(torsoUp, 0.018f)), chestFwd, chestRgt, torsoUp, 0.275f, 0.285f, 0.026f, {255, 246, 250, 255});
+            Vector3 collarPos = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, 0.0f, 0.11f);
+            DrawLitEllipsoid(collarPos, chestFwd, chestRgt, torsoUp, 0.185f, 0.215f, 0.048f, WHITE);
+        }
+
+        // Fighting Style Waist Belt / Sash!
+        setMat(DuelPBRRenderer::PresetLeather(0.45f));
+        Vector3 beltPos = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, 0.0f, 0.0f, 0.07f);
+        DrawLitEllipsoid(beltPos, chestFwd, chestRgt, torsoUp, 0.242f, 0.264f, 0.046f, styleSec);
+        Vector3 knotPos = LocalBasisToWorld(beltPos, chestFwd, chestRgt, torsoUp, 0.22f, 0.0f, -0.01f);
+        DrawLitSphere(knotPos, 0.048f, styleSec);
+        for (int side = -1; side <= 1; side += 2) {
+            Vector3 tailTip = Add3(
+                LocalBasisToWorld(knotPos, chestFwd, chestRgt, torsoUp, 0.04f, side * 0.065f, -0.17f),
+                Scale3(pose.clothSway, 0.65f));
+            DrawOrganicBone(knotPos, tailTip, 0.028f, styleSec);
+        }
+
+        // Helper for mathematically C1-seamless plush limb capsules (matching cylinder + end-cap radii = zero pinch or seam!)
+        auto drawSeamlessLimb = [&](Vector3 a, Vector3 b, float r, Color col) {
+            DrawLitLimb(a, b, r, col);
+            DrawLitSphere(a, r, col);
+            DrawLitSphere(b, r, col);
+        };
+
+        // 2. Seamless Plush Chibi Legs & Feet (C1-smooth uniform capsules, zero creases!)
+        setMat(plushFur);
+        drawSeamlessLimb(lHip, lKnee, 0.084f, furMain);
+        drawSeamlessLimb(rHip, rKnee, 0.084f, furMain);
+        Color shinCol = (f.fighter == FighterId::Taiga) ? Color{242, 246, 255, 255} : furMain;
+        if (f.fighter == FighterId::Taiga) setMat(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
+        drawSeamlessLimb(lKnee, lFoot, 0.078f, shinCol);
+        drawSeamlessLimb(rKnee, rFoot, 0.078f, shinCol);
+        Color footCol = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Kael) ? furLight : styleSec;
+        setMat(DuelPBRRenderer::PresetLeather(0.42f));
+        DrawLitEllipsoid(Add3(lFoot, Scale3(fwdFlat, 0.04f)), fwdFlat, rgtFlat, upWorld, 0.13f, 0.095f, 0.075f, footCol);
+        DrawLitEllipsoid(Add3(rFoot, Scale3(fwdFlat, 0.04f)), fwdFlat, rgtFlat, upWorld, 0.13f, 0.095f, 0.075f, footCol);
+
+        // 3. Seamless Plush Chibi Arms & Martial Arts Gloves
+        setMat(plushFur);
+        drawSeamlessLimb(lSh, lElb, 0.074f, furMain);
+        drawSeamlessLimb(rSh, rElb, 0.074f, furMain);
+        drawSeamlessLimb(lElb, lHand, 0.070f, furMain);
+        drawSeamlessLimb(rElb, rHand, 0.070f, furMain);
+
+        float gloveR = (f.fighter == FighterId::Bara || f.fighter == FighterId::Leon) ? 0.116f : 0.096f;
+        setMat(DuelPBRRenderer::PresetLeather(0.34f));
+        DrawLitSphere(lHand, gloveR, gloveCol);
+        DrawLitSphere(rHand, gloveR, gloveCol);
+        Vector3 lCuff = Add3(Scale3(lHand, 0.72f), Scale3(lElb, 0.28f));
+        Vector3 rCuff = Add3(Scale3(rHand, 0.72f), Scale3(rElb, 0.28f));
+        DrawLitSphere(lCuff, gloveR * 0.76f, accent);
+        DrawLitSphere(rCuff, gloveR * 0.76f, accent);
+
+        // 4. Fluffy Seamless Tail (Tupi: Curved Plush Squirrel Tail | Rara: White Bunny Pom-Pom!)
+        setMat(plushFur);
+        if (isTupi) {
+            Vector3 t0 = LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.18f, 0.0f, 0.05f);
+            Vector3 t1 = Add3(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.35f, std::sin(t * 4.5f) * 0.045f, 0.23f),
+                              Scale3(pose.clothSway, 0.60f));
+            Vector3 t2 = Add3(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.32f, std::sin(t * 4.5f - 0.6f) * 0.085f, 0.43f),
+                              Scale3(pose.clothSway, 1.00f));
+            DrawOrganicBone(t0, t1, 0.115f, furMain);
+            Vector3 tailFwd, tailRgt, tailUp;
+            makeAlignedBasis(Sub3(t2, t0), chestFwd, tailFwd, tailRgt, tailUp);
+            DrawLitEllipsoid(t1, tailFwd, tailRgt, tailUp, 0.155f, 0.145f, 0.195f, furMain);
+            DrawLitEllipsoid(t2, chestFwd, chestRgt, torsoUp, 0.148f, 0.140f, 0.158f, furMain);
+            DrawLitEllipsoid(Add3(t2, Scale3(chestFwd, 0.055f)), chestFwd, chestRgt, torsoUp, 0.095f, 0.105f, 0.115f, furLight);
+        } else {
+            Vector3 pomPos = Add3(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.26f, 0.0f, 0.05f),
+                                  Scale3(pose.clothSway, 0.45f));
+            DrawLitSphere(pomPos, 0.118f, WHITE);
+        }
+
+        // 5. Big Expressive Chibi Head!
+        setMat(plushFur);
+        DrawLitEllipsoid(head, chestFwd, chestRgt, torsoUp, 0.30f, 0.34f, 0.29f, furMain);
+
+        // Tupi Smooth Tapered Squirrel Ears OR Rara Sleek Plush Bunny Ears + Mint Bow!
+        if (isTupi) {
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                Vector3 eBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, s * 0.195f, 0.195f);
+                Vector3 eTip  = Add3(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, s * 0.315f, 0.465f),
+                                     Scale3(pose.hairSway, 0.50f));
+                Vector3 eDir = Sub3(eTip, eBase);
+                float eLen = Len3(eDir);
+                Vector3 eFwd, eRgt, eUp;
+                makeAlignedBasis(eDir, chestFwd, eFwd, eRgt, eUp);
+                // Clean tapered squirrel ear cone (zero tip bobble!)
+                DrawLitCone(eBase, eFwd, eRgt, eUp, 0.112f, eLen, furMain);
+                // Inner warm cream ear cone slightly offset forward
+                Vector3 iBase = Add3(Add3(eBase, Scale3(eFwd, 0.036f)), Scale3(eUp, 0.022f));
+                DrawLitCone(iBase, eFwd, eRgt, eUp, 0.068f, eLen * 0.74f, furLight);
+            }
+            // Cute little forehead fur tuft
+            DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.05f, 0.0f, 0.295f),
+                             chestFwd, chestRgt, torsoUp, 0.075f, 0.088f, 0.065f, furMain);
+        } else {
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                float earBounce = std::sin(t * 4.2f + s * 0.6f) * 0.026f;
+                Vector3 eBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.140f, 0.22f);
+                Vector3 eTip  = Add3(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.05f, s * 0.215f + earBounce, 0.64f),
+                                     Scale3(pose.hairSway, 1.05f));
+                Vector3 eDir = Sub3(eTip, eBase);
+                float eLen = Len3(eDir);
+                Vector3 eMid = Scale3(Add3(eBase, eTip), 0.5f);
+                Vector3 eFwd, eRgt, eUp;
+                makeAlignedBasis(eDir, chestFwd, eFwd, eRgt, eUp);
+                // Single sleek flattened plush bunny ear (zero mid-joint ring!)
+                DrawLitEllipsoid(eMid, eFwd, eRgt, eUp, 0.054f, 0.088f, eLen * 0.54f, furMain);
+                Vector3 iMid = Add3(eMid, Scale3(eFwd, 0.034f));
+                DrawLitEllipsoid(iMid, eFwd, eRgt, eUp, 0.026f, 0.052f, eLen * 0.39f, furLight);
+            }
+            // Signature Mint Green Ribbon Bow at ear base!
+            setMat(DuelPBRRenderer::PresetLeather(0.32f));
+            Vector3 bowCen = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.08f, 0.16f, 0.27f);
+            DrawLitSphere(bowCen, 0.042f, bowCol);
+            DrawLitEllipsoid(LocalBasisToWorld(bowCen, chestFwd, chestRgt, torsoUp, 0.01f, -0.062f, 0.015f),
+                             chestFwd, chestRgt, torsoUp, 0.035f, 0.068f, 0.048f, bowCol);
+            DrawLitEllipsoid(LocalBasisToWorld(bowCen, chestFwd, chestRgt, torsoUp, 0.01f,  0.062f, 0.015f),
+                             chestFwd, chestRgt, torsoUp, 0.035f, 0.068f, 0.048f, bowCol);
+        }
+
+        // 6. Expressive Chibi Face Details
+        {
+            setMat(plushFur);
+            Vector3 snoutPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.255f, 0.0f, -0.065f);
+            DrawLitEllipsoid(snoutPos, chestFwd, chestRgt, torsoUp, 0.095f, 0.135f, 0.085f, furLight);
+            setMat(DuelPBRRenderer::PresetLeather(0.30f));
+            Vector3 nosePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.335f, 0.0f, -0.030f);
+            DrawLitEllipsoid(nosePos, chestFwd, chestRgt, torsoUp, 0.032f, 0.045f, 0.030f, isTupi ? darkInk : furDark);
+
+            setMat(plushFur);
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                Vector3 blushPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.238f, s * 0.185f, -0.055f);
+                DrawLitEllipsoid(blushPos, chestFwd, chestRgt, torsoUp, 0.025f, 0.062f, 0.038f, cheekCol);
+            }
+
+            bool fierce = (f.state == FighterActionState::Attacking || f.state == FighterActionState::BlockStun);
+            bool happy  = (f.state == FighterActionState::Victory);
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                Vector3 eyePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.255f, s * 0.125f, 0.032f);
+                setMat(DuelPBRRenderer::PresetEye());
+                if (happy) {
+                    DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.034f, 0.056f, 0.022f, darkInk);
+                } else {
+                    DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.044f, 0.062f, 0.072f, WHITE);
+                    Vector3 irisPos = LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.024f, -s * 0.008f, -0.004f);
+                    DrawLitEllipsoid(irisPos, chestFwd, chestRgt, torsoUp, 0.032f, 0.046f, 0.056f, darkInk);
+                    setMat(DuelPBRRenderer::PresetEmissive(1.6f));
+                    DrawLitSphere(LocalBasisToWorld(irisPos, chestFwd, chestRgt, torsoUp, 0.022f, s * 0.016f, 0.022f), 0.017f, WHITE);
+                    DrawLitSphere(LocalBasisToWorld(irisPos, chestFwd, chestRgt, torsoUp, 0.024f, -s * 0.014f, -0.016f), 0.009f, WHITE);
+                }
+                setMat(plushFur);
+                Vector3 browIn  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.268f, s * 0.068f, fierce ? 0.106f : 0.132f);
+                Vector3 browOut = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.250f, s * 0.185f, fierce ? 0.138f : 0.122f);
+                DrawOrganicBone(browIn, browOut, 0.016f, darkInk);
+            }
+
+            // 7. Rumah Tupi & Rara Accessories (Glasses / Scarf integration!)
+            if (loadout.accessory == AccessoryType::RoundGlasses || loadout.accessory == AccessoryType::StarShades) {
+                setMat(DuelPBRRenderer::PresetMetal(0.24f, 0.90f));
+                Color frameCol = (loadout.accessory == AccessoryType::StarShades) ? Palette::UI_GOLD : Color{56, 62, 78, 255};
+                for (int side = -1; side <= 1; side += 2) {
+                    float s = static_cast<float>(side);
+                    Vector3 lensPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.295f, s * 0.125f, 0.032f);
+                    DrawLitEllipsoid(lensPos, chestFwd, chestRgt, torsoUp, 0.016f, 0.082f, 0.074f, frameCol);
+                    if (loadout.accessory == AccessoryType::StarShades) {
+                        DrawLitEllipsoid(Add3(lensPos, Scale3(chestFwd, 0.010f)), chestFwd, chestRgt, torsoUp,
+                                         0.012f, 0.064f, 0.056f, {255, 96, 152, 255});
+                    }
+                }
+                DrawOrganicBone(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.30f, -0.05f, 0.035f),
+                                LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.30f,  0.05f, 0.035f),
+                                0.012f, frameCol);
+            } else if (loadout.accessory == AccessoryType::Scarf) {
+                setMat(DuelPBRRenderer::PresetFabric(0.84f, 0.15f));
+                Color scarfCol = isTupi ? Color{68, 178, 250, 255} : Color{255, 204, 72, 255};
+                Vector3 neckPos = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.17f);
+                DrawLitEllipsoid(neckPos, chestFwd, chestRgt, torsoUp, 0.20f, 0.22f, 0.065f, scarfCol);
+                Vector3 sEnd = Add3(LocalBasisToWorld(neckPos, chestFwd, chestRgt, torsoUp, -0.18f, 0.12f, -0.18f),
+                                    Scale3(pose.clothSway, 0.9f));
+                DrawOrganicBone(LocalBasisToWorld(neckPos, chestFwd, chestRgt, torsoUp, -0.10f, 0.12f, 0.0f), sEnd, 0.046f, scarfCol);
+            }
+        }
+
+        // 8. Signature Mokujin Fighting Style Gear & Weapons (All 14 Styles!)
+        if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga ||
+            f.fighter == FighterId::Leon  || f.fighter == FighterId::Drago) {
+            Color hbCol = (f.fighter == FighterId::Ryuji) ? WHITE
+                        : (f.fighter == FighterId::Taiga ? Color{226, 48, 52, 255}
+                        : (f.fighter == FighterId::Leon ? Color{54, 128, 242, 255} : Color{248, 206, 48, 255}));
+            setMat(DuelPBRRenderer::PresetFabric(0.76f, 0.12f));
+            Vector3 hbPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.155f);
+            DrawLitEllipsoid(hbPos, chestFwd, chestRgt, torsoUp, 0.285f, 0.315f, 0.044f, hbCol);
+            Vector3 hbBack = LocalBasisToWorld(hbPos, chestFwd, chestRgt, torsoUp, -0.26f, 0.0f, 0.0f);
+            for (int side = -1; side <= 1; side += 2) {
+                Vector3 tip = Add3(LocalBasisToWorld(hbBack, chestFwd, chestRgt, torsoUp, -0.24f, side * 0.11f, -0.09f),
+                                   Scale3(pose.hairSway, 1.35f));
+                DrawOrganicBone(hbBack, tip, 0.026f, hbCol);
+            }
+        } else if (f.fighter == FighterId::Tariq) {
+            setMat(DuelPBRRenderer::PresetFabric(0.78f, 0.14f));
+            Vector3 neckPos = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, 0.0f, 0.16f);
+            DrawLitEllipsoid(neckPos, chestFwd, chestRgt, torsoUp, 0.21f, 0.23f, 0.07f, {204, 42, 52, 255});
+            DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.18f),
+                             chestFwd, chestRgt, torsoUp, 0.27f, 0.30f, 0.042f, darkInk);
+            Vector3 scarfTip = Add3(LocalBasisToWorld(neckPos, chestFwd, chestRgt, torsoUp, -0.24f, 0.10f, -0.20f),
+                                    Scale3(pose.clothSway, 1.1f));
+            DrawOrganicBone(LocalBasisToWorld(neckPos, chestFwd, chestRgt, torsoUp, -0.10f, 0.10f, 0.0f),
+                            scarfTip, 0.046f, {204, 42, 52, 255});
+        } else if (f.fighter == FighterId::Zara) {
+            setMat(DuelPBRRenderer::PresetMetal(0.22f, 0.90f));
+            Vector3 bandPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.155f);
+            DrawLitEllipsoid(bandPos, chestFwd, chestRgt, torsoUp, 0.28f, 0.31f, 0.034f, {112, 36, 168, 255});
+            setMat(DuelPBRRenderer::PresetEmissive(2.2f));
+            DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.285f, 0.0f, 0.155f), 0.042f, {214, 88, 255, 255});
+        } else if (f.fighter == FighterId::Kenshin) {
+            setMat(DuelPBRRenderer::PresetMetal(0.20f, 0.94f));
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                Vector3 hBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.20f, s * 0.05f, 0.18f);
+                Vector3 hTip  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.24f, s * 0.26f, 0.38f);
+                Vector3 hDir = Sub3(hTip, hBase);
+                Vector3 hFwd, hRgt, hUp;
+                makeAlignedBasis(hDir, chestFwd, hFwd, hRgt, hUp);
+                DrawLitCone(hBase, hFwd, hRgt, hUp, 0.030f, Len3(hDir), Palette::UI_GOLD);
+            }
+        } else if (f.fighter == FighterId::Sergei) {
+            setMat(DuelPBRRenderer::PresetFabric(0.80f, 0.12f));
+            Vector3 beretPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, 0.06f, 0.25f);
+            DrawLitEllipsoid(beretPos, chestFwd, chestRgt, torsoUp, 0.26f, 0.28f, 0.085f, {44, 62, 102, 255});
+            setMat(DuelPBRRenderer::PresetMetal(0.24f, 0.90f));
+            DrawLitSphere(LocalBasisToWorld(beretPos, chestFwd, chestRgt, torsoUp, 0.22f, 0.06f, 0.01f), 0.032f, Palette::UI_GOLD);
+        } else if (f.fighter == FighterId::Titan) {
+            // Golden Luchador Forehead Crown + Sleek Flat Flowing Champion Cape (never bulky!)
+            setMat(DuelPBRRenderer::PresetMetal(0.24f, 0.90f));
+            DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.18f, 0.0f, 0.17f),
+                             chestFwd, chestRgt, torsoUp, 0.12f, 0.16f, 0.065f, Palette::UI_GOLD);
+            Vector3 capeCollar = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.04f, 0.0f, 0.13f);
+            DrawLitEllipsoid(capeCollar, chestFwd, chestRgt, torsoUp, 0.21f, 0.24f, 0.045f, Palette::UI_GOLD);
+            setMat(DuelPBRRenderer::PresetFabric(0.76f, 0.14f));
+            Vector3 capeTop = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.20f, 0.0f, 0.11f);
+            Vector3 capeBot = Add3(LocalBasisToWorld(pelvis, torsoFwd, torsoRgt, torsoUp, -0.38f, 0.0f, -0.14f),
+                                   Scale3(pose.clothSway, 1.25f));
+            Vector3 capeDir = Sub3(capeTop, capeBot);
+            float capeLen = Len3(capeDir);
+            Vector3 capeMid = Scale3(Add3(capeTop, capeBot), 0.5f);
+            Vector3 cFwd, cRgt, cUp;
+            makeAlignedBasis(capeDir, chestFwd, cFwd, cRgt, cUp);
+            DrawLitEllipsoid(capeMid, cFwd, cRgt, cUp, 0.028f, 0.24f, capeLen * 0.54f, {202, 34, 46, 255});
+        } else if (f.fighter == FighterId::Meilin || f.fighter == FighterId::Claire || f.fighter == FighterId::Kael) {
+            setMat(DuelPBRRenderer::PresetLeather(0.32f));
+            Vector3 crestPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.02f, 0.0f, 0.24f);
+            DrawLitEllipsoid(crestPos, chestFwd, chestRgt, torsoUp, 0.14f, 0.22f, 0.048f, accent);
+        }
+
+        // 9. Cyber-Jet Wings (Gaya Sayap Jet!)
+        if (wingsFlared) {
+            Vector3 backPack = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, -0.22f, 0.0f, 0.05f);
+            setMat(DuelPBRRenderer::PresetMetal(0.24f, 0.88f));
+            DrawLitEllipsoid(backPack, chestFwd, chestRgt, torsoUp, 0.09f, 0.15f, 0.14f, {232, 238, 248, 255});
+            float flap = std::sin(t * 7.5f) * 0.08f + pose.wingFlapBoost;
+            float spread = pose.wingSpread;
+            for (int side = -1; side <= 1; side += 2) {
+                float s = static_cast<float>(side);
+                Vector3 wRoot = LocalBasisToWorld(backPack, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.10f, 0.04f);
+                Vector3 wTop = LocalBasisToWorld(wRoot, chestFwd, chestRgt, torsoUp,
+                                                 -0.36f, s * (0.58f * spread), 0.34f + flap);
+                Vector3 wLow = LocalBasisToWorld(wRoot, chestFwd, chestRgt, torsoUp,
+                                                 -0.30f, s * (0.48f * spread), -0.06f - flap * 0.5f);
+                setMat(DuelPBRRenderer::PresetEmissive(2.2f));
+                Vector3 dTop = Sub3(wTop, wRoot);
+                Vector3 dLow = Sub3(wLow, wRoot);
+                Vector3 wf, wr, wu;
+                makeAlignedBasis(dTop, chestFwd, wf, wr, wu);
+                DrawLitCone(wRoot, wf, wr, wu, 0.052f, Len3(dTop), {92, 236, 255, 255});
+                makeAlignedBasis(dLow, chestFwd, wf, wr, wu);
+                DrawLitCone(wRoot, wf, wr, wu, 0.042f, Len3(dLow), {255, 118, 204, 255});
+            }
+        }
+
+        // 10. Active Energy Weapons (Samurai Katana / Cyber Twin Chainsaws!)
+        if (prof.hasKatana) {
+            Vector3 bladeDir = Norm3(Add3(Sub3(rHand, rElb), Scale3(chestFwd, 0.35f)), chestFwd);
+            Vector3 hilt = Sub3(rHand, Scale3(bladeDir, 0.12f));
+            Vector3 bf, br, bu;
+            makeAlignedBasis(bladeDir, chestFwd, bf, br, bu);
+            setMat(DuelPBRRenderer::PresetMetal(0.20f, 0.94f));
+            DrawOrganicBone(hilt, rHand, 0.026f, Palette::UI_GOLD);
+            setMat(DuelPBRRenderer::PresetEmissive(2.4f));
+            DrawLitCone(rHand, bf, br, bu, 0.026f, 0.72f, {78, 255, 186, 255});
+        }
+        if (chainsawsActive) {
+            auto drawSaw = [&](Vector3 elb, Vector3 hnd) {
+                Vector3 dir = Norm3(Sub3(hnd, elb), chestFwd);
+                Vector3 sf, sr, su;
+                makeAlignedBasis(dir, chestFwd, sf, sr, su);
+                setMat(DuelPBRRenderer::PresetMetal(0.26f, 0.88f));
+                DrawOrganicBone(hnd, Add3(hnd, Scale3(dir, 0.15f)), 0.056f, {236, 62, 142, 255});
+                setMat(DuelPBRRenderer::PresetEmissive(2.5f));
+                DrawLitCone(Add3(hnd, Scale3(dir, 0.12f)), sf, sr, su, 0.040f, 0.38f, {104, 242, 255, 255});
+            };
+            drawSaw(rElb, rHand);
+            drawSaw(lElb, lHand);
+        }
     }
 
+    // Pass 2: Clean, Silky-Smooth Non-Blotchy Directional Ground Shadow on Arena Floor!
+    if (phase_ == DuelPhase::Fighting) {
+        StageLightingRig stageRig = DuelPBRRenderer::GetArenaRig(sim_.GetArena());
+        float heightFade = std::clamp(1.0f - f.pos.y * 0.22f, 0.32f, 1.0f);
+        Vector3 shFwd = Norm3({-stageRig.keyDir.x, 0.0f, -stageRig.keyDir.z}, {1.0f, 0.0f, 0.0f});
+        Vector3 shRgt{-shFwd.z, 0.0f, shFwd.x};
+        Vector3 shUp{0.0f, 1.0f, 0.0f};
+        float shiftDist = 0.18f + f.pos.y * 0.22f;
+        Vector3 shadowCenter{
+            f.pos.x + shFwd.x * shiftDist,
+            0.044f,
+            f.pos.z + shFwd.z * shiftDist
+        };
+
+        rlDisableDepthMask();
+        pbr_.SetShadowPass(true);
+        // Single uniform directional cast shadow oval (ZERO overlapping limb dots!)
+        DrawLitEllipsoid(shadowCenter, shFwd, shRgt, shUp,
+                         0.62f * heightFade, 0.44f * heightFade, 0.002f, {18, 16, 26, 255});
+        // Subtle grounded contact anchor directly under the fighter
+        if (f.pos.y < 1.2f) {
+            DrawLitEllipsoid({f.pos.x, 0.046f, f.pos.z}, fwdFlat, rgtFlat, upWorld,
+                             0.36f * heightFade, 0.32f * heightFade, 0.002f, {12, 10, 18, 255});
+        }
+        pbr_.SetShadowPass(false);
+        rlEnableDepthMask();
+    }
+
+    // Pass 3: Emissive Combat Auras (Electric Fist, Fire Fist, Mystic Claw, Guard Shield!)
     if (electricFist) {
-        DrawSphere(rHand, 0.21f, ColorAlpha({72, 212, 255, 255}, 0.64f));
-        for (int b = 0; b < 4; ++b) {
-            float a = visualTime_ * 22.0f + b * 1.57f;
-            Vector3 boltMid = Add3(rHand, {std::cos(a) * 0.18f, std::sin(a * 1.4f) * 0.20f, std::sin(a) * 0.18f});
-            Vector3 boltTip = Add3(rHand, {std::cos(a + 0.4f) * 0.36f, std::sin(a * 1.1f) * 0.34f, std::sin(a + 0.4f) * 0.36f});
-            DrawLitLimb(rHand, boltMid, 0.014f, WHITE);
-            DrawLitLimb(boltMid, boltTip, 0.012f, {88, 232, 255, 255});
-            DrawSphere(boltTip, 0.032f, WHITE);
-        }
-    } else if (fireFist) {
-        DrawSphere(rHand, 0.25f, ColorAlpha({255, 118, 36, 255}, 0.68f));
-        DrawSphere(rHand, 0.15f, ColorAlpha(Palette::UI_GOLD, 0.86f));
-    } else if (f.state == FighterActionState::Attacking &&
-               f.moveTimer >= f.currentMove.startup &&
-               f.moveTimer <= f.currentMove.startup + f.currentMove.active + 0.05f) {
-        bool isKickAnim = (f.currentMove.anim == MoveAnimStyle::FrontKick ||
-                           f.currentMove.anim == MoveAnimStyle::HighKick ||
-                           f.currentMove.anim == MoveAnimStyle::SpinHeelKick ||
-                           f.currentMove.anim == MoveAnimStyle::LowSweepKick ||
-                           f.currentMove.anim == MoveAnimStyle::FlyingWingKick ||
-                           f.currentMove.anim == MoveAnimStyle::ThrusterSlide ||
-                           f.currentMove.anim == MoveAnimStyle::GingaCartwheel ||
-                           f.currentMove.anim == MoveAnimStyle::BackflipKick ||
-                           f.currentMove.anim == MoveAnimStyle::DesertSlide ||
-                           f.currentMove.anim == MoveAnimStyle::HopkickLaunch ||
-                           f.currentMove.anim == MoveAnimStyle::DropKick ||
-                           f.currentMove.anim == MoveAnimStyle::MatterhornKick);
-        Vector3 auraPos = isKickAnim ? rFoot : ((f.currentMove.anim == MoveAnimStyle::LeftJab) ? lHand : rHand);
-        DrawSphere(auraPos, 0.20f, ColorAlpha(accent, 0.50f));
-    }
-
-    // =========================================================================
-    // 6. REALISTIC SCULPTED 3D HUMAN HEAD, EXPRESSIVE EYES & 14 HAIRSTYLES/HEADGEARS!
-    // =========================================================================
-    float headScale = isFemale ? 0.96f : 1.0f;
-    DrawHumanLimb(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.14f * heightScale),
-                  LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, 0.0f, -0.08f),
-                  0.054f * (isFemale ? 0.84f : 1.0f), 0.048f * (isFemale ? 0.84f : 1.0f), skinCol);
-
-    Color headSkinCol = (f.fighter == FighterId::Titan) ? hairCol
-                        : ((f.fighter == FighterId::Kenshin) ? outfit1 : skinCol);
-    DrawLitEllipsoid(head, chestFwd, chestRgt, torsoUp,
-                     0.130f * headScale, 0.118f * headScale, 0.150f * headScale, headSkinCol);
-    DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.036f, 0.0f, -0.086f),
-                     chestFwd, chestRgt, torsoUp, 0.078f * headScale, 0.068f * headScale, 0.062f * headScale,
-                     (f.fighter == FighterId::Tariq) ? hairCol : headSkinCol); // Tariq groomed desert beard!
-    if (f.fighter != FighterId::Kenshin) {
-        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f, -0.114f * headScale, -0.01f), 0.025f, headSkinCol);
-        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.01f,  0.114f * headScale, -0.01f), 0.025f, headSkinCol);
-        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.0f, -0.018f), 0.016f,
-                      (f.fighter == FighterId::Titan) ? darkCol : headSkinCol);
-    }
-
-    if (f.fighter != FighterId::Kenshin && f.fighter != FighterId::Titan) {
-        Color lipCol = isFemale ? Color{226, 118, 134, 255} : Color{178, 116, 98, 255};
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f * headScale, 0.0f, -0.064f * headScale),
-                         chestFwd, chestRgt, torsoUp, 0.012f, 0.030f * headScale, 0.009f, lipCol);
-    }
-
-    // Flush Stylized Human Eyes (or glowing Samurai Visor for Kenshin!)
-    if (f.fighter == FighterId::Kenshin) {
-        // Futuristic glowing emerald Yoshimitsu cyber-samurai visor!
-        DrawLitBox(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.116f, 0.0f, 0.015f),
-                   chestFwd, chestRgt, torsoUp, 0.030f, 0.175f, 0.044f, accent);
-    } else {
-        Color irisCol = {46, 86, 158, 255};
-        if (f.fighter == FighterId::Alina) irisCol = {54, 206, 132, 255};
-        else if (f.fighter == FighterId::Taiga) irisCol = {152, 72, 42, 255};
-        else if (f.fighter == FighterId::Zara) irisCol = {182, 58, 224, 255};
-        else if (f.fighter == FighterId::Titan) irisCol = {246, 198, 42, 255};
-        else if (f.fighter == FighterId::Tariq || f.fighter == FighterId::Kael || f.fighter == FighterId::Meilin || f.fighter == FighterId::Drago)
-            irisCol = {68, 44, 28, 255};
-
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            Vector3 eyePos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.114f * headScale, s * 0.044f * headScale, 0.012f);
-            DrawLitEllipsoid(eyePos, chestFwd, chestRgt, torsoUp, 0.012f * headScale, 0.022f * headScale, 0.021f * headScale, WHITE);
-            DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.006f, 0.0f, 0.0f),
-                             chestFwd, chestRgt, torsoUp, 0.009f * headScale, 0.014f * headScale, 0.015f * headScale, irisCol);
-            DrawLitEllipsoid(LocalBasisToWorld(eyePos, chestFwd, chestRgt, torsoUp, 0.011f, 0.0f, 0.0f),
-                             chestFwd, chestRgt, torsoUp, 0.006f * headScale, 0.008f * headScale, 0.009f * headScale, darkCol);
-            Vector3 browA = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.120f * headScale, s * 0.020f, 0.042f);
-            Vector3 browB = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.112f * headScale, s * 0.066f, isFemale ? 0.046f : 0.052f);
-            DrawLitLimb(browA, browB, 0.007f, (f.fighter == FighterId::Titan) ? darkCol : hairCol);
+        DrawSphere(rHand, 0.14f, ColorAlpha({92, 228, 255, 255}, 0.52f));
+        for (int arc = 0; arc < 5; ++arc) {
+            float a = visualTime_ * 22.0f + arc * (2.0f * PI / 5.0f);
+            Vector3 p1 = Add3(rHand, {std::cos(a) * 0.22f, std::sin(a * 1.4f) * 0.20f, std::sin(a) * 0.22f});
+            DrawLine3D(rHand, p1, {160, 242, 255, 255});
         }
     }
-
-    // Character-specific Sculpted 3D Hairstyles & Iconic Headgear!
-    if (f.fighter != FighterId::Tariq && f.fighter != FighterId::Titan && f.fighter != FighterId::Kenshin) {
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.036f, 0.0f, 0.036f),
-                         chestFwd, chestRgt, torsoUp, 0.128f * headScale, 0.126f * headScale, 0.132f * headScale, hairCol);
+    if (fireFist) {
+        DrawSphere(rHand, 0.16f, ColorAlpha({255, 134, 42, 255}, 0.56f));
+        DrawSphere(rHand, 0.10f, ColorAlpha({255, 232, 120, 255}, 0.72f));
     }
-
-    if (f.fighter == FighterId::Ryuji) {
-        for (int sp = 0; sp < 5; ++sp) {
-            float offR = (sp - 2) * 0.044f;
-            Vector3 baseH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, offR, 0.105f);
-            Vector3 tipH  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.18f - (sp % 2) * 0.04f, offR * 1.3f, 0.25f - std::fabs(offR) * 0.35f);
-            Vector3 spUp  = Norm3(Sub3(tipH, baseH), torsoUp);
-            Vector3 spRgt = Norm3(Cross3(chestFwd, spUp), chestRgt);
-            Vector3 spFwd = Norm3(Cross3(spUp, spRgt), chestFwd);
-            DrawLitCone(baseH, spFwd, spRgt, spUp, 0.048f, Len3(Sub3(tipH, baseH)), hairCol);
-        }
-    } else if (f.fighter == FighterId::Alina) {
-        float hSway = std::sin(t * 4.5f) * 0.028f;
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.056f, 0.0f, 0.102f),
-                         chestFwd, chestRgt, torsoUp, 0.086f, 0.112f, 0.044f, hairCol);
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            Vector3 lTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, s * 0.112f, 0.04f);
-            Vector3 lBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.02f, s * 0.126f + hSway * 0.4f, -0.18f);
-            DrawHumanLimb(lTop, lBot, 0.036f, 0.022f, hairCol);
-            DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.128f, 0.095f), 0.034f, outfit2);
-        }
-        for (int k = -1; k <= 1; ++k) {
-            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.095f, k * 0.062f, 0.03f);
-            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.145f, k * 0.078f + hSway, -0.24f);
-            DrawHumanLimb(bTop, bBot, 0.048f, 0.032f, hairCol);
-        }
-    } else if (f.fighter == FighterId::Taiga) {
-        for (int sp = 0; sp < 4; ++sp) {
-            float offR = (sp - 1.5f) * 0.048f;
-            Vector3 bH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, offR, 0.115f);
-            Vector3 tH = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.06f, offR * 1.15f, 0.23f);
-            Vector3 spUp  = Norm3(Sub3(tH, bH), torsoUp);
-            Vector3 spRgt = Norm3(Cross3(chestFwd, spUp), chestRgt);
-            Vector3 spFwd = Norm3(Cross3(spUp, spRgt), chestFwd);
-            DrawLitCone(bH, spFwd, spRgt, spUp, 0.042f, Len3(Sub3(tH, bH)), hairCol);
-        }
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.002f, 0.0f, 0.078f),
-                         chestFwd, chestRgt, torsoUp, 0.132f, 0.126f, 0.024f, WHITE);
-        float hbFlap = std::sin(t * 9.0f) * 0.055f;
-        Vector3 knot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.13f, 0.0f, 0.072f);
-        DrawHumanLimb(knot, LocalBasisToWorld(knot, chestFwd, chestRgt, torsoUp, -0.22f, -0.05f + hbFlap, -0.14f), 0.018f, 0.012f, WHITE);
-        DrawHumanLimb(knot, LocalBasisToWorld(knot, chestFwd, chestRgt, torsoUp, -0.20f,  0.06f - hbFlap, -0.18f), 0.018f, 0.012f, WHITE);
-    } else if (f.fighter == FighterId::Bara) {
-        DrawLitBox(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.008f, 0.0f, 0.185f),
-                   chestFwd, chestRgt, torsoUp, 0.148f, 0.148f, 0.205f, hairCol);
-    } else if (f.fighter == FighterId::Leon || f.fighter == FighterId::Drago || f.fighter == FighterId::Sergei) {
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.008f, 0.0f, 0.115f),
-                         chestFwd, chestRgt, torsoUp, 0.132f, 0.122f, 0.062f, hairCol);
-    } else if (f.fighter == FighterId::Kael) {
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.002f, 0.0f, 0.076f),
-                         chestFwd, chestRgt, torsoUp, 0.132f, 0.126f, 0.026f, accent);
-        float locSway = std::sin(t * 5.2f) * 0.055f;
-        for (int k = -2; k <= 2; ++k) {
-            Vector3 lTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, k * 0.046f, 0.04f);
-            Vector3 lBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.18f, k * 0.060f + locSway, -0.22f);
-            DrawHumanLimb(lTop, lBot, 0.024f, 0.018f, hairCol);
-        }
-    } else if (f.fighter == FighterId::Tariq) {
-        // SHAHEEN ICONIC RED-AND-WHITE KEFFIYEH HEADSCARF + BLACK AGAL RING + FLOWING DRAPE!
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.024f, 0.0f, 0.068f),
-                         chestFwd, chestRgt, torsoUp, 0.142f, 0.138f, 0.118f, WHITE);
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.010f, 0.0f, 0.095f),
-                         chestFwd, chestRgt, torsoUp, 0.134f, 0.132f, 0.065f, outfit2); // Red pattern crown
-        // Black Agal ring sitting cleanly around the crown!
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.0f, 0.0f, 0.112f),
-                         chestFwd, chestRgt, torsoUp, 0.146f, 0.142f, 0.026f, darkCol);
-        // Side & back draping keffiyeh cloth panels
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            DrawHumanLimb(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.04f, s * 0.118f, 0.05f),
-                          LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, s * 0.136f, -0.16f),
-                          0.046f, 0.036f, WHITE);
-        }
-        DrawHumanLimb(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.11f, 0.0f, 0.04f),
-                      LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.16f, 0.0f, -0.22f),
-                      0.075f, 0.056f, outfit2);
-    } else if (f.fighter == FighterId::Zara) {
-        // ZAFINA-STYLE LONG FLOWING MIDNIGHT HAIR + GOLDEN FOREHEAD CIRCLET & JEWEL!
-        float hSway = std::sin(t * 4.0f) * 0.04f;
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.01f, 0.0f, 0.072f),
-                         chestFwd, chestRgt, torsoUp, 0.132f, 0.124f, 0.018f, Palette::UI_GOLD);
-        DrawSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.134f, 0.0f, 0.068f), 0.022f, accent);
-        for (int k = -1; k <= 1; ++k) {
-            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.08f, k * 0.068f, 0.02f);
-            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.15f, k * 0.088f + hSway, -0.34f);
-            DrawHumanLimb(bTop, bBot, 0.048f, 0.028f, hairCol);
-        }
-    } else if (f.fighter == FighterId::Kenshin) {
-        // YOSHIMITSU-STYLE HORNED SAMURAI KABUTO HELMET + GOLDEN CREST!
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, 0.0f, 0.07f),
-                         chestFwd, chestRgt, torsoUp, 0.148f, 0.148f, 0.115f, outfit2);
-        // Twin curved golden Samurai Kabuto horns!
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            Vector3 hBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.08f, s * 0.04f, 0.12f);
-            Vector3 hTip  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.12f, s * 0.24f, 0.30f);
-            DrawHumanLimb(hBase, hTip, 0.024f, 0.008f, Palette::UI_GOLD);
-        }
-    } else if (f.fighter == FighterId::Meilin) {
-        // XIAOYU-STYLE ICONIC TWIN CHINESE ODANGO HAIR BUNS WITH GOLDEN RIBBONS!
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.052f, 0.0f, 0.098f),
-                         chestFwd, chestRgt, torsoUp, 0.084f, 0.108f, 0.042f, hairCol);
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            Vector3 bunPos = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.02f, s * 0.135f, 0.125f);
-            DrawLitSphere(bunPos, 0.062f, hairCol);
-            DrawLitSphere(LocalBasisToWorld(bunPos, chestFwd, chestRgt, torsoUp, 0.02f, -s * 0.032f, -0.02f), 0.034f, outfit2);
-        }
-    } else if (f.fighter == FighterId::Titan) {
-        // KING-STYLE GOLDEN JAGUAR LUCHA MASK WITH SCULPTED JAGUAR EARS & SNOUT!
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.105f, 0.0f, -0.040f),
-                         chestFwd, chestRgt, torsoUp, 0.072f, 0.066f, 0.056f, {248, 224, 152, 255}); // Jaguar muzzle!
-        DrawLitSphere(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.165f, 0.0f, -0.024f), 0.024f, darkCol);
-        for (int side = -1; side <= 1; side += 2) {
-            float s = static_cast<float>(side);
-            Vector3 eBase = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.0f, s * 0.085f, 0.11f);
-            Vector3 eTip  = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.02f, s * 0.135f, 0.22f);
-            DrawHumanLimb(eBase, eTip, 0.042f, 0.018f, hairCol);
-        }
-    } else if (f.fighter == FighterId::Claire) {
-        // LILI-STYLE LONG FLOWING GOLDEN BLONDE HAIR + CRIMSON RIBBON!
-        float hSway = std::sin(t * 4.2f) * 0.036f;
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.054f, 0.0f, 0.104f),
-                         chestFwd, chestRgt, torsoUp, 0.086f, 0.114f, 0.046f, hairCol);
-        DrawLitEllipsoid(LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, 0.005f, 0.0f, 0.098f),
-                         chestFwd, chestRgt, torsoUp, 0.128f, 0.124f, 0.024f, outfit2); // Crimson headband!
-        for (int k = -1; k <= 1; ++k) {
-            Vector3 bTop = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.085f, k * 0.064f, 0.03f);
-            Vector3 bBot = LocalBasisToWorld(head, chestFwd, chestRgt, torsoUp, -0.140f, k * 0.085f + hSway, -0.38f);
-            DrawHumanLimb(bTop, bBot, 0.052f, 0.034f, hairCol);
-        }
+    if (prof.hasMysticClaw && f.state == FighterActionState::Attacking) {
+        DrawSphere(rHand, 0.15f, ColorAlpha({196, 68, 255, 255}, 0.52f));
+        DrawSphere(lHand, 0.13f, ColorAlpha({196, 68, 255, 255}, 0.44f));
     }
-
     if (f.state == FighterActionState::BlockStun) {
-        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.44f, 0.0f, 0.05f),
-                   0.48f, ColorAlpha({104, 214, 255, 255}, 0.40f));
+        DrawSphere(LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.36f, 0.0f, 0.08f),
+                   0.42f, ColorAlpha({104, 214, 255, 255}, 0.40f));
     }
 }
 
@@ -2054,11 +1887,11 @@ void DuelScene::Draw(const InputManager& input) const {
 }
 
 void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
-    Rectangle header{220.0f, 10.0f, 840.0f, 72.0f};
+    Rectangle header{200.0f, 10.0f, 880.0f, 72.0f};
     UIHelper::DrawWoodBanner(header, 0.24f);
-    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - 14 PETARUNG TEKKEN", SCREEN_WIDTH / 2, 18, 28, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
-    UIHelper::DrawCenteredOutlinedText("Tupi & Rara memilih jagoan bela diri 3D mereka! D-Pad/WASD/Panah: Pilih  |  F / K / [X]: Siap.",
-                                       SCREEN_WIDTH / 2, 54, 13, {255, 240, 206, 255}, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText("DUEL TAMAN 3D - GAYA BERTARUNG TUPI & RARA", SCREEN_WIDTH / 2, 18, 26, Palette::UI_GOLD, {62, 30, 16, 255}, 3);
+    UIHelper::DrawCenteredOutlinedText("Pilih 14 Gaya Bela Diri untuk Chibi Tupi & Rara, atau aktifkan MODE MOKUJIN (Acak Tiap Ronde)!",
+                                       SCREEN_WIDTH / 2, 53, 13, {255, 240, 206, 255}, Palette::INK, 1);
 
     UIHelper::DrawComicStarburst({SCREEN_WIDTH * 0.5f, 248.0f}, 34.0f, 54.0f, 10, visualTime_ * 30.0f,
                                  Palette::UI_GOLD, Palette::INK);
@@ -2067,23 +1900,34 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     auto drawInfoCard = [&](int idx, Rectangle r) {
         const bool isTupi = (idx == 0);
         const Color accent = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
-        const auto& prof = DuelSimulation::GetProfile(static_cast<FighterId>(selectIndex_[idx]));
+        const bool moku = mokujinMode_[idx];
+        FighterId activeStyle = moku
+            ? static_cast<FighterId>((static_cast<int>(visualTime_ / 1.6f) + idx * 5) % FIGHTER_COUNT)
+            : static_cast<FighterId>(selectIndex_[idx]);
+        const auto& prof = DuelSimulation::GetProfile(activeStyle);
+        const auto& meta = GetStyleMeta(activeStyle);
         bool ready = selectReady_[idx];
 
-        UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.93f), ready ? Palette::UI_GREEN : accent, 0.14f, 3.0f);
+        UIHelper::DrawPanel(r, ColorAlpha(Palette::UI_PANEL, 0.93f),
+                            ready ? Palette::UI_GREEN : (moku ? Palette::UI_GOLD : accent), 0.14f, 3.0f);
 
         CharacterRenderer::DrawPortrait(static_cast<PlayerId>(idx), {r.x + 30.0f, r.y + 30.0f}, 17.0f);
-        std::string title = std::string(isTupi ? "TUPI > " : "RARA > ") + prof.name;
+        std::string title = std::string(isTupi ? "TUPI" : "RARA") + " - " + (moku ? "MODE MOKUJIN" : meta.shortName);
         UIHelper::DrawOutlinedText(title.c_str(), static_cast<int>(r.x + 54.0f), static_cast<int>(r.y + 11.0f),
-                                   19, accent, Palette::INK, 1);
+                                   17, moku ? Palette::UI_GOLD : accent, Palette::INK, 1);
 
-        Rectangle badgeR{r.x + r.width - 104.0f, r.y + 11.0f, 92.0f, 22.0f};
-        DrawRectangleRounded(badgeR, 0.45f, 6, ColorAlpha(prof.accentColor, 0.28f));
-        DrawRectangleRoundedLinesEx(badgeR, 0.45f, 6, 1.4f, prof.accentColor);
-        UIHelper::DrawCenteredOutlinedText(prof.badge, static_cast<int>(badgeR.x + badgeR.width * 0.5f),
-                                           static_cast<int>(badgeR.y + 4.0f), 10, WHITE, Palette::INK, 1);
+        // Clickable Mode Mokujin Toggle Pill on Top-Right of Card!
+        Rectangle mokuBtn{r.x + r.width - 126.0f, r.y + 10.0f, 114.0f, 24.0f};
+        bool mokuHov = input.IsMouseHovered(mokuBtn);
+        Color mBg = moku ? Color{226, 152, 26, 255} : (mokuHov ? Color{68, 80, 112, 245} : Color{40, 50, 74, 235});
+        DrawRectangleRounded(mokuBtn, 0.45f, 6, mBg);
+        DrawRectangleRoundedLinesEx(mokuBtn, 0.45f, 6, 1.6f, moku ? WHITE : Palette::UI_GOLD);
+        UIHelper::DrawCenteredOutlinedText(moku ? "MOKUJIN: ON" : "MOKUJIN: OFF",
+                                           static_cast<int>(mokuBtn.x + mokuBtn.width * 0.5f),
+                                           static_cast<int>(mokuBtn.y + 5.0f), 10, WHITE, Palette::INK, 1);
 
-        UIHelper::DrawTextSmooth(prof.style, static_cast<int>(r.x + 54.0f), static_cast<int>(r.y + 38.0f), 11, Palette::UI_TEXT);
+        const char* subDesc = moku ? "Gaya bertarung acak otomatis setiap ronde!" : meta.summary;
+        UIHelper::DrawTextSmooth(subDesc, static_cast<int>(r.x + 54.0f), static_cast<int>(r.y + 38.0f), 11, Palette::UI_TEXT);
 
         auto drawStatRow = [&](const char* lbl, int val, float y, Color col) {
             UIHelper::DrawTextSmooth(lbl, static_cast<int>(r.x + 16.0f), static_cast<int>(y), 12, Palette::UI_MUTED);
@@ -2100,7 +1944,8 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
         Rectangle sigBox{r.x + 12.0f, r.y + 136.0f, r.width - 24.0f, 36.0f};
         DrawRectangleRounded(sigBox, 0.35f, 6, ColorAlpha(prof.accentColor, 0.22f));
         DrawRectangleRoundedLinesEx(sigBox, 0.35f, 6, 1.6f, prof.accentColor);
-        UIHelper::DrawCenteredOutlinedText(prof.signatureMove, static_cast<int>(r.x + r.width * 0.5f),
+        const char* sigTxt = moku ? "Kejutan Gaya Acak Tiap Ronde ala Mokujin!" : prof.signatureMove;
+        UIHelper::DrawCenteredOutlinedText(sigTxt, static_cast<int>(r.x + r.width * 0.5f),
                                            static_cast<int>(sigBox.y + 11.0f), 11, WHITE, Palette::INK, 1);
 
         Rectangle readyBar{r.x + 12.0f, r.y + r.height - 40.0f, r.width - 24.0f, 28.0f};
@@ -2114,17 +1959,17 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
                                                static_cast<int>(readyBar.y + 6.0f), 12, WHITE, Palette::INK, 1);
         } else {
             const char* hint = st.gamepadConnected
-                ? "D-Pad: Pilih 14 Petarung  |  [X]: SIAP"
-                : (isTupi ? "WASD: Pilih Petarung  |  F: SIAP" : "Panah: Pilih Petarung  |  K: SIAP");
+                ? "D-Pad: Gaya | [Kotak]: Mokujin | [X]: SIAP"
+                : (isTupi ? "WASD: Gaya | G: Mokujin | F: SIAP" : "Panah: Gaya | L: Mokujin | K: SIAP");
             UIHelper::DrawCenteredText(hint, static_cast<int>(r.x + r.width * 0.5f),
-                                       static_cast<int>(readyBar.y + 6.0f), 12, Palette::UI_GOLD);
+                                       static_cast<int>(readyBar.y + 6.0f), 11, Palette::UI_GOLD);
         }
     };
 
     drawInfoCard(0, {22.0f, 434.0f, 352.0f, 232.0f});
     drawInfoCard(1, {SCREEN_WIDTH - 374.0f, 434.0f, 352.0f, 232.0f});
 
-    // 3-Arena Picker Strip cleanly centered above the 14-Fighter 7x2 Roster Grid!
+    // 3-Arena Picker Strip cleanly centered above the 14-Style 7x2 Grid!
     UIHelper::DrawCenteredText("PILIH ARENA 3D (L1/R1 / Tab / Klik):", SCREEN_WIDTH / 2, 432, 11, Palette::UI_GOLD);
     const char* arenaShort[ARENA_COUNT] = {"DOJO TAMAN", "ATAP KASTIL", "PANTAI SUNSET"};
     const Color arenaCols[ARENA_COUNT] = {{88, 188, 82, 255}, {116, 134, 212, 255}, {252, 146, 64, 255}};
@@ -2138,7 +1983,7 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
                                            static_cast<int>(aBtn.y + 10.0f), 11, WHITE, Palette::INK, 1);
     }
 
-    // Center 14-Fighter 7x2 Tekken Roster Grid!
+    // Center 14-Fighting-Style 7x2 Mokujin Grid!
     float slotW = 68.0f;
     float slotH = 82.0f;
     float gapX = 5.0f;
@@ -2151,59 +1996,62 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
         int row = m / 7;
         FighterId fid = static_cast<FighterId>(m);
         const auto& prof = DuelSimulation::GetProfile(fid);
+        const auto& meta = GetStyleMeta(fid);
         Rectangle slot{gridX + col * (slotW + gapX), gridY + row * (slotH + gapY), slotW, slotH};
-        bool p1On = (selectIndex_[0] == m);
-        bool p2On = (selectIndex_[1] == m);
+        bool p1On = !mokujinMode_[0] && (selectIndex_[0] == m);
+        bool p2On = !mokujinMode_[1] && (selectIndex_[1] == m);
         bool hov = input.IsMouseHovered(slot);
         Color rim = (p1On && p2On) ? Palette::UI_GOLD : (p1On ? Palette::TUPI_PRIMARY : (p2On ? Palette::RARA_PRIMARY : (hov ? WHITE : Palette::UI_BORDER)));
-        Color bg = ColorAlpha(prof.outfitSecondary, 0.36f);
-        if (fid == FighterId::Alina) bg = ColorAlpha({212, 62, 138, 255}, 0.42f);
-        else if (fid == FighterId::Zara) bg = ColorAlpha({142, 42, 186, 255}, 0.42f);
-        else if (fid == FighterId::Tariq) bg = ColorAlpha({194, 54, 58, 255}, 0.40f);
+        Color bg = ColorAlpha(prof.outfitSecondary, 0.38f);
+        if (fid == FighterId::Alina) bg = ColorAlpha({212, 62, 138, 255}, 0.44f);
+        else if (fid == FighterId::Zara) bg = ColorAlpha({142, 42, 186, 255}, 0.44f);
+        else if (fid == FighterId::Tariq) bg = ColorAlpha({194, 54, 58, 255}, 0.42f);
         UIHelper::DrawPanel(slot, bg, rim, 0.18f, (p1On || p2On) ? 2.8f : 1.4f);
 
-        // Stylized Human Fighter Mini Portrait with iconic headgear!
+        // Clean Iconic Fighting Style Emblem Badge (Belt/Wing/Lightning/Katana/Glove!)
         Vector2 pCen{slot.x + slot.width * 0.5f, slot.y + 27.0f};
-        DrawCircleV(pCen, 17.5f, Palette::INK);
-        DrawCircleV(pCen, 15.0f, prof.outfitPrimary);
-        if (fid == FighterId::Kenshin) {
-            // Horned Samurai Visor icon
-            DrawCircleV({pCen.x, pCen.y + 1.0f}, 11.0f, prof.outfitSecondary);
-            DrawRectangleRounded({pCen.x - 8.5f, pCen.y - 2.0f, 17.0f, 5.0f}, 0.5f, 4, prof.accentColor);
-            DrawLineEx({pCen.x - 4.0f, pCen.y - 9.0f}, {pCen.x - 11.0f, pCen.y - 16.0f}, 2.4f, Palette::UI_GOLD);
-            DrawLineEx({pCen.x + 4.0f, pCen.y - 9.0f}, {pCen.x + 11.0f, pCen.y - 16.0f}, 2.4f, Palette::UI_GOLD);
+        DrawCircleV(pCen, 17.0f, Palette::INK);
+        DrawCircleV(pCen, 14.5f, ColorBrightness(prof.accentColor, -0.25f));
+        DrawCircleLinesV(pCen, 14.5f, prof.accentColor);
+
+        if (fid == FighterId::Ryuji) {
+            // Lightning bolt icon
+            DrawLineEx({pCen.x + 3.0f, pCen.y - 10.0f}, {pCen.x - 4.0f, pCen.y + 1.0f}, 3.2f, WHITE);
+            DrawLineEx({pCen.x - 4.0f, pCen.y + 1.0f}, {pCen.x + 4.0f, pCen.y + 1.0f}, 3.2f, WHITE);
+            DrawLineEx({pCen.x + 4.0f, pCen.y + 1.0f}, {pCen.x - 3.0f, pCen.y + 10.0f}, 3.2f, {120, 236, 255, 255});
+        } else if (fid == FighterId::Alina) {
+            // Twin cyber jet wings icon
+            DrawLineEx({pCen.x, pCen.y + 3.0f}, {pCen.x - 11.0f, pCen.y - 7.0f}, 3.0f, {104, 240, 255, 255});
+            DrawLineEx({pCen.x, pCen.y + 3.0f}, {pCen.x + 11.0f, pCen.y - 7.0f}, 3.0f, {104, 240, 255, 255});
+            DrawLineEx({pCen.x, pCen.y + 5.0f}, {pCen.x - 9.0f, pCen.y + 4.0f}, 2.4f, {255, 130, 210, 255});
+            DrawLineEx({pCen.x, pCen.y + 5.0f}, {pCen.x + 9.0f, pCen.y + 4.0f}, 2.4f, {255, 130, 210, 255});
+            DrawCircleV({pCen.x, pCen.y + 3.0f}, 3.2f, WHITE);
+        } else if (fid == FighterId::Kenshin) {
+            // Glowing Katana slash icon
+            DrawLineEx({pCen.x - 9.0f, pCen.y + 9.0f}, {pCen.x + 9.0f, pCen.y - 9.0f}, 3.4f, {92, 255, 192, 255});
+            DrawLineEx({pCen.x - 6.0f, pCen.y + 2.0f}, {pCen.x - 1.0f, pCen.y + 7.0f}, 2.5f, Palette::UI_GOLD);
+        } else if (fid == FighterId::Bara || fid == FighterId::Leon) {
+            // Boxing / Power glove icon
+            DrawCircleV({pCen.x, pCen.y - 1.0f}, 8.5f, (fid == FighterId::Bara) ? Color{255, 118, 42, 255} : Color{72, 168, 255, 255});
+            DrawRectangleRounded({pCen.x - 6.0f, pCen.y + 5.0f, 12.0f, 5.0f}, 0.5f, 4, Palette::UI_GOLD);
         } else if (fid == FighterId::Titan) {
-            // Golden Jaguar Lucha Mask icon
-            DrawCircleV({pCen.x - 8.0f, pCen.y - 9.0f}, 4.0f, prof.hairColor);
-            DrawCircleV({pCen.x + 8.0f, pCen.y - 9.0f}, 4.0f, prof.hairColor);
-            DrawCircleV({pCen.x, pCen.y + 1.0f}, 10.5f, prof.hairColor);
-            DrawCircleV({pCen.x, pCen.y + 4.5f}, 5.0f, {248, 224, 152, 255});
-            DrawCircleV({pCen.x - 3.5f, pCen.y}, 1.8f, Palette::INK);
-            DrawCircleV({pCen.x + 3.5f, pCen.y}, 1.8f, Palette::INK);
+            // Golden Lucha Crown/Mask icon
+            DrawCircleV({pCen.x, pCen.y + 1.0f}, 8.0f, Palette::UI_GOLD);
+            DrawCircleV({pCen.x - 3.0f, pCen.y}, 1.8f, Palette::INK);
+            DrawCircleV({pCen.x + 3.0f, pCen.y}, 1.8f, Palette::INK);
+        } else if (fid == FighterId::Zara) {
+            // Glowing Mystic Gem icon
+            DrawPoly(pCen, 4, 9.0f, 0.0f, {218, 86, 255, 255});
+            DrawPoly(pCen, 4, 4.5f, 0.0f, WHITE);
         } else {
-            DrawCircleV({pCen.x, pCen.y + 2.0f}, 10.0f, prof.skinColor);
-            if (fid == FighterId::Tariq) {
-                // Red-white Keffiyeh + Black Agal ring + beard!
-                DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.5f, 175.0f, 365.0f, 12, WHITE);
-                DrawCircleSector({pCen.x, pCen.y - 2.0f}, 10.5f, 195.0f, 345.0f, 12, prof.outfitSecondary);
-                DrawLineEx({pCen.x - 9.0f, pCen.y - 7.5f}, {pCen.x + 9.0f, pCen.y - 7.5f}, 2.6f, Palette::INK);
-                DrawCircleSector({pCen.x, pCen.y + 4.5f}, 7.5f, 15.0f, 165.0f, 10, prof.hairColor);
-            } else {
-                DrawCircleSector({pCen.x, pCen.y - 1.0f}, 11.0f, 185.0f, 355.0f, 12, prof.hairColor);
-                if (fid == FighterId::Meilin) {
-                    DrawCircleV({pCen.x - 9.5f, pCen.y - 8.5f}, 4.2f, prof.hairColor);
-                    DrawCircleV({pCen.x + 9.5f, pCen.y - 8.5f}, 4.2f, prof.hairColor);
-                } else if (fid == FighterId::Zara) {
-                    DrawCircleV({pCen.x, pCen.y - 4.0f}, 2.2f, prof.accentColor);
-                }
-            }
-            DrawCircleV({pCen.x - 3.4f, pCen.y + 1.0f}, 1.7f, Palette::INK);
-            DrawCircleV({pCen.x + 3.4f, pCen.y + 1.0f}, 1.7f, Palette::INK);
+            // Clean Stylized Martial Star / Belt Emblem
+            DrawPoly(pCen, 5, 9.5f, -18.0f, WHITE);
+            DrawCircleV(pCen, 4.5f, prof.accentColor);
         }
 
-        UIHelper::DrawCenteredOutlinedText(prof.name, static_cast<int>(slot.x + slot.width * 0.5f),
-                                           static_cast<int>(slot.y + 49.0f), 11, WHITE, Palette::INK, 1);
-        UIHelper::DrawCenteredText(prof.title, static_cast<int>(slot.x + slot.width * 0.5f),
+        UIHelper::DrawCenteredOutlinedText(meta.shortName, static_cast<int>(slot.x + slot.width * 0.5f),
+                                           static_cast<int>(slot.y + 49.0f), 10, WHITE, Palette::INK, 1);
+        UIHelper::DrawCenteredText(meta.tag, static_cast<int>(slot.x + slot.width * 0.5f),
                                    static_cast<int>(slot.y + 64.0f), 9, prof.accentColor);
 
         if (p1On) {
@@ -2217,137 +2065,232 @@ void DuelScene::DrawCharacterSelectUI(const InputManager& input) const {
     }
 
     DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, ColorAlpha(Palette::UI_PANEL, 0.94f));
-    UIHelper::DrawCenteredText("14 Petarung Tekken 3D (Stik PS3/PS4 D-Pad+[X] / WASD+F / Panah+K)  |  L1/R1/Tab: Arena  |  [Bulat]/Esc: Kembali",
-                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 25, 13, Palette::UI_TEXT);
+    UIHelper::DrawCenteredText("Chibi Tupi & Rara: Pilih Gaya (D-Pad+[X] / WASD+F / Panah+K)  |  G/L/[Kotak]: Mode Mokujin  |  L1/R1/Tab: Arena  |  [Bulat]/Esc: Kembali",
+                               SCREEN_WIDTH / 2, SCREEN_HEIGHT - 25, 12, Palette::UI_TEXT);
 }
 
-void DuelScene::DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac,
-                                    bool drainRightToLeft, bool lowRage, Color accent) const {
+// ============================================================================
+// AAA METALLIC BEVELED SLANTED HEALTH BAR (OPSI A VISUAL POLISH!)
+// ============================================================================
+void DuelScene::DrawBeveledHealthBar(Rectangle rect, float hpFrac, float trailFrac,
+                                     bool drainRightToLeft, bool lowRage, Color accent) const {
     float hp = std::clamp(hpFrac, 0.0f, 1.0f);
     float tr = std::clamp(trailFrac, hp, 1.0f);
+    const float slant = 16.0f; // Classic angled fighting-game bezel leaning toward center!
 
-    DrawRectangleRounded({rect.x - 4.0f, rect.y - 4.0f, rect.width + 8.0f, rect.height + 8.0f}, 0.28f, 10, Palette::INK);
-    DrawRectangleRounded({rect.x - 2.0f, rect.y - 2.0f, rect.width + 4.0f, rect.height + 4.0f}, 0.28f, 10,
-                         lowRage ? Palette::UI_RED : Color{216, 224, 238, 255});
-    DrawRectangleRounded(rect, 0.24f, 10, {28, 24, 34, 255});
-
-    auto subRect = [&](float frac) {
-        float w = (rect.width - 6.0f) * frac;
-        float x = drainRightToLeft ? (rect.x + rect.width - 3.0f - w) : (rect.x + 3.0f);
-        return Rectangle{x, rect.y + 3.0f, std::max(0.0f, w), rect.height - 6.0f};
+    auto makeBarQuad = [&](float x0, float x1, float yTop, float yBot,
+                           Vector2& tl, Vector2& trP, Vector2& br, Vector2& bl) {
+        if (drainRightToLeft) {
+            // Left player bar: slants inward (\ on right edge, \ on left edge)
+            tl  = {x0 - slant * 0.35f, yTop};
+            trP = {x1 - slant,         yTop};
+            br  = {x1,                 yBot};
+            bl  = {x0 + slant * 0.65f, yBot};
+        } else {
+            // Right player bar: symmetric mirror (/ on left edge, / on right edge)
+            tl  = {x0 + slant,         yTop};
+            trP = {x1 + slant * 0.35f, yTop};
+            br  = {x1 - slant * 0.65f, yBot};
+            bl  = {x0,                 yBot};
+        }
     };
 
+    // 1. Dark Gunmetal Outer Chassis + Metallic Bevel Rim
+    Vector2 oTL, oTR, oBR, oBL;
+    makeBarQuad(rect.x - 5.0f, rect.x + rect.width + 5.0f, rect.y - 5.0f, rect.y + rect.height + 5.0f, oTL, oTR, oBR, oBL);
+    DrawSlantedQuad(oTL, oTR, oBR, oBL, {26, 30, 40, 255}, {12, 14, 20, 255});
+
+    Vector2 bTL, bTR, bBR, bBL;
+    makeBarQuad(rect.x - 2.5f, rect.x + rect.width + 2.5f, rect.y - 2.5f, rect.y + rect.height + 2.5f, bTL, bTR, bBR, bBL);
+    Color rimTop = lowRage ? Color{255, 168, 72, 255} : Color{236, 224, 198, 255};
+    Color rimBot = lowRage ? Color{212, 42, 42, 255}  : Color{118, 128, 148, 255};
+    DrawSlantedQuad(bTL, bTR, bBR, bBL, rimTop, rimBot);
+
+    // 2. Dark Recessed Inner Track
+    Vector2 iTL, iTR, iBR, iBL;
+    makeBarQuad(rect.x, rect.x + rect.width, rect.y, rect.y + rect.height, iTL, iTR, iBR, iBL);
+    DrawSlantedQuad(iTL, iTR, iBR, iBL, {24, 22, 32, 255}, {44, 38, 52, 255});
+
+    // Helper for proportional slanted fill from outer edge toward center (or center outward)
+    auto fillSubQuad = [&](float frac, float padY, Vector2& qTL, Vector2& qTR, Vector2& qBR, Vector2& qBL) {
+        float yT = rect.y + padY;
+        float yB = rect.y + rect.height - padY;
+        float tNorm = (yT - rect.y) / rect.height;
+        float bNorm = (yB - rect.y) / rect.height;
+        auto lerpV = [](Vector2 a, Vector2 b, float u) {
+            return Vector2{a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u};
+        };
+        Vector2 rowTL = lerpV(iTL, iBL, tNorm);
+        Vector2 rowTR = lerpV(iTR, iBR, tNorm);
+        Vector2 rowBL = lerpV(iTL, iBL, bNorm);
+        Vector2 rowBR = lerpV(iTR, iBR, bNorm);
+        if (drainRightToLeft) {
+            // P1 bar anchors to center (right side) and drains inward from left!
+            qTL = lerpV(rowTR, rowTL, frac);
+            qTR = rowTR;
+            qBR = rowBR;
+            qBL = lerpV(rowBR, rowBL, frac);
+        } else {
+            // P2 bar anchors to center (left side) and drains inward from right!
+            qTL = rowTL;
+            qTR = lerpV(rowTL, rowTR, frac);
+            qBR = lerpV(rowBL, rowBR, frac);
+            qBL = rowBL;
+        }
+    };
+
+    // 3. Red Damage Trail Bar (smoothly chases current HP!)
     if (tr > 0.004f) {
-        Rectangle trR = subRect(tr);
-        DrawRectangleRounded(trR, 0.22f, 8, {226, 46, 56, 255});
+        Vector2 tTL, tTR, tBR, tBL;
+        fillSubQuad(tr, 2.5f, tTL, tTR, tBR, tBL);
+        DrawSlantedQuad(tTL, tTR, tBR, tBL, {236, 56, 62, 255}, {152, 22, 32, 255});
     }
 
+    // 4. Rich Golden-Amber -> Fiery-Orange Horizontal Gradient Health Fill + Glossy Specular Strip!
     if (hp > 0.004f) {
-        Rectangle hpR = subRect(hp);
-        Color topCol = {98, 234, 92, 255};
-        Color botCol = {42, 176, 62, 255};
-        if (hp < 0.25f) {
+        Vector2 hTL, hTR, hBR, hBL;
+        fillSubQuad(hp, 2.5f, hTL, hTR, hBR, hBL);
+        Color cOuter = {252, 214, 62, 255};  // Radiant sunlit gold
+        Color cInner = {244, 118, 34, 255};  // Warm amber-orange near center crest
+        if (hp < 0.28f) {
             float flash = 0.5f + 0.5f * std::sin(visualTime_ * 14.0f);
-            topCol = ColorLerp({255, 86, 66, 255}, Palette::UI_GOLD, flash * 0.45f);
-            botCol = {196, 36, 42, 255};
-        } else if (hp < 0.50f) {
-            topCol = {255, 214, 62, 255};
-            botCol = {232, 138, 28, 255};
+            cOuter = ColorLerp({255, 94, 54, 255}, Palette::UI_GOLD, flash * 0.55f);
+            cInner = {218, 34, 42, 255};
         }
-        DrawRectangleRounded(hpR, 0.22f, 8, botCol);
-        DrawRectangleRounded({hpR.x, hpR.y, hpR.width, hpR.height * 0.52f}, 0.22f, 8, topCol);
-        if (hpR.width > 12.0f) {
-            DrawRectangleRounded({hpR.x + 4.0f, hpR.y + 2.0f, hpR.width - 8.0f, 5.0f}, 0.6f, 6, ColorAlpha(WHITE, 0.42f));
+        if (drainRightToLeft) {
+            DrawSlantedQuadH(hTL, hTR, hBR, hBL, cOuter, cInner);
+        } else {
+            DrawSlantedQuadH(hTL, hTR, hBR, hBL, cInner, cOuter);
         }
+
+        // Top glossy highlight band (glassy arcade sheen!)
+        Vector2 sTL = hTL, sTR = hTR;
+        Vector2 sBL{hTL.x + (hBL.x - hTL.x) * 0.42f, hTL.y + (hBL.y - hTL.y) * 0.42f};
+        Vector2 sBR{hTR.x + (hBR.x - hTR.x) * 0.42f, hTR.y + (hBR.y - hTR.y) * 0.42f};
+        DrawSlantedQuad(sTL, sTR, sBR, sBL, ColorAlpha(WHITE, 0.42f), ColorAlpha(WHITE, 0.05f));
     }
 
-    for (int t = 1; t <= 3; ++t) {
-        float tx = rect.x + rect.width * (static_cast<float>(t) * 0.25f);
-        DrawLineEx({tx, rect.y + 3.0f}, {tx, rect.y + rect.height - 3.0f}, 1.5f, ColorAlpha(Palette::INK, 0.35f));
-    }
-
-    DrawLineEx({rect.x + 6.0f, rect.y + rect.height + 5.0f}, {rect.x + rect.width - 6.0f, rect.y + rect.height + 5.0f},
-               3.0f, accent);
+    // 5. Crisp Metallic Accent Line under the Bezel
+    DrawLineEx({oBL.x + 6.0f, oBL.y + 3.0f}, {oBR.x - 6.0f, oBR.y + 3.0f}, 2.4f, ColorAlpha(accent, 0.90f));
 }
 
 void DuelScene::DrawFightingHUD(const InputManager& input) const {
     const auto& f0 = sim_.GetFighter(PlayerId::Tupi);
     const auto& f1 = sim_.GetFighter(PlayerId::Rara);
-    const auto& p0 = DuelSimulation::GetProfile(f0.fighter);
-    const auto& p1 = DuelSimulation::GetProfile(f1.fighter);
+    const auto& m0 = GetStyleMeta(f0.fighter);
+    const auto& m1 = GetStyleMeta(f1.fighter);
     const auto& s1 = input.GetState(PlayerId::Tupi);
     const auto& s2 = input.GetState(PlayerId::Rara);
 
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 118, ColorAlpha({14, 18, 28, 255}, 0.78f), ColorAlpha(BLACK, 0.0f));
+    // Soft cinematic top vignette so metallic HUD pops crisply over any sky!
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 118, ColorAlpha({12, 16, 26, 255}, 0.72f), ColorAlpha(BLACK, 0.0f));
 
-    Rectangle timerBox{SCREEN_WIDTH * 0.5f - 52.0f, 12.0f, 104.0f, 76.0f};
-    UIHelper::DrawWoodBanner(timerBox, 0.30f);
+    // P1 & P2 Angled Metallic Health Bars flanking the Center Gold Crest!
+    const float barY = 34.0f;
+    const float barH = 26.0f;
+    const float barW = 466.0f;
+    DrawBeveledHealthBar({94.0f, barY, barW, barH}, f0.hp / f0.maxHp, f0.trailHp / f0.maxHp,
+                         true, f0.IsInRage(), Palette::TUPI_PRIMARY);
+    DrawBeveledHealthBar({SCREEN_WIDTH - 94.0f - barW, barY, barW, barH}, f1.hp / f1.maxHp, f1.trailHp / f1.maxHp,
+                         false, f1.IsInRage(), Palette::RARA_PRIMARY);
+
+    // Center Octagonal Metallic Gold Timer Emblem (inspired by AAA fighting HUD!)
+    Vector2 crestCen{SCREEN_WIDTH * 0.5f, 48.0f};
+    DrawPoly(crestCen, 8, 48.0f, 22.5f, Palette::INK);
+    DrawPoly(crestCen, 8, 44.5f, 22.5f, {226, 186, 98, 255}); // Brushed Gold Bevel
+    DrawPoly(crestCen, 8, 39.5f, 22.5f, {32, 30, 42, 255});   // Deep Gunmetal Face
+    DrawPolyLinesEx(crestCen, 8, 41.0f, 22.5f, 1.8f, ColorAlpha(WHITE, 0.45f));
+
     char rBuf[20], tBuf[16];
     std::snprintf(rBuf, sizeof(rBuf), "ROUND %d", sim_.GetRoundNumber());
     std::snprintf(tBuf, sizeof(tBuf), "%02d", static_cast<int>(std::ceil(sim_.GetRoundTimer())));
-    UIHelper::DrawCenteredOutlinedText(rBuf, SCREEN_WIDTH / 2, 18, 13, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawCenteredOutlinedText(tBuf, SCREEN_WIDTH / 2, 36, 36, WHITE, Palette::INK, 2);
+    UIHelper::DrawCenteredOutlinedText(rBuf, SCREEN_WIDTH / 2, 18, 12, {255, 226, 132, 255}, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText(tBuf, SCREEN_WIDTH / 2, 34, 34, WHITE, Palette::INK, 2);
 
-    // P1 Tekken Health Bar (Coach Tupi -> Chosen Human Fighter!)
-    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {48.0f, 48.0f}, 26.0f);
-    std::string p1Title = std::string("TUPI > ") + p0.name + " (" + p0.badge + ")";
-    UIHelper::DrawOutlinedText(p1Title.c_str(), 88, 12, 17, Palette::TUPI_PRIMARY, Palette::INK, 2);
-    DrawTekkenHealthBar({88.0f, 38.0f, 484.0f, 28.0f}, f0.hp / f0.maxHp, f0.trailHp / f0.maxHp,
-                        true, f0.IsInRage(), Palette::TUPI_PRIMARY);
+    // Sleek Engraved Arena Nameplate under Timer Crest
+    Rectangle arenaTag{SCREEN_WIDTH * 0.5f - 66.0f, 88.0f, 132.0f, 20.0f};
+    DrawRectangleRounded(arenaTag, 0.45f, 6, ColorAlpha({18, 22, 32, 255}, 0.82f));
+    DrawRectangleRoundedLinesEx(arenaTag, 0.45f, 6, 1.2f, ColorAlpha({232, 194, 108, 255}, 0.72f));
+    UIHelper::DrawCenteredOutlinedText(GetArenaName(sim_.GetArena()), SCREEN_WIDTH / 2, 92, 10, Palette::UI_GOLD, Palette::INK, 1);
+
+    // P1 Circular Metallic Portrait Medallion + Style Label + Round Orbs
+    Vector2 p1Med{50.0f, 48.0f};
+    DrawCircleV(p1Med, 34.0f, Palette::INK);
+    DrawCircleV(p1Med, 31.0f, Palette::TUPI_PRIMARY);
+    DrawCircleV(p1Med, 27.5f, {42, 34, 46, 255});
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, p1Med, 25.0f);
+    DrawCircleLinesV(p1Med, 31.0f, ColorAlpha(WHITE, 0.55f));
+
+    std::string p1Title = std::string("TUPI") + (sim_.IsMokujinMode(PlayerId::Tupi) ? " [MOKUJIN] > " : "  |  ") + m0.fullName;
+    UIHelper::DrawOutlinedText(p1Title.c_str(), 96, 10, 16, {255, 214, 138, 255}, Palette::INK, 2);
+
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Tupi);
-        Vector2 c{554.0f - r * 30.0f, 80.0f};
+        Vector2 c{554.0f - r * 28.0f, 76.0f};
         DrawCircleV(c, 10.5f, Palette::INK);
-        DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
+        DrawCircleV(c, 8.5f, won ? Color{255, 212, 68, 255} : Color{54, 60, 74, 255});
+        if (won) DrawCircleV({c.x - 2.0f, c.y - 2.0f}, 3.0f, WHITE);
     }
     if (f0.IsInRage()) {
         float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
-        Rectangle rPill{88.0f, 74.0f, 236.0f, 24.0f};
-        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
+        Rectangle rPill{94.0f, 69.0f, 232.0f, 24.0f};
+        DrawRectangleRounded({rPill.x - 3.0f, rPill.y - 3.0f, rPill.width + 6.0f, rPill.height + 6.0f},
+                             0.45f, 6, ColorAlpha({255, 92, 32, 255}, 0.45f * pulse));
+        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 36, 245}, {244, 138, 28, 248}, pulse * 0.48f));
         DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
         const char* p1RageTxt = s1.gamepadConnected ? "RAGE ART SIAP! (R1 / Kotak+X)" : "RAGE ART SIAP! (F+G)";
         UIHelper::DrawCenteredOutlinedText(p1RageTxt, static_cast<int>(rPill.x + rPill.width * 0.5f),
-                                           static_cast<int>(rPill.y + 5.0f), 11, WHITE, Palette::INK, 1);
+                                           static_cast<int>(rPill.y + 6.0f), 11, WHITE, Palette::INK, 1);
     }
 
-    // P2 Tekken Health Bar (Chosen Human Fighter < Coach Rara!)
-    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH - 48.0f, 48.0f}, 26.0f);
-    std::string p2Title = std::string("(") + p1.badge + ") " + p1.name + " < RARA";
-    int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 17);
-    UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 88 - p2W, 12, 17, Palette::RARA_PRIMARY, Palette::INK, 2);
-    DrawTekkenHealthBar({SCREEN_WIDTH - 572.0f, 38.0f, 484.0f, 28.0f}, f1.hp / f1.maxHp, f1.trailHp / f1.maxHp,
-                        false, f1.IsInRage(), Palette::RARA_PRIMARY);
+    // P2 Circular Metallic Portrait Medallion + Style Label + Round Orbs
+    Vector2 p2Med{SCREEN_WIDTH - 50.0f, 48.0f};
+    DrawCircleV(p2Med, 34.0f, Palette::INK);
+    DrawCircleV(p2Med, 31.0f, Palette::RARA_PRIMARY);
+    DrawCircleV(p2Med, 27.5f, {42, 34, 46, 255});
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, p2Med, 25.0f);
+    DrawCircleLinesV(p2Med, 31.0f, ColorAlpha(WHITE, 0.55f));
+
+    std::string p2Title = std::string(m1.fullName) + (sim_.IsMokujinMode(PlayerId::Rara) ? " < [MOKUJIN] RARA" : "  |  RARA");
+    int p2W = UIHelper::MeasureTextSmooth(p2Title.c_str(), 16);
+    UIHelper::DrawOutlinedText(p2Title.c_str(), SCREEN_WIDTH - 96 - p2W, 10, 16, {255, 178, 224, 255}, Palette::INK, 2);
+
     for (int r = 0; r < ROUNDS_TO_WIN; ++r) {
         bool won = r < sim_.GetRoundsWon(PlayerId::Rara);
-        Vector2 c{SCREEN_WIDTH - 554.0f + r * 30.0f, 80.0f};
+        Vector2 c{SCREEN_WIDTH - 554.0f + r * 28.0f, 76.0f};
         DrawCircleV(c, 10.5f, Palette::INK);
-        DrawCircleV(c, 8.0f, won ? Palette::UI_GOLD : Color{52, 60, 76, 255});
+        DrawCircleV(c, 8.5f, won ? Color{255, 212, 68, 255} : Color{54, 60, 74, 255});
+        if (won) DrawCircleV({c.x - 2.0f, c.y - 2.0f}, 3.0f, WHITE);
     }
     if (f1.IsInRage()) {
         float pulse = 0.55f + 0.45f * std::sin(visualTime_ * 12.0f);
-        Rectangle rPill{SCREEN_WIDTH - 324.0f, 74.0f, 236.0f, 24.0f};
-        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 42, 240}, {244, 152, 32, 245}, pulse * 0.45f));
-        DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
+        Rectangle rPill{SCREEN_WIDTH - 326.0f, 69.0f, 232.0f, 24.0f};
+        DrawRectangleRounded({rPill.x - 3.0f, rPill.y - 3.0f, rPill.width + 6.0f, rPill.height + 6.0f},
+                             0.45f, 6, ColorAlpha({72, 218, 255, 255}, 0.45f * pulse));
+        DrawRectangleRounded(rPill, 0.45f, 6, ColorLerp({186, 28, 72, 245}, {238, 72, 162, 248}, pulse * 0.48f));
+        DrawRectangleRoundedLinesEx(rPill, 0.45f, 6, 1.8f, {126, 236, 255, 255});
         const char* p2RageTxt = s2.gamepadConnected ? "RAGE ART SIAP! (R1 / Kotak+X)" : "RAGE ART SIAP! (K+L)";
         UIHelper::DrawCenteredOutlinedText(p2RageTxt, static_cast<int>(rPill.x + rPill.width * 0.5f),
-                                           static_cast<int>(rPill.y + 5.0f), 11, WHITE, Palette::INK, 1);
+                                           static_cast<int>(rPill.y + 6.0f), 11, WHITE, Palette::INK, 1);
     }
 
-    UIHelper::DrawCenteredOutlinedText(GetArenaName(sim_.GetArena()), SCREEN_WIDTH / 2, 92, 11, Palette::UI_GOLD, Palette::INK, 1);
-
+    // Bold Fighting Arcade Combo Counter!
     auto drawComboCounter = [&](const FighterState& f, int x, Color accent) {
         if (f.comboHits >= 2 && f.comboDisplayTimer > 0.01f) {
             char hitBuf[24], dmgBuf[32];
             std::snprintf(hitBuf, sizeof(hitBuf), "%d HITS!", f.comboHits);
             std::snprintf(dmgBuf, sizeof(dmgBuf), "%d DAMAGE", f.comboDamage);
-            UIHelper::DrawCenteredOutlinedText(hitBuf, x, 118, 34, Palette::UI_GOLD, Palette::INK, 3);
-            UIHelper::DrawCenteredOutlinedText(dmgBuf, x, 154, 16, accent, Palette::INK, 2);
+            UIHelper::DrawCenteredOutlinedText(hitBuf, x, 114, 38, Palette::UI_GOLD, Palette::INK, 3);
+            UIHelper::DrawCenteredOutlinedText(dmgBuf, x, 154, 17, WHITE, Palette::INK, 2);
+            DrawLineEx({static_cast<float>(x - 56), 174.0f}, {static_cast<float>(x + 56), 174.0f}, 2.4f, accent);
         }
     };
-    drawComboCounter(f0, 170, Palette::TUPI_SECONDARY);
-    drawComboCounter(f1, SCREEN_WIDTH - 170, Palette::RARA_SECONDARY);
+    drawComboCounter(f0, 168, Palette::TUPI_PRIMARY);
+    drawComboCounter(f1, SCREEN_WIDTH - 168, Palette::RARA_PRIMARY);
 
-    DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha(Palette::UI_PANEL, 0.90f));
+    // Sleek Bottom Control Strip
+    DrawRectangle(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, 44, ColorAlpha({14, 18, 28, 255}, 0.88f));
+    DrawLine(0, SCREEN_HEIGHT - 44, SCREEN_WIDTH, SCREEN_HEIGHT - 44, ColorAlpha({226, 188, 102, 255}, 0.35f));
     std::string h1 = s1.gamepadConnected
         ? ("P1 " + s1.controllerTag + ": Guard | L1: Sidestep | [Kotak]/[Segitiga]: Pukul | [X]/[Bulat]: Tendang | R1: Banting")
         : "P1 [KB]: A/D Jalan(Guard) | W: 3D Sidestep | S: Jongkok | F: Pukul | G: Tendang | F+G: Banting";
@@ -2357,7 +2300,7 @@ void DuelScene::DrawFightingHUD(const InputManager& input) const {
     UIHelper::DrawTextSmooth(h1.c_str(), 16, SCREEN_HEIGHT - 38, 11, Palette::TUPI_SECONDARY);
     int w2 = UIHelper::MeasureTextSmooth(h2.c_str(), 11);
     UIHelper::DrawTextSmooth(h2.c_str(), SCREEN_WIDTH - 16 - w2, SCREEN_HEIGHT - 38, 11, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("Kombo: P-P-P / K-K-K-K  |  Sidestep+P/K (Counter!)  |  Maju+P/K (Launcher/Chainsaw!)  |  Bawah+K (Low Sweep)  |  START/Esc: Jeda",
+    UIHelper::DrawCenteredText("Kombo: P-P-P / K-K-K-K  |  Sidestep+P/K (Counter!)  |  Maju+P/K (Jurus Khas!)  |  Bawah+K (Sapuan)  |  START/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 18, 11, Palette::UI_GOLD);
 }
 
@@ -2367,7 +2310,7 @@ void DuelScene::DrawMatchOverOverlay() const {
     bool tupiWon = (sim_.GetMatchWinner() == PlayerId::Tupi);
     Color winColor = tupiWon ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     const auto& winFighter = sim_.GetFighter(sim_.GetMatchWinner());
-    const auto& winProf = DuelSimulation::GetProfile(winFighter.fighter);
+    const auto& winMeta = GetStyleMeta(winFighter.fighter);
 
     Rectangle modal{SCREEN_WIDTH * 0.5f - 330.0f, 88.0f, 660.0f, 544.0f};
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, winColor, 0.10f, 3.5f);
@@ -2375,7 +2318,7 @@ void DuelScene::DrawMatchOverOverlay() const {
     UIHelper::DrawTrophyIcon({modal.x + 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
     UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
 
-    std::string winHead = std::string(tupiWon ? "TUPI (" : "RARA (") + winProf.name + ") JUARA!";
+    std::string winHead = std::string(tupiWon ? "TUPI (" : "RARA (") + winMeta.shortName + ") JUARA!";
     UIHelper::DrawCenteredOutlinedText(winHead.c_str(), SCREEN_WIDTH / 2, 114, 28, Palette::UI_GOLD, Palette::INK, 3);
     char scoreSub[64];
     std::snprintf(scoreSub, sizeof(scoreSub), "Skor Ronde: Tupi %d - %d Rara",
@@ -2398,13 +2341,13 @@ void DuelScene::DrawMatchOverOverlay() const {
     UIHelper::DrawStatPill({modal.x + 100.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO TUPI", tCmb, Palette::TUPI_PRIMARY);
     UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 304.0f, 200.0f, 48.0f}, "MAX KOMBO RARA", rCmb, Palette::RARA_PRIMARY);
 
-    const char* opts[3] = {"Tanding Ulang", "Ganti Petarung", "Kembali ke Playground"};
+    const char* opts[3] = {"Tanding Ulang", "Ganti Gaya Bertarung", "Kembali ke Playground"};
     for (int i = 0; i < 3; ++i) {
         Rectangle btn{modal.x + 115.0f, 376.0f + i * 64.0f, modal.width - 230.0f, 50.0f};
         UIHelper::DrawMenuButton(btn, opts[i], i == endSelection_, winColor, visualTime_);
     }
 
-    UIHelper::DrawCenteredText("Atas/Bawah: Pilih   |   A / F / K / Enter: Konfirmasi",
+    UIHelper::DrawCenteredText("D-Pad/Atas-Bawah: Pilih   |   [X] / F / K / Enter: Konfirmasi",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + modal.height - 26.0f),
                                13, Palette::UI_MUTED);
 }
@@ -2417,8 +2360,8 @@ void DuelScene::DrawInspectUI() const {
         "THREE-QUARTER (38 deg)",
         "SIDE PROFILE (90 deg)",
         "BACK VIEW (180 deg)",
-        "FACIAL & HAIR CLOSE-UP",
-        "TORSO, HANDS & MATERIALS CLOSE-UP"
+        "CHIBI FACE CLOSE-UP",
+        "MOKUJIN STYLE GEAR CLOSE-UP"
     };
 
     for (int i = 0; i < 6; ++i) {
@@ -2431,20 +2374,15 @@ void DuelScene::DrawInspectUI() const {
         UIHelper::DrawTextSmooth(labels[i], static_cast<int>(x + 14), static_cast<int>(y + 12), 12, {236, 240, 248, 255});
     }
 
-    // Bottom Neutral Studio Telemetry Bar
     DrawRectangle(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, 38, {20, 24, 32, 248});
     DrawLine(0, SCREEN_HEIGHT - 38, SCREEN_WIDTH, SCREEN_HEIGHT - 38, ColorAlpha(WHITE, 0.25f));
-    const auto& prof = DuelSimulation::GetProfile(inspectFighter_);
+    const auto& meta = GetStyleMeta(inspectFighter_);
     char buf[256];
-    if (const HDFighterRig* rig = hdModels_.GetModel(inspectFighter_)) {
-        HDModelStats st = rig->GetStats();
-        std::snprintf(buf, sizeof(buf),
-                      "PHASE 2.5 STUDIO AUDIT  |  %s (%s)  |  Verts: %d  |  Tris: %d  |  SubMeshes: %d  |  Skin: %.2f ms  |  PBR Uniforms: %d/%d",
-                      prof.name, prof.style, st.vertexCount, st.triangleCount, st.subMeshCount,
-                      st.lastSkinMs, pbr_.CountBoundUniforms(), DuelPBRRenderer::TOTAL_CUSTOM_UNIFORMS);
-    } else {
-        std::snprintf(buf, sizeof(buf), "PHASE 2.5 STUDIO AUDIT  |  %s (%s)  |  Legacy Primitive Fallback", prof.name, prof.style);
-    }
+    std::snprintf(buf, sizeof(buf),
+                  "CHIBI 3D STUDIO INSPECT  |  %s  |  %s (%s)  |  PBR Uniforms: %d/%d",
+                  (inspectFighter_ == FighterId::Alina) ? "CHIBI RARA" : "CHIBI TUPI",
+                  meta.fullName, meta.summary,
+                  pbr_.CountBoundUniforms(), DuelPBRRenderer::TOTAL_CUSTOM_UNIFORMS);
     UIHelper::DrawCenteredText(buf, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 26, 14, {220, 232, 248, 255});
 }
 

@@ -4,7 +4,6 @@
 #include "core/Scene.hpp"
 #include "games/duel/DuelLogic.hpp"
 #include "games/duel/DuelPBR.hpp"
-#include "games/duel/DuelHumanMesh.hpp"
 #include "games/duel/DuelAnimation.hpp"
 #include "games/duel/DuelArena.hpp"
 #include <array>
@@ -99,31 +98,33 @@ private:
     void SpawnGroundDust(Vector3 pos, int count, float speed, float baseRadius, Color col);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
-    // 3D Rendering
+    // 3D Rendering (Chibi 3D Tupi & Rara with 14 Mokujin Fighting Styles!)
     void Draw3DSelectStage() const;
     void Draw3DFightStage() const;
     void Draw3DInspectStage() const;
     void Draw3DArenaEnvironment() const;
     void DrawCombatVFX3D() const;
-    void DrawHumanFighter3D(const duel::FighterState& f, bool altPalette, bool showPreviewChainsaws = false,
+    void DrawChibiFighter3D(const duel::FighterState& f, bool showPreviewChainsaws = false,
                             const duel::FighterPoseParams* poseOverride = nullptr) const;
-    void DrawFighterPreview3D(duel::FighterId fighter, Vector3 pos, float yaw, float time, bool altPalette, bool locked) const;
+    void DrawFighterPreview3D(PlayerId player, duel::FighterId style, Vector3 pos,
+                              float yaw, float time, bool locked) const;
 
-    // 2D Fighting HUD & UI Overlays
+    // 2D Fighting HUD (Beveled Metallic AAA Style), Style Select & Victory Overlay
     void DrawCharacterSelectUI(const InputManager& input) const;
     void DrawFightingHUD(const InputManager& input) const;
     void DrawInspectUI() const;
-    void DrawTekkenHealthBar(Rectangle rect, float hpFrac, float trailFrac, bool drainRightToLeft,
-                             bool lowRage, Color accent) const;
+    void DrawBeveledHealthBar(Rectangle rect, float hpFrac, float trailFrac, bool drainRightToLeft,
+                              bool lowRage, Color accent) const;
     void DrawMatchOverOverlay() const;
 
     DuelPhase phase_ = DuelPhase::CharacterSelect;
     duel::FighterId inspectFighter_ = duel::FighterId::Ryuji;
-    mutable bool inspectLogged_ = false;
-    std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // Defaults to Ryuji (Mishima) vs Alina (Alisa-style!)
+    std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // P1 default: Karate Petir, P2 default: Sayap Jet!
+    std::array<bool, PLAYER_COUNT> mokujinMode_{false, false}; // Random fighting style every round (Mokujin!)
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
     duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;
     float selectLockDelay_ = 0.0f;
+    int lastObservedRound_ = 1;
 
     duel::DuelSimulation sim_;
     std::array<duel::FighterAnimController, PLAYER_COUNT> animControllers_{};
@@ -136,10 +137,9 @@ private:
     mutable std::array<bool, 8> prevTrailValid_{false, false, false, false, false, false, false, false};
     std::vector<CalloutBanner> callouts_;
 
-    // AAA PBR lighting pipeline, Seamless High-Poly Skinned Humanoid Models & 3D Arena Renderer
+    // Lightweight PBR lighting pipeline & 3D Arena Renderer
     bool resourcesReady_ = false;
     duel::DuelPBRRenderer pbr_;
-    duel::HDModelRegistry hdModels_;
     duel::DuelArenaRenderer arenaRenderer_;
     Shader defaultShader_{};
     Model sphereModel_{};
@@ -147,9 +147,9 @@ private:
     Model boxModel_{};
     Model coneModel_{};
 
-    // Smooth 3D camera state
-    Vector3 camPos_{0.0f, 2.7f, 7.6f};
-    Vector3 camTarget_{0.0f, 1.15f, 0.0f};
+    // Smooth 3D camera state (framed heroically for Chibi 3D Tupi & Rara!)
+    Vector3 camPos_{0.0f, 2.15f, 6.2f};
+    Vector3 camTarget_{0.0f, 0.85f, 0.0f};
 
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
@@ -158,7 +158,7 @@ private:
     float inputGuard_ = 0.0f;
     bool demoActionFreeze_ = false;
     bool resultRecorded_ = false;
-    int endSelection_ = 0; // 0=Rematch, 1=Ganti Petarung, 2=Playground
+    int endSelection_ = 0; // 0=Rematch, 1=Ganti Gaya, 2=Playground
 };
 
 } // namespace trp

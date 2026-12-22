@@ -281,6 +281,28 @@ void TestArenasAndRageArt() {
            "Alina's multi-hit Valkyrie Chainsaw Rage Art deals massive super damage (>= 28 dmg)");
 }
 
+void TestMokujinModePerRoundRandomization() {
+    DuelSimulation sim;
+    sim.SetFighterSelection(FighterId::Ryuji, FighterId::Alina);
+    sim.SetMokujinMode(true, true, 4242u);
+    sim.ResetMatch();
+
+    Expect(sim.IsMokujinMode(PlayerId::Tupi) && sim.IsMokujinMode(PlayerId::Rara),
+           "Mokujin mode flag reports active for both players");
+    FighterId r1P1 = sim.GetFighter(PlayerId::Tupi).fighter;
+    FighterId r1P2 = sim.GetFighter(PlayerId::Rara).fighter;
+
+    // Trigger Round 2 transition
+    sim.GetFighterMutable(PlayerId::Rara).hp = 0.0f;
+    sim.Update(1.0f / 60.0f, {}, {});
+    Step(sim, 150);
+
+    FighterId r2P1 = sim.GetFighter(PlayerId::Tupi).fighter;
+    FighterId r2P2 = sim.GetFighter(PlayerId::Rara).fighter;
+    Expect(sim.GetRoundNumber() == 2 && r2P1 != r1P1 && r2P2 != r1P2,
+           "Mokujin mode rolls fresh distinct fighting styles at Round 2 start");
+}
+
 } // namespace
 
 int main() {
@@ -290,6 +312,7 @@ int main() {
     TestLauncherAirJuggleAndWallSplat();
     TestSidestepAndBestOfThreeRounds();
     TestArenasAndRageArt();
+    TestMokujinModePerRoundRandomization();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

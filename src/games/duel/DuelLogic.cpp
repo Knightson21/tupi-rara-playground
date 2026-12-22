@@ -554,7 +554,14 @@ DuelSimulation::DuelSimulation() {
 void DuelSimulation::SetFighterSelection(FighterId p1Fighter, FighterId p2Fighter) {
     selectedFighters_[0] = p1Fighter;
     selectedFighters_[1] = p2Fighter;
+    mokujinMode_ = {false, false};
     ResetMatch();
+}
+
+void DuelSimulation::SetMokujinMode(bool p1Mokujin, bool p2Mokujin, unsigned int seed) {
+    mokujinMode_[0] = p1Mokujin;
+    mokujinMode_[1] = p2Mokujin;
+    mokujinRng_ = (seed != 0u) ? seed : 1337u;
 }
 
 void DuelSimulation::ResetMatch() {
@@ -575,9 +582,24 @@ void DuelSimulation::StartRound() {
     hitstopTimer_ = 0.0f;
     arenaCameraYaw_ = 0.0f;
 
+    auto nextRandIndex = [&]() -> int {
+        mokujinRng_ = mokujinRng_ * 1664525u + 1013904223u;
+        return static_cast<int>((mokujinRng_ >> 16) % static_cast<unsigned int>(FIGHTER_COUNT));
+    };
+
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         int prevTotalHits = fighters_[i].totalHitsLanded;
         int prevMaxCombo = fighters_[i].maxCombo;
+
+        if (mokujinMode_[i]) {
+            int prevStyle = static_cast<int>(selectedFighters_[i]);
+            int nextStyle = nextRandIndex();
+            if (roundNumber_ > 1 && nextStyle == prevStyle) {
+                nextStyle = (nextStyle + 1 + (nextRandIndex() % (FIGHTER_COUNT - 1))) % FIGHTER_COUNT;
+            }
+            selectedFighters_[i] = static_cast<FighterId>(nextStyle);
+        }
+
         const auto& prof = GetProfile(selectedFighters_[i]);
 
         fighters_[i] = FighterState{};

@@ -40,7 +40,6 @@ set(SOURCES
     src/games/labirin/LabirinLogic.cpp
     src/games/duel/DuelLogic.cpp
     src/games/duel/DuelPBR.cpp
-    src/games/duel/DuelHumanMesh.cpp
     src/games/duel/DuelAnimation.cpp
     src/games/duel/DuelArena.cpp
     src/games/bola/BolaLogic.cpp
