@@ -21,8 +21,9 @@ namespace {
         DrawEllipse(static_cast<int>(cx), static_cast<int>(cy), rx, ry, fill);
     }
 
-    void DrawHeroCapeBehind(Vector2 base, float tailDir, float s, float wag, bool isRara) {
-        Color capeCol = isRara ? Color{236, 68, 128, 255} : Color{226, 48, 56, 255};
+    void DrawHeroCapeBehind(Vector2 base, float tailDir, float s, float wag, bool isRara, Color capeOverride = {0, 0, 0, 0}) {
+        Color capeCol = (capeOverride.a > 0) ? capeOverride
+                      : (isRara ? Color{236, 68, 128, 255} : Color{226, 48, 56, 255});
         Vector2 topL{base.x - 10.0f * s, base.y - 21.0f * s};
         Vector2 topR{base.x + 10.0f * s, base.y - 21.0f * s};
         Vector2 botL{base.x - 18.0f * s + tailDir * 6.0f * s + wag * 0.4f, base.y - 1.0f * s};
@@ -32,6 +33,19 @@ namespace {
         DrawLineEx(botL, botR, 4.5f * s, Palette::INK);
         DrawTriangle(topL, botL, botR, capeCol);
         DrawTriangle(topL, botR, topR, capeCol);
+        // Subtle inner highlight fold on cape
+        DrawTriangle(topL, {botL.x + 6.0f * s, botL.y - 2.0f * s}, {base.x, base.y - 10.0f * s}, ColorAlpha(WHITE, 0.16f));
+    }
+
+    void DrawMiniBackpackBehind(Vector2 base, float tailDir, float s, float ink, bool isRara) {
+        Color packCol = isRara ? Color{112, 206, 178, 255} : Color{206, 122, 54, 255};
+        Color flapCol = isRara ? Color{246, 152, 198, 255} : Color{248, 202, 82, 255};
+        Rectangle pack{base.x + tailDir * 10.5f * s - 7.5f * s, base.y - 22.5f * s, 15.0f * s, 15.5f * s};
+        DrawRectangleRounded(pack, 0.42f, 6, packCol);
+        Rectangle flap{pack.x + 1.5f * s, pack.y + 1.5f * s, pack.width - 3.0f * s, 6.2f * s};
+        DrawRectangleRounded(flap, 0.45f, 4, flapCol);
+        DrawCircleV({pack.x + pack.width * 0.5f, flap.y + flap.height - 1.0f * s}, 2.0f * s, Palette::UI_GOLD);
+        DrawRectangleRoundedLinesEx(pack, 0.42f, 6, ink * 0.85f, Palette::INK);
     }
 
     void DrawOutfitOverlay(Vector2 base, float sx, float sy, float s, float ink,
@@ -41,47 +55,53 @@ namespace {
         }
 
         if (outfit == OutfitType::Sailor) {
-            // Crisp blue & white striped sailor shirt
+            // Crisp blue & white striped sailor shirt with glossy sheen & red tie
             Rectangle shirt{base.x - 13.5f * s * sx, base.y - 22.0f * s, 27.0f * s * sx, 16.5f * s * sy};
             DrawRectangleRounded(shirt, 0.45f, 6, WHITE);
             for (int i = 0; i < 3; ++i) {
                 float y = shirt.y + 3.0f * s + i * 4.8f * s;
                 DrawRectangle(static_cast<int>(shirt.x + 2.0f * s), static_cast<int>(y),
-                              static_cast<int>(shirt.width - 4.0f * s), static_cast<int>(2.4f * s), {46, 134, 224, 255});
+                              static_cast<int>(shirt.width - 4.0f * s), static_cast<int>(2.4f * s), {38, 118, 214, 255});
             }
+            // Crisp navy sailor collar flap
+            DrawTriangle({base.x - 11.0f * s * sx, shirt.y + 1.0f * s},
+                         {base.x, shirt.y + 6.5f * s},
+                         {base.x + 11.0f * s * sx, shirt.y + 1.0f * s}, {32, 92, 184, 255});
             DrawRectangleRoundedLinesEx(shirt, 0.45f, 6, ink * 0.85f, Palette::INK);
-            // Red sailor tie knot
-            DrawInkCircle({base.x, base.y - 19.5f * s}, 3.2f * s, Palette::UI_RED, ink * 0.6f);
+            DrawInkCircle({base.x, base.y - 18.8f * s}, 3.1f * s, Palette::UI_RED, ink * 0.6f);
         } else if (outfit == OutfitType::WinterCoat) {
-            // Cozy fluffy winter parka coat with white fur trim!
+            // Cozy quilted winter parka coat with fluffy white fur trim & gold toggles!
             Color coatCol = isRara ? Color{106, 182, 236, 255} : Color{74, 154, 226, 255};
             Rectangle coat{base.x - 15.0f * s * sx, base.y - 23.0f * s, 30.0f * s * sx, 19.0f * s * sy};
             DrawRectangleRounded(coat, 0.42f, 6, coatCol);
+            // Soft horizontal parka quilt lines
+            for (int q = 1; q <= 2; ++q) {
+                float qy = coat.y + q * 6.0f * s;
+                DrawLineEx({coat.x + 2.5f * s, qy}, {coat.x + coat.width - 2.5f * s, qy}, 1.3f * s, ColorAlpha(Palette::INK, 0.28f));
+            }
             DrawRectangleRoundedLinesEx(coat, 0.42f, 6, ink * 0.9f, Palette::INK);
-            // Fluffy white collar & hem trim
             DrawInkEllipse(base.x, base.y - 21.5f * s, 13.0f * s * sx, 4.2f * s, WHITE, ink * 0.65f);
             DrawInkEllipse(base.x, base.y - 5.2f * s, 14.5f * s * sx, 3.4f * s, WHITE, ink * 0.65f);
-            // Center buttons
-            DrawCircleV({base.x, base.y - 14.0f * s}, 2.0f * s, Palette::UI_GOLD);
-            DrawCircleV({base.x, base.y - 9.5f * s}, 2.0f * s, Palette::UI_GOLD);
+            DrawInkCircle({base.x, base.y - 14.2f * s}, 2.1f * s, Palette::UI_GOLD, ink * 0.45f);
+            DrawInkCircle({base.x, base.y - 9.6f * s}, 2.1f * s, Palette::UI_GOLD, ink * 0.45f);
         } else if (outfit == OutfitType::Explorer) {
-            // Khaki safari explorer vest with pockets & belt
+            // Khaki safari explorer vest with stitched pocket flaps & compass badge
             Color khaki = {196, 162, 108, 255};
             Color khakiDark = {144, 114, 68, 255};
             Rectangle vest{base.x - 14.0f * s * sx, base.y - 22.5f * s, 28.0f * s * sx, 17.5f * s * sy};
             DrawRectangleRounded(vest, 0.35f, 6, khaki);
             DrawLineEx({base.x, vest.y + 2.0f * s}, {base.x, vest.y + vest.height - 2.0f * s}, 2.0f * s, Palette::INK);
-            // Pockets
             DrawRectangleRounded({vest.x + 3.0f * s, vest.y + 7.5f * s, 7.5f * s, 6.0f * s}, 0.3f, 4, khakiDark);
             DrawRectangleRounded({vest.x + vest.width - 10.5f * s, vest.y + 7.5f * s, 7.5f * s, 6.0f * s}, 0.3f, 4, khakiDark);
+            DrawCircleV({vest.x + 6.8f * s, vest.y + 8.8f * s}, 1.3f * s, Palette::UI_GOLD);
+            DrawCircleV({vest.x + vest.width - 6.8f * s, vest.y + 8.8f * s}, 1.3f * s, Palette::UI_GOLD);
             DrawRectangleRoundedLinesEx(vest, 0.35f, 6, ink * 0.85f, Palette::INK);
         } else if (outfit == OutfitType::HeroCape) {
-            // Superhero tunic with golden star emblem!
+            // Superhero tunic with golden star emblem & utility belt!
             Color suit = isRara ? Color{148, 86, 236, 255} : Color{46, 128, 234, 255};
             Rectangle tunic{base.x - 14.0f * s * sx, base.y - 22.5f * s, 28.0f * s * sx, 17.5f * s * sy};
             DrawRectangleRounded(tunic, 0.42f, 6, suit);
             DrawRectangleRoundedLinesEx(tunic, 0.42f, 6, ink * 0.85f, Palette::INK);
-            // Golden belt & chest star
             DrawRectangle(static_cast<int>(tunic.x + 2.0f * s), static_cast<int>(base.y - 9.0f * s),
                           static_cast<int>(tunic.width - 4.0f * s), static_cast<int>(3.5f * s), Palette::UI_GOLD);
             UIHelper::DrawComicStarburst({base.x, base.y - 15.0f * s}, 2.8f * s, 6.2f * s, 5, -18.0f,
@@ -91,17 +111,77 @@ namespace {
             Color teamCol = isRara ? Palette::RARA_PRIMARY : Palette::TUPI_PRIMARY;
             Rectangle jersey{base.x - 14.0f * s * sx, base.y - 22.5f * s, 28.0f * s * sx, 17.5f * s * sy};
             DrawRectangleRounded(jersey, 0.42f, 6, WHITE);
-            // Crisp vertical team stripes
             DrawRectangle(static_cast<int>(jersey.x + 5.0f * s), static_cast<int>(jersey.y + 2.0f * s),
                           static_cast<int>(4.2f * s), static_cast<int>(jersey.height - 4.0f * s), teamCol);
             DrawRectangle(static_cast<int>(jersey.x + jersey.width - 9.2f * s), static_cast<int>(jersey.y + 2.0f * s),
                           static_cast<int>(4.2f * s), static_cast<int>(jersey.height - 4.0f * s), teamCol);
             DrawRectangleRoundedLinesEx(jersey, 0.42f, 6, ink * 0.85f, Palette::INK);
-            // Golden Captain V-collar & champion star crest
             DrawLineEx({base.x - 5.0f * s, jersey.y + 1.0f * s}, {base.x, jersey.y + 5.5f * s}, 2.6f * s, Palette::UI_GOLD);
             DrawLineEx({base.x + 5.0f * s, jersey.y + 1.0f * s}, {base.x, jersey.y + 5.5f * s}, 2.6f * s, Palette::UI_GOLD);
             UIHelper::DrawComicStarburst({base.x, base.y - 12.5f * s}, 2.6f * s, 5.8f * s, 5, -18.0f,
                                          Palette::UI_GOLD, Palette::INK);
+        } else if (outfit == OutfitType::MartialGi) {
+            // Crisp Ivory Martial Arts Gi with overlapping V-lapel & black dojo belt!
+            Color giCol = {246, 244, 236, 255};
+            Color trimCol = isRara ? Palette::RARA_PRIMARY : Palette::TUPI_PRIMARY;
+            Rectangle gi{base.x - 14.2f * s * sx, base.y - 22.5f * s, 28.4f * s * sx, 18.0f * s * sy};
+            DrawRectangleRounded(gi, 0.36f, 6, giCol);
+            // Overlapping V-collar lapel lines
+            DrawLineEx({base.x - 6.8f * s * sx, gi.y + 1.2f * s}, {base.x + 3.2f * s * sx, gi.y + 11.5f * s}, 2.8f * s, trimCol);
+            DrawLineEx({base.x + 6.8f * s * sx, gi.y + 1.2f * s}, {base.x - 1.5f * s * sx, gi.y + 9.2f * s}, 2.8f * s, trimCol);
+            DrawRectangleRoundedLinesEx(gi, 0.36f, 6, ink * 0.85f, Palette::INK);
+            // Black belt + hanging knot tails
+            Rectangle belt{gi.x + 1.5f * s, base.y - 9.8f * s, gi.width - 3.0f * s, 3.8f * s};
+            DrawRectangleRounded(belt, 0.4f, 4, {34, 38, 48, 255});
+            DrawLineEx({base.x, belt.y + 2.5f * s}, {base.x - 4.2f * s, belt.y + 9.5f * s}, 2.8f * s, {34, 38, 48, 255});
+            DrawLineEx({base.x, belt.y + 2.5f * s}, {base.x + 4.2f * s, belt.y + 9.5f * s}, 2.8f * s, {34, 38, 48, 255});
+            DrawInkCircle({base.x, belt.y + 2.0f * s}, 2.5f * s, {34, 38, 48, 255}, ink * 0.45f);
+        } else if (outfit == OutfitType::ParkHoodie) {
+            // Cozy Pastel Park Hoodie with kangaroo pocket, hood collar & white drawstrings!
+            Color hoodCol = isRara ? Color{154, 224, 198, 255} : Color{252, 134, 86, 255};
+            Color pocketCol = ColorBrightness(hoodCol, -0.14f);
+            Rectangle body{base.x - 14.5f * s * sx, base.y - 22.8f * s, 29.0f * s * sx, 18.2f * s * sy};
+            DrawRectangleRounded(body, 0.44f, 6, hoodCol);
+            // Front kangaroo pocket
+            Rectangle kPocket{base.x - 8.2f * s * sx, body.y + 10.2f * s, 16.4f * s * sx, 6.2f * s};
+            DrawRectangleRounded(kPocket, 0.42f, 4, pocketCol);
+            DrawRectangleRoundedLinesEx(kPocket, 0.42f, 4, ink * 0.55f, Palette::INK);
+            DrawRectangleRoundedLinesEx(body, 0.44f, 6, ink * 0.85f, Palette::INK);
+            // Fluffy rolled hood collar + white drawstrings
+            DrawInkEllipse(base.x, base.y - 21.2f * s, 11.8f * s * sx, 3.6f * s, ColorBrightness(hoodCol, 0.12f), ink * 0.65f);
+            DrawLineEx({base.x - 3.2f * s, base.y - 19.2f * s}, {base.x - 3.8f * s, base.y - 12.2f * s}, 1.8f * s, WHITE);
+            DrawLineEx({base.x + 3.2f * s, base.y - 19.2f * s}, {base.x + 3.8f * s, base.y - 12.2f * s}, 1.8f * s, WHITE);
+        } else if (outfit == OutfitType::RoyalTunic) {
+            // Velvet Royal Tunic with golden trim, white ermine collar & ruby brooch!
+            Color royalCol = isRara ? Color{128, 44, 168, 255} : Color{44, 68, 158, 255};
+            Rectangle tunic{base.x - 14.5f * s * sx, base.y - 22.8f * s, 29.0f * s * sx, 18.5f * s * sy};
+            DrawRectangleRounded(tunic, 0.40f, 6, royalCol);
+            // Vertical golden royal trim + gold sash
+            DrawRectangle(static_cast<int>(base.x - 2.2f * s), static_cast<int>(tunic.y + 2.0f * s),
+                          static_cast<int>(4.4f * s), static_cast<int>(tunic.height - 4.0f * s), Palette::UI_GOLD);
+            DrawRectangleRoundedLinesEx(tunic, 0.40f, 6, ink * 0.85f, Palette::INK);
+            // White royal fur collar + ruby jewel clasp
+            DrawInkEllipse(base.x, base.y - 21.4f * s, 13.5f * s * sx, 4.0f * s, {252, 248, 244, 255}, ink * 0.65f);
+            DrawInkCircle({base.x, base.y - 19.6f * s}, 3.0f * s, Palette::UI_RED, ink * 0.55f);
+        } else if (outfit == OutfitType::GardenerOveralls) {
+            // Trophy Unlockable (Kebun Zombie): Indigo Denim Overalls over plaid shirt with brass buttons & sprout pocket!
+            Rectangle shirt{base.x - 13.8f * s * sx, base.y - 22.4f * s, 27.6f * s * sx, 17.5f * s * sy};
+            DrawRectangleRounded(shirt, 0.40f, 6, isRara ? Color{255, 224, 146, 255} : Color{182, 232, 136, 255});
+            Color denim = {54, 102, 174, 255};
+            // Denim bib + lower shorts
+            Rectangle bib{base.x - 8.5f * s * sx, base.y - 17.5f * s, 17.0f * s * sx, 12.6f * s};
+            DrawRectangleRounded(bib, 0.25f, 4, denim);
+            DrawRectangle(static_cast<int>(shirt.x + 1.5f * s), static_cast<int>(base.y - 11.0f * s),
+                          static_cast<int>(shirt.width - 3.0f * s), static_cast<int>(6.4f * s), denim);
+            // Shoulder straps
+            DrawLineEx({base.x - 6.8f * s * sx, shirt.y + 1.2f * s}, {base.x - 6.8f * s * sx, bib.y + 3.0f * s}, 3.4f * s, denim);
+            DrawLineEx({base.x + 6.8f * s * sx, shirt.y + 1.2f * s}, {base.x + 6.8f * s * sx, bib.y + 3.0f * s}, 3.4f * s, denim);
+            DrawRectangleRoundedLinesEx(shirt, 0.40f, 6, ink * 0.85f, Palette::INK);
+            // Golden overall buttons + cute tiny green leaf emblem on chest pocket!
+            DrawInkCircle({base.x - 6.6f * s * sx, bib.y + 2.2f * s}, 2.0f * s, Palette::UI_GOLD, ink * 0.45f);
+            DrawInkCircle({base.x + 6.6f * s * sx, bib.y + 2.2f * s}, 2.0f * s, Palette::UI_GOLD, ink * 0.45f);
+            DrawCircleV({base.x - 1.8f * s, base.y - 12.8f * s}, 2.2f * s, {92, 206, 86, 255});
+            DrawCircleV({base.x + 1.8f * s, base.y - 12.8f * s}, 2.2f * s, {124, 226, 98, 255});
         }
     }
 
@@ -127,12 +207,10 @@ namespace {
             DrawCircleLinesV(rEye, 6.0f * s, frameCol);
             DrawLineEx({lEye.x + 6.0f * s, lEye.y}, {rEye.x - 6.0f * s, rEye.y}, 2.2f * s, frameCol);
         } else if (acc == AccessoryType::StarShades) {
-            // Cool rockstar star-shaped sunglasses (from Rara reference sheet!)
             UIHelper::DrawComicStarburst(lEye, 4.6f * s, 9.2f * s, 5, -18.0f, {38, 36, 48, 255}, Palette::UI_GOLD);
             UIHelper::DrawComicStarburst(rEye, 4.6f * s, 9.2f * s, 5, -18.0f, {38, 36, 48, 255}, Palette::UI_GOLD);
             DrawLineEx({lEye.x + 5.0f * s, lEye.y - 1.0f * s}, {rEye.x - 5.0f * s, rEye.y - 1.0f * s}, 2.4f * s, Palette::UI_GOLD);
         } else if (acc == AccessoryType::Scarf) {
-            // Flowing cozy cartoon scarf around neck!
             Color scCol = isRara ? Color{242, 74, 128, 255} : Color{234, 64, 68, 255};
             Vector2 scTail{base.x + tailDir * 19.0f * s, base.y - 12.0f * s + wag * 0.6f};
             DrawLineEx({base.x + tailDir * 8.0f * s, base.y - 19.0f * s}, scTail, 8.2f * s, Palette::INK);
@@ -140,6 +218,36 @@ namespace {
             Rectangle neck{base.x - 13.5f * s * sx, base.y - 22.5f * s, 27.0f * s * sx, 6.8f * s};
             DrawRectangleRounded(neck, 0.75f, 6, scCol);
             DrawRectangleRoundedLinesEx(neck, 0.75f, 6, ink * 0.8f, Palette::INK);
+        } else if (acc == AccessoryType::MiniBackpack) {
+            // Front backpack shoulder straps cleanly resting over outfit!
+            Color strapCol = isRara ? Color{78, 162, 138, 255} : Color{138, 82, 42, 255};
+            DrawLineEx({base.x - 8.8f * s * sx, base.y - 21.5f * s}, {base.x - 10.2f * s * sx, base.y - 8.5f * s}, 3.6f * s, Palette::INK);
+            DrawLineEx({base.x + 8.8f * s * sx, base.y - 21.5f * s}, {base.x + 10.2f * s * sx, base.y - 8.5f * s}, 3.6f * s, Palette::INK);
+            DrawLineEx({base.x - 8.8f * s * sx, base.y - 21.5f * s}, {base.x - 10.2f * s * sx, base.y - 8.5f * s}, 2.0f * s, strapCol);
+            DrawLineEx({base.x + 8.8f * s * sx, base.y - 21.5f * s}, {base.x + 10.2f * s * sx, base.y - 8.5f * s}, 2.0f * s, strapCol);
+        } else if (acc == AccessoryType::Bowtie) {
+            // Crisp cartoon bowtie right beneath chin!
+            Color bowCol = isRara ? Color{68, 206, 174, 255} : Palette::UI_RED;
+            Vector2 c{base.x, base.y - 19.5f * s};
+            DrawTriangle(c, {c.x - 8.5f * s, c.y - 4.8f * s}, {c.x - 8.5f * s, c.y + 4.8f * s}, bowCol);
+            DrawTriangle(c, {c.x + 8.5f * s, c.y + 4.8f * s}, {c.x + 8.5f * s, c.y - 4.8f * s}, bowCol);
+            DrawLineEx({c.x - 8.5f * s, c.y - 4.8f * s}, {c.x - 8.5f * s, c.y + 4.8f * s}, ink * 0.7f, Palette::INK);
+            DrawLineEx({c.x + 8.5f * s, c.y - 4.8f * s}, {c.x + 8.5f * s, c.y + 4.8f * s}, ink * 0.7f, Palette::INK);
+            DrawInkCircle(c, 3.0f * s, Palette::UI_GOLD, ink * 0.6f);
+        } else if (acc == AccessoryType::PilotGoggles) {
+            // Adventurer brass aviator goggles perched on forehead!
+            float gy = head.y - 10.2f * s;
+            Rectangle strap{head.x - 16.5f * s, gy - 2.4f * s, 33.0f * s, 4.8f * s};
+            DrawRectangleRounded(strap, 0.5f, 4, {104, 62, 34, 255});
+            DrawRectangleRoundedLinesEx(strap, 0.5f, 4, ink * 0.65f, Palette::INK);
+            Vector2 gL{head.x - 6.6f * s + look.x * 0.5f, gy};
+            Vector2 gR{head.x + 6.6f * s + look.x * 0.5f, gy};
+            DrawInkCircle(gL, 5.4f * s, Palette::UI_GOLD, ink * 0.65f);
+            DrawInkCircle(gR, 5.4f * s, Palette::UI_GOLD, ink * 0.65f);
+            DrawCircleV(gL, 3.7f * s, {120, 224, 255, 255});
+            DrawCircleV(gR, 3.7f * s, {120, 224, 255, 255});
+            DrawCircleV({gL.x - 1.2f * s, gL.y - 1.2f * s}, 1.3f * s, WHITE);
+            DrawCircleV({gR.x - 1.2f * s, gR.y - 1.2f * s}, 1.3f * s, WHITE);
         }
     }
 
@@ -390,9 +498,14 @@ namespace {
 
         if (loadout.outfit == OutfitType::HeroCape) {
             DrawHeroCapeBehind(base, tailDir, s, tailWag, false);
+        } else if (loadout.outfit == OutfitType::RoyalTunic) {
+            DrawHeroCapeBehind(base, tailDir, s, tailWag, false, {146, 26, 48, 255});
+        }
+        if (loadout.accessory == AccessoryType::MiniBackpack) {
+            DrawMiniBackpackBehind(base, tailDir, s, ink, false);
         }
 
-        // Lush big fox tail
+        // Lush big squirrel tail with warm cinnamon stripe & cream tip
         Vector2 t1{base.x + tailDir * 12.0f * s, base.y - 8.5f * s};
         Vector2 t2{base.x + tailDir * 22.5f * s, base.y - 17.5f * s + tailWag * 0.7f};
         Vector2 t3{base.x + tailDir * 25.5f * s, base.y - 26.5f * s + tailWag};
@@ -401,14 +514,16 @@ namespace {
         DrawCircleV(t3, 7.6f * s + ink, Palette::INK);
         DrawCircleV(t1, 9.2f * s, Palette::TUPI_PRIMARY);
         DrawCircleV(t2, 11.8f * s, Palette::TUPI_PRIMARY);
-        DrawCircleV({t2.x, t2.y + 3.0f * s}, 8.0f * s, ColorAlpha(Palette::TUPI_DARK, 0.35f));
+        DrawCircleV({t2.x - tailDir * 2.5f * s, t2.y + 2.0f * s}, 7.2f * s, ColorAlpha({176, 78, 24, 255}, 0.55f));
         DrawCircleV(t3, 7.6f * s, Palette::TUPI_SECONDARY);
         DrawCircleV({t2.x + tailDir * 2.5f * s, t2.y - 3.5f * s}, 7.0f * s, Palette::TUPI_SECONDARY);
 
-        // Chubby stepping paws
+        // Chubby stepping sneakers/paws
         float stride = state.isMoving ? std::sin(state.walkPhase * 11.0f) * 5.2f * s : 0.0f;
-        DrawInkEllipse(base.x - 6.8f * s, base.y - 2.6f * s + stride * 0.5f, 5.8f * s, 4.2f * s, {124, 58, 32, 255}, ink * 0.85f);
-        DrawInkEllipse(base.x + 6.8f * s, base.y - 2.6f * s - stride * 0.5f, 5.8f * s, 4.2f * s, {124, 58, 32, 255}, ink * 0.85f);
+        DrawInkEllipse(base.x - 6.8f * s, base.y - 2.6f * s + stride * 0.5f, 5.8f * s, 4.2f * s, {226, 98, 42, 255}, ink * 0.85f);
+        DrawInkEllipse(base.x + 6.8f * s, base.y - 2.6f * s - stride * 0.5f, 5.8f * s, 4.2f * s, {226, 98, 42, 255}, ink * 0.85f);
+        DrawLineEx({base.x - 11.0f * s, base.y - 0.6f * s + stride * 0.5f}, {base.x - 2.5f * s, base.y - 0.6f * s + stride * 0.5f}, 2.0f * s, WHITE);
+        DrawLineEx({base.x + 2.5f * s, base.y - 0.6f * s - stride * 0.5f}, {base.x + 11.0f * s, base.y - 0.6f * s - stride * 0.5f}, 2.0f * s, WHITE);
 
         // Chubby torso + cream belly
         DrawInkEllipse(base.x, base.y - 12.2f * s, 13.8f * s * sx, 11.8f * s * sy, Palette::TUPI_PRIMARY, ink);
@@ -416,11 +531,16 @@ namespace {
                     8.8f * s * sx, 8.2f * s * sy, Palette::TUPI_SECONDARY);
 
         if (loadout.outfit == OutfitType::Default) {
-            Color strapCol = {138, 82, 46, 255};
-            DrawLineEx({base.x - 8.5f * s * sx, base.y - 21.0f * s}, {base.x - 9.8f * s * sx, base.y - 8.5f * s}, 3.6f * s, Palette::INK);
-            DrawLineEx({base.x + 8.5f * s * sx, base.y - 21.0f * s}, {base.x + 9.8f * s * sx, base.y - 8.5f * s}, 3.6f * s, Palette::INK);
-            DrawLineEx({base.x - 8.5f * s * sx, base.y - 21.0f * s}, {base.x - 9.8f * s * sx, base.y - 8.5f * s}, 2.0f * s, strapCol);
-            DrawLineEx({base.x + 8.5f * s * sx, base.y - 21.0f * s}, {base.x + 9.8f * s * sx, base.y - 8.5f * s}, 2.0f * s, strapCol);
+            // Matching Tupi Signature Adventurer Sky-Blue Tee + Chestnut Shorts!
+            Rectangle tee{base.x - 13.5f * s * sx, base.y - 22.0f * s, 27.0f * s * sx, 12.8f * s * sy};
+            DrawRectangleRounded(tee, 0.44f, 6, {56, 152, 232, 255});
+            DrawRectangleRounded({base.x - 13.0f * s * sx, base.y - 10.5f * s, 26.0f * s * sx, 6.2f * s}, 0.35f, 4, {124, 78, 46, 255});
+            DrawRectangleRoundedLinesEx(tee, 0.44f, 6, ink * 0.82f, Palette::INK);
+            // Cream crew collar + tiny pocket + golden shorts buttons
+            DrawInkEllipse(base.x, base.y - 20.8f * s, 8.2f * s * sx, 2.8f * s, {252, 244, 224, 255}, ink * 0.55f);
+            DrawRectangleRounded({base.x + 3.0f * s, base.y - 16.5f * s, 5.5f * s, 4.8f * s}, 0.35f, 4, {252, 244, 224, 255});
+            DrawCircleV({base.x - 3.6f * s, base.y - 8.2f * s}, 1.5f * s, Palette::UI_GOLD);
+            DrawCircleV({base.x + 3.6f * s, base.y - 8.2f * s}, 1.5f * s, Palette::UI_GOLD);
         } else {
             DrawOutfitOverlay(base, sx, sy, s, ink, loadout.outfit, false);
         }
@@ -515,6 +635,11 @@ namespace {
 
         if (loadout.outfit == OutfitType::HeroCape) {
             DrawHeroCapeBehind(base, tailDir, s, tailWag, true);
+        } else if (loadout.outfit == OutfitType::RoyalTunic) {
+            DrawHeroCapeBehind(base, tailDir, s, tailWag, true, {118, 30, 152, 255});
+        }
+        if (loadout.accessory == AccessoryType::MiniBackpack) {
+            DrawMiniBackpackBehind(base, tailDir, s, ink, true);
         }
 
         // Fluffy bunny pom-pom tail

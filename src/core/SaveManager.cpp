@@ -198,6 +198,9 @@ uint32_t EvaluateTrophies() {
     if (gSave.stats.bolaTupiWins + gSave.stats.bolaRaraWins >= 3) {
         gSave.trophyMask |= TrophyBit(TrophyId::BolaCaptain);
     }
+    if (gSave.stats.zombieWins >= 1 || gSave.stats.zombieEndlessBestFlag >= 5) {
+        gSave.trophyMask |= TrophyBit(TrophyId::ZombieGardener);
+    }
     return gSave.trophyMask & (~before);
 }
 

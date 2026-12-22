@@ -17,7 +17,18 @@ enum class PBRMaterialType : int {
     WoodPlanks = 8,
     CarvedStone = 9,
     OceanWater = 10,
-    Foliage = 11
+    Foliage = 11,
+    PlushFur = 12,
+    PatternedCloth = 13
+};
+
+enum class ClothPattern : int {
+    CottonKnit = 0,
+    SailorStripes = 1,
+    JerseyStripes = 2,
+    PleatedFolds = 3,
+    QuiltedParka = 4,
+    DenimCanvas = 5
 };
 
 struct PBRMaterialParams {
@@ -57,7 +68,7 @@ public:
     void SetMaterial(const PBRMaterialParams& mat) const;
     void SetShadowPass(bool enabled) const;
 
-    // Presets tuned for Tekken 7-inspired material authenticity
+    // Presets tuned for stylized plush PBR & arena authenticity
     static PBRMaterialParams PresetSkin();
     static PBRMaterialParams PresetFabric(float roughness = 0.84f, float sheen = 0.42f);
     static PBRMaterialParams PresetLeather(float roughness = 0.34f);
@@ -69,6 +80,8 @@ public:
     static PBRMaterialParams PresetStone(float roughness = 0.82f);
     static PBRMaterialParams PresetWater(float shorelineRadius = 8.8f);
     static PBRMaterialParams PresetFoliage(float roughness = 0.68f);
+    static PBRMaterialParams PresetPlushFur(float roughness = 0.78f, float fuzz = 0.65f);
+    static PBRMaterialParams PresetPatternedCloth(ClothPattern pattern, float roughness = 0.80f, float sheen = 0.38f);
 
     static StageLightingRig GetSelectStageRig();
     static StageLightingRig GetNeutralStudioRig();

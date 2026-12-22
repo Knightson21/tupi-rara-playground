@@ -121,6 +121,7 @@ private:
     duel::FighterId inspectFighter_ = duel::FighterId::Ryuji;
     std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // P1 default: Karate Petir, P2 default: Sayap Jet!
     std::array<bool, PLAYER_COUNT> mokujinMode_{false, false}; // Random fighting style every round (Mokujin!)
+    std::array<bool, PLAYER_COUNT> useWardrobeCostume_{true, true}; // true = Rumah Tupi & Rara outfit/hat, false = Fighting Style uniform!
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
     duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;
     float selectLockDelay_ = 0.0f;

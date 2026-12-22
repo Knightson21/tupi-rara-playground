@@ -38,8 +38,11 @@ int main() {
     Check(!CustomizationStore::IsHeadwearUnlocked(HeadwearType::DetectiveHat, 0u), "DetectiveHat locked with 0 trophies");
     Check(!CustomizationStore::IsHeadwearUnlocked(HeadwearType::DojoHeadband, 0u), "DojoHeadband locked with 0 trophies");
     Check(!CustomizationStore::IsOutfitUnlocked(OutfitType::CaptainJersey, 0u), "CaptainJersey locked with 0 trophies");
+    Check(!CustomizationStore::IsOutfitUnlocked(OutfitType::GardenerOveralls, 0u), "GardenerOveralls locked with 0 trophies");
+    Check(CustomizationStore::IsOutfitUnlocked(OutfitType::MartialGi, 0u), "MartialGi unlocked by default");
+    Check(CustomizationStore::IsOutfitUnlocked(OutfitType::ParkHoodie, 0u), "ParkHoodie unlocked by default");
 
-    // 3. Stats unlock all 5 trophies automatically & persist trails/costumes
+    // 3. Stats unlock all 6 trophies automatically & persist trails/costumes
     PlaygroundStats stats{};
     stats.aduSapiTupiWins = 2;
     stats.aduSapiRaraWins = 1; // 3 total -> AduSapiChamp
@@ -50,28 +53,30 @@ int main() {
     stats.duelRaraWins = 1;    // 3 total -> DuelSensei
     stats.bolaTupiWins = 1;
     stats.bolaRaraWins = 2;    // 3 total -> BolaCaptain
+    stats.zombieWins = 1;      // -> ZombieGardener
     SaveManager::GetMutable().labirinMaxUnlockedLevel = 8;
     SaveManager::GetMutable().labirinStarsMask = 0x55u;
     SaveManager::SyncStatsAndSave(stats, tmpPath);
 
-    Check(SaveManager::CountUnlockedTrophies() == 5, "Meeting all thresholds unlocks all 5 trophies automatically");
+    Check(SaveManager::CountUnlockedTrophies() == 6, "Meeting all thresholds unlocks all 6 trophies automatically");
     uint32_t mask = SaveManager::Get().trophyMask;
     Check(CustomizationStore::IsHeadwearUnlocked(HeadwearType::CowHorns, mask) &&
           CustomizationStore::IsHeadwearUnlocked(HeadwearType::KnightHelm, mask) &&
           CustomizationStore::IsHeadwearUnlocked(HeadwearType::DetectiveHat, mask) &&
           CustomizationStore::IsHeadwearUnlocked(HeadwearType::DojoHeadband, mask) &&
-          CustomizationStore::IsOutfitUnlocked(OutfitType::CaptainJersey, mask),
-          "All 5 secret trophy cosmetics unlock when trophies are earned");
+          CustomizationStore::IsOutfitUnlocked(OutfitType::CaptainJersey, mask) &&
+          CustomizationStore::IsOutfitUnlocked(OutfitType::GardenerOveralls, mask),
+          "All 6 secret trophy cosmetics unlock when trophies are earned");
 
-    // Equip unlocked secret costumes + TrailType and save round-trip
+    // Equip unlocked secret costumes + new accessories + TrailType and save round-trip
     CustomizationStore::ResetAll();
     CustomizationStore::GetMutable(PlayerId::Tupi).headwear = HeadwearType::DojoHeadband;
-    CustomizationStore::GetMutable(PlayerId::Tupi).outfit = OutfitType::CaptainJersey;
-    CustomizationStore::GetMutable(PlayerId::Tupi).accessory = AccessoryType::StarShades;
+    CustomizationStore::GetMutable(PlayerId::Tupi).outfit = OutfitType::GardenerOveralls;
+    CustomizationStore::GetMutable(PlayerId::Tupi).accessory = AccessoryType::MiniBackpack;
     CustomizationStore::GetMutable(PlayerId::Tupi).trail = TrailType::Elemental;
     CustomizationStore::GetMutable(PlayerId::Rara).headwear = HeadwearType::CowHorns;
-    CustomizationStore::GetMutable(PlayerId::Rara).outfit = OutfitType::WinterCoat;
-    CustomizationStore::GetMutable(PlayerId::Rara).accessory = AccessoryType::Scarf;
+    CustomizationStore::GetMutable(PlayerId::Rara).outfit = OutfitType::RoyalTunic;
+    CustomizationStore::GetMutable(PlayerId::Rara).accessory = AccessoryType::PilotGoggles;
     CustomizationStore::GetMutable(PlayerId::Rara).trail = TrailType::Rainbow;
     SaveManager::SyncCustomizationAndSave(tmpPath);
 
@@ -83,9 +88,12 @@ int main() {
     SaveManager::ApplyToCustomizationStore();
     Check(ok, "Save file round-trip loads successfully");
     Check(CustomizationStore::Get(PlayerId::Tupi).headwear == HeadwearType::DojoHeadband, "P1 secret headwear persisted");
-    Check(CustomizationStore::Get(PlayerId::Tupi).outfit == OutfitType::CaptainJersey, "P1 secret outfit persisted");
+    Check(CustomizationStore::Get(PlayerId::Tupi).outfit == OutfitType::GardenerOveralls, "P1 GardenerOveralls secret outfit persisted");
+    Check(CustomizationStore::Get(PlayerId::Tupi).accessory == AccessoryType::MiniBackpack, "P1 MiniBackpack persisted");
     Check(CustomizationStore::Get(PlayerId::Tupi).trail == TrailType::Elemental, "P1 TrailType persisted");
     Check(CustomizationStore::Get(PlayerId::Rara).headwear == HeadwearType::CowHorns, "P2 secret headwear persisted");
+    Check(CustomizationStore::Get(PlayerId::Rara).outfit == OutfitType::RoyalTunic, "P2 RoyalTunic persisted");
+    Check(CustomizationStore::Get(PlayerId::Rara).accessory == AccessoryType::PilotGoggles, "P2 PilotGoggles persisted");
     Check(CustomizationStore::Get(PlayerId::Rara).trail == TrailType::Rainbow, "P2 TrailType persisted");
     Check(std::fabs(SaveManager::Get().stats.labirinBestTime - 42.5f) < 0.01f, "Labirin best time persisted");
     Check(SaveManager::Get().labirinMaxUnlockedLevel == 8 && SaveManager::Get().labirinStarsMask == 0x55u,

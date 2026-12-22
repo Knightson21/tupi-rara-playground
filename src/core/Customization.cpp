@@ -72,8 +72,9 @@ bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask) {
 
 bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask) {
     switch (type) {
-        case OutfitType::CaptainJersey: return (trophyMask & TrophyBit(TrophyId::BolaCaptain)) != 0u;
-        default:                        return true;
+        case OutfitType::CaptainJersey:    return (trophyMask & TrophyBit(TrophyId::BolaCaptain)) != 0u;
+        case OutfitType::GardenerOveralls: return (trophyMask & TrophyBit(TrophyId::ZombieGardener)) != 0u;
+        default:                           return true;
     }
 }
 
@@ -89,8 +90,9 @@ const char* GetHeadwearUnlockHint(HeadwearType type) {
 
 const char* GetOutfitUnlockHint(OutfitType type) {
     switch (type) {
-        case OutfitType::CaptainJersey: return "Buka: Menang 3x Bola Taman";
-        default:                        return "";
+        case OutfitType::CaptainJersey:    return "Buka: Menang 3x Bola Taman";
+        case OutfitType::GardenerOveralls: return "Buka: Menang Kebun Zombie / Flag 5";
+        default:                           return "";
     }
 }
 
@@ -150,13 +152,17 @@ const char* GetHeadwearName(PlayerId id, HeadwearType type) {
 const char* GetOutfitName(PlayerId id, OutfitType type) {
     bool isTupi = (id == PlayerId::Tupi);
     switch (type) {
-        case OutfitType::Default:       return isTupi ? "Ransel Asli" : "Gaun Pink Asli";
-        case OutfitType::Sailor:        return "Kaos Pelaut";
-        case OutfitType::WinterCoat:    return "Jaket Hangat";
-        case OutfitType::Explorer:      return "Rompi Safari";
-        case OutfitType::HeroCape:      return "Kostum Pahlawan";
-        case OutfitType::CaptainJersey: return "Jersey Kapten";
-        case OutfitType::Count:         break;
+        case OutfitType::Default:          return isTupi ? "Kaos Petualang Asli" : "Gaun Lipit Pink Asli";
+        case OutfitType::Sailor:           return "Kaos Pelaut";
+        case OutfitType::WinterCoat:       return "Jaket Hangat";
+        case OutfitType::Explorer:         return "Rompi Safari";
+        case OutfitType::HeroCape:         return "Kostum Pahlawan";
+        case OutfitType::CaptainJersey:    return "Jersey Kapten";
+        case OutfitType::MartialGi:        return "Seragam Gi Bela Diri";
+        case OutfitType::ParkHoodie:       return "Hoodie Taman Santai";
+        case OutfitType::RoyalTunic:       return "Setelan Bangsawan";
+        case OutfitType::GardenerOveralls: return "Overall Tukang Kebun";
+        case OutfitType::Count:            break;
     }
     return "Asli";
 }
@@ -167,6 +173,9 @@ const char* GetAccessoryName(AccessoryType type) {
         case AccessoryType::RoundGlasses: return "Kacamata Bulat";
         case AccessoryType::StarShades:   return "Kacamata Bintang";
         case AccessoryType::Scarf:        return "Syal Hangat";
+        case AccessoryType::MiniBackpack: return "Tas Ransel Mini";
+        case AccessoryType::Bowtie:       return "Dasi Kupu-Kupu";
+        case AccessoryType::PilotGoggles: return "Goggle Petualang";
         case AccessoryType::Count:        break;
     }
     return "Tanpa Aksesoris";

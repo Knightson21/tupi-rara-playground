@@ -7,12 +7,13 @@
 namespace trp {
 
 enum class TrophyId : int {
-    AduSapiChamp = 0, // Menang 3x Adu Sapi -> Topi Tanduk Sapi
-    BentengHero = 1,  // Menang Pertahankan Benteng -> Helm Ksatria Benteng
-    LabirinMaster = 2,// Tamat 8 Level Labirin -> Topi Detektif Labirin
-    DuelSensei = 3,   // Menang 3x Duel Taman 3D -> Ikat Kepala Dojo
-    BolaCaptain = 4,  // Menang 3x Bola Taman -> Jersey Kapten Bintang
-    Count = 5
+    AduSapiChamp = 0,  // Menang 3x Adu Sapi -> Topi Tanduk Sapi
+    BentengHero = 1,   // Menang Pertahankan Benteng -> Helm Ksatria Benteng
+    LabirinMaster = 2, // Tamat 8 Level Labirin -> Topi Detektif Labirin
+    DuelSensei = 3,    // Menang 3x Duel Taman 3D -> Ikat Kepala Dojo
+    BolaCaptain = 4,   // Menang 3x Bola Taman -> Jersey Kapten Bintang
+    ZombieGardener = 5,// Menang / Flag 5 Kebun Zombie -> Overall Tukang Kebun
+    Count = 6
 };
 
 constexpr uint32_t TrophyBit(TrophyId id) {
@@ -36,13 +37,18 @@ enum class HeadwearType : int {
 
 enum class OutfitType : int {
     Default = 0,
-    Sailor = 1,        // Kaos Pelaut Garis Biru-Putih
-    WinterCoat = 2,    // Jaket Hangat Berbulu
-    Explorer = 3,      // Rompi Penjelajah
-    HeroCape = 4,      // Kostum Pahlawan Super
+    Sailor = 1,           // Kaos Pelaut Garis Biru-Putih
+    WinterCoat = 2,       // Jaket Hangat Berbulu
+    Explorer = 3,         // Rompi Penjelajah
+    HeroCape = 4,         // Kostum Pahlawan Super
     // Secret Trophy Unlockable:
-    CaptainJersey = 5, // Trophy: Bola Captain
-    Count = 6
+    CaptainJersey = 5,    // Trophy: Bola Captain
+    // New Detailed Wardrobe Collection:
+    MartialGi = 6,        // Seragam Gi Bela Diri
+    ParkHoodie = 7,       // Hoodie Taman Pastel
+    RoyalTunic = 8,       // Setelan Bangsawan
+    GardenerOveralls = 9, // Trophy: ZombieGardener (Overall Tukang Kebun Denim)
+    Count = 10
 };
 
 enum class AccessoryType : int {
@@ -50,7 +56,10 @@ enum class AccessoryType : int {
     RoundGlasses = 1, // Kacamata Bulat
     StarShades = 2,   // Kacamata Bintang
     Scarf = 3,        // Syal Hangat Berkibar
-    Count = 4
+    MiniBackpack = 4, // Tas Ransel Petualang Mini
+    Bowtie = 5,       // Dasi Kupu-Kupu Manis
+    PilotGoggles = 6, // Goggle Petualang di Dahi
+    Count = 7
 };
 
 enum class TrailType : int {

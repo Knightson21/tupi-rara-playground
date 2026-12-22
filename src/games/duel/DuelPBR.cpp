@@ -209,9 +209,16 @@ vec3 EvalDirectionalLight(vec3 N, vec3 T, vec3 B, vec3 V, vec3 L, vec3 radiance,
     }
 
     // Woven fabric Charlie grazing microfiber sheen (gives cotton/silk real tactile textile feel!)
-    if (matType == 2 && fabricSheen > 0.001) {
+    if ((matType == 2 || matType == 13) && fabricSheen > 0.001) {
         float grazing = pow(1.0 - NdotV, 3.2);
-        direct += mix(albedo, vec3(1.0), 0.30) * radiance * grazing * (0.22 + 0.78 * NdotL) * fabricSheen * 0.22;
+        direct += mix(albedo, vec3(1.0), 0.30) * radiance * grazing * (0.22 + 0.78 * NdotL) * fabricSheen * 0.24;
+    }
+
+    // Stylized Plush Fur: warm velvety peach-fuzz grazing rim!
+    if (matType == 12 && fabricSheen > 0.001) {
+        float fuzzRim = pow(1.0 - NdotV, 2.35);
+        vec3 fuzzTint = mix(albedo * 1.42, vec3(1.0, 0.96, 0.92), 0.32);
+        direct += fuzzTint * radiance * fuzzRim * (0.30 + 0.70 * NdotL) * fabricSheen * 0.28;
     }
 
     return direct;
@@ -235,7 +242,8 @@ void main() {
 
     float roughness = clamp(uMatParams.x, 0.06, 0.98);
     float metallic = clamp(uMatParams.y, 0.0, 1.0);
-    float sssStrength = clamp(uMatParams.z, 0.0, 1.0);
+    float rawParamZ = uMatParams.z;
+    float sssStrength = (uMatType == 13) ? 0.0 : clamp(rawParamZ, 0.0, 1.0);
     float sheenOrEmissive = uMatParams.w;
 
     // UV-ANCHORED PROCEDURAL NORMAL BUMP & MICRO-DETAIL (Zero world-space swimming & zero NaN!)
@@ -283,6 +291,62 @@ void main() {
             float s1 = cos(uv.x * 38.0 + ValueNoise2D(uv * 16.0) * 3.0);
             N = normalize(N0 + T * (s1 * 0.12));
             albedo *= (0.86 + 0.20 * (s0 * 0.5 + 0.5));
+        } else if (uMatType == 12) {
+            // PlushFur: velvety soft directional fur micro-grain (ZERO cross-hatch grid!)
+            float f0 = ValueNoise2D(vec2(uv.x * 34.0, uv.y * 54.0));
+            float f1 = ValueNoise2D(vec2(uv.x * 72.0, uv.y * 110.0));
+            float fRight = ValueNoise2D(vec2(uv.x * 34.0 + 0.12, uv.y * 54.0));
+            float fUp    = ValueNoise2D(vec2(uv.x * 34.0, uv.y * 54.0 + 0.12));
+            N = normalize(N0 + T * ((fRight - f0) * 0.045) + B * ((fUp - f0) * 0.055));
+            albedo *= (0.945 + 0.075 * f0 + 0.030 * f1);
+            roughness = clamp(roughness + (f1 - 0.5) * 0.08, 0.68, 0.94);
+        } else if (uMatType == 13) {
+            // PatternedCloth: UV-anchored tailored clothing fabrics & stitched patterns!
+            int pat = int(floor(rawParamZ + 0.5));
+            float knit = ValueNoise2D(uv * 42.0);
+            albedo *= (0.95 + 0.08 * knit);
+            if (pat == 1) {
+                // Horizontal Sailor Stripes (Pole-free horizontal navy & white bands!)
+                float band = fract(fragPos.y * 9.5);
+                float stripe = smoothstep(0.42, 0.48, band) * (1.0 - smoothstep(0.84, 0.90, band));
+                vec3 navy = vec3(0.03, 0.16, 0.54);
+                albedo = mix(albedo, navy, stripe);
+                N = normalize(N0 + vec3(0.0, (stripe - 0.5) * 0.04, 0.0));
+            } else if (pat == 2) {
+                // Vertical Captain Jersey Stripes (Pole-free radial vertical team stripes!)
+                float az = atan(N0.z, N0.x) / (2.0 * PI) + 0.5;
+                float band = fract(az * 8.0);
+                float stripe = smoothstep(0.44, 0.50, band) * (1.0 - smoothstep(0.84, 0.90, band));
+                albedo = mix(vec3(0.86, 0.88, 0.92), albedo, stripe);
+            } else if (pat == 3) {
+                // Pleated Skirt / Martial Gi Folds (Radial 3D knife-pleat normal shading!)
+                float ang = uv.x * 16.0 * 2.0 * PI;
+                float pleat = sin(ang);
+                float pleatSlope = cos(ang);
+                N = normalize(N0 + T * (pleatSlope * 0.24));
+                albedo *= (0.85 + 0.18 * (pleat * 0.5 + 0.5));
+                roughness = clamp(roughness + (0.5 - pleat * 0.5) * 0.08, 0.68, 0.94);
+            } else if (pat == 4) {
+                // Cozy Quilted Winter Parka (Pole-free horizontal puffy baffles + seam crease!)
+                float bPhase = fragPos.y * 12.0 * 2.0 * PI;
+                float puff = sin(bPhase);
+                float puffSlope = cos(bPhase);
+                float seam = smoothstep(-0.95, -0.68, puff);
+                N = normalize(N0 + vec3(0.0, puffSlope * 0.18, 0.0));
+                albedo *= mix(0.78, 1.04, seam);
+                roughness = clamp(roughness - 0.08 * seam, 0.56, 0.90);
+            } else if (pat == 5) {
+                // Woven Denim / Explorer Canvas (Fine diagonal twill + rugged micro-grain!)
+                float twill = sin((uv.x * 84.0 + uv.y * 84.0) * PI);
+                float grain = ValueNoise2D(uv * 52.0);
+                N = normalize(N0 + T * (twill * 0.06) + B * ((grain - 0.5) * 0.08));
+                albedo *= (0.90 + 0.14 * grain + 0.035 * twill);
+                roughness = clamp(roughness + (grain - 0.5) * 0.10, 0.72, 0.96);
+            } else {
+                // CottonKnit (pat == 0): Soft everyday cartoon cotton with subtle stitched edge sheen
+                float fine = ValueNoise2D(uv * 64.0);
+                N = normalize(N0 + T * ((fine - 0.5) * 0.04) + B * ((knit - 0.5) * 0.04));
+            }
         }
     }
 
@@ -359,6 +423,8 @@ void main() {
     vec3 F0 = mix(vec3(0.04), albedo, metallic);
     if (uMatType == 1) {
         F0 = vec3(0.028); // Physically accurate human skin dielectric reflectance (prevents plastic shine!)
+    } else if (uMatType == 12) {
+        F0 = vec3(0.020); // Matte velvet plush fur dielectric (zero plastic shine!)
     } else if (uMatType == 7) {
         F0 = vec3(0.06);
         roughness = 0.06;
@@ -392,12 +458,16 @@ void main() {
 
     vec3 R = reflect(-V, N);
     vec3 envSpec = EvalEnvironmentIBL(R, uSkyColor, uGroundColor, keyDir, uKeyColor, roughness);
-    float iblSpecScale = (uMatType == 1 || uMatType == 2) ? 0.28 : 1.0;
+    float iblSpecScale = (uMatType == 1 || uMatType == 2 || uMatType == 12 || uMatType == 13) ? 0.24 : 1.0;
     vec3 specularIBL = envSpec * F_ibl * mix(0.88, 0.14, roughness * roughness) * iblSpecScale;
 
-    // Subtle controlled silhouette rim (stronger on metal/leather, soft on matte skin/cotton)
+    // Subtle controlled silhouette rim (warm velvety peach-fuzz on PlushFur!)
     float edgeRim = pow(1.0 - NdotV, 3.8) * smoothstep(-0.2, 0.65, N.y + 0.35);
     vec3 rimKick = uRimColor * edgeRim * mix(0.06, 0.22, metallic);
+    if (uMatType == 12) {
+        float ambientFuzz = pow(1.0 - NdotV, 2.7);
+        rimKick += mix(albedo * 1.45, ambientIrradiance + vec3(0.25), 0.35) * ambientFuzz * sheenOrEmissive * 0.22;
+    }
 
     vec3 hdrColor = diffuseIBL + specularIBL + Lo + rimKick;
 
@@ -551,6 +621,14 @@ PBRMaterialParams DuelPBRRenderer::PresetWater(float shorelineRadius) {
 
 PBRMaterialParams DuelPBRRenderer::PresetFoliage(float roughness) {
     return {PBRMaterialType::Foliage, roughness, 0.0f, 0.35f, 0.0f};
+}
+
+PBRMaterialParams DuelPBRRenderer::PresetPlushFur(float roughness, float fuzz) {
+    return {PBRMaterialType::PlushFur, roughness, 0.0f, 0.16f, fuzz};
+}
+
+PBRMaterialParams DuelPBRRenderer::PresetPatternedCloth(ClothPattern pattern, float roughness, float sheen) {
+    return {PBRMaterialType::PatternedCloth, roughness, 0.0f, static_cast<float>(static_cast<int>(pattern)), sheen};
 }
 
 StageLightingRig DuelPBRRenderer::GetSelectStageRig() {
