@@ -1,0 +1,40 @@
+================================================================
+  TUPI & RARA PLAYGROUND v2.22.0
+  Game 2-Pemain Lokal (Couch Co-op & Versus)
+================================================================
+
+CARA MENJALANKAN:
+- Windows: Klik dua kali "TupiRaraPlayground.exe" (tanpa perlu install!).
+- Linux  : Jalankan "./TupiRaraPlayground" di terminal.
+- Tekan F11 kapan saja untuk Layar Penuh (Fullscreen).
+- Progres kostum, trofi, & ekspedisi tersimpan otomatis di "tupi_rara_save.cfg".
+
+KONTROL (STIK PS3 / PS4 + KEYBOARD + MOUSE UI):
+----------------------------------------------------------------
+Player 1 (TUPI):
+  - Gerak          : W / A / S / D   atau   Stik PS3/PS4 P1 (Analog / D-Pad)
+  - Aksi 1         : F               atau   Tombol [X] (Cross)
+  - Aksi 2 / Rakit : G               atau   Tombol [Kotak] (Square)
+  - Lompat / Ekstra: Space           atau   Tombol [Segitiga] (Triangle)
+  - Ganti / Spesial: Q / E           atau   L1 / R1
+
+Player 2 (RARA):
+  - Gerak          : Tombol Panah    atau   Stik PS3/PS4 P2 (Analog / D-Pad)
+  - Aksi 1         : K               atau   Tombol [X] (Cross)
+  - Aksi 2 / Rakit : L               atau   Tombol [Kotak] (Square)
+  - Lompat / Ekstra: Right Shift     atau   Tombol [Segitiga] (Triangle)
+  - Ganti / Spesial: U / O           atau   L1 / R1
+
+Umum:
+  - Jeda (Pause)   : Esc / P         atau   START / OPTIONS
+  - Layar Penuh    : F11
+
+TIPS CEPAT:
+- Mulai bermain untuk menjajal Ekspedisi Gerbang LEGO 3D (5 Stage + Boss Fight
+  sambil merakit bricks!), atau tekan "LANGSUNG KE TAMAN" di Peta Stage jika
+  ingin langsung menjelajahi 8 wahana taman bermain!
+- Di Gedung Olahraga (ala Wii Sports), kamu bisa main Tenis Taman, Boling Ceria
+  2 jalur bareng, dan Panahan Target!
+
+GitHub: https://github.com/Knightson21/tupi-rara-playground
+Selamat bermain bersama!

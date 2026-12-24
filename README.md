@@ -1,88 +1,126 @@
-# Tupi & Rara Playground
+<p align="center">
+  <img src="docs/itch-assets/banner_1280x480.png" alt="Tupi & Rara Playground Banner" width="100%" />
+</p>
 
-Game lokal 2-pemain (*local couch co-op & versus*) native Windows berbahasa **C++17** menggunakan **Raylib 5.5** dan **CMake** dengan grafik 2D prosedural penuh warna (tanpa aset gambar eksternal). Mendukung **2 joystick/gamepad sekaligus** beserta **fallback keyboard simultan**.
+<h1 align="center">Tupi &amp; Rara Playground</h1>
 
-## Download Langsung (Windows x64)
-- **[Unduh TupiRaraPlayground.exe (2.2 MB, Standalone — tanpa perlu DLL tambahan)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)**
-- Tinggal klik dua kali di Windows 10/11 (sambungkan 1–2 gamepad atau langsung main dengan keyboard).
+<p align="center">
+  <strong>Game 2-Pemain Lokal (Couch Co-op &amp; Versus) dengan Taman Bermain Interaktif, Ekspedisi 3D LEGO Indiana Jones (5 Stage), 8 Wahana Minigame, &amp; Dukungan Penuh Stik PS3/PS4!</strong>
+</p>
 
----
-
-## Fitur Lengkap
-- **Resolusi 1280×720** dengan virtual framebuffer letterboxed, target **60 FPS**, toggle **Fullscreen (`F11`)**.
-- **Sistem Input Universal (`InputManager`):**
-  - Deteksi otomatis **Gamepad 0 (Player 1 - Tupi)** & **Gamepad 1 (Player 2 - Rara)**.
-  - Fallback keyboard aktif bersamaan untuk pengujian instan.
-  - Indikator status koneksi (**Connected** / **Keyboard Mode**) dan lampu tes tombol *live* di Hub.
-- **Hub Taman Bermain Interaktif:**
-  - Tupi & Rara bebas berjalan, melompat (*Aksi 1*), dan menyapa (*Aksi 2*) untuk mengetes joystick.
-  - Berdiri berdua di zona wahana yang sama selama **1.5 detik** (dengan *progress bar*) langsung masuk ke mini-game.
-  - Menampilkan **skor & trofi sesi** otomatis pada tiap zona wahana setelah bermain.
-- **Menu Jeda Global (`Start` / `Esc` / `P`):** Tersedia di semua mini-game dengan opsi *Resume*, *Restart*, dan *Kembali ke Playground*.
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-v2.22.0-gold?style=for-the-badge" alt="Version v2.22.0" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux-0078D6?style=for-the-badge" alt="Platform" />
+  <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Raylib%205.5%20%2B%20OpenGL%203.3-orange?style=for-the-badge" alt="Engine" />
+  <img src="https://img.shields.io/badge/Tests-11%2F11%20CTest%20Passing-2ea44f?style=for-the-badge" alt="Tests" />
+  <img src="https://img.shields.io/badge/Assets-100%25%20Procedural%202D%2F3D%20PBR-blueviolet?style=for-the-badge" alt="Procedural" />
+</p>
 
 ---
 
-## 3 Mini-Game
+## Download Langsung (Siap Main!)
 
-### 1. Adu Sapi (Versus — 5 Jalur Horizontal)
-- Tupi (kiri) vs Rara (kanan), masing-masing **100 HP**.
-- Antrean acak (*current* & *next*) berisi 3 tipe sapi: **Sapi Kecil** (cepat, bobot 1, dmg 10), **Sapi Sedang** (sedang, bobot 2, dmg 20), dan **Sapi Besar** (lambat, bobot 4, dmg 35).
-- Fisika tabrakan berbasis total bobot kelompok yang saling menempel; sisi lebih berat mendorong mundur barisan lawan.
-- **Aksi 2 (Boost, cooldown 8 detik):** Menambah +3 bobot dorongan dan +35% kecepatan sementara selama 3 detik.
+| Platform | Unduhan | Keterangan |
+| :--- | :--- | :--- |
+| **Windows 10/11 (x64) — Paket ZIP (Direkomendasikan untuk itch.io)** | **[TupiRaraPlayground-v2.22.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/releases/latest)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe (6,6 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
+| **Linux (x64) — Paket Tarball** | **[TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/releases/latest)** | Binary native Linux OpenGL 3.3 + panduan |
 
-### 2. Pertahankan Benteng (Co-op Survivor Top-Down)
-- Lindungi **Benteng** di tengah arena (**200 HP**) selama **2 menit (120 detik)** melawan 4 gelombang musuh (*Swarm*, *Raider*, *Brute*).
-- **Auto-Attack** otomatis menembakkan proyektil ke musuh terdekat.
-- **Aksi 1:** Dash cepat (*invulnerability frames* + cooldown). **Aksi 2 (dekat Benteng):** Repair HP Benteng.
-- **EXP & Kartu Upgrade:** Permata EXP tim memicu jeda **Level Up** dengan 3 pilihan kartu upgrade (*Attack Speed+*, *Damage+*, *Move Speed+*, *Multi-Shot*, *Benteng Kokoh*, *Vitalitas*) yang dipilih mandiri oleh kedua pemain.
-- **Revive:** Rekan yang tumbang bisa dibangkitkan dengan berdiri di dekatnya selama **2.5 detik**.
-
-### 3. Kabur dari Labirin (Co-op Puzzle Platformer — 3 Level)
-- **3 level side-view progresif** (*Menara Kerja Sama*, *Jembatan Jurang*, *Benteng Bertingkat*).
-- **Saling Injak (*Head-Stacking*):** Berdiri & ikut terbawa di atas kepala rekan untuk melompat ke platform tinggi.
-- **Tombol, Pintu, Jembatan & Kotak Berat:** Dorong kotak dengan **Aksi 2** atau **dorong berdua** untuk menindih tombol lantai.
-- Ambil **Kunci Emas**, lalu masuk ke **Pintu Keluar** bersamaan. Menyentuh duri atau jatuh ke jurang langsung *instant restart*.
+> **Zero External Files:** 100% grafik 2D hand-drawn, model 3D PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!
 
 ---
 
-## Kontrol
-| Aksi | Player 1 (Tupi) | Player 2 (Rara) |
-|---|---|---|
-| **Gerak** | Gamepad 0 Left Stick / D-Pad atau `W/A/S/D` | Gamepad 1 Left Stick / D-Pad atau `Arrow Keys` |
-| **Aksi 1** | Gamepad 0 `A` (Bawah) atau `F` | Gamepad 1 `A` (Bawah) atau `K` |
-| **Aksi 2** | Gamepad 0 `X` (Kiri) atau `G` | Gamepad 1 `X` (Kiri) atau `L` |
-| **Pause** | Gamepad `Start` atau `Esc` / `P` | Gamepad `Start` atau `Esc` / `P` |
-| **Fullscreen** | `F11` | `F11` |
+## Galeri Tangkapan Layar (Native 1080p)
+
+| Menu Utama & Taman Bermain Alami | Ekspedisi Gerbang LEGO 3D (5 Stage + Boss) |
+| :---: | :---: |
+| ![Menu Utama](docs/screenshots/01_main_menu.png) | ![Boss Golem LEGO 3D](docs/screenshots/03_lego_boss_3d.png) |
+| ![Hub Taman Bermain](docs/screenshots/02_hub_playground.png) | ![Batu Gelinding LEGO 3D](docs/screenshots/04_lego_boulder_3d.png) |
+
+| Gedung Olahraga (Ala Wii Sports) | Duel Taman 3D, Rumah Kostum & Kebun Zombie |
+| :---: | :---: |
+| ![Tenis Taman](docs/screenshots/05_gedung_olahraga_tenis.png) | ![Duel Taman 3D Chibi](docs/screenshots/07_duel_taman_3d.png) |
+| ![Boling Ceria 2 Jalur](docs/screenshots/06_gedung_olahraga_boling.png) | ![Rumah Kostum & Kebun Zombie](docs/screenshots/08_rumah_kostum.png) |
 
 ---
 
-## Cara Build & Menjalankan Tes
+## Mode Petualangan & 8 Wahana Taman Bermain
 
-### Windows (Visual Studio / MSVC)
+### Ekspedisi Gerbang LEGO (Prolog 3D Bricks — 5 Stage Ala Indiana Jones)
+Sebelum memasuki taman bermain (atau bisa dimainkan ulang kapan saja!), **Tupi "Indy"** dan **Rara "Explorer"** berubah menjadi **Minifigure 3D LEGO** mengilap (PBR) untuk menaklukkan **5 Stage Ekspedisi**:
+1. **Stage 1 — Hutan Pintu Kuil:** Hancurkan peti kayu, kumpulkan *Studs*, tahan tombol bersama (`2× lebih cepat!`) merakit jembatan sungai, Tupi menggunakan **Cambuk**, Rara memperbaiki tuas dengan **Kunci Pas**.
+2. **Stage 2 — Lorong Batu Gelinding:** Ambil Patung Berhala Emas -> dikejar **Batu Balok LEGO Raksasa** -> rakit Penahan Batu di ujung lorong!
+3. **Stage 3 — Jurang & Prasasti:** Tupi *Whip-Swing* melintasi jurang, Rara memecahkan **Prasasti Kuil** & menembak target merah -> rakit Lift Roda Gigi.
+4. **Stage 4 — Ruang Harta & Mesin:** Lucuti perisai Penjaga Kuil dengan Cambuk, injak Tombol Kembar -> rakit **Kunci Emas Raksasa**.
+5. **Stage 5 — Altar Boss Golem (Boss Fight Sambil Merakit Bricks!):** Hindari gelombang kejut & batu lemparan **Golem Berhala LEGO** sambil merakit **Katapel Balok**, **Derek Cambuk**, dan **Meriam Matahari** -> hancurkan Boss & rakit **Gerbang Agung Tupi & Rara Playground**!
+
+### 8 Wahana Fisik di Taman Bermain Alami (Non-Simetris)
+*Filosofi: **"Wahana adalah tombol. Karakter adalah kursor. Taman adalah menu."*** Dekati wahana bersama Tupi & Rara lalu tekan **Aksi 1** atau berdiri berdua 1,5 detik!
+
+1. **Adu Sapi (Versus 5 Jalur):** Adu kekuatan 5 tipe sapi (termasuk *Sapi Roket* & *Sapi Emas*), boost dorongan, dan mode *Sudden Death*.
+2. **Pertahankan Benteng (Co-op Survivor Ala Brotato):** Pilih dari 6 senjata sebelum mulai, kumpulkan EXP, beli upgrade di toko antar-gelombang, bangkitkan teman, dan lawan Boss!
+3. **Kabur dari Labirin (Co-op Puzzle Ala Pico Park — 15 Stage):** Dilengkapi Stage Selection UI, *head-stacking*, kotak dorong, tombol lantai, tuas, kunci, dan target bintang di tiap stage.
+4. **Duel Taman 3D (Versus 3D PBR Chibi):** Tupi & Rara 3D ber-shader *PlushFur* & *PatternedCloth* (sinkron 100% dengan kostum Rumah!) bertarung dengan **14 gaya bela diri** + **Mode Mokujin** acak di 3 arena 3D (*Dojo Taman*, *Atap Kastil*, *Pantai Sunset*).
+5. **Gedung Olahraga (Versus Ala Wii Sports — 3 Cabang):**
+   - **Tenis Taman:** Duel 2.5D pertama 7 poin dengan *Smash Kilat* & *Lob*.
+   - **Boling Ceria:** 2 jalur berjalan bersamaan (tanpa menunggu!), fisika 10 pin berantai, *spin curve*, *Strike* & *Spare*.
+   - **Panahan Target:** 5 ronde dengan indikator arah angin, fokus tenang, dan target bergerak di ronde 4–5.
+6. **Bola Taman (Versus Sepak Bola 1v1):** Arcade sepak bola cepat dengan dash, tendangan super, dan power-up lapangan.
+7. **Kebun Zombie (Co-op PvZ PS3 + Survival Endless):** Tanam 6 jenis tanaman bersama **dan turun tangan langsung** menghantam zombie — lengkap dengan mode **Survival Endless** tanpa batas bendera!
+8. **Rumah Tupi & Rara (Lemari Kostum 2D & 3D):** Kustomisasi **11 Topi** (termasuk hadiah rahasia 7 Trofi seperti *Topi Fedora Indy*), **10 Kostum Berlapis**, **7 Aksesoris**, dan **5 Efek Trail** — semua tersimpan otomatis di `tupi_rara_save.cfg`.
+
+---
+
+## Kontrol (Stik PS3/PS4 + Keyboard + Mouse UI)
+
+Stik **PlayStation 3 (USB/Wireless/DirectInput base)** dan **PlayStation 4 (DualShock 4)** terdeteksi otomatis untuk Player 1 & Player 2 sekaligus, dengan fallback Keyboard & klik Mouse UI aktif bersamaan!
+
+| Aksi | Player 1 (Tupi) | Player 2 (Rara) | Stik PS3 / PS4 |
+| :--- | :--- | :--- | :--- |
+| **Gerak** | `W / A / S / D` | `Tombol Panah` | Analog Kiri / D-Pad |
+| **Aksi 1** *(Masuk / Pukul / Servis / Lempar / Tanam)* | `F` | `K` | `[X]` (Cross) |
+| **Aksi 2** *(Rakit Bricks / Cambuk / Kunci Pas / Lob / Dash)* | `G` | `L` | `[Kotak]` (Square) |
+| **Lompat / Aksi Ekstra** *(Ekspedisi LEGO / Duel 3D)* | `Space` | `Right Shift` / `Enter` | `[Segitiga]` / `[Bulat]` |
+| **Sidestep / Banting / Ganti Bibit** | `Q / E` | `U / O` | `L1 / R1` |
+| **Jeda (Pause)** | `Esc` / `P` | `Esc` / `P` | `START` / `OPTIONS` |
+| **Layar Penuh** | `F11` | `F11` | Klik ikon `F11` |
+
+---
+
+## Rilis ke itch.io & Platform Lainnya
+
+Semua aset dan paket distribusi siap pakai sudah disiapkan di repo ini:
+- **Panduan & Teks Halaman Toko (ID + EN):** [`docs/ITCH_IO_RELEASE_KIT.md`](docs/ITCH_IO_RELEASE_KIT.md)
+- **Cover Art itch.io (`630×500`) & Banner (`1280×480`):** [`docs/itch-assets/`](docs/itch-assets/)
+- **Paket Siap Upload (`.zip` Windows & `.tar.gz` Linux dengan `.itch.toml`):** Tersedia di halaman **[GitHub Releases](https://github.com/Knightson21/tupi-rara-playground/releases/latest)**.
+
+---
+
+## Cara Build dari Source & Menjalankan 11 Unit Test (CTest)
+
+### Linux Native & CTest (11/11 Suite)
+```bash
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j$(nproc)
+ctest --test-dir build --output-on-failure
+./build/TupiRaraPlayground
+```
+
+### Cross-Compile Windows Standalone `.exe` dari Linux (MinGW-w64)
+```bash
+cmake -B build-win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-win64 -j$(nproc)
+# Output standalone (zero DLL eksternal): build-win64/TupiRaraPlayground.exe
+```
+
+### Windows Native (MSVC / Visual Studio)
 ```powershell
 cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 .\build\Release\TupiRaraPlayground.exe
 ```
 
-### Windows (MinGW / MSYS2)
-```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-./build/TupiRaraPlayground.exe
-```
+---
 
-### Cross-Compile Windows `.exe` dari Linux (MinGW-w64)
-```bash
-cmake -B build-win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
-cmake --build build-win64
-# Output standalone: build-win64/TupiRaraPlayground.exe
-```
-
-### Linux Native & Unit Tests (CTest)
-```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-./build/TupiRaraPlayground
-```
+## Lisensi
+Dirilis di bawah lisensi **MIT** — lihat file [`LICENSE`](LICENSE).

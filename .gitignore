@@ -6,3 +6,6 @@ out/
 *.user
 *.suo
 *.log
+release/
+settings.cfg
+tupi_rara_save.cfg

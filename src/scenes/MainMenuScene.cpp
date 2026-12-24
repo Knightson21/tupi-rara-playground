@@ -83,9 +83,9 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
 }
 
 void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& manager) {
-    // Top-right F11 fullscreen badge & top-left Ekspedisi LEGO 5-Stage replay badge
+    // Top-right F11 fullscreen badge & Ekspedisi LEGO 5-Stage replay badge below it
     Rectangle f11Badge{SCREEN_WIDTH - 196.0f, 18.0f, 174.0f, 36.0f};
-    Rectangle legoBadge{22.0f, 18.0f, 236.0f, 36.0f};
+    Rectangle legoBadge{SCREEN_WIDTH - 246.0f, 64.0f, 224.0f, 36.0f};
     if (input.IsMouseClicked(f11Badge)) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         SettingsManager::RequestFullscreenToggle();
@@ -568,8 +568,8 @@ void MainMenuScene::DrawMainButtons() const {
     UIHelper::DrawCenteredOutlinedText(playSub, SCREEN_WIDTH / 2,
                                        static_cast<int>(pRect.y + 54.0f), 14, {236, 255, 210, 255}, Palette::INK, 1);
 
-    // Top-left clickable Ekspedisi LEGO 5-Stage badge
-    Rectangle legoBadge{22.0f, 18.0f, 236.0f, 36.0f};
+    // Top-right clickable Ekspedisi LEGO 5-Stage badge cleanly below F11 pill
+    Rectangle legoBadge{SCREEN_WIDTH - 246.0f, 64.0f, 224.0f, 36.0f};
     UIHelper::DrawGlossyRect(legoBadge, {242, 174, 46, 255}, {182, 114, 24, 255}, Palette::UI_GOLD, 0.48f, 2.2f);
     UIHelper::DrawCenteredOutlinedText("EKSPEDISI LEGO (5 STAGE)", static_cast<int>(legoBadge.x + legoBadge.width * 0.5f),
                                        static_cast<int>(legoBadge.y + 10.0f), 13, WHITE, Palette::INK, 1);
