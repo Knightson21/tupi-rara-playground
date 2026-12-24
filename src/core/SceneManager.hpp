@@ -38,6 +38,7 @@ public:
     void RecordBolaWin(PlayerId winner);
     void RecordZombieWin();
     void RecordZombieEndlessBest(int flagsSurvived);
+    void RecordSportWin(PlayerId winner);
 
 private:
     enum class TransitionState {

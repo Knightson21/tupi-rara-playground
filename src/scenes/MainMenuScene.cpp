@@ -680,7 +680,7 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
     Rectangle guideBox{modal.x + 28.0f, modal.y + 288.0f, modal.width - 56.0f, 166.0f};
     UIHelper::DrawPanel(guideBox, {34, 48, 70, 240}, Palette::UI_GOLD, 0.14f, 2.0f);
     UIHelper::DrawOutlinedText("MENJELAJAHI TAMAN BERMAIN:", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 14.0f), 18, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawTextSmooth("1. Gerakkan Tupi & Rara bebas mengelilingi taman bermain untuk mendekati 7 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("1. Gerakkan Tupi & Rara bebas mengelilingi taman alami untuk mendekati 8 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("2. Stik PS3 (base USB/Wireless) & PS4 (DS4) otomatis terdeteksi! Tekan START/OPTIONS untuk Jeda.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("3. Tekan Aksi 1 (F / K / [X]) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
     UIHelper::DrawTextSmooth("4. Di Duel Taman 3D: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, L1 = Sidestep, R1 = Banting/Rage!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 14, Palette::RARA_SECONDARY);
@@ -691,31 +691,32 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
 
 void MainMenuScene::DrawAboutModal() const {
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(BLACK, 0.65f));
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 340.0f, 96.0f, 680.0f, 528.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 340.0f, 84.0f, 680.0f, 552.0f};
     UIHelper::DrawWoodBanner({modal.x - 6.0f, modal.y - 6.0f, modal.width + 12.0f, modal.height + 12.0f}, 0.08f);
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, Palette::UI_GREEN, 0.08f, 3.0f);
 
-    UIHelper::DrawCenteredOutlinedText("TENTANG GAME", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 18.0f),
+    UIHelper::DrawCenteredOutlinedText("TENTANG GAME", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 16.0f),
                                        32, Palette::UI_GOLD, Palette::INK, 2);
 
-    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 68.0f),
+    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.20.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
-                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + 102.0f), 15, Palette::UI_GREEN);
+    UIHelper::DrawCenteredText("Versi 2.21.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
+                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 15, Palette::UI_GREEN);
 
-    Rectangle infoBox{modal.x + 32.0f, modal.y + 136.0f, modal.width - 64.0f, 286.0f};
+    Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 320.0f};
     UIHelper::DrawPanel(infoBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.14f, 1.8f);
-    UIHelper::DrawTextSmooth("7 Wahana Interaktif di Taman Bermain:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 14.0f), 17, Palette::UI_GOLD);
-    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 44.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 70.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 96.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 122.0f), 14, {255, 168, 220, 255});
-    UIHelper::DrawTextSmooth("- Bola Taman (Arcade Sepak Bola 1v1 + Power-Up Lapangan)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 148.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Kebun Zombie (Co-op PvZ PS3 + Mode Survival Endless Tanpa Batas!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 174.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi, Kostum Rahasia Trofi, Aksesoris & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 200.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 242.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("8 Wahana Interaktif di Taman Bermain Alami:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 17, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 40.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 66.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 92.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 118.0f), 14, {255, 168, 220, 255});
+    UIHelper::DrawTextSmooth("- Gedung Olahraga (Ala Wii Sports: Tenis Taman, Boling 2 Jalur & Panahan!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 144.0f), 14, {126, 218, 255, 255});
+    UIHelper::DrawTextSmooth("- Bola Taman (Arcade Sepak Bola 1v1 + Power-Up Lapangan)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 170.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("- Kebun Zombie (Co-op PvZ PS3 + Mode Survival Endless Tanpa Batas!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 196.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi, Kostum Rahasia Trofi, Aksesoris & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 222.0f), 14, WHITE);
+    UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 276.0f), 13, Palette::UI_MUTED);
 
-    Rectangle closeBtn{modal.x + 180.0f, modal.y + modal.height - 76.0f, modal.width - 360.0f, 50.0f};
+    Rectangle closeBtn{modal.x + 180.0f, modal.y + modal.height - 74.0f, modal.width - 360.0f, 50.0f};
     UIHelper::DrawMenuButton(closeBtn, "KEMBALI", true, Palette::UI_GREEN, elapsedTime_);
 }
 

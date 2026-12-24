@@ -163,9 +163,10 @@ std::vector<Vector2> PlaygroundMapRenderer::SampleCubic(Vector2 p0, Vector2 p1, 
 
 void PlaygroundMapRenderer::BuildLayout(Rectangle playBounds) {
     playBounds_ = playBounds;
-    plazaCenter_ = {624.0f, 366.0f};
-    pondCenter_ = {112.0f, 368.0f};
-    picnicCenter_ = {442.0f, 294.0f};
+    // Asymmetric, natural storybook composition (zero mirrored left-right symmetry!)
+    plazaCenter_ = {628.0f, 376.0f};
+    pondCenter_  = {962.0f, 344.0f}; // Scenic East-Center lily cove nestled between Kebun Zombie, Labirin & Bola
+    picnicCenter_ = {778.0f, 518.0f}; // Sunny South-East blossom picnic meadow between Rumah & Bola
 
     BuildPaths();
     BuildTerrainDetails();
@@ -178,114 +179,115 @@ void PlaygroundMapRenderer::BuildPaths() {
     steppingStones_.clear();
     pebbles_.clear();
 
-    // ORGANIC PARK PROMENADE & NATURAL Y-FORK NETWORK (completely replaces the rigid 6-spoke wheel!)
-    // Natural junctions:
-    //   Central Plaza:  (624, 366)
-    //   West Park Fork: (346, 358)
-    //   East Park Fork: (896, 362)
+    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 8 staggered attractions!
+    // Attractions:
+    //   0 Adu Sapi:          (178, 198)  NW ranch hillside
+    //   1 Benteng:           (464, 168)  N-NW stone bluff
+    //   2 Kebun Zombie:      (764, 224)  N-NE sunlit garden
+    //   3 Kabur Labirin:     (1074, 178) Far NE hedge nook
+    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome (NEW!)
+    //   5 Duel Taman:        (182, 526)  Far SW fighting glade
+    //   6 Rumah Tupi & Rara: (538, 536)  S-SW cozy cottage
+    //   7 Bola Taman:        (1012, 504) SE football valley
 
-    // 1. West Grand Parkway: Plaza west -> gentle S-curve -> West Park Fork
+    // 1. Central Plaza West Promenade -> gentle S-curve to Gedung Olahraga entrance (352, 366)
     paths_.push_back({
-        SampleCubic({544.0f, 366.0f}, {478.0f, 382.0f}, {412.0f, 344.0f}, {346.0f, 358.0f}, 22),
+        SampleCubic({556.0f, 374.0f}, {502.0f, 352.0f}, {448.0f, 392.0f}, {396.0f, 376.0f}, 20),
         34.0f, false
     });
 
-    // 2. East Grand Parkway: Plaza east -> gentle S-curve -> East Park Fork
+    // 2. Northwest Winding Ranch Trail: Gedung Olahraga north-west -> curving up to Adu Sapi corral (178, 198)
     paths_.push_back({
-        SampleCubic({704.0f, 364.0f}, {770.0f, 346.0f}, {832.0f, 378.0f}, {896.0f, 362.0f}, 22),
-        34.0f, false
+        SampleCubic({318.0f, 342.0f}, {268.0f, 326.0f}, {238.0f, 266.0f}, {204.0f, 232.0f}, 22),
+        30.0f, false
     });
 
-    // 3. North Winding Castle Walk: Plaza north -> graceful bend -> Pertahankan Benteng (614, 186)
+    // 3. North-West Stone Bluff Walk: Plaza NW -> lazy meander up to Pertahankan Benteng (464, 168)
     paths_.push_back({
-        SampleCubic({624.0f, 314.0f}, {602.0f, 282.0f}, {642.0f, 252.0f}, {614.0f, 216.0f}, 20),
-        34.0f, false
-    });
-
-    // 4. South Cozy Cottage Walk: Plaza south -> gentle swing around cottage yard -> Rumah Tupi & Rara (644, 514)
-    paths_.push_back({
-        SampleCubic({626.0f, 418.0f}, {634.0f, 444.0f}, {612.0f, 466.0f}, {642.0f, 492.0f}, 18),
+        SampleCubic({588.0f, 326.0f}, {546.0f, 294.0f}, {506.0f, 248.0f}, {472.0f, 206.0f}, 20),
         32.0f, false
     });
 
-    // 5. Northwest Ranch Trail: West Fork -> curving sweep up to Adu Sapi corral gate (208, 206)
+    // 4. Southwest Arena Trail: Gedung Olahraga south-west -> winding down to Duel Taman (182, 526)
     paths_.push_back({
-        SampleCubic({346.0f, 358.0f}, {318.0f, 316.0f}, {304.0f, 268.0f}, {254.0f, 238.0f}, 22),
+        SampleCubic({326.0f, 404.0f}, {288.0f, 444.0f}, {252.0f, 464.0f}, {220.0f, 504.0f}, 22),
+        30.0f, false
+    });
+
+    // 5. South Cottage Lane: Plaza south-west -> curving past wildflowers to Rumah Tupi & Rara (538, 536)
+    paths_.push_back({
+        SampleCubic({602.0f, 424.0f}, {594.0f, 456.0f}, {552.0f, 478.0f}, {542.0f, 506.0f}, 18),
         32.0f, false
     });
 
-    // 6. Southwest Arena Trail: West Fork -> curving sweep down to Duel Taman (256, 494)
+    // 6. North-East Garden Lane: Plaza NE -> gentle arc up to Kebun Zombie (764, 224)
     paths_.push_back({
-        SampleCubic({346.0f, 358.0f}, {342.0f, 408.0f}, {348.0f, 448.0f}, {304.0f, 476.0f}, 22),
+        SampleCubic({668.0f, 330.0f}, {712.0f, 306.0f}, {738.0f, 276.0f}, {760.0f, 252.0f}, 20),
+        30.0f, false
+    });
+
+    // 7. East Lakeside Walk: Plaza East -> arching south of East Lily Pond (962, 344) -> splitting to Bola Taman (1012, 504)
+    paths_.push_back({
+        SampleCubic({702.0f, 382.0f}, {774.0f, 396.0f}, {836.0f, 434.0f}, {942.0f, 488.0f}, 24),
         32.0f, false
     });
 
-    // 7. Northeast Hedge Maze Walk: East Fork -> curving up to Kabur Dari Labirin archway (1038, 224)
+    // 8. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
     paths_.push_back({
-        SampleCubic({896.0f, 362.0f}, {944.0f, 342.0f}, {996.0f, 326.0f}, {1038.0f, 276.0f}, 22),
-        32.0f, false
-    });
-
-    // 8. Southeast Football Stadium Trail: East Fork -> curving down to Bola Taman (1026, 488)
-    paths_.push_back({
-        SampleCubic({896.0f, 362.0f}, {914.0f, 412.0f}, {912.0f, 456.0f}, {954.0f, 484.0f}, 22),
-        32.0f, false
-    });
-
-    // 8b. North-East Garden Trail: East Fork -> curving gracefully up to Kebun Zombie (832, 208)
-    paths_.push_back({
-        SampleCubic({896.0f, 362.0f}, {888.0f, 326.0f}, {854.0f, 294.0f}, {832.0f, 256.0f}, 20),
+        SampleCubic({822.0f, 242.0f}, {896.0f, 266.0f}, {978.0f, 248.0f}, {1048.0f, 212.0f}, 22),
         28.0f, false
     });
 
-    // 9. Narrow Scenic Outer Park Loop Footpaths (creating natural exploratory park loops!)
-    // West lakeside meander: Adu Sapi south -> curving east of the lily pond -> Duel Taman north
+    // 9. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
+    // Far-West woodland trail linking Adu Sapi south -> Duel Taman north
     paths_.push_back({
-        SampleCubic({204.0f, 256.0f}, {190.0f, 318.0f}, {198.0f, 400.0f}, {236.0f, 448.0f}, 22),
-        20.0f, true
+        SampleCubic({152.0f, 244.0f}, {116.0f, 326.0f}, {132.0f, 412.0f}, {162.0f, 482.0f}, 22),
+        19.0f, true
     });
-    // East garden meander: Labirin east-south -> curving past flower park -> Bola Taman north
+    // Scenic East pond-edge loop linking Kabur Labirin south -> east of Lily Pond -> Bola Taman north
     paths_.push_back({
-        SampleCubic({1064.0f, 278.0f}, {1126.0f, 342.0f}, {1120.0f, 404.0f}, {1072.0f, 442.0f}, 22),
+        SampleCubic({1092.0f, 232.0f}, {1140.0f, 308.0f}, {1126.0f, 396.0f}, {1062.0f, 464.0f}, 22),
+        19.0f, true
+    });
+    // Cozy south blossom footpath: Rumah Tupi & Rara east -> Picnic Glade -> Bola Taman west
+    paths_.push_back({
+        SampleCubic({614.0f, 548.0f}, {692.0f, 562.0f}, {828.0f, 564.0f}, {934.0f, 526.0f}, 22),
         20.0f, true
     });
 
-    // Organic irregular garden stepping-stone shortcuts (varied sizes, natural gentle curves!)
+    // Organic irregular garden stepping-stones (staggered sizes & winding shortcuts!)
     struct StoneDef { Vector2 p; float rx; float ry; Color col; };
     const StoneDef naturalStones[] = {
-        // NW scenic garden curve: Adu Sapi -> Pertahankan Benteng
-        {{326.0f, 188.0f}, 11.5f, 7.2f, {220, 208, 186, 255}},
-        {{362.0f, 174.0f}, 9.5f,  6.2f, {206, 194, 170, 255}},
-        {{398.0f, 170.0f}, 12.0f, 7.5f, {218, 206, 182, 255}},
-        {{436.0f, 178.0f}, 10.0f, 6.4f, {202, 190, 168, 255}},
-        {{472.0f, 192.0f}, 11.2f, 7.0f, {216, 204, 180, 255}},
-        {{508.0f, 196.0f}, 9.6f,  6.2f, {206, 194, 172, 255}},
+        // NW hillside stones: Adu Sapi -> Pertahankan Benteng
+        {{268.0f, 172.0f}, 11.2f, 6.8f, {220, 208, 186, 255}},
+        {{304.0f, 158.0f}, 9.4f,  6.0f, {206, 194, 170, 255}},
+        {{342.0f, 162.0f}, 11.8f, 7.2f, {218, 206, 182, 255}},
+        {{378.0f, 174.0f}, 9.8f,  6.4f, {202, 190, 168, 255}},
 
-        // NE garden stepping-stones: Benteng -> Kebun Zombie -> Labirin
-        {{718.0f, 196.0f}, 10.2f, 6.5f, {216, 204, 182, 255}},
-        {{746.0f, 204.0f}, 10.8f, 6.8f, {204, 192, 170, 255}},
-        {{918.0f, 212.0f}, 10.6f, 6.6f, {218, 206, 182, 255}},
-        {{944.0f, 220.0f}, 10.2f, 6.4f, {204, 192, 168, 255}},
+        // North meadow stones: Benteng -> Kebun Zombie
+        {{568.0f, 166.0f}, 10.6f, 6.4f, {216, 204, 182, 255}},
+        {{608.0f, 178.0f}, 9.4f,  6.0f, {204, 192, 170, 255}},
+        {{648.0f, 192.0f}, 11.4f, 6.8f, {218, 206, 182, 255}},
+        {{684.0f, 204.0f}, 9.8f,  6.2f, {204, 192, 168, 255}},
 
-        // SW cottage garden shortcut: Duel Taman -> Rumah Tupi & Rara
-        {{374.0f, 524.0f}, 10.4f, 6.6f, {218, 206, 184, 255}},
-        {{412.0f, 536.0f}, 9.2f,  6.0f, {204, 192, 170, 255}},
-        {{452.0f, 542.0f}, 11.4f, 7.0f, {218, 206, 186, 255}},
-        {{492.0f, 536.0f}, 9.8f,  6.2f, {206, 194, 172, 255}},
-        {{530.0f, 532.0f}, 10.6f, 6.6f, {216, 204, 182, 255}},
+        // SW cottage shortcut stones: Duel Taman -> Rumah Tupi & Rara
+        {{288.0f, 554.0f}, 10.4f, 6.6f, {218, 206, 184, 255}},
+        {{328.0f, 564.0f}, 9.2f,  5.8f, {204, 192, 170, 255}},
+        {{368.0f, 560.0f}, 11.4f, 7.0f, {218, 206, 186, 255}},
+        {{408.0f, 548.0f}, 9.6f,  6.2f, {206, 194, 172, 255}},
+        {{448.0f, 542.0f}, 10.8f, 6.6f, {216, 204, 182, 255}},
 
-        // SE cottage garden shortcut: Rumah Tupi & Rara -> Bola Taman
-        {{756.0f, 532.0f}, 10.2f, 6.5f, {216, 204, 182, 255}},
-        {{796.0f, 542.0f}, 11.4f, 7.0f, {204, 192, 170, 255}},
-        {{836.0f, 540.0f}, 9.4f,  6.0f, {220, 208, 186, 255}},
-        {{876.0f, 528.0f}, 10.8f, 6.8f, {208, 196, 174, 255}}
+        // Pond cove stepping-stones curving gracefully from Plaza NE toward the Lily Pond bank
+        {{794.0f, 346.0f}, 9.8f,  6.0f, {216, 204, 182, 255}},
+        {{832.0f, 336.0f}, 11.0f, 6.6f, {204, 192, 170, 255}},
+        {{868.0f, 338.0f}, 9.6f,  6.0f, {218, 206, 184, 255}}
     };
     for (const auto& s : naturalStones) {
         steppingStones_.push_back({s.p, s.rx, s.ry, s.col});
     }
 
     // Natural pebbles scattered deterministically along path surfaces & borders
-    unsigned int seed = 2026u;
+    unsigned int seed = 314159u;
     auto nextRand = [&]() -> float {
         seed = seed * 1664525u + 1013904223u;
         return static_cast<float>((seed >> 8) & 0xFFFF) / 65535.0f;
@@ -296,8 +298,8 @@ void PlaygroundMapRenderer::BuildPaths() {
             Vector2 p = ribbon.points[i];
             float ox = (nextRand() - 0.5f) * ribbon.width * 0.72f;
             float oy = (nextRand() - 0.5f) * ribbon.width * 0.64f;
-            float rad = 1.9f + nextRand() * 2.1f;
-            Color col = (nextRand() > 0.5f) ? Color{190, 156, 110, 255} : Color{246, 226, 188, 255};
+            float rad = 1.8f + nextRand() * 2.2f;
+            Color col = (nextRand() > 0.48f) ? Color{190, 156, 110, 255} : Color{246, 226, 188, 255};
             pebbles_.push_back({{p.x + ox, p.y + oy}, rad, col});
         }
     }
@@ -309,89 +311,80 @@ void PlaygroundMapRenderer::BuildTerrainDetails() {
     flowerPatches_.clear();
     rocks_.clear();
 
-    // Soft layered meadow grass patches for organic sunlit & shaded depth
+    // Organic, asymmetrical sunlit & shaded meadow pockets (zero mirrored symmetry!)
     grassPatches_ = {
-        {{436.0f, 294.0f}, 110.0f, 64.0f, ColorAlpha({148, 226, 98, 255}, 0.50f)},
-        {{818.0f, 286.0f}, 116.0f, 66.0f, ColorAlpha({148, 226, 98, 255}, 0.48f)},
-        {{456.0f, 444.0f}, 104.0f, 58.0f, ColorAlpha({144, 222, 94, 255}, 0.44f)},
-        {{814.0f, 446.0f}, 108.0f, 58.0f, ColorAlpha({144, 222, 94, 255}, 0.44f)},
-        {{624.0f, 366.0f}, 154.0f, 102.0f, ColorAlpha({156, 232, 106, 255}, 0.36f)},
-        {{350.0f, 362.0f}, 96.0f, 54.0f, ColorAlpha({152, 228, 100, 255}, 0.36f)},
-        {{896.0f, 362.0f}, 98.0f, 56.0f, ColorAlpha({152, 228, 100, 255}, 0.36f)},
+        {{356.0f, 366.0f}, 122.0f, 74.0f, ColorAlpha({148, 226, 98, 255}, 0.44f)},
+        {{632.0f, 376.0f}, 146.0f, 94.0f, ColorAlpha({156, 232, 106, 255}, 0.38f)},
+        {{784.0f, 514.0f}, 126.0f, 68.0f, ColorAlpha({152, 228, 102, 255}, 0.48f)},
+        {{632.0f, 206.0f}, 118.0f, 58.0f, ColorAlpha({146, 222, 94, 255}, 0.40f)},
+        {{284.0f, 476.0f}, 96.0f,  52.0f, ColorAlpha({142, 218, 92, 255}, 0.38f)},
+        {{928.0f, 242.0f}, 98.0f,  54.0f, ColorAlpha({148, 224, 96, 255}, 0.42f)},
 
-        // Deeper lush clover shade near perimeter groves & pond bank
-        {{118.0f, 144.0f}, 108.0f, 62.0f, ColorAlpha({76, 166, 62, 255}, 0.38f)},
-        {{1158.0f, 148.0f}, 106.0f, 64.0f, ColorAlpha({76, 166, 62, 255}, 0.38f)},
-        {{118.0f, 566.0f}, 112.0f, 60.0f, ColorAlpha({74, 162, 60, 255}, 0.36f)},
-        {{1162.0f, 568.0f}, 112.0f, 60.0f, ColorAlpha({74, 162, 60, 255}, 0.36f)},
-        {{616.0f, 134.0f}, 134.0f, 54.0f, ColorAlpha({78, 170, 66, 255}, 0.34f)},
-        {{122.0f, 368.0f}, 86.0f, 62.0f, ColorAlpha({74, 168, 72, 255}, 0.34f)}
+        // Deeper lush clover shade near woodland groves & East Lily Pond bank
+        {{104.0f, 138.0f}, 114.0f, 68.0f, ColorAlpha({74, 164, 62, 255}, 0.42f)},
+        {{98.0f,  372.0f}, 94.0f,  76.0f, ColorAlpha({76, 166, 64, 255}, 0.34f)},
+        {{124.0f, 578.0f}, 116.0f, 60.0f, ColorAlpha({72, 160, 58, 255}, 0.38f)},
+        {{968.0f, 348.0f}, 104.0f, 74.0f, ColorAlpha({70, 166, 74, 255}, 0.36f)},
+        {{1172.0f, 142.0f}, 96.0f, 58.0f, ColorAlpha({76, 166, 62, 255}, 0.36f)},
+        {{1148.0f, 566.0f}, 108.0f, 56.0f, ColorAlpha({74, 162, 60, 255}, 0.34f)}
     };
 
-    // Swaying grass blade tufts tucked near groves, rocks, and path edges
+    // Irregular organic grass tufts scattered naturally around clearings & path edges
     const Vector2 tuftCoords[] = {
-        {158, 304}, {154, 424}, {268, 344}, {312, 412}, {354, 228}, {494, 242},
-        {476, 140}, {538, 274}, {718, 274}, {768, 142}, {824, 244}, {916, 252},
-        {964, 386}, {822, 416}, {1148, 326}, {1146, 418}, {388, 574}, {488, 586},
-        {786, 586}, {906, 568}, {112, 274}, {118, 468}, {1156, 276}, {1164, 456},
-        {520, 444}, {742, 444}, {288, 134}, {954, 138}, {430, 412}, {844, 322}
+        {118, 286}, {148, 422}, {252, 288}, {296, 444}, {314, 136}, {384, 248},
+        {474, 304}, {524, 426}, {584, 144}, {656, 266}, {692, 464}, {736, 134},
+        {826, 306}, {844, 446}, {888, 174}, {912, 422}, {934, 576}, {1018, 282},
+        {1138, 284}, {1164, 392}, {1152, 476}, {336, 584}, {438, 496}, {664, 586},
+        {864, 568}, {234, 126}, {546, 242}, {1046, 396}
     };
     int idx = 0;
     for (const auto& pt : tuftCoords) {
-        grassTufts_.push_back({pt, 0.85f + (idx % 3) * 0.16f, idx * 0.65f});
+        grassTufts_.push_back({pt, 0.80f + ((idx * 5) % 4) * 0.14f, idx * 0.73f});
         ++idx;
     }
 
-    // Vibrant multi-blossom flower patches distributed organically across clearings & gardens
+    // Asymmetric multi-blossom wildflower pockets (clustered near Picnic Glade, Pond & Cottage!)
     flowerPatches_ = {
-        // Central plaza perimeter floral pockets
-        {{536.0f, 314.0f}, {255, 224, 84, 255}, {255, 132, 168, 255}, 4, 1.1f},
-        {{718.0f, 314.0f}, {136, 214, 255, 255}, {255, 248, 236, 255}, 4, 2.3f},
-        {{540.0f, 418.0f}, {255, 164, 96, 255}, {255, 234, 108, 255}, 4, 3.7f},
-        {{718.0f, 416.0f}, {255, 142, 184, 255}, {255, 248, 236, 255}, 4, 4.4f},
+        // Cozy Picnic Glade wildflower meadow (SE)
+        {{722.0f, 502.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 5, 1.1f},
+        {{836.0f, 494.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 2.4f},
+        {{796.0f, 572.0f}, {255, 224, 84, 255},  {255, 148, 186, 255}, 4, 3.6f},
+        {{708.0f, 562.0f}, {214, 168, 255, 255}, {255, 248, 236, 255}, 3, 4.9f},
 
-        // East storybook flower garden nook (framing Kebun Zombie south walkway)
-        {{794.0f, 304.0f}, {255, 126, 166, 255}, {255, 228, 86, 255}, 4, 5.2f},
-        {{852.0f, 322.0f}, {154, 216, 255, 255}, {214, 168, 255, 255}, 4, 6.1f},
-        {{918.0f, 294.0f}, {255, 246, 228, 255}, {255, 178, 92, 255}, 4, 7.0f},
+        // East Lily Pond wildflower bank
+        {{892.0f, 386.0f}, {136, 214, 255, 255}, {255, 248, 236, 255}, 4, 5.2f},
+        {{1026.0f, 382.0f}, {255, 142, 184, 255}, {255, 234, 108, 255}, 4, 6.1f},
+        {{918.0f, 290.0f}, {255, 230, 88, 255},  {255, 178, 92, 255},  3, 7.0f},
 
-        // South-east & south-west meadow pockets
-        {{818.0f, 444.0f}, {255, 230, 88, 255}, {255, 146, 182, 255}, 4, 8.2f},
-        {{442.0f, 452.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 9.4f},
+        // Asymmetric plaza & trail accents
+        {{548.0f, 326.0f}, {255, 224, 84, 255},  {255, 132, 168, 255}, 4, 8.2f},
+        {{698.0f, 434.0f}, {255, 164, 96, 255},  {255, 234, 108, 255}, 4, 9.4f},
+        {{458.0f, 444.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 10.2f},
+        {{264.0f, 344.0f}, {255, 230, 88, 255},  {255, 250, 240, 255}, 3, 11.5f},
+        {{356.0f, 244.0f}, {255, 146, 182, 255}, {255, 230, 88, 255},  4, 12.1f},
 
-        // Around picnic glade
-        {{386.0f, 276.0f}, {255, 230, 88, 255}, {255, 250, 240, 255}, 4, 10.2f},
-        {{490.0f, 308.0f}, {255, 146, 182, 255}, {255, 230, 88, 255}, 3, 11.5f},
-
-        // Near Rumah Tupi & Rara garden
-        {{546.0f, 566.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 4, 12.1f},
-        {{738.0f, 566.0f}, {148, 216, 255, 255}, {255, 144, 182, 255}, 4, 13.3f},
-
-        // North castle & maze glades
-        {{436.0f, 138.0f}, {255, 248, 236, 255}, {148, 216, 255, 255}, 4, 14.2f},
-        {{812.0f, 140.0f}, {255, 226, 92, 255}, {255, 152, 184, 255}, 4, 15.1f},
-        {{148.0f, 416.0f}, {255, 226, 92, 255}, {255, 146, 178, 255}, 3, 16.0f},
-        {{1160.0f, 372.0f}, {255, 138, 178, 255}, {255, 232, 102, 255}, 4, 17.4f}
+        // North & West organic pockets
+        {{624.0f, 152.0f}, {255, 248, 236, 255}, {148, 216, 255, 255}, 4, 13.3f},
+        {{876.0f, 146.0f}, {255, 226, 92, 255},  {255, 152, 184, 255}, 4, 14.2f},
+        {{108.0f, 384.0f}, {255, 226, 92, 255},  {255, 146, 178, 255}, 4, 15.1f},
+        {{436.0f, 584.0f}, {255, 138, 178, 255}, {255, 232, 102, 255}, 4, 16.0f}
     };
 
-    // Smooth rounded decorative park stones & rocks
+    // Smooth rounded river stones & natural meadow rocks (asymmetric scatter!)
     rocks_ = {
-        // Pond bank stones
-        {{84.0f, 346.0f}, 11.0f, 7.5f, {164, 172, 182, 255}},
-        {{96.0f, 338.0f}, 7.5f, 5.5f, {186, 192, 198, 255}},
-        {{148.0f, 348.0f}, 9.5f, 6.5f, {158, 168, 178, 255}},
-        {{142.0f, 394.0f}, 10.5f, 7.0f, {172, 178, 186, 255}},
-        {{88.0f, 396.0f}, 8.5f, 5.8f, {156, 164, 174, 255}},
+        // East Lily Pond shoreline rocks (around pondCenter_ 962, 344)
+        {{918.0f, 326.0f}, 11.0f, 7.2f, {164, 172, 182, 255}},
+        {{934.0f, 314.0f}, 7.6f,  5.4f, {186, 192, 198, 255}},
+        {{1008.0f, 330.0f}, 9.8f, 6.4f, {158, 168, 178, 255}},
+        {{998.0f, 374.0f}, 10.6f, 6.8f, {172, 178, 186, 255}},
+        {{924.0f, 372.0f}, 8.2f,  5.5f, {156, 164, 174, 255}},
 
-        // Castle & north trail rocks
-        {{508.0f, 156.0f}, 10.0f, 6.5f, {162, 172, 184, 255}},
-        {{728.0f, 158.0f}, 9.5f, 6.2f, {172, 180, 190, 255}},
-        {{930.0f, 162.0f}, 8.5f, 5.8f, {166, 174, 182, 255}},
-
-        // Meadow corner rocks
-        {{382.0f, 558.0f}, 8.5f, 5.6f, {174, 178, 184, 255}},
-        {{884.0f, 562.0f}, 9.0f, 6.0f, {166, 174, 182, 255}},
-        {{1160.0f, 304.0f}, 8.0f, 5.5f, {168, 176, 184, 255}}
+        // North bluff & woodland boulders
+        {{368.0f, 136.0f}, 10.5f, 6.6f, {162, 172, 184, 255}},
+        {{584.0f, 132.0f}, 8.8f,  5.8f, {172, 180, 190, 255}},
+        {{106.0f, 308.0f}, 9.5f,  6.2f, {166, 174, 182, 255}},
+        {{338.0f, 526.0f}, 8.6f,  5.6f, {174, 178, 184, 255}},
+        {{1158.0f, 362.0f}, 9.2f, 6.0f, {168, 176, 184, 255}}
     };
 }
 
@@ -405,101 +398,103 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
     cattails_.clear();
     butterflies_.clear();
 
-    // Richly varied perimeter & corner park woodland (Oak, Blossom, Pine — asymmetric, lush framing!)
+    // TRULY ASYMMETRIC, ORGANIC WOODLAND CLUSTERS:
+    // Dense pine/oak forest in NW & far-west, breezy cherry-blossom grove around SE Picnic Glade, irregular gaps!
     trees_ = {
-        // Left woodland border
-        {{26.0f, 118.0f}, 1.06f, TreeArchetype::Pine,    {52, 146, 76, 255}, {78, 176, 94, 255}, 0.2f},
-        {{44.0f, 194.0f}, 0.90f, TreeArchetype::Oak,     {74, 172, 74, 255}, {122, 212, 86, 255}, 1.1f},
-        {{22.0f, 294.0f}, 1.08f, TreeArchetype::Blossom, {246, 146, 182, 255}, {255, 206, 224, 255}, 2.0f},
-        {{30.0f, 446.0f}, 0.96f, TreeArchetype::Oak,     {64, 162, 72, 255}, {110, 202, 84, 255}, 2.8f},
-        {{44.0f, 546.0f}, 1.04f, TreeArchetype::Pine,    {48, 138, 74, 255}, {76, 168, 92, 255}, 3.6f},
-        {{18.0f, 616.0f}, 0.88f, TreeArchetype::Oak,     {76, 174, 78, 255}, {126, 214, 92, 255}, 4.5f},
+        // Dense NW pine & oak hillside cluster
+        {{24.0f, 114.0f},  1.14f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 0.2f},
+        {{66.0f, 102.0f},  0.88f, TreeArchetype::Oak,     {74, 172, 74, 255}, {122, 212, 86, 255}, 1.0f},
+        {{36.0f, 206.0f},  0.96f, TreeArchetype::Pine,    {52, 146, 76, 255}, {80, 178, 96, 255}, 1.7f},
+        {{298.0f, 108.0f}, 0.86f, TreeArchetype::Pine,    {54, 148, 78, 255}, {82, 180, 96, 255}, 2.4f},
+        {{342.0f, 118.0f}, 0.72f, TreeArchetype::Oak,     {70, 168, 76, 255}, {118, 210, 88, 255}, 3.1f},
 
-        // Right woodland border
-        {{1250.0f, 118.0f}, 1.04f, TreeArchetype::Oak,     {68, 166, 74, 255}, {118, 208, 88, 255}, 0.7f},
-        {{1240.0f, 214.0f}, 0.94f, TreeArchetype::Pine,    {50, 142, 76, 255}, {80, 174, 96, 255}, 1.5f},
-        {{1256.0f, 326.0f}, 1.06f, TreeArchetype::Oak,     {74, 174, 76, 255}, {124, 216, 90, 255}, 2.4f},
-        {{1244.0f, 434.0f}, 0.90f, TreeArchetype::Blossom, {248, 152, 188, 255}, {255, 212, 228, 255}, 3.2f},
-        {{1254.0f, 544.0f}, 1.04f, TreeArchetype::Oak,     {64, 160, 72, 255}, {112, 202, 86, 255}, 4.1f},
-        {{1260.0f, 614.0f}, 0.86f, TreeArchetype::Pine,    {48, 138, 72, 255}, {76, 168, 92, 255}, 4.9f},
+        // Winding far-west woodland edge (varied spacing, NOT mirrored on east!)
+        {{26.0f, 336.0f},  1.10f, TreeArchetype::Oak,     {64, 162, 72, 255}, {110, 202, 84, 255}, 2.1f},
+        {{52.0f, 412.0f},  0.80f, TreeArchetype::Blossom, {246, 146, 182, 255}, {255, 206, 224, 255}, 2.9f},
+        {{22.0f, 504.0f},  1.02f, TreeArchetype::Pine,    {48, 138, 74, 255}, {76, 168, 92, 255}, 3.6f},
+        {{42.0f, 608.0f},  0.90f, TreeArchetype::Oak,     {76, 174, 78, 255}, {126, 214, 92, 255}, 4.5f},
 
-        // Top park backdrop groves (cleanly tucked behind north fence, well clear of top HUD!)
-        {{96.0f, 108.0f},  0.84f, TreeArchetype::Oak,     {72, 168, 74, 255}, {122, 210, 88, 255}, 0.4f},
-        {{342.0f, 112.0f}, 0.82f, TreeArchetype::Pine,    {54, 148, 78, 255}, {82, 180, 96, 255}, 1.8f},
-        {{390.0f, 118.0f}, 0.74f, TreeArchetype::Blossom, {250, 156, 190, 255}, {255, 214, 230, 255}, 2.5f},
-        {{862.0f, 116.0f}, 0.80f, TreeArchetype::Oak,     {72, 170, 76, 255}, {120, 212, 90, 255}, 3.1f},
-        {{912.0f, 110.0f}, 0.88f, TreeArchetype::Pine,    {50, 142, 74, 255}, {78, 174, 94, 255}, 3.9f},
-        {{1178.0f, 112.0f}, 0.84f, TreeArchetype::Blossom, {246, 148, 184, 255}, {255, 210, 226, 255}, 4.6f},
+        // Irregular North & NE forest pockets
+        {{634.0f, 106.0f}, 0.84f, TreeArchetype::Blossom, {250, 156, 190, 255}, {255, 214, 230, 255}, 0.6f},
+        {{896.0f, 112.0f}, 0.90f, TreeArchetype::Oak,     {72, 170, 76, 255}, {120, 212, 90, 255}, 3.3f},
+        {{942.0f, 102.0f}, 0.74f, TreeArchetype::Pine,    {50, 142, 74, 255}, {78, 174, 94, 255}, 4.0f},
+        {{1238.0f, 126.0f}, 1.08f, TreeArchetype::Oak,    {68, 166, 74, 255}, {118, 208, 88, 255}, 0.8f},
+        {{1256.0f, 248.0f}, 0.92f, TreeArchetype::Blossom,{248, 152, 188, 255}, {255, 212, 228, 255}, 1.6f},
 
-        // South park framing saplings near bottom corners
-        {{412.0f, 618.0f}, 0.74f, TreeArchetype::Oak,     {68, 166, 72, 255}, {116, 206, 86, 255}, 1.3f},
-        {{892.0f, 618.0f}, 0.74f, TreeArchetype::Blossom, {246, 150, 186, 255}, {255, 212, 228, 255}, 2.9f}
+        // East lakeside & airy SE Cherry Blossom Picnic Grove!
+        {{1242.0f, 382.0f}, 1.04f, TreeArchetype::Pine,   {50, 142, 76, 255}, {80, 174, 96, 255}, 2.6f},
+        {{1254.0f, 518.0f}, 0.98f, TreeArchetype::Oak,    {64, 160, 72, 255}, {112, 202, 86, 255}, 4.2f},
+        {{1218.0f, 608.0f}, 0.82f, TreeArchetype::Blossom,{246, 148, 184, 255}, {255, 210, 226, 255}, 4.8f},
+        {{834.0f, 596.0f},  0.86f, TreeArchetype::Blossom,{248, 154, 190, 255}, {255, 216, 232, 255}, 1.4f},
+        {{718.0f, 616.0f},  0.74f, TreeArchetype::Oak,    {68, 166, 72, 255}, {116, 206, 86, 255}, 2.8f},
+        {{356.0f, 618.0f},  0.78f, TreeArchetype::Oak,    {72, 168, 74, 255}, {120, 210, 88, 255}, 3.9f}
     };
 
-    // Lush multi-puff bush clusters hugging fences, castle flanks, pond, and gardens
+    // Asymmetric, organic bush clusters hugging fences, rocks, pond edge, and cottage yard
     bushes_ = {
-        {{482.0f, 126.0f}, 0.94f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 82, 96, 255}, 0.3f},
-        {{752.0f, 126.0f}, 0.94f, BushVariant::Flowering, {64, 164, 76, 255}, {255, 224, 92, 255}, 1.2f},
-        {{284.0f, 114.0f}, 0.86f, BushVariant::Leafy,     {62, 162, 74, 255}, {112, 204, 86, 255}, 2.1f},
-        {{968.0f, 122.0f}, 0.88f, BushVariant::Berry,     {56, 150, 72, 255}, {246, 86, 98, 255}, 3.0f},
+        {{266.0f, 118.0f}, 0.90f, BushVariant::Leafy,     {62, 162, 74, 255}, {112, 204, 86, 255}, 0.4f},
+        {{588.0f, 124.0f}, 0.88f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 82, 96, 255}, 1.1f},
+        {{862.0f, 122.0f}, 0.82f, BushVariant::Flowering, {64, 164, 76, 255}, {255, 224, 92, 255}, 2.0f},
 
-        // Pond & west meadow bushes
-        {{78.0f, 326.0f},  0.88f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 146, 184, 255}, 0.9f},
-        {{76.0f, 412.0f},  0.82f, BushVariant::Leafy,     {58, 154, 72, 255}, {108, 198, 86, 255}, 1.7f},
-        {{92.0f, 256.0f},  0.84f, BushVariant::Leafy,     {64, 166, 76, 255}, {114, 208, 88, 255}, 2.4f},
+        // West meadow & woodland edge bushes
+        {{86.0f, 294.0f},  0.88f, BushVariant::Leafy,     {64, 166, 76, 255}, {114, 208, 88, 255}, 0.8f},
+        {{92.0f, 444.0f},  0.84f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 146, 184, 255}, 1.7f},
+        {{248.0f, 386.0f}, 0.72f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 86, 98, 255}, 2.5f},
 
-        // East meadow & garden bushes
-        {{1184.0f, 310.0f}, 0.90f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 226, 94, 255}, 0.6f},
-        {{1184.0f, 414.0f}, 0.86f, BushVariant::Berry,     {56, 152, 72, 255}, {248, 92, 108, 255}, 1.9f},
-        {{742.0f, 276.0f},  0.74f, BushVariant::Flowering, {68, 172, 80, 255}, {255, 144, 186, 255}, 2.7f},
+        // East Lily Pond shoreline bushes
+        {{908.0f, 306.0f}, 0.80f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 226, 94, 255}, 0.7f},
+        {{1022.0f, 314.0f}, 0.74f, BushVariant::Leafy,    {58, 156, 72, 255}, {110, 202, 86, 255}, 1.6f},
+        {{1184.0f, 336.0f}, 0.90f, BushVariant::Berry,    {56, 152, 72, 255}, {248, 92, 108, 255}, 2.4f},
 
-        // South cottage yard & bottom corners
-        {{496.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
-        {{796.0f, 594.0f}, 0.86f, BushVariant::Berry,     {58, 156, 74, 255}, {255, 212, 78, 255}, 1.4f},
-        {{116.0f, 586.0f}, 0.92f, BushVariant::Leafy,     {60, 158, 72, 255}, {110, 202, 86, 255}, 2.2f},
-        {{1158.0f, 586.0f}, 0.92f, BushVariant::Flowering, {62, 162, 74, 255}, {148, 218, 255, 255}, 3.1f}
+        // South cottage & picnic glade bushes
+        {{412.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
+        {{674.0f, 592.0f}, 0.78f, BushVariant::Berry,     {58, 156, 74, 255}, {255, 212, 78, 255}, 1.5f},
+        {{878.0f, 586.0f}, 0.88f, BushVariant::Flowering, {62, 162, 74, 255}, {148, 218, 255, 255}, 2.9f},
+        {{1158.0f, 588.0f}, 0.86f, BushVariant::Leafy,    {60, 158, 72, 255}, {110, 202, 86, 255}, 3.4f}
     };
 
-    // Charming 2.5D wooden park benches placed along scenic overlooks with generous breathing room around Tupi & Rara
+    // Scenic wooden benches placed naturally overlooking Plaza, Pond & Picnic Glade
     benches_ = {
-        {{504.0f, 330.0f}, 42.0f, true},   // Plaza NW seating nook (clear of Tupi!)
-        {{730.0f, 404.0f}, 42.0f, false},  // Plaza SE seating nook
-        {{428.0f, 434.0f}, 40.0f, true},   // Scenic South-West meadow bench
-        {{412.0f, 150.0f}, 40.0f, true}    // Scenic North-West meadow bench
+        {{526.0f, 334.0f}, 42.0f, true},   // Plaza NW seating nook
+        {{882.0f, 396.0f}, 42.0f, false},  // Lakeside pond bench!
+        {{742.0f, 474.0f}, 40.0f, true},   // Picnic glade shady bench
+        {{326.0f, 214.0f}, 38.0f, true}    // NW hillside bench
     };
 
-    // Warm cartoon park street lamps placed naturally at Plaza corners & Park Fork intersections
+    // Warm cartoon park street lamps tucked along asymmetric curve bends
     lamps_ = {
-        {{536.0f, 298.0f}},   // Plaza NW lantern (clear of Tupi tag!)
-        {{712.0f, 298.0f}},   // Plaza NE lantern (clear of Rara tag!)
-        {{320.0f, 344.0f}},   // West Park Fork lantern
-        {{920.0f, 338.0f}},   // East Park Fork lantern
-        {{532.0f, 488.0f}}    // Cottage garden lantern
+        {{552.0f, 312.0f}},   // Plaza NW lantern
+        {{696.0f, 318.0f}},   // Plaza NE lantern
+        {{434.0f, 412.0f}},   // Gedung Olahraga promenade lantern
+        {{854.0f, 362.0f}},   // Lakeside trail lantern
+        {{646.0f, 524.0f}}    // Cottage & Picnic lane lantern
     };
 
-    // Cute wooden directional park signposts standing right at the two natural park forks
+    // Cute wooden directional park signposts standing at asymmetric trail forks
     signposts_ = {
-        {{374.0f, 386.0f}, true, true},   // West Fork multi-way park signpost
-        {{868.0f, 392.0f}, true, true}    // East Fork multi-way park signpost
+        {{468.0f, 358.0f}, true, true},   // Central-West trail signpost (Gedung Olahraga / Benteng / Plaza)
+        {{842.0f, 286.0f}, true, true}    // Northeast trail signpost (Kebun Zombie / Labirin / Kolam)
     };
 
     // Playful spinning cartoon pinwheels!
     pinwheels_ = {
-        {{494.0f, 276.0f}, Palette::TUPI_PRIMARY, Palette::UI_GOLD, 3.6f},
-        {{788.0f, 422.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f}
+        {{654.0f, 256.0f}, Palette::TUPI_PRIMARY, Palette::UI_GOLD, 3.6f},
+        {{738.0f, 558.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f},
+        {{264.0f, 434.0f}, {72, 208, 252, 255}, Palette::UI_GOLD, 2.8f}
     };
 
-    // Pond cattails & reeds
+    // East Lily Pond cattails & reeds (hugging pondCenter_ 962, 344)
     cattails_ = {
-        {86.0f, 344.0f},
-        {138.0f, 346.0f}
+        {918.0f, 340.0f},
+        {1004.0f, 332.0f},
+        {988.0f, 368.0f}
     };
 
-    // Gentle fluttering park butterflies
+    // Gentle fluttering park butterflies over the Picnic Glade, Pond & Central Meadow
     butterflies_ = {
-        {{442.0f, 286.0f}, 36.0f, 20.0f, 0.95f, 0.0f, {255, 224, 92, 255}},
-        {{842.0f, 304.0f}, 42.0f, 22.0f, 0.85f, 2.1f, {255, 148, 198, 255}},
-        {{616.0f, 266.0f}, 46.0f, 18.0f, 0.78f, 4.2f, {136, 222, 255, 255}}
+        {{782.0f, 506.0f}, 42.0f, 20.0f, 0.92f, 0.0f, {255, 224, 92, 255}},
+        {{962.0f, 338.0f}, 44.0f, 22.0f, 0.84f, 2.1f, {255, 148, 198, 255}},
+        {{532.0f, 286.0f}, 46.0f, 18.0f, 0.78f, 4.2f, {136, 222, 255, 255}}
     };
 }
 
@@ -510,14 +505,14 @@ void PlaygroundMapRenderer::BuildPerimeterFence() {
     float top = playBounds_.y - 12.0f;
     float bottom = playBounds_.y + playBounds_.height + 8.0f;
 
-    // Top fence posts with decorative golden-capped gate pillars framing the North Castle entrance
+    // Top fence posts with decorative golden-capped gate pillars framing the asymmetric NW Castle Bluff entrance
     for (float x = left; x <= right + 1.0f; x += 72.0f) {
-        if (x > 518.0f && x < 714.0f) continue;
+        if (x > 376.0f && x < 554.0f) continue;
         bool corner = (x <= left + 1.0f || x >= right - 10.0f);
         fencePosts_.push_back({{std::min(x, right), top}, corner});
     }
-    fencePosts_.push_back({{524.0f, top}, true});
-    fencePosts_.push_back({{710.0f, top}, true});
+    fencePosts_.push_back({{384.0f, top}, true});
+    fencePosts_.push_back({{548.0f, top}, true});
     fencePosts_.push_back({{right, top}, true});
 
     // Bottom fence posts
@@ -723,11 +718,11 @@ void PlaygroundMapRenderer::DrawPerimeterFenceRails() const {
         DrawLineEx({a.x, a.y - 1.0f}, {b.x, b.y - 1.0f}, 1.6f, {210, 152, 96, 255});
     };
 
-    // Top rails parting cleanly behind North Castle knoll
-    drawRail({left, top - 6.0f}, {524.0f, top - 6.0f});
-    drawRail({left, top + 1.0f}, {524.0f, top + 1.0f});
-    drawRail({710.0f, top - 6.0f}, {right, top - 6.0f});
-    drawRail({710.0f, top + 1.0f}, {right, top + 1.0f});
+    // Top rails parting cleanly behind asymmetric NW Castle bluff
+    drawRail({left, top - 6.0f}, {384.0f, top - 6.0f});
+    drawRail({left, top + 1.0f}, {384.0f, top + 1.0f});
+    drawRail({548.0f, top - 6.0f}, {right, top - 6.0f});
+    drawRail({548.0f, top + 1.0f}, {right, top + 1.0f});
 
     // Bottom rails
     drawRail({left, bottom - 6.0f}, {right, bottom - 6.0f});
@@ -862,6 +857,20 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
             for (const auto& pg : pegs) {
                 DrawOutlinedCircle(pg, 3.0f, Palette::WOOD_LIGHT, 1.3f);
             }
+            break;
+        }
+        case SceneType::GedungOlahraga: {
+            // Bright Wii Sports-style Olympic stadium tiled plaza apron + sporty court stripes!
+            DrawSoftShadow(c.x, c.y + 22.0f, 88.0f, 44.0f, 0.22f);
+            DrawOutlinedEllipse(c.x, c.y + 18.0f, 84.0f, 40.0f, {236, 242, 250, 255}, 2.4f);
+            DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 18.0f), 74.0f, 33.0f, {74, 174, 244, 255});
+            DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y + 18.0f), 64.0f, 27.0f, ColorAlpha(WHITE, 0.85f));
+            // Crisp painted running track lane dashes & welcome red-carpet steps
+            Rectangle steps{c.x - 24.0f, c.y + 24.0f, 48.0f, 14.0f};
+            DrawRectangleRounded(steps, 0.25f, 4, {246, 238, 224, 255});
+            DrawLineEx({steps.x + 3.0f, steps.y + 5.0f}, {steps.x + steps.width - 3.0f, steps.y + 5.0f}, 1.6f, {194, 202, 214, 255});
+            DrawLineEx({steps.x + 3.0f, steps.y + 10.0f}, {steps.x + steps.width - 3.0f, steps.y + 10.0f}, 1.6f, {194, 202, 214, 255});
+            DrawRectangleRoundedLinesEx(steps, 0.25f, 4, 1.8f, Palette::INK);
             break;
         }
         default: break;
@@ -1745,6 +1754,89 @@ void PlaygroundMapRenderer::DrawZombieGardenStructure(Vector2 c, float react, fl
     DrawLineEx({zHead.x - 4.5f, zHead.y - 12.0f}, {zHead.x + 5.5f, zHead.y - 12.0f}, 2.2f, WHITE);
 }
 
+void PlaygroundMapRenderer::DrawSportsHallStructure(Vector2 c, float react, float time) const {
+    // Hand-drawn storybook Wii Sports-style Olympic Dome Sports Hall ("GEDUNG OLAHRAGA")!
+    float wave = std::sin(time * (4.6f + react * 4.5f)) * (2.2f + react * 2.4f);
+    float pulse = 0.5f + 0.5f * std::sin(time * 5.2f);
+
+    // 1. Wide sunlit building shadow
+    DrawSoftShadow(c.x + 3.0f, c.y + 24.0f, 76.0f, 24.0f, 0.26f);
+
+    // 2. Curved Stadium Dome Roof (crisp glossy white + bright Olympic sky-blue ribs!)
+    Vector2 domeCenter{c.x, c.y - 18.0f};
+    DrawOutlinedEllipse(domeCenter.x, domeCenter.y, 64.0f, 42.0f, {246, 250, 255, 255}, 2.8f);
+    // Sky-blue arched skylight ribs
+    DrawEllipse(static_cast<int>(domeCenter.x), static_cast<int>(domeCenter.y - 4.0f), 46.0f, 34.0f, {58, 168, 244, 255});
+    DrawEllipse(static_cast<int>(domeCenter.x), static_cast<int>(domeCenter.y - 4.0f), 26.0f, 35.0f, {246, 250, 255, 255});
+    DrawEllipse(static_cast<int>(domeCenter.x), static_cast<int>(domeCenter.y - 4.0f), 11.0f, 36.0f, {86, 192, 255, 255});
+    // Sunlit glossy highlight arc on upper-left dome
+    DrawEllipse(static_cast<int>(domeCenter.x - 24.0f), static_cast<int>(domeCenter.y - 22.0f), 16.0f, 8.5f, ColorAlpha(WHITE, 0.65f));
+    DrawEllipseLines(static_cast<int>(domeCenter.x), static_cast<int>(domeCenter.y), 64.0f, 42.0f, Palette::INK);
+
+    // 3. Lower Stadium Facade Wall with crisp blue/gold sporty stripe band
+    Rectangle wall{c.x - 66.0f, c.y - 20.0f, 132.0f, 44.0f};
+    DrawRectangleRounded(wall, 0.16f, 6, {248, 248, 252, 255});
+    DrawRectangle(static_cast<int>(wall.x + 2.0f), static_cast<int>(wall.y + 2.0f),
+                  static_cast<int>(wall.width - 4.0f), 9, {44, 146, 232, 255});
+    DrawRectangle(static_cast<int>(wall.x + 2.0f), static_cast<int>(wall.y + 11.0f),
+                  static_cast<int>(wall.width - 4.0f), 4, Palette::UI_GOLD);
+    DrawRectangleRoundedLinesEx(wall, 0.16f, 6, 2.6f, Palette::INK);
+
+    // Side panoramic stadium windows with cheerful warm indoor glow
+    for (int side = -1; side <= 1; side += 2) {
+        float wx = c.x + side * 44.0f - 14.0f;
+        Rectangle win{wx, c.y - 3.0f, 28.0f, 20.0f};
+        Color glass = (react > 0.1f) ? Color{255, 238, 152, 255} : Color{134, 214, 252, 255};
+        DrawRectangleRounded(win, 0.25f, 4, glass);
+        DrawLineEx({win.x + 4.0f, win.y + 14.0f}, {win.x + 12.0f, win.y + 4.0f}, 2.2f, ColorAlpha(WHITE, 0.65f));
+        DrawRectangleRoundedLinesEx(win, 0.25f, 4, 2.0f, Palette::INK);
+    }
+
+    // 4. Center Sliding Glass Entrance Doors (glide open smoothly when Tupi/Rara approach!)
+    Rectangle doorFrame{c.x - 21.0f, c.y - 6.0f, 42.0f, 30.0f};
+    DrawRectangleRounded(doorFrame, 0.14f, 4, {254, 234, 156, 255}); // Warm inviting interior lobby!
+    float slide = react * 14.0f;
+    Rectangle lDoor{doorFrame.x + 2.0f, doorFrame.y + 2.0f, std::max(4.0f, 18.0f - slide), 26.0f};
+    Rectangle rDoor{doorFrame.x + doorFrame.width - 2.0f - std::max(4.0f, 18.0f - slide),
+                    doorFrame.y + 2.0f, std::max(4.0f, 18.0f - slide), 26.0f};
+    DrawRectangleRec(lDoor, {108, 206, 250, 230});
+    DrawRectangleRec(rDoor, {108, 206, 250, 230});
+    DrawRectangleLinesEx(lDoor, 1.6f, Palette::INK);
+    DrawRectangleLinesEx(rDoor, 1.6f, Palette::INK);
+    DrawRectangleRoundedLinesEx(doorFrame, 0.14f, 4, 2.4f, Palette::INK);
+
+    // 5. Roof Crest: Olympic Target + Mini Tennis & Bowling Trio Badge + Fluttering Flags!
+    Vector2 crest{c.x, c.y - 54.0f - react * 2.5f};
+    if (react > 0.05f) {
+        DrawCircleGradient(static_cast<int>(crest.x), static_cast<int>(crest.y), 26.0f + pulse * 6.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.40f * react), ColorAlpha(Palette::UI_GOLD, 0.0f));
+    }
+    // Mini Archery Target emblem centered above entrance arch
+    DrawOutlinedCircle(crest, 13.0f, WHITE, 2.2f);
+    DrawCircleV(crest, 9.5f, {58, 168, 244, 255});
+    DrawCircleV(crest, 6.2f, {242, 74, 82, 255});
+    DrawCircleV(crest, 3.0f, Palette::UI_GOLD);
+
+    // Flanking Olympic-style pennant flags fluttering on the dome eaves
+    DrawMiniPennantFlag({c.x - 52.0f, c.y - 24.0f}, 24.0f, {246, 82, 92, 255}, wave, true);
+    DrawMiniPennantFlag({c.x + 52.0f, c.y - 24.0f}, 24.0f, {74, 208, 126, 255}, -wave, false);
+
+    // 6. Animated Bouncing Bright-Yellow Tennis Ball + Mini Bowling Pin prop right by the entrance!
+    float ballBounce = std::fabs(std::sin(time * (4.2f + react * 4.5f))) * (9.0f + react * 10.0f);
+    Vector2 ballBase{c.x + 36.0f, c.y + 24.0f};
+    DrawSoftShadow(ballBase.x, ballBase.y + 2.0f, 6.5f - ballBounce * 0.14f, 2.8f, 0.26f);
+    Vector2 ballPos{ballBase.x, ballBase.y - 4.0f - ballBounce};
+    DrawOutlinedCircle(ballPos, 5.8f, {218, 248, 66, 255}, 1.7f);
+    DrawCircleLinesV({ballPos.x - 2.0f, ballPos.y}, 3.6f, WHITE);
+
+    // Cute mini white bowling pin with red neck stripes on the left side of entrance
+    Vector2 pinBase{c.x - 38.0f, c.y + 23.0f};
+    DrawSoftShadow(pinBase.x, pinBase.y + 2.0f, 6.0f, 2.6f, 0.24f);
+    DrawOutlinedEllipse(pinBase.x, pinBase.y - 4.0f, 5.0f, 7.2f, WHITE, 1.7f);
+    DrawOutlinedCircle({pinBase.x, pinBase.y - 12.5f}, 3.2f, WHITE, 1.5f);
+    DrawLineEx({pinBase.x - 3.2f, pinBase.y - 9.0f}, {pinBase.x + 3.2f, pinBase.y - 9.0f}, 2.0f, {236, 56, 66, 255});
+}
+
 void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const {
     switch (attr.targetScene) {
         case SceneType::AduSapi:            DrawRodeoArenaStructure(attr.center, attr.reactAmount, time); break;
@@ -1754,6 +1846,7 @@ void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& 
         case SceneType::RumahKostum:        DrawCottageHomeStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::BolaTaman:          DrawFootballFieldStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::KebunZombie:        DrawZombieGardenStructure(attr.center, attr.reactAmount, time); break;
+        case SceneType::GedungOlahraga:     DrawSportsHallStructure(attr.center, attr.reactAmount, time); break;
         default: break;
     }
 }

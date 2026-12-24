@@ -13,6 +13,7 @@
 #include "scenes/LabirinScene.hpp"
 #include "scenes/MainMenuScene.hpp"
 #include "scenes/RumahScene.hpp"
+#include "scenes/SportScene.hpp"
 #include "scenes/ZombieScene.hpp"
 
 #include "raylib.h"
@@ -59,11 +60,23 @@ int main(int argc, char** argv) {
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
+    int sportQuickDemo = -1;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshotPath = argv[++i];
         } else if (std::strcmp(argv[i], "--hub") == 0) {
             startScene = trp::SceneType::Hub;
+        } else if (std::strcmp(argv[i], "--sport") == 0) {
+            startScene = trp::SceneType::GedungOlahraga;
+        } else if (std::strcmp(argv[i], "--sporttennis") == 0) {
+            startScene = trp::SceneType::GedungOlahraga;
+            sportQuickDemo = 0;
+        } else if (std::strcmp(argv[i], "--sportbowling") == 0) {
+            startScene = trp::SceneType::GedungOlahraga;
+            sportQuickDemo = 1;
+        } else if (std::strcmp(argv[i], "--sportarchery") == 0) {
+            startScene = trp::SceneType::GedungOlahraga;
+            sportQuickDemo = 2;
         } else if (std::strcmp(argv[i], "--adusapi") == 0) {
             startScene = trp::SceneType::AduSapi;
         } else if (std::strcmp(argv[i], "--adusapidemo") == 0) {
@@ -161,6 +174,8 @@ int main(int argc, char** argv) {
         trp::BolaScene* bolaRaw = bolaScenePtr.get();
         auto zombieScenePtr = std::make_unique<trp::ZombieScene>();
         trp::ZombieScene* zombieRaw = zombieScenePtr.get();
+        auto sportScenePtr = std::make_unique<trp::SportScene>();
+        trp::SportScene* sportRaw = sportScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
@@ -171,6 +186,7 @@ int main(int argc, char** argv) {
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::move(bolaScenePtr));
         sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
         sceneManager.RegisterScene(trp::SceneType::KebunZombie, std::move(zombieScenePtr));
+        sceneManager.RegisterScene(trp::SceneType::GedungOlahraga, std::move(sportScenePtr));
 
         sceneManager.SetInitialScene(startScene);
         if (aduSapiDemo) {
@@ -209,6 +225,9 @@ int main(int argc, char** argv) {
             bentengRaw->QuickStartWave(bentengQuickWave);
         } else if (bentengQuickShop) {
             bentengRaw->QuickOpenShop();
+        }
+        if (sportQuickDemo >= 0) {
+            sportRaw->QuickStartSport(static_cast<trp::sport::SportEventType>(sportQuickDemo), true);
         }
 
         int frameCounter = 0;

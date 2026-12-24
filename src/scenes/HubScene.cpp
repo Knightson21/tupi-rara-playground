@@ -21,15 +21,15 @@ HubScene::HubScene() {
 void HubScene::InitEnvironment() {
     mapRenderer_.BuildLayout(playBounds_);
 
-    // 6 Physical Playground Park Attractions arranged organically around the Central Plaza & Park Forks
+    // 8 Physical Playground Park Attractions arranged organically & asymmetrically around the park
     attractions_[0] = PhysicalAttraction{
         SceneType::AduSapi,
         "ADU SAPI",
         "Versus - 5 Jalur Rodeo",
-        {208.0f, 206.0f},
-        {208.0f, 276.0f},
-        224.0f,
-        104.0f,
+        {178.0f, 198.0f},
+        {178.0f, 266.0f},
+        216.0f,
+        98.0f,
         {246, 152, 48, 255}
     };
 
@@ -37,66 +37,77 @@ void HubScene::InitEnvironment() {
         SceneType::PertahankanBenteng,
         "PERTAHANKAN BENTENG",
         "Co-op Survivor",
-        {614.0f, 188.0f},
-        {614.0f, 256.0f},
-        214.0f,
-        106.0f,
+        {464.0f, 168.0f},
+        {464.0f, 234.0f},
+        194.0f,
+        100.0f,
         {66, 162, 242, 255}
     };
 
     attractions_[2] = PhysicalAttraction{
-        SceneType::KaburLabirin,
-        "KABUR DARI LABIRIN",
-        "Co-op Puzzle 15 Stage",
-        {1038.0f, 224.0f},
-        {1038.0f, 304.0f},
-        266.0f,
-        106.0f,
-        {62, 204, 136, 255}
-    };
-
-    attractions_[3] = PhysicalAttraction{
-        SceneType::DuelTaman,
-        "DUEL TAMAN",
-        "Versus - Duel Chibi 3D",
-        {256.0f, 494.0f},
-        {256.0f, 570.0f},
-        488.0f,
-        104.0f,
-        {244, 82, 96, 255}
-    };
-
-    attractions_[4] = PhysicalAttraction{
-        SceneType::RumahKostum,
-        "RUMAH TUPI & RARA",
-        "Kostum, Aksesoris & Trail",
-        {644.0f, 514.0f},
-        {644.0f, 594.0f},
-        536.0f,
-        104.0f,
-        {248, 108, 166, 255}
-    };
-
-    attractions_[5] = PhysicalAttraction{
-        SceneType::BolaTaman,
-        "BOLA TAMAN",
-        "Versus - Sepak Bola 1v1",
-        {1026.0f, 488.0f},
-        {1026.0f, 566.0f},
-        484.0f,
-        106.0f,
-        {162, 102, 248, 255}
-    };
-
-    attractions_[6] = PhysicalAttraction{
         SceneType::KebunZombie,
         "KEBUN ZOMBIE",
         "Co-op PvZ - Tanam & Lawan",
-        {832.0f, 208.0f},
-        {832.0f, 276.0f},
-        230.0f,
-        100.0f,
+        {764.0f, 224.0f},
+        {764.0f, 288.0f},
+        244.0f,
+        96.0f,
         {116, 218, 76, 255}
+    };
+
+    attractions_[3] = PhysicalAttraction{
+        SceneType::KaburLabirin,
+        "KABUR DARI LABIRIN",
+        "Co-op Puzzle 15 Stage",
+        {1074.0f, 178.0f},
+        {1074.0f, 256.0f},
+        220.0f,
+        100.0f,
+        {62, 204, 136, 255}
+    };
+
+    attractions_[4] = PhysicalAttraction{
+        SceneType::GedungOlahraga,
+        "GEDUNG OLAHRAGA",
+        "Versus - Tenis, Boling & Panahan",
+        {352.0f, 366.0f},
+        {352.0f, 442.0f},
+        388.0f,
+        104.0f,
+        {58, 178, 248, 255}
+    };
+
+    attractions_[5] = PhysicalAttraction{
+        SceneType::DuelTaman,
+        "DUEL TAMAN",
+        "Versus - Duel Chibi 3D",
+        {182.0f, 526.0f},
+        {182.0f, 594.0f},
+        520.0f,
+        100.0f,
+        {244, 82, 96, 255}
+    };
+
+    attractions_[6] = PhysicalAttraction{
+        SceneType::RumahKostum,
+        "RUMAH TUPI & RARA",
+        "Kostum, Aksesoris & Trail",
+        {538.0f, 536.0f},
+        {538.0f, 608.0f},
+        558.0f,
+        100.0f,
+        {248, 108, 166, 255}
+    };
+
+    attractions_[7] = PhysicalAttraction{
+        SceneType::BolaTaman,
+        "BOLA TAMAN",
+        "Versus - Sepak Bola 1v1",
+        {1012.0f, 504.0f},
+        {1012.0f, 578.0f},
+        500.0f,
+        102.0f,
+        {162, 102, 248, 255}
     };
 }
 
@@ -109,12 +120,12 @@ void HubScene::OnEnter(SceneManager& manager) {
 void HubScene::Reset() {
     players_[0] = HubPlayer{};
     players_[0].id = PlayerId::Tupi;
-    players_[0].pos = {576.0f, 372.0f};
+    players_[0].pos = {588.0f, 384.0f};
     players_[0].facing = {0.0f, 1.0f};
 
     players_[1] = HubPlayer{};
     players_[1].id = PlayerId::Rara;
-    players_[1].pos = {672.0f, 372.0f};
+    players_[1].pos = {668.0f, 374.0f};
     players_[1].facing = {0.0f, 1.0f};
 
     for (auto& a : attractions_) {
@@ -205,8 +216,8 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
         float dy = p.y - trophyMonumentPos_.y;
         return std::sqrt(dx * dx + dy * dy);
     };
-    bool p1Mon = distToMonument(players_[0].pos) <= 78.0f;
-    bool p2Mon = distToMonument(players_[1].pos) <= 78.0f;
+    bool p1Mon = distToMonument(players_[0].pos) <= 64.0f;
+    bool p2Mon = distToMonument(players_[1].pos) <= 64.0f;
     bool wasNearMon = nearTrophyMonument_;
     nearTrophyMonument_ = p1Mon || p2Mon;
     if (nearTrophyMonument_ && !wasNearMon) {
@@ -449,6 +460,12 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
                 return buf;
             }
             break;
+        case SceneType::GedungOlahraga:
+            if (sessionStats_.sportTupiWins + sessionStats_.sportRaraWins > 0) {
+                std::snprintf(buf, sizeof(buf), "%d - %d", sessionStats_.sportTupiWins, sessionStats_.sportRaraWins);
+                return buf;
+            }
+            break;
         default:
             break;
     }
@@ -551,8 +568,9 @@ void HubScene::DrawTrophyMonument(const InputManager& input) const {
     UIHelper::DrawTrophyIcon({p.x, board.y - 4.0f}, 0.82f, Palette::UI_GOLD);
 
     int unlocked = SaveManager::CountUnlockedTrophies();
+    constexpr int kTrophyTotal = static_cast<int>(TrophyId::Count);
     char cntBuf[24];
-    std::snprintf(cntBuf, sizeof(cntBuf), "TROFI %d/5", unlocked);
+    std::snprintf(cntBuf, sizeof(cntBuf), "TROFI %d/%d", unlocked, kTrophyTotal);
     UIHelper::DrawCenteredOutlinedText(cntBuf, static_cast<int>(p.x), static_cast<int>(board.y + 15.0f),
                                        12, Palette::UI_GOLD, Palette::INK, 1);
 
@@ -579,16 +597,17 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
 
     const auto& save = SaveManager::Get();
     int totalStars = 0;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 15; ++i) {
         if ((save.labirinStarsMask & (1u << i)) != 0u) ++totalStars;
     }
 
-    char subBuf[96];
-    std::snprintf(subBuf, sizeof(subBuf), "Trofi Terbuka: %d / 5   |   Bintang Labirin: %d / 8   |   Level Labirin: %d / 8",
-                  SaveManager::CountUnlockedTrophies(), totalStars, save.labirinMaxUnlockedLevel);
-    UIHelper::DrawCenteredText(subBuf, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 54.0f), 14, Palette::UI_GREEN);
+    constexpr int kTrophyTotal = static_cast<int>(TrophyId::Count);
+    char subBuf[112];
+    std::snprintf(subBuf, sizeof(subBuf), "Trofi Terbuka: %d / %d   |   Bintang Labirin: %d / 15   |   Stage Labirin: %d / 15",
+                  SaveManager::CountUnlockedTrophies(), kTrophyTotal, totalStars, save.labirinMaxUnlockedLevel);
+    UIHelper::DrawCenteredText(subBuf, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 52.0f), 14, Palette::UI_GREEN);
 
-    // 5 Trophy rows with live progress + secret costume reward!
+    // 6 Trophy rows with live progress + secret costume reward!
     struct TrophyRowInfo {
         TrophyId id;
         const char* title;
@@ -599,60 +618,63 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
         Color accent;
     };
     const auto& st = save.stats;
-    const TrophyRowInfo rows[5] = {
-        {TrophyId::AduSapiChamp,  "Juara Rodeo Sapi",   "Menang 3x Adu Sapi",            "Hadiah: Topi Tanduk Sapi",
+    const TrophyRowInfo rows[kTrophyTotal] = {
+        {TrophyId::AduSapiChamp,   "Juara Rodeo Sapi",   "Menang 3x Adu Sapi",                "Hadiah: Topi Tanduk Sapi",
          st.aduSapiTupiWins + st.aduSapiRaraWins, 3, {246, 152, 48, 255}},
-        {TrophyId::BentengHero,   "Ksatria Benteng",    "Menang Pertahankan Benteng",    "Hadiah: Helm Ksatria Benteng",
+        {TrophyId::BentengHero,    "Ksatria Benteng",    "Menang Pertahankan Benteng",        "Hadiah: Helm Ksatria Benteng",
          st.bentengWins, 1, {66, 162, 242, 255}},
-        {TrophyId::LabirinMaster, "Detektif Labirin",   "Tamat 8 Level Labirin",         "Hadiah: Topi Detektif Labirin",
+        {TrophyId::LabirinMaster,  "Detektif Labirin",   "Tamat Stage Labirin",               "Hadiah: Topi Detektif Labirin",
          st.labirinClears, 1, {62, 204, 136, 255}},
-        {TrophyId::DuelSensei,    "Master Dojo Mecha",  "Menang 3x Duel Taman 3D",       "Hadiah: Ikat Kepala Dojo",
+        {TrophyId::DuelSensei,     "Master Dojo Chibi",  "Menang 3x Duel Taman 3D",           "Hadiah: Ikat Kepala Dojo",
          st.duelTupiWins + st.duelRaraWins, 3, {244, 82, 96, 255}},
-        {TrophyId::BolaCaptain,   "Kapten Bola Taman",  "Menang 3x Bola Taman",          "Hadiah: Jersey Kapten Bintang",
-         st.bolaTupiWins + st.bolaRaraWins, 3, {162, 102, 248, 255}}
+        {TrophyId::BolaCaptain,    "Kapten Bola Taman",  "Menang 3x Bola Taman",              "Hadiah: Jersey Kapten Bintang",
+         st.bolaTupiWins + st.bolaRaraWins, 3, {162, 102, 248, 255}},
+        {TrophyId::ZombieGardener, "Penjaga Kebun",      "Menang / Endless Bendera 5 Kebun",  "Hadiah: Overall Tukang Kebun",
+         std::max(st.zombieWins, st.zombieEndlessBestFlag >= 5 ? 1 : 0), 1, {116, 218, 76, 255}}
     };
 
-    float y0 = modal.y + 84.0f;
-    for (int i = 0; i < 5; ++i) {
+    float y0 = modal.y + 80.0f;
+    for (int i = 0; i < kTrophyTotal; ++i) {
         const auto& r = rows[i];
         bool unlocked = (save.trophyMask & TrophyBit(r.id)) != 0u;
-        Rectangle rowRect{modal.x + 28.0f, y0 + i * 70.0f, modal.width - 56.0f, 60.0f};
+        Rectangle rowRect{modal.x + 28.0f, y0 + i * 58.0f, modal.width - 56.0f, 52.0f};
         UIHelper::DrawPanel(rowRect, unlocked ? Color{46, 72, 66, 245} : Color{34, 44, 64, 238},
-                            unlocked ? Palette::UI_GOLD : ColorAlpha(r.accent, 0.55f), 0.18f, unlocked ? 2.6f : 1.6f);
+                            unlocked ? Palette::UI_GOLD : ColorAlpha(r.accent, 0.55f), 0.18f, unlocked ? 2.4f : 1.6f);
 
-        UIHelper::DrawTrophyIcon({rowRect.x + 34.0f, rowRect.y + 30.0f}, 0.85f,
+        UIHelper::DrawTrophyIcon({rowRect.x + 32.0f, rowRect.y + 26.0f}, 0.78f,
                                  unlocked ? Palette::UI_GOLD : Color{84, 94, 112, 255});
 
-        UIHelper::DrawOutlinedText(r.title, static_cast<int>(rowRect.x + 68.0f), static_cast<int>(rowRect.y + 8.0f),
-                                   18, unlocked ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
-        UIHelper::DrawTextSmooth(r.req, static_cast<int>(rowRect.x + 68.0f), static_cast<int>(rowRect.y + 34.0f),
-                                 13, Palette::UI_MUTED);
+        UIHelper::DrawOutlinedText(r.title, static_cast<int>(rowRect.x + 64.0f), static_cast<int>(rowRect.y + 6.0f),
+                                   17, unlocked ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
+        UIHelper::DrawTextSmooth(r.req, static_cast<int>(rowRect.x + 64.0f), static_cast<int>(rowRect.y + 28.0f),
+                                 12, Palette::UI_MUTED);
 
         // Reward pill on right
         int prog = std::min(r.cur, r.target);
-        char progBuf[48];
+        char progBuf[64];
         if (unlocked) {
             std::snprintf(progBuf, sizeof(progBuf), "TERBUKA! (%s)", r.reward);
         } else {
             std::snprintf(progBuf, sizeof(progBuf), "%d / %d  |  %s", prog, r.target, r.reward);
         }
-        int pw = UIHelper::MeasureTextSmooth(progBuf, 13);
+        int pw = UIHelper::MeasureTextSmooth(progBuf, 12);
         UIHelper::DrawOutlinedText(progBuf, static_cast<int>(rowRect.x + rowRect.width - pw - 16.0f),
-                                   static_cast<int>(rowRect.y + 22.0f), 13,
+                                   static_cast<int>(rowRect.y + 19.0f), 12,
                                    unlocked ? Palette::UI_GREEN : Palette::UI_AMBER, Palette::INK, 1);
     }
 
     // Compact persistent scoreboard strip
-    Rectangle recBar{modal.x + 28.0f, y0 + 5 * 70.0f + 4.0f, modal.width - 56.0f, 52.0f};
+    Rectangle recBar{modal.x + 28.0f, y0 + kTrophyTotal * 58.0f + 6.0f, modal.width - 56.0f, 44.0f};
     UIHelper::DrawPanel(recBar, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.25f, 1.8f);
-    char recTxt[160];
+    char recTxt[192];
     std::snprintf(recTxt, sizeof(recTxt),
-                  "Skor Total  |  Adu Sapi %d-%d  |  Benteng %d  |  Labirin %d  |  Duel 3D %d-%d  |  Bola %d-%d",
+                  "Sapi %d-%d  |  Benteng %d  |  Labirin %d  |  Duel %d-%d  |  Bola %d-%d  |  Sport %d-%d  |  Kebun %d",
                   st.aduSapiTupiWins, st.aduSapiRaraWins, st.bentengWins, st.labirinClears,
-                  st.duelTupiWins, st.duelRaraWins, st.bolaTupiWins, st.bolaRaraWins);
-    UIHelper::DrawCenteredText(recTxt, SCREEN_WIDTH / 2, static_cast<int>(recBar.y + 18.0f), 14, WHITE);
+                  st.duelTupiWins, st.duelRaraWins, st.bolaTupiWins, st.bolaRaraWins,
+                  st.sportTupiWins, st.sportRaraWins, st.zombieWins);
+    UIHelper::DrawCenteredText(recTxt, SCREEN_WIDTH / 2, static_cast<int>(recBar.y + 14.0f), 13, WHITE);
 
-    Rectangle closeBtn{modal.x + 230.0f, modal.y + modal.height - 68.0f, modal.width - 460.0f, 46.0f};
+    Rectangle closeBtn{modal.x + 230.0f, modal.y + modal.height - 64.0f, modal.width - 460.0f, 44.0f};
     UIHelper::DrawMenuButton(closeBtn, "TUTUP PAPAN TROFI", true, Palette::UI_GREEN, elapsedTime_);
 }
 

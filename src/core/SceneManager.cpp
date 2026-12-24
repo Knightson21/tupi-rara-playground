@@ -153,6 +153,15 @@ void SceneManager::RecordZombieEndlessBest(int flagsSurvived) {
     }
 }
 
+void SceneManager::RecordSportWin(PlayerId winner) {
+    if (winner == PlayerId::Tupi) {
+        stats_.sportTupiWins++;
+    } else {
+        stats_.sportRaraWins++;
+    }
+    SaveManager::SyncStatsAndSave(stats_);
+}
+
 void SceneManager::UpdatePauseMenu(const InputManager& input) {
     constexpr int optionCount = 3;
 

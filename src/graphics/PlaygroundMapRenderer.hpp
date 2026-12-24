@@ -10,7 +10,7 @@
 
 namespace trp {
 
-constexpr int HUB_ATTRACTION_COUNT = 7;
+constexpr int HUB_ATTRACTION_COUNT = 8;
 
 struct AttractionRenderInfo {
     SceneType targetScene = SceneType::AduSapi;
@@ -230,6 +230,7 @@ private:
     void DrawCottageHomeStructure(Vector2 c, float react, float time) const;
     void DrawFootballFieldStructure(Vector2 c, float react, float time) const;
     void DrawZombieGardenStructure(Vector2 c, float react, float time) const;
+    void DrawSportsHallStructure(Vector2 c, float react, float time) const;
 
     // Grounded wooden plaque & expanded interaction card
     void DrawGroundedWoodSign(const AttractionRenderInfo& attr, float time) const;

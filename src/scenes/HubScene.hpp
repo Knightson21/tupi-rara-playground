@@ -73,7 +73,7 @@ private:
     std::array<PhysicalAttraction, HUB_ATTRACTION_COUNT> attractions_{};
     ParticleSystem particles_;
 
-    Vector2 trophyMonumentPos_{794.0f, 358.0f};
+    Vector2 trophyMonumentPos_{746.0f, 398.0f};
     bool nearTrophyMonument_ = false;
     bool trophyModalOpen_ = false;
     float trophyReact_ = 0.0f;
