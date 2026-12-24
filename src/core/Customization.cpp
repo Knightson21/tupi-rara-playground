@@ -66,6 +66,7 @@ bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask) {
         case HeadwearType::KnightHelm:   return (trophyMask & TrophyBit(TrophyId::BentengHero)) != 0u;
         case HeadwearType::DetectiveHat: return (trophyMask & TrophyBit(TrophyId::LabirinMaster)) != 0u;
         case HeadwearType::DojoHeadband: return (trophyMask & TrophyBit(TrophyId::DuelSensei)) != 0u;
+        case HeadwearType::IndyFedora:   return (trophyMask & TrophyBit(TrophyId::ParkArchitect)) != 0u;
         default:                         return true;
     }
 }
@@ -84,6 +85,7 @@ const char* GetHeadwearUnlockHint(HeadwearType type) {
         case HeadwearType::KnightHelm:   return "Buka: Menang Pertahankan Benteng";
         case HeadwearType::DetectiveHat: return "Buka: Tamat 8 Level Labirin";
         case HeadwearType::DojoHeadband: return "Buka: Menang 3x Duel Taman 3D";
+        case HeadwearType::IndyFedora:   return "Buka: Tamat Ekspedisi Gerbang LEGO";
         default:                         return "";
     }
 }
@@ -144,6 +146,7 @@ const char* GetHeadwearName(PlayerId id, HeadwearType type) {
         case HeadwearType::KnightHelm:   return "Helm Ksatria";
         case HeadwearType::DetectiveHat: return "Topi Detektif";
         case HeadwearType::DojoHeadband: return "Ikat Kepala Dojo";
+        case HeadwearType::IndyFedora:   return isTupi ? "Topi Fedora Indy" : "Topi Safari Pita";
         case HeadwearType::Count:        break;
     }
     return "Polos";

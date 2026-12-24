@@ -29,6 +29,13 @@ struct SaveData {
     uint32_t labirinStarsMask = 0;
     uint32_t labirinClearedMask = 0;
     uint32_t trophyMask = 0;
+
+    // Ekspedisi Gerbang LEGO (5 Stage) persistent progress
+    bool introAdventureCleared = false;
+    int adventureUnlockedStage = 1;
+    uint32_t adventureClearedMask = 0;
+    uint32_t adventureArtifactsMask = 0;
+    int adventureBestStuds = 0;
 };
 
 namespace SaveManager {

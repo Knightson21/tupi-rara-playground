@@ -13,7 +13,8 @@ enum class TrophyId : int {
     DuelSensei = 3,    // Menang 3x Duel Taman 3D -> Ikat Kepala Dojo
     BolaCaptain = 4,   // Menang 3x Bola Taman -> Jersey Kapten Bintang
     ZombieGardener = 5,// Menang / Flag 5 Kebun Zombie -> Overall Tukang Kebun
-    Count = 6
+    ParkArchitect = 6, // Tamat Ekspedisi Gerbang LEGO (5 Stage) -> Topi Fedora Indy
+    Count = 7
 };
 
 constexpr uint32_t TrophyBit(TrophyId id) {
@@ -32,7 +33,8 @@ enum class HeadwearType : int {
     KnightHelm = 7,   // Trophy: Benteng Hero
     DetectiveHat = 8, // Trophy: Labirin Master
     DojoHeadband = 9, // Trophy: Duel Sensei
-    Count = 10
+    IndyFedora = 10,  // Trophy: Park Architect (Ekspedisi Gerbang LEGO)
+    Count = 11
 };
 
 enum class OutfitType : int {

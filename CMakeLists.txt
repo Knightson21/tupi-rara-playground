@@ -45,6 +45,7 @@ set(SOURCES
     src/games/bola/BolaLogic.cpp
     src/games/zombie/ZombieLogic.cpp
     src/games/sport/SportLogic.cpp
+    src/games/adventure/AdventureLogic.cpp
     src/scenes/MainMenuScene.cpp
     src/scenes/HubScene.cpp
     src/scenes/AduSapiScene.cpp
@@ -55,6 +56,7 @@ set(SOURCES
     src/scenes/RumahScene.cpp
     src/scenes/ZombieScene.cpp
     src/scenes/SportScene.cpp
+    src/scenes/AdventureScene.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
@@ -227,4 +229,17 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_sport PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME SportWiiGamesTests COMMAND test_sport)
+
+    add_executable(test_adventure
+        tests/test_adventure.cpp
+        src/games/adventure/AdventureLogic.cpp
+    )
+    target_include_directories(test_adventure PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_adventure PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME LegoAdventureTests COMMAND test_adventure)
 endif()

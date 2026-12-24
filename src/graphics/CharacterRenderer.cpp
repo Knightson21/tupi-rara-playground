@@ -382,6 +382,17 @@ namespace {
             DrawLineEx({head.x + 15.5f * s, topY + 3.5f * s}, {head.x + 25.0f * s, topY - 1.5f * s}, 3.0f * s, WHITE);
             DrawLineEx({head.x + 15.5f * s, topY + 4.5f * s}, {head.x + 24.0f * s, topY + 9.5f * s}, 5.4f * s, Palette::INK);
             DrawLineEx({head.x + 15.5f * s, topY + 4.5f * s}, {head.x + 24.0f * s, topY + 9.5f * s}, 3.0f * s, WHITE);
+        } else if (hw == HeadwearType::IndyFedora) {
+            // Trophy Unlockable (Ekspedisi Gerbang LEGO): Iconic Explorer Fedora / Safari Hat!
+            Color brimCol = isRara ? Color{216, 178, 128, 255} : Color{116, 76, 44, 255};
+            Color crownCol = isRara ? Color{236, 202, 152, 255} : Color{138, 92, 54, 255};
+            Color ribbonCol = isRara ? Palette::RARA_PRIMARY : Color{62, 40, 24, 255};
+            DrawInkEllipse(head.x, topY + 1.5f * s, 25.0f * s, 5.8f * s, brimCol, ink * 0.85f);
+            Rectangle crown{head.x - 14.0f * s, topY - 12.5f * s, 28.0f * s, 14.0f * s};
+            DrawRectangleRounded(crown, 0.42f, 6, crownCol);
+            DrawRectangleRoundedLinesEx(crown, 0.42f, 6, ink * 0.85f, Palette::INK);
+            DrawRectangleRounded({head.x - 13.5f * s, topY - 3.2f * s, 27.0f * s, 4.2f * s}, 0.35f, 4, ribbonCol);
+            DrawCircleV({head.x - 4.0f * s, topY - 8.5f * s}, 2.2f * s, ColorAlpha(Palette::INK, 0.35f));
         }
     }
 

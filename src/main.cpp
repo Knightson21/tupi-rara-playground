@@ -5,6 +5,7 @@
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
 #include "graphics/UIHelper.hpp"
+#include "scenes/AdventureScene.hpp"
 #include "scenes/AduSapiScene.hpp"
 #include "scenes/BentengScene.hpp"
 #include "scenes/BolaScene.hpp"
@@ -61,11 +62,32 @@ int main(int argc, char** argv) {
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
     int sportQuickDemo = -1;
+    int legoQuickStage = -1; // -1 none, 0..4 stage, 99 map
+    bool legoBossShowcase = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshotPath = argv[++i];
         } else if (std::strcmp(argv[i], "--hub") == 0) {
             startScene = trp::SceneType::Hub;
+        } else if (std::strcmp(argv[i], "--legomap") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 99;
+        } else if (std::strcmp(argv[i], "--lego1") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 0;
+        } else if (std::strcmp(argv[i], "--lego2") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 1;
+        } else if (std::strcmp(argv[i], "--lego3") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 2;
+        } else if (std::strcmp(argv[i], "--lego4") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 3;
+        } else if (std::strcmp(argv[i], "--legoboss") == 0) {
+            startScene = trp::SceneType::GerbangPetualangan;
+            legoQuickStage = 4;
+            legoBossShowcase = true;
         } else if (std::strcmp(argv[i], "--sport") == 0) {
             startScene = trp::SceneType::GedungOlahraga;
         } else if (std::strcmp(argv[i], "--sporttennis") == 0) {
@@ -176,6 +198,8 @@ int main(int argc, char** argv) {
         trp::ZombieScene* zombieRaw = zombieScenePtr.get();
         auto sportScenePtr = std::make_unique<trp::SportScene>();
         trp::SportScene* sportRaw = sportScenePtr.get();
+        auto advScenePtr = std::make_unique<trp::AdventureScene>();
+        trp::AdventureScene* advRaw = advScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
@@ -187,6 +211,7 @@ int main(int argc, char** argv) {
         sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
         sceneManager.RegisterScene(trp::SceneType::KebunZombie, std::move(zombieScenePtr));
         sceneManager.RegisterScene(trp::SceneType::GedungOlahraga, std::move(sportScenePtr));
+        sceneManager.RegisterScene(trp::SceneType::GerbangPetualangan, std::move(advScenePtr));
 
         sceneManager.SetInitialScene(startScene);
         if (aduSapiDemo) {
@@ -228,6 +253,11 @@ int main(int argc, char** argv) {
         }
         if (sportQuickDemo >= 0) {
             sportRaw->QuickStartSport(static_cast<trp::sport::SportEventType>(sportQuickDemo), true);
+        }
+        if (legoQuickStage == 99) {
+            advRaw->QuickOpenMap();
+        } else if (legoQuickStage >= 0 && legoQuickStage < trp::adventure::kStageCount) {
+            advRaw->QuickStartStage(static_cast<trp::adventure::StageId>(legoQuickStage), legoBossShowcase);
         }
 
         int frameCounter = 0;

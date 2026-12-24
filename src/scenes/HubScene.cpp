@@ -172,11 +172,17 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
 
     // Clickable top HUD pills
     Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
+    Rectangle legoBtn{184.0f, 12.0f, 168.0f, 36.0f};
     Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};
     if (inputGuard_ <= 0.0f) {
         if (input.IsAnyPausePressed() || input.IsAnyCancelPressed() || input.IsMouseClicked(menuBtn)) {
             AudioManager::PlaySfx(SfxType::UiBack);
             manager.RequestSceneChange(SceneType::MainMenu);
+            return;
+        }
+        if (input.IsMouseClicked(legoBtn)) {
+            AudioManager::PlaySfx(SfxType::AttractionEnter);
+            manager.RequestSceneChange(SceneType::GerbangPetualangan);
             return;
         }
         if (input.IsMouseClicked(f11Badge)) {
@@ -630,24 +636,26 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
         {TrophyId::BolaCaptain,    "Kapten Bola Taman",  "Menang 3x Bola Taman",              "Hadiah: Jersey Kapten Bintang",
          st.bolaTupiWins + st.bolaRaraWins, 3, {162, 102, 248, 255}},
         {TrophyId::ZombieGardener, "Penjaga Kebun",      "Menang / Endless Bendera 5 Kebun",  "Hadiah: Overall Tukang Kebun",
-         std::max(st.zombieWins, st.zombieEndlessBestFlag >= 5 ? 1 : 0), 1, {116, 218, 76, 255}}
+         std::max(st.zombieWins, st.zombieEndlessBestFlag >= 5 ? 1 : 0), 1, {116, 218, 76, 255}},
+        {TrophyId::ParkArchitect,  "Arsitek Ekspedisi",  "Tamat Ekspedisi Gerbang LEGO 5 Stage","Hadiah: Topi Fedora Indy",
+         save.introAdventureCleared ? 1 : 0, 1, {252, 198, 52, 255}}
     };
 
-    float y0 = modal.y + 80.0f;
+    float y0 = modal.y + 78.0f;
     for (int i = 0; i < kTrophyTotal; ++i) {
         const auto& r = rows[i];
         bool unlocked = (save.trophyMask & TrophyBit(r.id)) != 0u;
-        Rectangle rowRect{modal.x + 28.0f, y0 + i * 58.0f, modal.width - 56.0f, 52.0f};
+        Rectangle rowRect{modal.x + 28.0f, y0 + i * 50.0f, modal.width - 56.0f, 45.0f};
         UIHelper::DrawPanel(rowRect, unlocked ? Color{46, 72, 66, 245} : Color{34, 44, 64, 238},
                             unlocked ? Palette::UI_GOLD : ColorAlpha(r.accent, 0.55f), 0.18f, unlocked ? 2.4f : 1.6f);
 
-        UIHelper::DrawTrophyIcon({rowRect.x + 32.0f, rowRect.y + 26.0f}, 0.78f,
+        UIHelper::DrawTrophyIcon({rowRect.x + 30.0f, rowRect.y + 22.0f}, 0.72f,
                                  unlocked ? Palette::UI_GOLD : Color{84, 94, 112, 255});
 
-        UIHelper::DrawOutlinedText(r.title, static_cast<int>(rowRect.x + 64.0f), static_cast<int>(rowRect.y + 6.0f),
-                                   17, unlocked ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
-        UIHelper::DrawTextSmooth(r.req, static_cast<int>(rowRect.x + 64.0f), static_cast<int>(rowRect.y + 28.0f),
-                                 12, Palette::UI_MUTED);
+        UIHelper::DrawOutlinedText(r.title, static_cast<int>(rowRect.x + 60.0f), static_cast<int>(rowRect.y + 4.0f),
+                                   16, unlocked ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
+        UIHelper::DrawTextSmooth(r.req, static_cast<int>(rowRect.x + 60.0f), static_cast<int>(rowRect.y + 24.0f),
+                                 11, Palette::UI_MUTED);
 
         // Reward pill on right
         int prog = std::min(r.cur, r.target);
@@ -658,13 +666,13 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
             std::snprintf(progBuf, sizeof(progBuf), "%d / %d  |  %s", prog, r.target, r.reward);
         }
         int pw = UIHelper::MeasureTextSmooth(progBuf, 12);
-        UIHelper::DrawOutlinedText(progBuf, static_cast<int>(rowRect.x + rowRect.width - pw - 16.0f),
-                                   static_cast<int>(rowRect.y + 19.0f), 12,
+        UIHelper::DrawOutlinedText(progBuf, static_cast<int>(rowRect.x + rowRect.width - pw - 14.0f),
+                                   static_cast<int>(rowRect.y + 15.0f), 12,
                                    unlocked ? Palette::UI_GREEN : Palette::UI_AMBER, Palette::INK, 1);
     }
 
     // Compact persistent scoreboard strip
-    Rectangle recBar{modal.x + 28.0f, y0 + kTrophyTotal * 58.0f + 6.0f, modal.width - 56.0f, 44.0f};
+    Rectangle recBar{modal.x + 28.0f, y0 + kTrophyTotal * 50.0f + 6.0f, modal.width - 56.0f, 42.0f};
     UIHelper::DrawPanel(recBar, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.25f, 1.8f);
     char recTxt[192];
     std::snprintf(recTxt, sizeof(recTxt),
@@ -698,11 +706,16 @@ void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText("Dekati wahana di taman & tekan Aksi 1 (F/K/A) atau berdiri berdua!",
                                        SCREEN_WIDTH / 2, 42, 12, {255, 242, 208, 255}, Palette::INK, 1);
 
-    // Top-left Back to Main Menu wooden pill
+    // Top-left Back to Main Menu wooden pill + Ekspedisi LEGO 5-Stage replay pill
     Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
     UIHelper::DrawGlossyRect(menuBtn, {168, 112, 64, 255}, {114, 70, 36, 255}, {238, 196, 136, 220}, 0.48f, 2.0f);
     UIHelper::DrawCenteredOutlinedText("Esc: Menu Utama", static_cast<int>(menuBtn.x + menuBtn.width * 0.5f),
                                        static_cast<int>(menuBtn.y + 10.0f), 14, WHITE, Palette::INK, 1);
+
+    Rectangle legoBtn{184.0f, 12.0f, 168.0f, 36.0f};
+    UIHelper::DrawGlossyRect(legoBtn, {236, 168, 46, 255}, {178, 112, 24, 255}, Palette::UI_GOLD, 0.48f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText("Ekspedisi LEGO 3D", static_cast<int>(legoBtn.x + legoBtn.width * 0.5f),
+                                       static_cast<int>(legoBtn.y + 10.0f), 13, WHITE, Palette::INK, 1);
 
     // Top-right Fullscreen glossy pill
     Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};

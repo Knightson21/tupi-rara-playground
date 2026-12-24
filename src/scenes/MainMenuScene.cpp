@@ -3,6 +3,7 @@
 #include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "core/SettingsManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
@@ -82,11 +83,17 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
 }
 
 void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& manager) {
-    // Top-right F11 fullscreen badge is also clickable with mouse
+    // Top-right F11 fullscreen badge & top-left Ekspedisi LEGO 5-Stage replay badge
     Rectangle f11Badge{SCREEN_WIDTH - 196.0f, 18.0f, 174.0f, 36.0f};
+    Rectangle legoBadge{22.0f, 18.0f, 236.0f, 36.0f};
     if (input.IsMouseClicked(f11Badge)) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         SettingsManager::RequestFullscreenToggle();
+        return;
+    }
+    if (input.IsMouseClicked(legoBadge)) {
+        AudioManager::PlaySfx(SfxType::AttractionEnter);
+        manager.RequestSceneChange(SceneType::GerbangPetualangan);
         return;
     }
 
@@ -150,7 +157,11 @@ void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& m
     if (input.IsAnyConfirmPressed() || mouseActivated) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (menuSelection_ == 0) {
-            manager.RequestSceneChange(SceneType::Hub);
+            if (!SaveManager::Get().introAdventureCleared) {
+                manager.RequestSceneChange(SceneType::GerbangPetualangan);
+            } else {
+                manager.RequestSceneChange(SceneType::Hub);
+            }
         } else if (menuSelection_ == 1) {
             activePanel_ = SubPanel::Settings;
             settingsSelection_ = 0;
@@ -551,8 +562,17 @@ void MainMenuScene::DrawMainButtons() const {
 
     UIHelper::DrawCenteredOutlinedText("MULAI BERMAIN", SCREEN_WIDTH / 2, static_cast<int>(pRect.y + 18.0f),
                                        32, WHITE, Palette::INK, 3);
-    UIHelper::DrawCenteredOutlinedText("Masuk ke Taman Bermain 2-Pemain", SCREEN_WIDTH / 2,
+    const char* playSub = SaveManager::Get().introAdventureCleared
+                              ? "Masuk ke Taman Bermain 2-Pemain"
+                              : "Ekspedisi 3D LEGO (5 Stage) Menuju Taman!";
+    UIHelper::DrawCenteredOutlinedText(playSub, SCREEN_WIDTH / 2,
                                        static_cast<int>(pRect.y + 54.0f), 14, {236, 255, 210, 255}, Palette::INK, 1);
+
+    // Top-left clickable Ekspedisi LEGO 5-Stage badge
+    Rectangle legoBadge{22.0f, 18.0f, 236.0f, 36.0f};
+    UIHelper::DrawGlossyRect(legoBadge, {242, 174, 46, 255}, {182, 114, 24, 255}, Palette::UI_GOLD, 0.48f, 2.2f);
+    UIHelper::DrawCenteredOutlinedText("EKSPEDISI LEGO (5 STAGE)", static_cast<int>(legoBadge.x + legoBadge.width * 0.5f),
+                                       static_cast<int>(legoBadge.y + 10.0f), 13, WHITE, Palette::INK, 1);
 
     // 4 secondary painted wooden buttons neatly arranged in a 2x2 grid below MULAI BERMAIN
     const char* labels[4] = {"PENGATURAN", "CARA BERMAIN", "TENTANG GAME", "KELUAR GAME"};
@@ -700,21 +720,21 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.21.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
+    UIHelper::DrawCenteredText("Versi 2.22.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 15, Palette::UI_GREEN);
 
-    Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 320.0f};
+    Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 324.0f};
     UIHelper::DrawPanel(infoBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.14f, 1.8f);
-    UIHelper::DrawTextSmooth("8 Wahana Interaktif di Taman Bermain Alami:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 17, Palette::UI_GOLD);
-    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 40.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 66.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 92.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 118.0f), 14, {255, 168, 220, 255});
-    UIHelper::DrawTextSmooth("- Gedung Olahraga (Ala Wii Sports: Tenis Taman, Boling 2 Jalur & Panahan!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 144.0f), 14, {126, 218, 255, 255});
-    UIHelper::DrawTextSmooth("- Bola Taman (Arcade Sepak Bola 1v1 + Power-Up Lapangan)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 170.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Kebun Zombie (Co-op PvZ PS3 + Mode Survival Endless Tanpa Batas!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 196.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi, Kostum Rahasia Trofi, Aksesoris & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 222.0f), 14, WHITE);
-    UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik & Audio Prosedural).", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 276.0f), 13, Palette::UI_MUTED);
+    UIHelper::DrawTextSmooth("Ekspedisi 3D LEGO (5 Stage) + 8 Wahana Taman Bermain:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 16, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth("- Ekspedisi Gerbang LEGO (3D Bricks ala Indiana Jones + Boss Fight Rakit!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 38.0f), 13, Palette::UI_AMBER);
+    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 62.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 86.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 110.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 134.0f), 13, {255, 168, 220, 255});
+    UIHelper::DrawTextSmooth("- Gedung Olahraga (Ala Wii Sports: Tenis Taman, Boling 2 Jalur & Panahan!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 158.0f), 13, {126, 218, 255, 255});
+    UIHelper::DrawTextSmooth("- Bola Taman & Kebun Zombie (PvZ PS3 + Survival Endless)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 182.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi Fedora Indy, Kostum Rahasia Trofi & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 206.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik 2D/3D PBR & Audio Prosedural).", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 276.0f), 13, Palette::UI_MUTED);
 
     Rectangle closeBtn{modal.x + 180.0f, modal.y + modal.height - 74.0f, modal.width - 360.0f, 50.0f};
     UIHelper::DrawMenuButton(closeBtn, "KEMBALI", true, Palette::UI_GREEN, elapsedTime_);

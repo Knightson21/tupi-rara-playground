@@ -115,6 +115,21 @@ bool Load(const char* filePath) {
         } else if (key == "trophyMask") {
             uint32_t v = 0;
             if (in >> v) gSave.trophyMask = v;
+        } else if (key == "introAdventureCleared") {
+            int v = 0;
+            if (in >> v) gSave.introAdventureCleared = (v != 0);
+        } else if (key == "adventureUnlockedStage") {
+            int v = 1;
+            if (in >> v) gSave.adventureUnlockedStage = std::clamp(v, 1, 5);
+        } else if (key == "adventureClearedMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.adventureClearedMask = v;
+        } else if (key == "adventureArtifactsMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.adventureArtifactsMask = v;
+        } else if (key == "adventureBestStuds") {
+            int v = 0;
+            if (in >> v) gSave.adventureBestStuds = std::max(0, v);
         }
     }
 
@@ -157,6 +172,11 @@ bool Save(const char* filePath) {
     out << "labirinStarsMask " << gSave.labirinStarsMask << "\n";
     out << "labirinClearedMask " << gSave.labirinClearedMask << "\n";
     out << "trophyMask " << gSave.trophyMask << "\n";
+    out << "introAdventureCleared " << (gSave.introAdventureCleared ? 1 : 0) << "\n";
+    out << "adventureUnlockedStage " << gSave.adventureUnlockedStage << "\n";
+    out << "adventureClearedMask " << gSave.adventureClearedMask << "\n";
+    out << "adventureArtifactsMask " << gSave.adventureArtifactsMask << "\n";
+    out << "adventureBestStuds " << gSave.adventureBestStuds << "\n";
     return out.good();
 }
 
@@ -208,6 +228,9 @@ uint32_t EvaluateTrophies() {
     }
     if (gSave.stats.zombieWins >= 1 || gSave.stats.zombieEndlessBestFlag >= 5) {
         gSave.trophyMask |= TrophyBit(TrophyId::ZombieGardener);
+    }
+    if (gSave.introAdventureCleared || (gSave.adventureClearedMask & (1u << 4)) != 0u) {
+        gSave.trophyMask |= TrophyBit(TrophyId::ParkArchitect);
     }
     return gSave.trophyMask & (~before);
 }

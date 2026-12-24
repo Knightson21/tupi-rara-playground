@@ -268,6 +268,8 @@ namespace {
             case SfxType::CowClash:     return 0.160;
             case SfxType::HammerRepair: return 0.140;
             case SfxType::GemCollect:   return 0.045;
+            case SfxType::StudPickup:   return 0.040;
+            case SfxType::BrickClick:   return 0.075;
             default:                    return 0.020;
         }
     }
@@ -352,6 +354,19 @@ void Init() {
         const float vicNotes[6] = {523.25f, 659.25f, 783.99f, 659.25f, 783.99f, 1046.50f};
         set(SfxType::MatchVictory, BuildArpeggioSound(vicNotes, 6, 0.095f, 0.48f, true));
     }
+
+    // Ekspedisi Gerbang LEGO (plastic brick clatter, click-clack, stud ping & Indy whip crack!)
+    set(SfxType::BrickBreak,   BuildNoiseImpactSound(780.0f, 260.0f, 0.14f, 0.44f, 0.62f));
+    set(SfxType::BrickClick,   BuildBellSound(1480.0f, 0.065f, 0.34f));
+    {
+        const float bldNotes[4] = {587.33f, 739.99f, 880.00f, 1174.66f};
+        set(SfxType::BuildComplete, BuildArpeggioSound(bldNotes, 4, 0.075f, 0.46f, true));
+    }
+    {
+        const float studNotes[2] = {1174.66f, 1760.00f};
+        set(SfxType::StudPickup, BuildArpeggioSound(studNotes, 2, 0.040f, 0.30f, false));
+    }
+    set(SfxType::WhipCrack,    BuildNoiseImpactSound(1680.0f, 380.0f, 0.11f, 0.48f, 0.80f));
 
     gBgmCalm = BuildCheerfulMusicLoop(gBgmCalmDur);
     gBgmAction = BuildActionMusicLoop(gBgmActionDur);

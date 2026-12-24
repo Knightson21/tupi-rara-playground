@@ -2175,6 +2175,14 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
                     Vector3 tip = Add3(LocalBasisToWorld(hbBack, chestFwd, chestRgt, torsoUp, -0.26f, side * 0.11f, -0.09f), Scale3(pose.hairSway, 1.35f));
                     DrawOrganicBone(hbBack, tip, 0.028f, WHITE);
                 }
+            } else if (loadout.headwear == HeadwearType::IndyFedora) {
+                setMat(denimCloth);
+                Color brimCol = isTupi ? Color{112, 72, 42, 255} : Color{214, 178, 128, 255};
+                Color crownCol = isTupi ? Color{138, 92, 54, 255} : Color{236, 202, 152, 255};
+                Color bandCol = isTupi ? Color{56, 36, 22, 255} : Palette::RARA_PRIMARY;
+                DrawLitEllipsoid(hatBase, chestFwd, chestRgt, torsoUp, 0.39f, 0.34f, 0.032f, brimCol);
+                DrawLitEllipsoid(Add3(hatBase, Scale3(torsoUp, 0.088f)), chestFwd, chestRgt, torsoUp, 0.23f, 0.24f, 0.115f, crownCol);
+                DrawLitEllipsoid(Add3(hatBase, Scale3(torsoUp, 0.036f)), chestFwd, chestRgt, torsoUp, 0.242f, 0.252f, 0.034f, bandCol);
             }
         } else if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga ||
             f.fighter == FighterId::Leon  || f.fighter == FighterId::Drago) {

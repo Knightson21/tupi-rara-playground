@@ -15,7 +15,8 @@ enum class SceneType {
     BolaTaman,
     RumahKostum,
     KebunZombie,
-    GedungOlahraga
+    GedungOlahraga,
+    GerbangPetualangan
 };
 
 inline const char* GetSceneDisplayName(SceneType type) {
@@ -30,6 +31,7 @@ inline const char* GetSceneDisplayName(SceneType type) {
         case SceneType::RumahKostum:        return "Rumah Tupi & Rara";
         case SceneType::KebunZombie:        return "Kebun Zombie";
         case SceneType::GedungOlahraga:     return "Gedung Olahraga";
+        case SceneType::GerbangPetualangan: return "Ekspedisi Gerbang LEGO";
     }
     return "Unknown";
 }

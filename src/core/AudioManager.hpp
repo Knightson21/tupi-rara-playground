@@ -53,6 +53,13 @@ enum class SfxType {
     GoalWhistle,
     MatchVictory,
 
+    // Ekspedisi Gerbang LEGO (Indiana Jones 3D Bricks)
+    BrickBreak,
+    BrickClick,
+    BuildComplete,
+    StudPickup,
+    WhipCrack,
+
     Count
 };
 
