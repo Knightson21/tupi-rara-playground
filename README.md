@@ -22,9 +22,10 @@
 
 | Platform | Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) — Paket ZIP (Direkomendasikan untuk itch.io)** | **[TupiRaraPlayground-v2.22.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/releases/latest)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.22.0-Windows-x64.zip (2,4 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.22.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
 | **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe (6,6 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
-| **Linux (x64) — Paket Tarball** | **[TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/releases/latest)** | Binary native Linux OpenGL 3.3 + panduan |
+| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz (1,9 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
+| **Verifikasi SHA256** | **[SHA256SUMS.txt](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/SHA256SUMS.txt)** | Checksum resmi paket Windows & Linux |
 
 > **Zero External Files:** 100% grafik 2D hand-drawn, model 3D PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!
 
