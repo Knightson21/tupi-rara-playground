@@ -130,6 +130,23 @@ bool Load(const char* filePath) {
         } else if (key == "adventureBestStuds") {
             int v = 0;
             if (in >> v) gSave.adventureBestStuds = std::max(0, v);
+        } else if (key == "zombieAdventureMaxLevel") {
+            int v = 1;
+            if (in >> v) gSave.zombieAdventureMaxLevel = std::clamp(v, 1, 50);
+        } else if (key == "zombieAdventureClearedLow") {
+            uint32_t v = 0;
+            if (in >> v) gSave.zombieAdventureClearedLow = v;
+        } else if (key == "zombieAdventureClearedHigh") {
+            uint32_t v = 0;
+            if (in >> v) gSave.zombieAdventureClearedHigh = v;
+        } else if (key == "zombieSurvivalClearedMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.zombieSurvivalClearedMask = v;
+        } else if (key == "zombieSurvivalBestFlag") {
+            int idx = -1, v = 0;
+            if ((in >> idx >> v) && idx >= 0 && idx < 11) {
+                gSave.zombieSurvivalBestFlags[static_cast<size_t>(idx)] = std::max(0, v);
+            }
         }
     }
 
@@ -177,6 +194,15 @@ bool Save(const char* filePath) {
     out << "adventureClearedMask " << gSave.adventureClearedMask << "\n";
     out << "adventureArtifactsMask " << gSave.adventureArtifactsMask << "\n";
     out << "adventureBestStuds " << gSave.adventureBestStuds << "\n";
+    out << "zombieAdventureMaxLevel " << gSave.zombieAdventureMaxLevel << "\n";
+    out << "zombieAdventureClearedLow " << gSave.zombieAdventureClearedLow << "\n";
+    out << "zombieAdventureClearedHigh " << gSave.zombieAdventureClearedHigh << "\n";
+    out << "zombieSurvivalClearedMask " << gSave.zombieSurvivalClearedMask << "\n";
+    for (int i = 0; i < 11; ++i) {
+        if (gSave.zombieSurvivalBestFlags[static_cast<size_t>(i)] > 0) {
+            out << "zombieSurvivalBestFlag " << i << " " << gSave.zombieSurvivalBestFlags[static_cast<size_t>(i)] << "\n";
+        }
+    }
     return out.good();
 }
 
@@ -209,6 +235,63 @@ void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath) {
     Save(filePath);
 }
 
+bool IsZombieAdventureCleared(int level1To50) {
+    if (level1To50 < 1 || level1To50 > 50) return false;
+    int bit = level1To50 - 1;
+    if (bit < 32) return (gSave.zombieAdventureClearedLow & (1u << bit)) != 0u;
+    return (gSave.zombieAdventureClearedHigh & (1u << (bit - 32))) != 0u;
+}
+
+int CountZombieAdventureCleared() {
+    int count = 0;
+    for (int lv = 1; lv <= 50; ++lv) {
+        if (IsZombieAdventureCleared(lv)) ++count;
+    }
+    return count;
+}
+
+void MarkZombieAdventureCleared(int level1To50, const char* filePath) {
+    if (level1To50 < 1 || level1To50 > 50) return;
+    int bit = level1To50 - 1;
+    if (bit < 32) {
+        gSave.zombieAdventureClearedLow |= (1u << bit);
+    } else {
+        gSave.zombieAdventureClearedHigh |= (1u << (bit - 32));
+    }
+    gSave.zombieAdventureMaxLevel = std::max(gSave.zombieAdventureMaxLevel, std::min(50, level1To50 + 1));
+    EvaluateTrophies();
+    Save(filePath);
+}
+
+bool IsZombieSurvivalCleared(int survivalId) {
+    if (survivalId < 0 || survivalId >= 11) return false;
+    return (gSave.zombieSurvivalClearedMask & (1u << survivalId)) != 0u;
+}
+
+int CountZombieSurvivalCleared() {
+    int count = 0;
+    for (int i = 0; i < 11; ++i) {
+        if (IsZombieSurvivalCleared(i)) ++count;
+    }
+    return count;
+}
+
+void RecordZombieSurvivalResult(int survivalId, int flagsSurvived, bool won, const char* filePath) {
+    if (survivalId < 0 || survivalId >= 11) return;
+    auto idx = static_cast<size_t>(survivalId);
+    if (flagsSurvived > gSave.zombieSurvivalBestFlags[idx]) {
+        gSave.zombieSurvivalBestFlags[idx] = flagsSurvived;
+    }
+    if (won) {
+        gSave.zombieSurvivalClearedMask |= (1u << survivalId);
+    }
+    if (survivalId == 10 && flagsSurvived > gSave.stats.zombieEndlessBestFlag) {
+        gSave.stats.zombieEndlessBestFlag = flagsSurvived;
+    }
+    EvaluateTrophies();
+    Save(filePath);
+}
+
 uint32_t EvaluateTrophies() {
     uint32_t before = gSave.trophyMask;
     if (gSave.stats.aduSapiTupiWins + gSave.stats.aduSapiRaraWins >= 3) {
@@ -226,7 +309,7 @@ uint32_t EvaluateTrophies() {
     if (gSave.stats.bolaTupiWins + gSave.stats.bolaRaraWins >= 3) {
         gSave.trophyMask |= TrophyBit(TrophyId::BolaCaptain);
     }
-    if (gSave.stats.zombieWins >= 1 || gSave.stats.zombieEndlessBestFlag >= 5) {
+    if (gSave.stats.zombieWins >= 1 || gSave.stats.zombieEndlessBestFlag >= 5 || CountZombieAdventureCleared() >= 1) {
         gSave.trophyMask |= TrophyBit(TrophyId::ZombieGardener);
     }
     if (gSave.introAdventureCleared || (gSave.adventureClearedMask & (1u << 4)) != 0u) {

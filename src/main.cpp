@@ -58,6 +58,9 @@ int main(int argc, char** argv) {
     bool bolaDemo = false;
     bool zombieDemo = false;
     bool zombieEndlessDemo = false;
+    bool zombieAdvMenuDemo = false;
+    bool zombieSurvMenuDemo = false;
+    bool zombieBossDemo = false;
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
@@ -117,6 +120,15 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--zombieendless") == 0) {
             startScene = trp::SceneType::KebunZombie;
             zombieEndlessDemo = true;
+        } else if (std::strcmp(argv[i], "--zombieadv") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieAdvMenuDemo = true;
+        } else if (std::strcmp(argv[i], "--zombiesurv") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieSurvMenuDemo = true;
+        } else if (std::strcmp(argv[i], "--zombieboss") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieBossDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
@@ -238,7 +250,13 @@ int main(int argc, char** argv) {
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();
         }
-        if (zombieEndlessDemo) {
+        if (zombieBossDemo) {
+            zombieRaw->QuickStartAdventureShowcase(50);
+        } else if (zombieAdvMenuDemo) {
+            zombieRaw->QuickOpenAdventureSelect(4);
+        } else if (zombieSurvMenuDemo) {
+            zombieRaw->QuickOpenSurvivalSelect();
+        } else if (zombieEndlessDemo) {
             zombieRaw->QuickShowcaseDemo(true);
         } else if (zombieDemo) {
             zombieRaw->QuickShowcaseDemo(false);

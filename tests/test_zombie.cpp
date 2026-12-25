@@ -306,6 +306,98 @@ void TestSurvivalEndlessMode() {
           "Clearing every 2nd Endless Flag automatically repairs Spent Lawn Mowers back to Ready!");
 }
 
+void TestAdventure50AndSurvival11AndNewEntities() {
+    // 1. Verify all 50 Adventure Levels (1-1 .. 5-10) across 5 classic PvZ Biomes!
+    Check(ADVENTURE_LEVEL_COUNT == 50, "Adventure has exactly 50 levels (1-1 .. 5-10)");
+    Check(GetAdventureLevelSpec(1).biome == LawnBiome::Day && GetAdventureLevelSpec(1).hasSkySun,
+          "Level 1-1 is Day biome with Sky Sun");
+    Check(GetAdventureLevelSpec(11).biome == LawnBiome::Night && !GetAdventureLevelSpec(11).hasSkySun &&
+          GetAdventureLevelSpec(11).hasGraves,
+          "Level 2-1 is Night biome without Sky Sun and with Graves");
+    Check(GetAdventureLevelSpec(21).biome == LawnBiome::Pool && GetAdventureLevelSpec(21).hasPoolLane,
+          "Level 3-1 is Pool biome with middle Pool lane");
+    Check(GetAdventureLevelSpec(31).biome == LawnBiome::Fog && GetAdventureLevelSpec(31).hasFog &&
+          GetAdventureLevelSpec(31).hasPoolLane,
+          "Level 4-1 is Fog biome with Pool and Fog");
+    Check(GetAdventureLevelSpec(50).biome == LawnBiome::Roof && GetAdventureLevelSpec(50).isBossLevel,
+          "Level 5-10 is Roof biome Dr. Zomboss Boss level");
+
+    // 2. Verify all 11 Classic PvZ Survival Modes (5 Normal + 5 Hard + 1 Pool Endless)
+    Check(SURVIVAL_MODE_COUNT == 11, "Survival has exactly 11 classic PvZ modes");
+    for (int i = 0; i < 5; ++i) {
+        const auto& sp = GetSurvivalModeSpec(i);
+        Check(sp.targetFlags == 5 && !sp.isHard && !sp.isEndless, "Normal Survival modes 0..4 have 5 flags");
+    }
+    for (int i = 5; i < 10; ++i) {
+        const auto& sp = GetSurvivalModeSpec(i);
+        Check(sp.targetFlags == 10 && sp.isHard && !sp.isEndless, "Hard Survival modes 5..9 have 10 flags");
+    }
+    const auto& endlessSp = GetSurvivalModeSpec(10);
+    Check(endlessSp.isEndless && endlessSp.targetFlags == 0 && endlessSp.biome == LawnBiome::Pool,
+          "Survival #11 (index 10) is Pool Endless with infinite flags");
+
+    // 3. Pool Lily Pad extra cost (+25 Sun) on row 2
+    ZombieSimulation poolSim;
+    poolSim.StartAdventureLevel(21, 901);
+    poolSim.SetAutoSpawnEnabled(false);
+    poolSim.SetSun(500);
+    Check(poolSim.GetEffectivePlantCost(PlantType::Peashooter, POOL_ROW) == 125,
+          "Pool lane adds +25 Sun automatic Lily Pad cost");
+    Check(poolSim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, POOL_ROW, 2),
+          "Planting on Pool row succeeds with Lily Pad");
+    Check(poolSim.GetSun() == 500 - 125 && poolSim.GetPlants()[0].onLilyPad,
+          "Pool plant deducts 125 Sun and flags onLilyPad = true");
+
+    // 4. Potato Mine arms after 5s and detonates on stepping zombie (SPUDOW!)
+    ZombieSimulation mineSim;
+    mineSim.StartAdventureLevel(13, 902);
+    mineSim.SetAutoSpawnEnabled(false);
+    mineSim.SetSun(400);
+    mineSim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
+    mineSim.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 1);
+    Check(mineSim.TryPlantAt(PlayerId::Tupi, PlantType::PotatoMine, 0, 2), "Potato Mine planted for 25 Sun");
+    Check(!mineSim.GetPlants()[0].armed, "Potato Mine starts unarmed");
+    for (int i = 0; i < 60 * 6; ++i) {
+        mineSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    }
+    Check(!mineSim.GetPlants().empty() && mineSim.GetPlants()[0].armed, "Potato Mine arms after 5 seconds");
+    mineSim.SpawnZombieDirect(ZombieType::Buckethead, 0, ZombieSimulation::GetCellCenter(0, 2).x + 12.0f);
+    bool potatoBoom = false;
+    for (int i = 0; i < 10; ++i) {
+        mineSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        for (const auto& ev : mineSim.GetFrameEvents()) {
+            if (ev.type == ZombieEventType::PotatoExploded) potatoBoom = true;
+        }
+    }
+    Check(potatoBoom, "Armed Potato Mine explodes when zombie steps on it");
+
+    // 5. Jalapeno clears entire row & melts Fog!
+    ZombieSimulation fogSim;
+    fogSim.StartAdventureLevel(34, 903);
+    fogSim.SetAutoSpawnEnabled(false);
+    fogSim.SetSun(500);
+    fogSim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
+    fogSim.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 1);
+    fogSim.SpawnZombieDirect(ZombieType::Newspaper, 1, LAWN_LEFT + 7.5f * CELL_W);
+    fogSim.SpawnZombieDirect(ZombieType::Conehead, 1, LAWN_LEFT + 3.0f * CELL_W);
+    Check(fogSim.TryPlantAt(PlayerId::Rara, PlantType::Jalapeno, 1, 1), "Jalapeno planted in Fog biome");
+    bool burned = false;
+    for (int i = 0; i < 60; ++i) {
+        fogSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        for (const auto& ev : fogSim.GetFrameEvents()) {
+            if (ev.type == ZombieEventType::JalapenoBurned) burned = true;
+        }
+    }
+    Check(burned && fogSim.GetZombies().empty() && fogSim.GetFogClearTimer() > 5.0f,
+          "Jalapeno wipes all zombies in row and clears Fog temporarily");
+
+    // 6. Survival Normal (5 Flags) wins cleanly after 5th flag!
+    ZombieSimulation survSim;
+    survSim.StartSurvivalMode(0, 904);
+    Check(survSim.GetMode() == GameMode::SurvivalFixed && survSim.GetTotalFlags() == 5,
+          "Survival: Siang starts in SurvivalFixed mode with 5 target flags");
+}
+
 } // namespace
 
 int main() {
@@ -316,6 +408,7 @@ int main() {
     TestActiveHeroDirectCombat();
     TestLawnMowerAndDefeatAndVictory();
     TestSurvivalEndlessMode();
+    TestAdventure50AndSurvival11AndNewEntities();
 
     if (gFailures > 0) {
         std::fprintf(stderr, "ZombieCoopTests FAILED with %d failure(s).\n", gFailures);

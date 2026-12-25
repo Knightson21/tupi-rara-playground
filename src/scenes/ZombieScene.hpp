@@ -26,10 +26,17 @@ public:
 
     // Visual QA helpers
     void QuickShowcaseDemo(bool endless = false);
+    void QuickOpenPvzMenu();
+    void QuickOpenAdventureSelect(int worldIdx = 0);
+    void QuickOpenSurvivalSelect();
+    void QuickStartAdventureShowcase(int level1To50);
 
 private:
     enum class UiState {
-        ModeSelect,
+        PvzMainMenu,      // Classic PvZ 1 Tombstone Menu (Adventure, Survival, Level Select, Almanac)
+        AdventureSelect,  // 50-Level Adventure Map (5 Worlds x 10 Levels: 1-1 .. 5-10)
+        SurvivalSelect,   // 11 Classic PvZ Survival Modes (5 Normal + 5 Hard + 1 Pool Endless)
+        Almanac,          // Classic PvZ Almanac (8 Plants + 7 Zombies)
         Playing
     };
 
@@ -43,32 +50,56 @@ private:
         float maxLife = 0.85f;
     };
 
-    void StartMatch(zombie::GameMode mode);
-    void UpdateModeSelect(const InputManager& input, SceneManager& manager);
+    void StartAdventure(int level1To50);
+    void StartSurvival(int survivalId0To10);
+    void StartCurrentReplay();
+
+    void UpdatePvzMainMenu(const InputManager& input, SceneManager& manager);
+    void UpdateAdventureSelect(const InputManager& input);
+    void UpdateSurvivalSelect(const InputManager& input);
+    void UpdateAlmanac(const InputManager& input);
     void ProcessSimEvents(SceneManager& manager);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
-    void DrawModeSelect(const InputManager& input) const;
+    void DrawPvzMainMenu(const InputManager& input) const;
+    void DrawAdventureSelect(const InputManager& input) const;
+    void DrawSurvivalSelect(const InputManager& input) const;
+    void DrawAlmanac(const InputManager& input) const;
+
     void DrawBackyard() const;
+    void DrawGraves() const;
     void DrawMowers() const;
     void DrawTileCursors() const;
     void DrawPlants() const;
     void DrawZombies() const;
     void DrawZombie(const zombie::ZombieEntity& z) const;
+    void DrawFlameRows() const;
     void DrawProjectiles() const;
     void DrawSlashArcs() const;
     void DrawHeroes() const;
+    void DrawFogOverlay() const;
     void DrawSunOrbs() const;
     void DrawFloatingTexts() const;
     void DrawHUD(const InputManager& input) const;
     void DrawEndOverlay() const;
 
-    static void DrawPlantArt(zombie::PlantType type, Vector2 center, float scale, float animPhase, float hpRatio);
+    static void DrawPlantArt(zombie::PlantType type, Vector2 center, float scale, float animPhase, float hpRatio, bool armed = true);
+    static void DrawZombiePreviewArt(zombie::ZombieType type, Vector2 center, float scale, float animPhase);
+    static void DrawBiomeThumb(zombie::LawnBiome biome, Rectangle r, float time);
 
-    UiState uiState_ = UiState::ModeSelect;
-    int modeSelection_ = 0; // 0 = Mode Klasik (2 Bendera), 1 = Survival Endless
-    float modeGuard_ = 0.0f;
-    zombie::GameMode activeMode_ = zombie::GameMode::Classic;
+    UiState uiState_ = UiState::PvzMainMenu;
+    int pvzMenuSel_ = 0;         // 0: Adventure, 1: Survival (11), 2: Select Level (50), 3: Almanac
+    int advWorldTab_ = 0;        // 0..4 (Day, Night, Pool, Fog, Roof)
+    int advStageSel_ = 0;        // 0..9 within active world
+    bool advUnlockAll_ = false;  // Optional couch co-op free-play unlock toggle
+    int survivalSel_ = 0;        // 0..10 (11 Classic PvZ Survival modes)
+    int almanacTab_ = 0;         // 0: Plants (8), 1: Zombies (7)
+    int almanacSel_ = 0;
+    float menuGuard_ = 0.0f;
+
+    int lastAdventureLevel_ = 1;
+    int lastSurvivalId_ = 0;
+    bool lastWasSurvival_ = false;
 
     zombie::ZombieSimulation sim_;
     ParticleSystem particles_;

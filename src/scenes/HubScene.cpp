@@ -47,7 +47,7 @@ void HubScene::InitEnvironment() {
     attractions_[2] = PhysicalAttraction{
         SceneType::KebunZombie,
         "KEBUN ZOMBIE",
-        "Co-op PvZ - Tanam & Lawan",
+        "PvZ Klasik: 50 Level + 11 Survival",
         {764.0f, 224.0f},
         {764.0f, 288.0f},
         244.0f,

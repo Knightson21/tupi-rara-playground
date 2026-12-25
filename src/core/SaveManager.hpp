@@ -36,6 +36,13 @@ struct SaveData {
     uint32_t adventureClearedMask = 0;
     uint32_t adventureArtifactsMask = 0;
     int adventureBestStuds = 0;
+
+    // Kebun Zombie Classic PvZ (50 Adventure Levels + 11 Survival Modes) persistent progress
+    int zombieAdventureMaxLevel = 1;          // 1..50
+    uint32_t zombieAdventureClearedLow = 0;   // Levels 1..32 (bits 0..31)
+    uint32_t zombieAdventureClearedHigh = 0;  // Levels 33..50 (bits 0..17)
+    uint32_t zombieSurvivalClearedMask = 0;   // Survival modes 0..10 (bits 0..10)
+    std::array<int, 11> zombieSurvivalBestFlags{};
 };
 
 namespace SaveManager {
@@ -53,6 +60,14 @@ void ResetAll(const char* filePath = DEFAULT_SAVE_FILE);
 void ApplyToCustomizationStore();
 void SyncCustomizationAndSave(const char* filePath = DEFAULT_SAVE_FILE);
 void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath = DEFAULT_SAVE_FILE);
+
+// Kebun Zombie 50-Adventure & 11-Survival progress helpers
+bool IsZombieAdventureCleared(int level1To50);
+int CountZombieAdventureCleared();
+void MarkZombieAdventureCleared(int level1To50, const char* filePath = DEFAULT_SAVE_FILE);
+bool IsZombieSurvivalCleared(int survivalId);
+int CountZombieSurvivalCleared();
+void RecordZombieSurvivalResult(int survivalId, int flagsSurvived, bool won, const char* filePath = DEFAULT_SAVE_FILE);
 
 // Evaluate trophy thresholds against stats & return newly unlocked bitmask
 uint32_t EvaluateTrophies();

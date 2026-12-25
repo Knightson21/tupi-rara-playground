@@ -701,20 +701,20 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.23.0  |  Tupi si Tupai & Rara si Kelinci (PS3/PS4, Keyboard & Mouse)",
+    UIHelper::DrawCenteredText("Versi 2.24.0  |  Tupi si Tupai & Rara si Kelinci (PS3/PS4, Keyboard & Mouse)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 14, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 324.0f};
     UIHelper::DrawPanel(infoBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.14f, 1.8f);
     UIHelper::DrawTextSmooth("9 Wahana Interaktif di Taman Bermain Alami:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 16, Palette::UI_GOLD);
     UIHelper::DrawTextSmooth("- Ekspedisi LEGO (Wahana 3D Bricks ala Indiana Jones: 5 Stage & Boss Rakit!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 38.0f), 13, Palette::UI_AMBER);
-    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 62.0f), 13, WHITE);
-    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 86.0f), 13, WHITE);
-    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 110.0f), 13, WHITE);
-    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 134.0f), 13, {255, 168, 220, 255});
-    UIHelper::DrawTextSmooth("- Gedung Olahraga (Ala Wii Sports: Tenis Taman, Boling 2 Jalur & Panahan!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 158.0f), 13, {126, 218, 255, 255});
-    UIHelper::DrawTextSmooth("- Bola Taman & Kebun Zombie (PvZ PS3 + Survival Endless)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 182.0f), 13, WHITE);
-    UIHelper::DrawTextSmooth("- Rumah Tupi & Rara (Topi Fedora Indy, Kostum Rahasia Trofi & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 206.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Kebun Zombie (PvZ Klasik: Menu Khusus, 50 Level 5 Dunia & 11 Mode Survival!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 62.0f), 13, Palette::UI_GREEN);
+    UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 86.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 110.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 134.0f), 13, WHITE);
+    UIHelper::DrawTextSmooth("- Duel Taman 3D (Chibi Tupi & Rara: 14 Gaya Bertarung + Mode Mokujin!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 158.0f), 13, {255, 168, 220, 255});
+    UIHelper::DrawTextSmooth("- Gedung Olahraga (Ala Wii Sports: Tenis Taman, Boling 2 Jalur & Panahan!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 182.0f), 13, {126, 218, 255, 255});
+    UIHelper::DrawTextSmooth("- Bola Taman & Rumah Tupi & Rara (Kostum Rahasia Trofi, Aksesoris & Trail)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 206.0f), 13, WHITE);
     UIHelper::DrawTextSmooth("Dibangun dengan C++17 & Raylib 5.5 (100% Grafik 2D/3D PBR & Audio Prosedural).", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 276.0f), 13, Palette::UI_MUTED);
 
     Rectangle closeBtn{modal.x + 180.0f, modal.y + modal.height - 74.0f, modal.width - 360.0f, 50.0f};
