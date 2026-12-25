@@ -10,7 +10,7 @@
 
 namespace trp {
 
-constexpr int HUB_ATTRACTION_COUNT = 8;
+constexpr int HUB_ATTRACTION_COUNT = 9;
 
 struct AttractionRenderInfo {
     SceneType targetScene = SceneType::AduSapi;
@@ -221,7 +221,7 @@ private:
     void DrawCattailCluster(Vector2 pos, float time) const;
     void DrawFencePostItem(const FencePost& fp) const;
 
-    // 7 Redesigned physical attraction structure renderers (Y-sorted midground)
+    // 9 Redesigned physical attraction structure renderers (Y-sorted midground)
     void DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const;
     void DrawRodeoArenaStructure(Vector2 c, float react, float time) const;
     void DrawCastlePlaygroundStructure(Vector2 c, float react, float time) const;
@@ -231,6 +231,7 @@ private:
     void DrawFootballFieldStructure(Vector2 c, float react, float time) const;
     void DrawZombieGardenStructure(Vector2 c, float react, float time) const;
     void DrawSportsHallStructure(Vector2 c, float react, float time) const;
+    void DrawLegoTempleStructure(Vector2 c, float react, float time) const;
 
     // Grounded wooden plaque & expanded interaction card
     void DrawGroundedWoodSign(const AttractionRenderInfo& attr, float time) const;

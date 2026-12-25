@@ -237,15 +237,9 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
     if (phase_ == AdventurePhase::StageMap) {
         if (inputGuard_ > 0.0f) return;
 
-        Rectangle backMenu{20.0f, 16.0f, 168.0f, 40.0f};
-        Rectangle skipHub{SCREEN_WIDTH - 244.0f, 16.0f, 224.0f, 40.0f};
-        if (input.IsAnyCancelPressed() || input.IsMouseClicked(backMenu)) {
+        Rectangle backHub{20.0f, 16.0f, 168.0f, 40.0f};
+        if (input.IsAnyCancelPressed() || input.IsMouseClicked(backHub)) {
             AudioManager::PlaySfx(SfxType::UiBack);
-            manager.RequestSceneChange(SceneType::MainMenu);
-            return;
-        }
-        if (input.IsMouseClicked(skipHub)) {
-            AudioManager::PlaySfx(SfxType::UiConfirm);
             manager.RequestSceneChange(SceneType::Hub);
             return;
         }
@@ -430,10 +424,14 @@ void AdventureScene::DrawMinifig(const adventure::LegoPlayer& pl) const {
     DrawBoxLit({0.0f, 0.88f, 0.0f}, {0.64f, 0.62f, 0.36f}, torsoCol);
     DrawBoxLit({0.0f, 0.88f, 0.185f}, {0.26f, 0.50f, 0.04f}, shirtCol);
     if (isTupi) {
-        // Indy Satchel Strap & blocky LEGO Fox Tail behind!
+        // Indy Satchel Strap & iconic upright curled bushy LEGO Squirrel (Tupai) Tail!
         DrawBoxLit({0.0f, 0.88f, 0.195f}, {0.10f, 0.58f, 0.05f}, {68, 42, 24, 255}, 25.0f);
-        DrawBrick({0.0f, 0.62f, -0.34f}, 0.26f, 0.26f, 0.44f, furCol, 1, 2);
-        DrawBoxLit({0.0f, 0.66f, -0.54f}, {0.24f, 0.24f, 0.14f}, {252, 244, 224, 255});
+        // Upright stacked curved squirrel tail bricks with warm cream belly stripe!
+        DrawBrick({0.0f, 0.62f, -0.32f}, 0.28f, 0.28f, 0.34f, furCol, 1, 1);
+        DrawBrick({0.0f, 0.90f, -0.44f}, 0.34f, 0.38f, 0.34f, furCol, 1, 1);
+        DrawBrick({0.0f, 1.24f, -0.38f}, 0.36f, 0.32f, 0.38f, furCol, 2, 1);
+        DrawBoxLit({0.0f, 1.00f, -0.30f}, {0.22f, 0.42f, 0.14f}, {252, 244, 224, 255}); // Fluffy cream squirrel tail swirl
+        DrawBoxLit({0.0f, 1.36f, -0.26f}, {0.24f, 0.18f, 0.20f}, {252, 244, 224, 255});
     } else {
         // Explorer Mint Scarf & Brick Mini Backpack behind!
         DrawBoxLit({0.0f, 1.15f, 0.0f}, {0.58f, 0.12f, 0.40f}, {86, 218, 178, 255});
@@ -471,9 +469,11 @@ void AdventureScene::DrawMinifig(const adventure::LegoPlayer& pl) const {
 
     // Character-specific LEGO Ears + Adventurer Hats!
     if (isTupi) {
-        // Fox ears peeking out from iconic LEGO Indy Fedora!
-        DrawBoxLit({-0.28f, 1.76f, 0.0f}, {0.16f, 0.26f, 0.12f}, furCol, -18.0f);
-        DrawBoxLit({ 0.28f, 1.76f, 0.0f}, {0.16f, 0.26f, 0.12f}, furCol,  18.0f);
+        // Cute rounded LEGO Squirrel (Tupai) ears peeking out below the iconic Indy Fedora!
+        DrawSphereLit({-0.29f, 1.69f, 0.02f}, 0.13f, furCol);
+        DrawSphereLit({ 0.29f, 1.69f, 0.02f}, 0.13f, furCol);
+        DrawSphereLit({-0.29f, 1.69f, 0.08f}, 0.075f, {252, 212, 186, 255});
+        DrawSphereLit({ 0.29f, 1.69f, 0.08f}, 0.075f, {252, 212, 186, 255});
         // Classic LEGO Indy Fedora Hat!
         DrawCylLit({0.0f, 1.74f, 0.0f}, 0.50f, 0.07f, {118, 76, 42, 255});
         DrawCylLit({0.0f, 1.80f, 0.0f}, 0.32f, 0.24f, {138, 92, 54, 255});
@@ -935,24 +935,18 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
         DrawCircle(static_cast<int>(x), static_cast<int>(y), 4.5f, ColorAlpha({188, 52, 42, 255}, 0.55f));
     }
 
-    // Top Navigation Buttons
-    Rectangle backMenu{20.0f, 16.0f, 168.0f, 40.0f};
-    UIHelper::DrawGlossyRect(backMenu, input.IsMouseHovered(backMenu) ? Color{198, 126, 68, 255} : Color{148, 92, 48, 255},
+    // Top Navigation Button back to Playground Hub
+    Rectangle backHub{20.0f, 16.0f, 168.0f, 40.0f};
+    UIHelper::DrawGlossyRect(backHub, input.IsMouseHovered(backHub) ? Color{198, 126, 68, 255} : Color{148, 92, 48, 255},
                              {96, 56, 26, 255}, {250, 214, 152, 240}, 0.42f, 2.2f);
-    UIHelper::DrawCenteredOutlinedText("< MENU UTAMA", static_cast<int>(backMenu.x + backMenu.width * 0.5f),
-                                       static_cast<int>(backMenu.y + 11.0f), 14, WHITE, Palette::INK, 1);
-
-    Rectangle skipHub{SCREEN_WIDTH - 244.0f, 16.0f, 224.0f, 40.0f};
-    UIHelper::DrawGlossyRect(skipHub, input.IsMouseHovered(skipHub) ? Color{86, 198, 124, 255} : Color{56, 158, 94, 255},
-                             {34, 108, 62, 255}, Palette::UI_GOLD, 0.42f, 2.2f);
-    UIHelper::DrawCenteredOutlinedText("LANGSUNG KE TAMAN >", static_cast<int>(skipHub.x + skipHub.width * 0.5f),
-                                       static_cast<int>(skipHub.y + 11.0f), 14, WHITE, Palette::INK, 1);
+    UIHelper::DrawCenteredOutlinedText("< KE TAMAN", static_cast<int>(backHub.x + backHub.width * 0.5f),
+                                       static_cast<int>(backHub.y + 11.0f), 14, WHITE, Palette::INK, 1);
 
     // Header Title Plaque
     Rectangle header{SCREEN_WIDTH * 0.5f - 344.0f, 16.0f, 688.0f, 118.0f};
     UIHelper::DrawWoodBanner(header, 0.20f);
-    UIHelper::DrawCenteredOutlinedText("EKSPEDISI GERBANG LEGO (3D BRICKS)", SCREEN_WIDTH / 2, 28, 28, Palette::UI_GOLD, Palette::INK, 2);
-    UIHelper::DrawCenteredOutlinedText("Petualangan 5 Stage ala Indiana Jones untuk Membuka Tupi & Rara Playground!",
+    UIHelper::DrawCenteredOutlinedText("WAHANA EKSPEDISI LEGO (3D BRICKS)", SCREEN_WIDTH / 2, 28, 28, Palette::UI_GOLD, Palette::INK, 2);
+    UIHelper::DrawCenteredOutlinedText("Petualangan 5 Stage ala Indiana Jones - Tupi (Tupai) & Rara (Kelinci)!",
                                        SCREEN_WIDTH / 2, 66, 14, {255, 240, 206, 255}, Palette::INK, 1);
 
     const auto& save = SaveManager::Get();
@@ -1020,7 +1014,7 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
                                    static_cast<int>(r.y + 178.0f), 12, {206, 224, 242, 255});
 
         if (i == 4) {
-            UIHelper::DrawCenteredOutlinedText("HADIAH: GERBANG TAMAN", static_cast<int>(r.x + r.width * 0.5f),
+            UIHelper::DrawCenteredOutlinedText("HADIAH: TOPI FEDORA INDY!", static_cast<int>(r.x + r.width * 0.5f),
                                                static_cast<int>(r.y + 206.0f), 11, Palette::UI_AMBER, Palette::INK, 1);
         }
 
@@ -1029,19 +1023,19 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
                                  sel && unlocked, unlocked ? stageColors[i] : Color{86, 92, 104, 255}, elapsedTime_);
     }
 
-    // Bottom Role Legend for Tupi "Indy" & Rara "Explorer"
+    // Bottom Role Legend for Tupi "Indy" (Tupai) & Rara "Explorer" (Kelinci)
     Rectangle roleBar{SCREEN_WIDTH * 0.5f - 540.0f, SCREEN_HEIGHT - 134.0f, 1080.0f, 106.0f};
     UIHelper::DrawPanel(roleBar, ColorAlpha(Palette::UI_PANEL, 0.94f), Palette::UI_GOLD, 0.22f, 2.4f);
 
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {roleBar.x + 56.0f, roleBar.y + 53.0f}, 30.0f);
-    UIHelper::DrawOutlinedText("TUPI 'INDY' (P1)", static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 16.0f), 18, Palette::TUPI_PRIMARY, Palette::INK, 1);
+    UIHelper::DrawOutlinedText("TUPI SI TUPAI 'INDY' (P1)", static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 16.0f), 17, Palette::TUPI_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("WASD | F/[X] Pukul | G/[Kotak] Rakit & CAMBUK | Space Lompat",
                              static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 44.0f), 12, WHITE);
     UIHelper::DrawTextSmooth("Peran: Tarik kait emas, ayun jurang, & lucuti perisai penjaga!",
                              static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 68.0f), 12, Palette::UI_GOLD);
 
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {roleBar.x + 566.0f, roleBar.y + 53.0f}, 30.0f);
-    UIHelper::DrawOutlinedText("RARA 'EXPLORER' (P2)", static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 16.0f), 18, Palette::RARA_PRIMARY, Palette::INK, 1);
+    UIHelper::DrawOutlinedText("RARA SI KELINCI 'EXPLORER' (P2)", static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 16.0f), 17, Palette::RARA_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("Panah | K/[X] Pukul/Ketapel | L/[Kotak] Rakit & KUNCI PAS | RShift Lompat",
                              static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 44.0f), 12, WHITE);
     UIHelper::DrawTextSmooth("Peran: Perbaiki mesin, baca prasasti, tembak target & lompat tinggi!",
@@ -1172,7 +1166,7 @@ void AdventureScene::DrawStageCompleteOverlay(const InputManager& input) const {
     bool isFinal = (world_.GetStage() == adventure::StageId::BossAltar);
     UIHelper::DrawTrophyIcon({modal.x + 56.0f, modal.y + 44.0f}, 1.0f, Palette::UI_GOLD);
     UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, modal.y + 44.0f}, 1.0f, Palette::UI_GOLD);
-    UIHelper::DrawCenteredOutlinedText(isFinal ? "GERBANG PLAYGROUND TERBUKA!!" : "STAGE EKSPEDISI SELESAI!!",
+    UIHelper::DrawCenteredOutlinedText(isFinal ? "EKSPEDISI LEGO 5 STAGE TAMAT!!" : "STAGE EKSPEDISI SELESAI!!",
                                        SCREEN_WIDTH / 2, static_cast<int>(modal.y + 24.0f), 26, Palette::UI_GOLD, Palette::INK, 2);
 
     UIHelper::DrawCenteredText(adventure::AdventureWorld::GetStageName(world_.GetStage()),
@@ -1195,9 +1189,9 @@ void AdventureScene::DrawStageCompleteOverlay(const InputManager& input) const {
     }
 
     const char* labels[3] = {
-        isFinal ? "MASUK KE TUPI & RARA PLAYGROUND!" : "LANJUT STAGE BERIKUTNYA",
+        isFinal ? "KEMBALI KE TAMAN BERMAIN" : "LANJUT STAGE BERIKUTNYA",
         "BUKA PETA 5 STAGE",
-        "LANGSUNG KE TAMAN BERMAIN"
+        "KEMBALI KE TAMAN BERMAIN"
     };
     const Color accents[3] = {Palette::UI_GREEN, {68, 178, 248, 255}, Palette::TUPI_PRIMARY};
     for (int i = 0; i < 3; ++i) {

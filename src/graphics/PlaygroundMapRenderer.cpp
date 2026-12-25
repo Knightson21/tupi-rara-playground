@@ -165,8 +165,8 @@ void PlaygroundMapRenderer::BuildLayout(Rectangle playBounds) {
     playBounds_ = playBounds;
     // Asymmetric, natural storybook composition (zero mirrored left-right symmetry!)
     plazaCenter_ = {628.0f, 376.0f};
-    pondCenter_  = {962.0f, 344.0f}; // Scenic East-Center lily cove nestled between Kebun Zombie, Labirin & Bola
-    picnicCenter_ = {778.0f, 518.0f}; // Sunny South-East blossom picnic meadow between Rumah & Bola
+    pondCenter_  = {962.0f, 344.0f};  // Scenic East-Center lily cove nestled between Kebun Zombie, Labirin & Bola
+    picnicCenter_ = {318.0f, 246.0f}; // Sunny NW hillside blossom picnic meadow between Adu Sapi, Benteng & Gedung Olahraga
 
     BuildPaths();
     BuildTerrainDetails();
@@ -179,16 +179,17 @@ void PlaygroundMapRenderer::BuildPaths() {
     steppingStones_.clear();
     pebbles_.clear();
 
-    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 8 staggered attractions!
+    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 9 staggered attractions!
     // Attractions:
     //   0 Adu Sapi:          (178, 198)  NW ranch hillside
     //   1 Benteng:           (464, 168)  N-NW stone bluff
     //   2 Kebun Zombie:      (764, 224)  N-NE sunlit garden
     //   3 Kabur Labirin:     (1074, 178) Far NE hedge nook
-    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome (NEW!)
+    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome
     //   5 Duel Taman:        (182, 526)  Far SW fighting glade
-    //   6 Rumah Tupi & Rara: (538, 536)  S-SW cozy cottage
-    //   7 Bola Taman:        (1012, 504) SE football valley
+    //   6 Rumah Tupi & Rara: (508, 534)  S-SW cozy cottage
+    //   7 Ekspedisi LEGO:    (782, 524)  S-SE brick temple archway (NEW!)
+    //   8 Bola Taman:        (1048, 502) Far SE football valley
 
     // 1. Central Plaza West Promenade -> gentle S-curve to Gedung Olahraga entrance (352, 366)
     paths_.push_back({
@@ -196,7 +197,7 @@ void PlaygroundMapRenderer::BuildPaths() {
         34.0f, false
     });
 
-    // 2. Northwest Winding Ranch Trail: Gedung Olahraga north-west -> curving up to Adu Sapi corral (178, 198)
+    // 2. Northwest Winding Ranch Trail: Gedung Olahraga north-west -> curving past Picnic Glade up to Adu Sapi corral (178, 198)
     paths_.push_back({
         SampleCubic({318.0f, 342.0f}, {268.0f, 326.0f}, {238.0f, 266.0f}, {204.0f, 232.0f}, 22),
         30.0f, false
@@ -214,9 +215,9 @@ void PlaygroundMapRenderer::BuildPaths() {
         30.0f, false
     });
 
-    // 5. South Cottage Lane: Plaza south-west -> curving past wildflowers to Rumah Tupi & Rara (538, 536)
+    // 5. South Cottage Lane: Plaza south-west -> curving past wildflowers to Rumah Tupi & Rara (508, 534)
     paths_.push_back({
-        SampleCubic({602.0f, 424.0f}, {594.0f, 456.0f}, {552.0f, 478.0f}, {542.0f, 506.0f}, 18),
+        SampleCubic({594.0f, 424.0f}, {574.0f, 458.0f}, {532.0f, 478.0f}, {514.0f, 504.0f}, 18),
         32.0f, false
     });
 
@@ -226,19 +227,25 @@ void PlaygroundMapRenderer::BuildPaths() {
         30.0f, false
     });
 
-    // 7. East Lakeside Walk: Plaza East -> arching south of East Lily Pond (962, 344) -> splitting to Bola Taman (1012, 504)
+    // 7. South-East Expedition Trail: Plaza SE -> gentle sweep down to Ekspedisi LEGO Temple Archway (782, 524)
     paths_.push_back({
-        SampleCubic({702.0f, 382.0f}, {774.0f, 396.0f}, {836.0f, 434.0f}, {942.0f, 488.0f}, 24),
+        SampleCubic({666.0f, 414.0f}, {704.0f, 442.0f}, {742.0f, 472.0f}, {776.0f, 496.0f}, 20),
         32.0f, false
     });
 
-    // 8. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
+    // 8. East Lakeside Walk: Plaza East -> arching south of East Lily Pond (962, 344) -> Bola Taman (1048, 502)
+    paths_.push_back({
+        SampleCubic({702.0f, 382.0f}, {794.0f, 392.0f}, {884.0f, 434.0f}, {982.0f, 488.0f}, 24),
+        30.0f, false
+    });
+
+    // 9. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
     paths_.push_back({
         SampleCubic({822.0f, 242.0f}, {896.0f, 266.0f}, {978.0f, 248.0f}, {1048.0f, 212.0f}, 22),
         28.0f, false
     });
 
-    // 9. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
+    // 10. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
     // Far-West woodland trail linking Adu Sapi south -> Duel Taman north
     paths_.push_back({
         SampleCubic({152.0f, 244.0f}, {116.0f, 326.0f}, {132.0f, 412.0f}, {162.0f, 482.0f}, 22),
@@ -246,13 +253,17 @@ void PlaygroundMapRenderer::BuildPaths() {
     });
     // Scenic East pond-edge loop linking Kabur Labirin south -> east of Lily Pond -> Bola Taman north
     paths_.push_back({
-        SampleCubic({1092.0f, 232.0f}, {1140.0f, 308.0f}, {1126.0f, 396.0f}, {1062.0f, 464.0f}, 22),
+        SampleCubic({1092.0f, 232.0f}, {1140.0f, 308.0f}, {1126.0f, 396.0f}, {1076.0f, 464.0f}, 22),
         19.0f, true
     });
-    // Cozy south blossom footpath: Rumah Tupi & Rara east -> Picnic Glade -> Bola Taman west
+    // Cozy south footpath: Rumah Tupi & Rara east -> Ekspedisi LEGO -> Bola Taman west
     paths_.push_back({
-        SampleCubic({614.0f, 548.0f}, {692.0f, 562.0f}, {828.0f, 564.0f}, {934.0f, 526.0f}, 22),
-        20.0f, true
+        SampleCubic({582.0f, 548.0f}, {648.0f, 562.0f}, {702.0f, 558.0f}, {744.0f, 542.0f}, 16),
+        19.0f, true
+    });
+    paths_.push_back({
+        SampleCubic({848.0f, 536.0f}, {900.0f, 550.0f}, {942.0f, 542.0f}, {974.0f, 522.0f}, 16),
+        19.0f, true
     });
 
     // Organic irregular garden stepping-stones (staggered sizes & winding shortcuts!)
@@ -345,11 +356,11 @@ void PlaygroundMapRenderer::BuildTerrainDetails() {
 
     // Asymmetric multi-blossom wildflower pockets (clustered near Picnic Glade, Pond & Cottage!)
     flowerPatches_ = {
-        // Cozy Picnic Glade wildflower meadow (SE)
-        {{722.0f, 502.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 5, 1.1f},
-        {{836.0f, 494.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 2.4f},
-        {{796.0f, 572.0f}, {255, 224, 84, 255},  {255, 148, 186, 255}, 4, 3.6f},
-        {{708.0f, 562.0f}, {214, 168, 255, 255}, {255, 248, 236, 255}, 3, 4.9f},
+        // Cozy NW Hillside Picnic Glade wildflower meadow (around 318, 246)
+        {{276.0f, 224.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 5, 1.1f},
+        {{368.0f, 232.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 2.4f},
+        {{356.0f, 276.0f}, {255, 224, 84, 255},  {255, 148, 186, 255}, 4, 3.6f},
+        {{656.0f, 574.0f}, {214, 168, 255, 255}, {255, 248, 236, 255}, 3, 4.9f},
 
         // East Lily Pond wildflower bank
         {{892.0f, 386.0f}, {136, 214, 255, 255}, {255, 248, 236, 255}, 4, 5.2f},
@@ -361,13 +372,13 @@ void PlaygroundMapRenderer::BuildTerrainDetails() {
         {{698.0f, 434.0f}, {255, 164, 96, 255},  {255, 234, 108, 255}, 4, 9.4f},
         {{458.0f, 444.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 10.2f},
         {{264.0f, 344.0f}, {255, 230, 88, 255},  {255, 250, 240, 255}, 3, 11.5f},
-        {{356.0f, 244.0f}, {255, 146, 182, 255}, {255, 230, 88, 255},  4, 12.1f},
+        {{914.0f, 566.0f}, {255, 146, 182, 255}, {255, 230, 88, 255},  4, 12.1f},
 
         // North & West organic pockets
         {{624.0f, 152.0f}, {255, 248, 236, 255}, {148, 216, 255, 255}, 4, 13.3f},
         {{876.0f, 146.0f}, {255, 226, 92, 255},  {255, 152, 184, 255}, 4, 14.2f},
         {{108.0f, 384.0f}, {255, 226, 92, 255},  {255, 146, 178, 255}, 4, 15.1f},
-        {{436.0f, 584.0f}, {255, 138, 178, 255}, {255, 232, 102, 255}, 4, 16.0f}
+        {{402.0f, 586.0f}, {255, 138, 178, 255}, {255, 232, 102, 255}, 4, 16.0f}
     };
 
     // Smooth rounded river stones & natural meadow rocks (asymmetric scatter!)
@@ -399,7 +410,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
     butterflies_.clear();
 
     // TRULY ASYMMETRIC, ORGANIC WOODLAND CLUSTERS:
-    // Dense pine/oak forest in NW & far-west, breezy cherry-blossom grove around SE Picnic Glade, irregular gaps!
+    // Dense pine/oak forest in NW & far-west, breezy cherry-blossom accents, irregular natural gaps!
     trees_ = {
         // Dense NW pine & oak hillside cluster
         {{24.0f, 114.0f},  1.14f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 0.2f},
@@ -421,12 +432,12 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
         {{1238.0f, 126.0f}, 1.08f, TreeArchetype::Oak,    {68, 166, 74, 255}, {118, 208, 88, 255}, 0.8f},
         {{1256.0f, 248.0f}, 0.92f, TreeArchetype::Blossom,{248, 152, 188, 255}, {255, 212, 228, 255}, 1.6f},
 
-        // East lakeside & airy SE Cherry Blossom Picnic Grove!
+        // East lakeside & south edge framing trees (kept clear of Ekspedisi LEGO at 782, 524!)
         {{1242.0f, 382.0f}, 1.04f, TreeArchetype::Pine,   {50, 142, 76, 255}, {80, 174, 96, 255}, 2.6f},
         {{1254.0f, 518.0f}, 0.98f, TreeArchetype::Oak,    {64, 160, 72, 255}, {112, 202, 86, 255}, 4.2f},
         {{1218.0f, 608.0f}, 0.82f, TreeArchetype::Blossom,{246, 148, 184, 255}, {255, 210, 226, 255}, 4.8f},
-        {{834.0f, 596.0f},  0.86f, TreeArchetype::Blossom,{248, 154, 190, 255}, {255, 216, 232, 255}, 1.4f},
-        {{718.0f, 616.0f},  0.74f, TreeArchetype::Oak,    {68, 166, 72, 255}, {116, 206, 86, 255}, 2.8f},
+        {{914.0f, 614.0f},  0.76f, TreeArchetype::Blossom,{248, 154, 190, 255}, {255, 216, 232, 255}, 1.4f},
+        {{654.0f, 616.0f},  0.74f, TreeArchetype::Oak,    {68, 166, 72, 255}, {116, 206, 86, 255}, 2.8f},
         {{356.0f, 618.0f},  0.78f, TreeArchetype::Oak,    {72, 168, 74, 255}, {120, 210, 88, 255}, 3.9f}
     };
 
@@ -446,19 +457,18 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
         {{1022.0f, 314.0f}, 0.74f, BushVariant::Leafy,    {58, 156, 72, 255}, {110, 202, 86, 255}, 1.6f},
         {{1184.0f, 336.0f}, 0.90f, BushVariant::Berry,    {56, 152, 72, 255}, {248, 92, 108, 255}, 2.4f},
 
-        // South cottage & picnic glade bushes
-        {{412.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
-        {{674.0f, 592.0f}, 0.78f, BushVariant::Berry,     {58, 156, 74, 255}, {255, 212, 78, 255}, 1.5f},
-        {{878.0f, 586.0f}, 0.88f, BushVariant::Flowering, {62, 162, 74, 255}, {148, 218, 255, 255}, 2.9f},
-        {{1158.0f, 588.0f}, 0.86f, BushVariant::Leafy,    {60, 158, 72, 255}, {110, 202, 86, 255}, 3.4f}
+        // South cottage & LEGO archway edge bushes
+        {{396.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
+        {{642.0f, 592.0f}, 0.78f, BushVariant::Berry,     {58, 156, 74, 255}, {255, 212, 78, 255}, 1.5f},
+        {{892.0f, 592.0f}, 0.86f, BushVariant::Flowering, {62, 162, 74, 255}, {148, 218, 255, 255}, 2.9f},
+        {{1172.0f, 588.0f}, 0.86f, BushVariant::Leafy,    {60, 158, 72, 255}, {110, 202, 86, 255}, 3.4f}
     };
 
-    // Scenic wooden benches placed naturally overlooking Plaza, Pond & Picnic Glade
+    // Scenic wooden benches placed naturally overlooking Plaza, Pond & NW Picnic Glade
     benches_ = {
         {{526.0f, 334.0f}, 42.0f, true},   // Plaza NW seating nook
         {{882.0f, 396.0f}, 42.0f, false},  // Lakeside pond bench!
-        {{742.0f, 474.0f}, 40.0f, true},   // Picnic glade shady bench
-        {{326.0f, 214.0f}, 38.0f, true}    // NW hillside bench
+        {{324.0f, 204.0f}, 38.0f, true}    // NW hillside picnic bench
     };
 
     // Warm cartoon park street lamps tucked along asymmetric curve bends
@@ -467,7 +477,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
         {{696.0f, 318.0f}},   // Plaza NE lantern
         {{434.0f, 412.0f}},   // Gedung Olahraga promenade lantern
         {{854.0f, 362.0f}},   // Lakeside trail lantern
-        {{646.0f, 524.0f}}    // Cottage & Picnic lane lantern
+        {{646.0f, 524.0f}}    // Cottage & LEGO Expedition lane lantern
     };
 
     // Cute wooden directional park signposts standing at asymmetric trail forks
@@ -479,7 +489,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
     // Playful spinning cartoon pinwheels!
     pinwheels_ = {
         {{654.0f, 256.0f}, Palette::TUPI_PRIMARY, Palette::UI_GOLD, 3.6f},
-        {{738.0f, 558.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f},
+        {{664.0f, 558.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f},
         {{264.0f, 434.0f}, {72, 208, 252, 255}, Palette::UI_GOLD, 2.8f}
     };
 
@@ -492,7 +502,7 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
 
     // Gentle fluttering park butterflies over the Picnic Glade, Pond & Central Meadow
     butterflies_ = {
-        {{782.0f, 506.0f}, 42.0f, 20.0f, 0.92f, 0.0f, {255, 224, 92, 255}},
+        {{322.0f, 246.0f}, 40.0f, 20.0f, 0.92f, 0.0f, {255, 224, 92, 255}},
         {{962.0f, 338.0f}, 44.0f, 22.0f, 0.84f, 2.1f, {255, 148, 198, 255}},
         {{532.0f, 286.0f}, 46.0f, 18.0f, 0.78f, 4.2f, {136, 222, 255, 255}}
     };
@@ -871,6 +881,29 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
             DrawLineEx({steps.x + 3.0f, steps.y + 5.0f}, {steps.x + steps.width - 3.0f, steps.y + 5.0f}, 1.6f, {194, 202, 214, 255});
             DrawLineEx({steps.x + 3.0f, steps.y + 10.0f}, {steps.x + steps.width - 3.0f, steps.y + 10.0f}, 1.6f, {194, 202, 214, 255});
             DrawRectangleRoundedLinesEx(steps, 0.25f, 4, 1.8f, Palette::INK);
+            break;
+        }
+        case SceneType::GerbangPetualangan: {
+            // Warm sandstone LEGO studded baseplate courtyard with embossed brick studs!
+            Rectangle base{c.x - 78.0f, c.y - 26.0f, 156.0f, 68.0f};
+            DrawRectangleRounded({base.x + 3.0f, base.y + 5.0f, base.width, base.height}, 0.16f, 6, ColorAlpha(Palette::INK, 0.24f));
+            DrawRectangleRounded(base, 0.16f, 6, {186, 150, 96, 255});
+            Rectangle plate{base.x + 6.0f, base.y + 5.0f, base.width - 12.0f, base.height - 10.0f};
+            DrawRectangleRounded(plate, 0.12f, 6, {228, 198, 134, 255});
+            // Subtle LEGO baseplate stud grid
+            for (int r = 0; r < 3; ++r) {
+                for (int col = 0; col < 7; ++col) {
+                    float sx = plate.x + 12.0f + static_cast<float>(col) * 20.0f;
+                    float sy = plate.y + 11.0f + static_cast<float>(r) * 18.0f;
+                    DrawEllipse(static_cast<int>(sx), static_cast<int>(sy + 1.5f), 5.0f, 3.0f, ColorAlpha({156, 122, 68, 255}, 0.65f));
+                    DrawEllipse(static_cast<int>(sx), static_cast<int>(sy), 4.8f, 2.8f, {244, 218, 158, 255});
+                }
+            }
+            // Golden treasure runner leading into the temple archway
+            Rectangle runner{c.x - 20.0f, c.y + 8.0f, 40.0f, 34.0f};
+            DrawRectangleRounded(runner, 0.2f, 4, {236, 174, 52, 255});
+            DrawRectangleRoundedLinesEx(runner, 0.2f, 4, 1.8f, Palette::INK);
+            DrawRectangleRoundedLinesEx(base, 0.16f, 6, 2.5f, Palette::INK);
             break;
         }
         default: break;
@@ -1837,6 +1870,108 @@ void PlaygroundMapRenderer::DrawSportsHallStructure(Vector2 c, float react, floa
     DrawLineEx({pinBase.x - 3.2f, pinBase.y - 9.0f}, {pinBase.x + 3.2f, pinBase.y - 9.0f}, 2.0f, {236, 56, 66, 255});
 }
 
+void PlaygroundMapRenderer::DrawLegoTempleStructure(Vector2 c, float react, float time) const {
+    float pulse = 0.5f + 0.5f * std::sin(time * (3.6f + react * 5.0f));
+
+    // Helper: hand-drawn glossy cartoon LEGO brick with top studs & crisp ink outline!
+    auto drawCartoonBrick = [](Rectangle r, Color fill, int studs) {
+        DrawRectangleRounded({r.x + 2.0f, r.y + 3.0f, r.width, r.height}, 0.20f, 4, ColorAlpha(Palette::INK, 0.20f));
+        // Embossed top LEGO studs
+        if (studs > 0) {
+            float step = r.width / static_cast<float>(studs);
+            float sw = std::min(10.0f, step * 0.56f);
+            for (int i = 0; i < studs; ++i) {
+                float sx = r.x + step * (static_cast<float>(i) + 0.5f) - sw * 0.5f;
+                Rectangle st{sx, r.y - 4.5f, sw, 6.0f};
+                DrawRectangleRounded(st, 0.35f, 4, ColorBrightness(fill, 0.14f));
+                DrawRectangleRoundedLinesEx(st, 0.35f, 4, 1.6f, Palette::INK);
+            }
+        }
+        DrawRectangleRounded(r, 0.20f, 4, fill);
+        // Glossy top plastic highlight bevel
+        DrawRectangleRounded({r.x + 3.0f, r.y + 2.5f, r.width - 6.0f, r.height * 0.32f},
+                             0.30f, 4, ColorAlpha(WHITE, 0.28f));
+        DrawRectangleRoundedLinesEx(r, 0.20f, 4, 2.2f, Palette::INK);
+    };
+
+    DrawSoftShadow(c.x, c.y + 18.0f, 74.0f, 16.0f, 0.26f);
+
+    // 1. Glowing Golden Expedition Portal inside the LEGO Temple Archway!
+    Rectangle portal{c.x - 24.0f, c.y - 26.0f, 48.0f, 44.0f};
+    Color portalOuter = react > 0.1f ? Color{255, 206, 72, 255} : Color{76, 52, 46, 255};
+    Color portalInner = react > 0.1f ? Color{255, 248, 178, 255} : Color{226, 154, 48, 255};
+    DrawRectangleRounded(portal, 0.38f, 6, portalOuter);
+    DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y - 4.0f), 26.0f + pulse * (4.0f + react * 8.0f),
+                       ColorAlpha(portalInner, 0.55f + react * 0.35f), ColorAlpha(portalOuter, 0.0f));
+    // Subtle golden portal swirl rings
+    DrawCircleLinesV({c.x, c.y - 4.0f}, 11.0f + pulse * 3.0f, ColorAlpha(WHITE, 0.50f + react * 0.35f));
+    DrawRectangleRoundedLinesEx(portal, 0.38f, 6, 2.4f, Palette::INK);
+
+    // 2. Twin Stacked Colorful LEGO Brick Temple Pillars (Left & Right)
+    Color sandLight = {236, 198, 124, 255};
+    Color sandDark  = {206, 162, 92, 255};
+    Color legoRed   = {232, 66, 62, 255};
+    Color legoBlue  = {54, 148, 238, 255};
+    Color legoYel   = {252, 204, 44, 255};
+    Color legoGreen = {72, 192, 86, 255};
+
+    // Left pillar bricks (bottom -> top)
+    drawCartoonBrick({c.x - 56.0f, c.y + 4.0f,  32.0f, 15.0f}, sandDark,  2);
+    drawCartoonBrick({c.x - 54.0f, c.y - 11.0f, 30.0f, 15.0f}, legoRed,   2);
+    drawCartoonBrick({c.x - 54.0f, c.y - 26.0f, 30.0f, 15.0f}, sandLight, 2);
+
+    // Right pillar bricks (bottom -> top)
+    drawCartoonBrick({c.x + 24.0f, c.y + 4.0f,  32.0f, 15.0f}, sandDark,  2);
+    drawCartoonBrick({c.x + 24.0f, c.y - 11.0f, 30.0f, 15.0f}, legoBlue,  2);
+    drawCartoonBrick({c.x + 24.0f, c.y - 26.0f, 30.0f, 15.0f}, sandLight, 2);
+
+    // 3. Stepped Mayan/Indiana-Jones LEGO Lintel & Pediment Archway Roof!
+    drawCartoonBrick({c.x - 62.0f, c.y - 41.0f, 124.0f, 15.0f}, sandLight, 6);
+    drawCartoonBrick({c.x - 46.0f, c.y - 55.0f, 92.0f,  14.0f}, legoYel,   4);
+    drawCartoonBrick({c.x - 28.0f, c.y - 68.0f, 56.0f,  13.0f}, legoGreen, 3);
+
+    // Little decorative jungle vines draped over archway corner
+    DrawLineEx({c.x - 58.0f, c.y - 34.0f}, {c.x - 46.0f, c.y - 18.0f}, 3.4f, {58, 168, 72, 255});
+    DrawOutlinedCircle({c.x - 48.0f, c.y - 24.0f}, 4.0f, {92, 206, 86, 255}, 1.3f);
+    DrawOutlinedCircle({c.x + 48.0f, c.y - 32.0f}, 4.2f, {92, 206, 86, 255}, 1.3f);
+
+    // 4. Gleaming Golden LEGO Idol Crest perched on top of the temple!
+    float idolBob = std::sin(time * (3.2f + react * 5.0f)) * (1.8f + react * 3.0f);
+    Vector2 idol{c.x, c.y - 78.0f - idolBob};
+    if (react > 0.08f) {
+        DrawCircleGradient(static_cast<int>(idol.x), static_cast<int>(idol.y), 24.0f + pulse * 6.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.45f * react), ColorAlpha(Palette::UI_GOLD, 0.0f));
+    }
+    Rectangle idolHead{idol.x - 10.0f, idol.y - 11.0f, 20.0f, 18.0f};
+    DrawRectangleRounded(idolHead, 0.35f, 4, Palette::UI_GOLD);
+    DrawRectangleRoundedLinesEx(idolHead, 0.35f, 4, 2.0f, Palette::INK);
+    DrawCircleV({idol.x - 4.0f, idol.y - 3.0f}, 2.1f, {68, 38, 18, 255});
+    DrawCircleV({idol.x + 4.0f, idol.y - 3.0f}, 2.1f, {68, 38, 18, 255});
+    // Mini LEGO top stud on idol crown
+    Rectangle crownStud{idol.x - 4.5f, idol.y - 15.0f, 9.0f, 4.5f};
+    DrawRectangleRounded(crownStud, 0.35f, 4, {255, 232, 118, 255});
+    DrawRectangleRoundedLinesEx(crownStud, 0.35f, 4, 1.5f, Palette::INK);
+
+    // 5. Flanking Adventurer Torches with animated cartoon flames!
+    for (int side = -1; side <= 1; side += 2) {
+        float tx = c.x + static_cast<float>(side) * 63.0f;
+        float ty = c.y + 18.0f;
+        DrawSoftShadow(tx, ty + 2.0f, 7.0f, 3.0f, 0.22f);
+        DrawLineEx({tx, ty}, {tx, ty - 24.0f}, 5.4f, Palette::INK);
+        DrawLineEx({tx, ty}, {tx, ty - 24.0f}, 3.0f, Palette::WOOD_MID);
+        float flick = std::sin(time * 12.0f + static_cast<float>(side) * 2.1f) * 2.0f;
+        Vector2 flame{tx + flick * 0.3f, ty - 29.0f};
+        DrawCircleV(flame, 11.0f + pulse * 3.0f, ColorAlpha({255, 168, 48, 255}, 0.26f + react * 0.16f));
+        DrawOutlinedCircle(flame, 5.2f, {255, 118, 38, 255}, 1.5f);
+        DrawCircleV({flame.x, flame.y + 1.0f}, 3.0f, {255, 236, 112, 255});
+    }
+
+    // 6. Bouncing Loose LEGO Brick Pile in courtyard (hops excitedly when approached!)
+    float brickHop = std::fabs(std::sin(time * (4.5f + react * 6.5f))) * (2.0f + react * 9.0f);
+    drawCartoonBrick({c.x - 44.0f, c.y + 22.0f - brickHop * 0.6f, 18.0f, 9.0f}, legoRed, 2);
+    drawCartoonBrick({c.x + 28.0f, c.y + 22.0f - brickHop,        18.0f, 9.0f}, legoBlue, 2);
+}
+
 void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const {
     switch (attr.targetScene) {
         case SceneType::AduSapi:            DrawRodeoArenaStructure(attr.center, attr.reactAmount, time); break;
@@ -1847,6 +1982,7 @@ void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& 
         case SceneType::BolaTaman:          DrawFootballFieldStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::KebunZombie:        DrawZombieGardenStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::GedungOlahraga:     DrawSportsHallStructure(attr.center, attr.reactAmount, time); break;
+        case SceneType::GerbangPetualangan: DrawLegoTempleStructure(attr.center, attr.reactAmount, time); break;
         default: break;
     }
 }

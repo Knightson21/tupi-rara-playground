@@ -1,4 +1,4 @@
-# Tupi & Rara Playground v2.22.0 — itch.io & Multi-Platform Release Kit
+# Tupi & Rara Playground v2.23.0 — itch.io & Multi-Platform Release Kit
 
 Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Game Jolt**, dan **GitHub Releases**.
 
@@ -8,12 +8,12 @@ Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Ga
 
 | Kebutuhan di itch.io | Lokasi File | Spesifikasi |
 | :--- | :--- | :--- |
-| **Cover Image (Wajib)** | `docs/itch-assets/cover_630x500.png` | `630 × 500 px` (PNG, ukuran ideal itch.io) |
-| **Header Banner** | `docs/itch-assets/banner_1280x480.png` | `1280 × 480 px` (PNG) |
+| **Cover Image (Wajib)** | `docs/itch-assets/cover_630x500.png` | `630 × 500 px` (PNG, Tupi si Tupai & Rara si Kelinci) |
+| **Header Banner** | `docs/itch-assets/banner_1280x480.png` | `1280 × 720 px` (PNG, Widescreen uncropped) |
 | **HD Cover / Game Jolt** | `docs/itch-assets/cover_hd.png` | `1152 × 864 px` (PNG) |
 | **Gallery Screenshots (5–9 gambar)** | `docs/screenshots/01_*.png` .. `09_*.png` | Native `1920 × 1080 px` (1080p MSAA) |
-| **Windows x64 Build (Upload ke itch.io)** | `TupiRaraPlayground-v2.22.0-Windows-x64.zip` *(di GitHub Release)* | Berisi `TupiRaraPlayground.exe`, `CARA_BERMAIN.txt`, `LICENSE.txt`, dan `.itch.toml` (auto-launch di itch.io Desktop App!) |
-| **Linux x64 Build (Opsional)** | `TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz` *(di GitHub Release)* | Native Linux x64 binary + `.itch.toml` |
+| **Windows x64 Build (Upload ke itch.io)** | `TupiRaraPlayground-v2.23.0-Windows-x64.zip` *(di `dist/` / GitHub Release)* | Berisi `TupiRaraPlayground.exe`, `CARA_BERMAIN.txt`, `LICENSE.txt`, dan `.itch.toml` (auto-launch di itch.io Desktop App!) |
+| **Linux x64 Build (Opsional)** | `TupiRaraPlayground-v2.23.0-Linux-x64.tar.gz` *(di `dist/` / GitHub Release)* | Native Linux x64 binary + `.itch.toml` |
 
 ---
 
@@ -21,9 +21,9 @@ Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Ga
 
 - **Title:** `Tupi & Rara Playground`
 - **Short Description / Tagline (EN):**
-  `A vibrant 2-player local co-op & versus cartoon amusement park with a 5-stage 3D LEGO-inspired expedition, Wii-style sports, 3D chibi fighting, PvZ co-op, and 8 interactive attractions!`
+  `A vibrant 2-player local co-op & versus cartoon amusement park starring Tupi the Squirrel & Rara the Bunny — explore 9 physical attractions including a 5-stage 3D LEGO-inspired expedition, Wii-style sports, 3D chibi fighting, PvZ co-op & more!`
 - **Short Description / Tagline (ID):**
-  `Game lokal 2-pemain penuh warna! Jalani Ekspedisi 3D LEGO (5 Stage + Boss Fight), jelajahi 8 wahana taman bermain (Wii Sports, Duel 3D Chibi, Kebun Zombie PvZ, Pico Park Puzzle & lainnya) — dukung Stik PS3/PS4 & Keyboard!`
+  `Game lokal 2-pemain penuh warna bersama Tupi si Tupai & Rara si Kelinci! Jelajahi 9 wahana fisik di taman bermain (termasuk Ekspedisi 3D LEGO 5 Stage + Boss, Wii Sports, Duel 3D Chibi, Kebun Zombie PvZ & Pico Park Puzzle) — dukung Stik PS3/PS4 & Keyboard!`
 - **Classification:** `Games`
 - **Kind of project:** `Downloadable`
 - **Pricing:** `$0 or donate` (Pay What You Want — sangat direkomendasikan untuk meningkatkan jumlah unduhan awal di itch.io!)
@@ -40,33 +40,28 @@ Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Ga
 ```markdown
 ### A Little World Full of Big 2-Player Adventures!
 
-Grab a friend, plug in 1 or 2 **PlayStation (PS3 / PS4)** controllers (or share one keyboard!), and explore **Tupi & Rara Playground** — a handcrafted local co-op & versus cartoon amusement park built in native C++17 & OpenGL 3.3 (60 FPS, 1080p, zero external dependencies).
+Grab a friend, plug in 1 or 2 **PlayStation (PS3 / PS4)** controllers (or share one keyboard!), and join **Tupi the Squirrel** and **Rara the Bunny** in **Tupi & Rara Playground** — a handcrafted local co-op & versus cartoon amusement park built in native C++17 & OpenGL 3.3 (60 FPS, 1080p, zero external dependencies).
 
-#### 🧱 NEW! 5-Stage 3D LEGO-Style Expedition ("Ekspedisi Gerbang LEGO")
-Transform into glossy 3D minifigure **Tupi "Indy"** (Whip & Fedora) and **Rara "Explorer"** (Mechanic Wrench, Slingshot & High Jump) across 5 action-puzzle stages:
-- Smash props, collect gleaming **Studs** (Silver / Gold / Blue / Purple), and **Hold-to-Build** bouncing 3D bricks **2× faster together!**
-- Outrun a **Giant Rolling LEGO Boulder** in Stage 2!
-- Conquer a **3-Phase Idol Golem Boss Fight** while assembling 3 giant brick weapons in the middle of battle — then build the **Grand Playground Gate**!
-
-#### 🎡 Explore 8 Physical Amusement Park Attractions
-No boring card menus — walk Tupi & Rara right up to any attraction in the sunlit park:
-1. **Gedung Olahraga (Wii Sports-Style):** 2P **Tennis** (Smash & Lob), Simultaneous Dual-Lane 10-Pin **Bowling**, and Wind-Swept **Archery**!
-2. **Duel Taman 3D:** 3D PBR Chibi Tupi & Rara fighting with **14 martial arts styles + Mokujin random mode** across 3 arenas!
-3. **Kebun Zombie:** Local co-op PvZ-style lawn defense where Tupi & Rara plant AND jump into combat — plus **Endless Survival Mode**!
-4. **Kabur dari Labirin:** 15-stage Pico Park-style co-op puzzle platformer with head-stacking & Stage Select!
-5. **Pertahankan Benteng:** Brotato-inspired co-op wave survivor with 6 weapons, shop upgrades & Boss!
-6. **Adu Sapi:** Chaotic 5-lane cow-pushing versus battle with Rocket & Golden Cows!
-7. **Bola Taman:** Fast 1v1 arcade football with field power-ups!
-8. **Rumah Tupi & Rara:** Dress up Tupi & Rara with **11 Hats (including 7 Trophy unlockables), 10 Layered Outfits, 7 Accessories, & 5 Trails** synced across 2D and 3D!
+#### 🎡 Explore 9 Physical Amusement Park Attractions
+Jump straight from the Main Menu into the sunlit park! No boring card menus — walk Tupi & Rara right up to any of the 9 physical attractions:
+1. **Ekspedisi LEGO (5-Stage 3D Bricks Adventure):** Step through the brick temple archway as glossy 3D LEGO minifigure **Tupi "Indy" (Squirrel)** and **Rara "Explorer" (Bunny)** — smash crates, collect Studs, **Hold-to-Build 2× faster together**, outrun a Giant Rolling LEGO Boulder, and battle a **3-Phase Idol Golem Boss** while assembling 3 giant brick weapons!
+2. **Gedung Olahraga (Wii Sports-Style):** 2P **Tennis** (Smash & Lob), Simultaneous Dual-Lane 10-Pin **Bowling**, and Wind-Swept **Archery**!
+3. **Duel Taman 3D:** 3D PBR Chibi Tupi & Rara fighting with **14 martial arts styles + Mokujin random mode** across 3 arenas!
+4. **Kebun Zombie:** Local co-op PvZ-style lawn defense where Tupi & Rara plant AND jump into combat — plus **Endless Survival Mode**!
+5. **Kabur dari Labirin:** 15-stage Pico Park-style co-op puzzle platformer with head-stacking & Stage Select!
+6. **Pertahankan Benteng:** Brotato-inspired co-op wave survivor with 6 weapons, shop upgrades & Boss!
+7. **Adu Sapi:** Chaotic 5-lane cow-pushing versus battle with Rocket & Golden Cows!
+8. **Bola Taman:** Fast 1v1 arcade football with field power-ups!
+9. **Rumah Tupi & Rara:** Dress up Tupi & Rara with **11 Hats (including 7 Trophy unlockables), 10 Layered Outfits, 7 Accessories, & 5 Trails** synced across 2D and 3D!
 
 ---
 
 ### 🇮🇩 Bahasa Indonesia
-Ajak teman atau keluarga bermain bersama di 1 PC! Mendukung **Stik PS3, PS4, Keyboard, & Mouse** secara otomatis. Mulai dari **Ekspedisi 3D Bricks ala LEGO Indiana Jones (5 Stage + Boss Fight sambil merakit!)** hingga **8 Wahana Taman Bermain** (Tenis/Boling/Panahan ala Wii Sports, Duel Chibi 3D, Kebun Zombie PvZ + Endless, Labirin 15 Stage ala Pico Park, Benteng Survivor, Adu Sapi, Bola Taman, & Rumah Kostum).
+Ajak teman atau keluarga bermain bersama **Tupi si Tupai** & **Rara si Kelinci** di 1 PC! Mendukung **Stik PS3, PS4, Keyboard, & Mouse** secara otomatis. Dari Menu Utama langsung masuk ke Taman Bermain berisi **9 Wahana Fisik** (Ekspedisi 3D LEGO ala Indiana Jones 5 Stage + Boss Rakit, Tenis/Boling/Panahan ala Wii Sports, Duel Chibi 3D, Kebun Zombie PvZ + Endless, Labirin 15 Stage ala Pico Park, Benteng Survivor, Adu Sapi, Bola Taman, & Rumah Kostum).
 
 ### 🎮 Controls / Kontrol
-- **Player 1 (Tupi):** `WASD` Move | `F` Action 1 | `G` Action 2 / Build / Whip | `Space` Jump *(or PS3/PS4 Pad 1)*
-- **Player 2 (Rara):** `Arrows` Move | `K` Action 1 | `L` Action 2 / Build / Wrench | `Right Shift` Jump *(or PS3/PS4 Pad 2)*
+- **Player 1 (Tupi — Squirrel/Tupai):** `WASD` Move | `F` Action 1 | `G` Action 2 / Build / Whip | `Space` Jump *(or PS3/PS4 Pad 1)*
+- **Player 2 (Rara — Bunny/Kelinci):** `Arrows` Move | `K` Action 1 | `L` Action 2 / Build / Wrench | `Right Shift` Jump *(or PS3/PS4 Pad 2)*
 - **Fullscreen:** `F11` | **Pause:** `Esc` / `START`
 
 ### 💻 System Requirements
@@ -84,8 +79,8 @@ Ajak teman atau keluarga bermain bersama di 1 PC! Mendukung **Stik PS3, PS4, Key
 2. Isi Title, Description, Tags, dan Multiplayer checklist dari Bagian 2 & 3 di atas.
 3. Upload Cover Image: `docs/itch-assets/cover_630x500.png` dan 5–9 screenshot dari `docs/screenshots/`.
 4. Di bagian **Uploads**, upload:
-   - `TupiRaraPlayground-v2.22.0-Windows-x64.zip` -> centang **Windows**
-   - `TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz` -> centang **Linux**
+   - `TupiRaraPlayground-v2.23.0-Windows-x64.zip` -> centang **Windows**
+   - `TupiRaraPlayground-v2.23.0-Linux-x64.tar.gz` -> centang **Linux**
 5. Klik **Save & view page**, cek tampilan, lalu ubah Visibility ke **Public**!
 
 ### Opsi B — Otomatis via `butler` CLI (Untuk Update Cepat Berikutnya)
@@ -94,6 +89,6 @@ Ajak teman atau keluarga bermain bersama di 1 PC! Mendukung **Stik PS3, PS4, Key
 butler login
 
 # 2. Push build Windows & Linux langsung ke halaman itch.io kamu
-butler push TupiRaraPlayground-v2.22.0-Windows-x64.zip USERNAME/tupi-rara-playground:windows-x64 --userversion 2.22.0
-butler push TupiRaraPlayground-v2.22.0-Linux-x64.tar.gz USERNAME/tupi-rara-playground:linux-x64 --userversion 2.22.0
+butler push TupiRaraPlayground-v2.23.0-Windows-x64.zip USERNAME/tupi-rara-playground:windows-x64 --userversion 2.23.0
+butler push TupiRaraPlayground-v2.23.0-Linux-x64.tar.gz USERNAME/tupi-rara-playground:linux-x64 --userversion 2.23.0
 ```

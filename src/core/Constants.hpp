@@ -23,7 +23,7 @@ namespace Palette {
     constexpr Color INK            = {50, 28, 36, 255};
     constexpr Color INK_SOFT       = {72, 44, 56, 200};
 
-    // Tupi (Player 1) — Chibi Orange Fox hero (matching reference sheet)
+    // Tupi (Player 1) — Chibi Orange Squirrel (Tupai) hero (matching reference sheet)
     constexpr Color TUPI_PRIMARY   = {250, 128, 42, 255};
     constexpr Color TUPI_SECONDARY = {255, 232, 194, 255};
     constexpr Color TUPI_ACCENT    = {58, 174, 252, 255};

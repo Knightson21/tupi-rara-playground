@@ -21,7 +21,7 @@ HubScene::HubScene() {
 void HubScene::InitEnvironment() {
     mapRenderer_.BuildLayout(playBounds_);
 
-    // 8 Physical Playground Park Attractions arranged organically & asymmetrically around the park
+    // 9 Physical Playground Park Attractions arranged organically & asymmetrically around the park
     attractions_[0] = PhysicalAttraction{
         SceneType::AduSapi,
         "ADU SAPI",
@@ -84,7 +84,7 @@ void HubScene::InitEnvironment() {
         {182.0f, 526.0f},
         {182.0f, 594.0f},
         520.0f,
-        100.0f,
+        98.0f,
         {244, 82, 96, 255}
     };
 
@@ -92,21 +92,32 @@ void HubScene::InitEnvironment() {
         SceneType::RumahKostum,
         "RUMAH TUPI & RARA",
         "Kostum, Aksesoris & Trail",
-        {538.0f, 536.0f},
-        {538.0f, 608.0f},
-        558.0f,
-        100.0f,
+        {508.0f, 534.0f},
+        {508.0f, 606.0f},
+        556.0f,
+        96.0f,
         {248, 108, 166, 255}
     };
 
     attractions_[7] = PhysicalAttraction{
+        SceneType::GerbangPetualangan,
+        "EKSPEDISI LEGO",
+        "Co-op 3D - 5 Stage & Boss",
+        {782.0f, 524.0f},
+        {782.0f, 596.0f},
+        532.0f,
+        98.0f,
+        {246, 192, 46, 255}
+    };
+
+    attractions_[8] = PhysicalAttraction{
         SceneType::BolaTaman,
         "BOLA TAMAN",
         "Versus - Sepak Bola 1v1",
-        {1012.0f, 504.0f},
-        {1012.0f, 578.0f},
-        500.0f,
-        102.0f,
+        {1048.0f, 502.0f},
+        {1048.0f, 576.0f},
+        498.0f,
+        100.0f,
         {162, 102, 248, 255}
     };
 }
@@ -172,17 +183,11 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
 
     // Clickable top HUD pills
     Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
-    Rectangle legoBtn{184.0f, 12.0f, 168.0f, 36.0f};
     Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};
     if (inputGuard_ <= 0.0f) {
         if (input.IsAnyPausePressed() || input.IsAnyCancelPressed() || input.IsMouseClicked(menuBtn)) {
             AudioManager::PlaySfx(SfxType::UiBack);
             manager.RequestSceneChange(SceneType::MainMenu);
-            return;
-        }
-        if (input.IsMouseClicked(legoBtn)) {
-            AudioManager::PlaySfx(SfxType::AttractionEnter);
-            manager.RequestSceneChange(SceneType::GerbangPetualangan);
             return;
         }
         if (input.IsMouseClicked(f11Badge)) {
@@ -472,6 +477,17 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
                 return buf;
             }
             break;
+        case SceneType::GerbangPetualangan: {
+            const auto& save = SaveManager::Get();
+            if (save.introAdventureCleared) {
+                return "Tamat!";
+            }
+            if (save.adventureClearedMask != 0u || save.adventureUnlockedStage > 1) {
+                std::snprintf(buf, sizeof(buf), "Stage %d/5", save.adventureUnlockedStage);
+                return buf;
+            }
+            break;
+        }
         default:
             break;
     }
@@ -706,16 +722,11 @@ void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText("Dekati wahana di taman & tekan Aksi 1 (F/K/A) atau berdiri berdua!",
                                        SCREEN_WIDTH / 2, 42, 12, {255, 242, 208, 255}, Palette::INK, 1);
 
-    // Top-left Back to Main Menu wooden pill + Ekspedisi LEGO 5-Stage replay pill
+    // Top-left Back to Main Menu wooden pill
     Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
     UIHelper::DrawGlossyRect(menuBtn, {168, 112, 64, 255}, {114, 70, 36, 255}, {238, 196, 136, 220}, 0.48f, 2.0f);
     UIHelper::DrawCenteredOutlinedText("Esc: Menu Utama", static_cast<int>(menuBtn.x + menuBtn.width * 0.5f),
                                        static_cast<int>(menuBtn.y + 10.0f), 14, WHITE, Palette::INK, 1);
-
-    Rectangle legoBtn{184.0f, 12.0f, 168.0f, 36.0f};
-    UIHelper::DrawGlossyRect(legoBtn, {236, 168, 46, 255}, {178, 112, 24, 255}, Palette::UI_GOLD, 0.48f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText("Ekspedisi LEGO 3D", static_cast<int>(legoBtn.x + legoBtn.width * 0.5f),
-                                       static_cast<int>(legoBtn.y + 10.0f), 13, WHITE, Palette::INK, 1);
 
     // Top-right Fullscreen glossy pill
     Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};

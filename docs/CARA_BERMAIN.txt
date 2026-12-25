@@ -1,6 +1,6 @@
 ================================================================
-  TUPI & RARA PLAYGROUND v2.22.0
-  Game 2-Pemain Lokal (Couch Co-op & Versus)
+  TUPI & RARA PLAYGROUND v2.23.0
+  Game 2-Pemain Lokal — Tupi si Tupai & Rara si Kelinci
 ================================================================
 
 CARA MENJALANKAN:
@@ -11,14 +11,14 @@ CARA MENJALANKAN:
 
 KONTROL (STIK PS3 / PS4 + KEYBOARD + MOUSE UI):
 ----------------------------------------------------------------
-Player 1 (TUPI):
+Player 1 (TUPI SI TUPAI):
   - Gerak          : W / A / S / D   atau   Stik PS3/PS4 P1 (Analog / D-Pad)
   - Aksi 1         : F               atau   Tombol [X] (Cross)
   - Aksi 2 / Rakit : G               atau   Tombol [Kotak] (Square)
   - Lompat / Ekstra: Space           atau   Tombol [Segitiga] (Triangle)
   - Ganti / Spesial: Q / E           atau   L1 / R1
 
-Player 2 (RARA):
+Player 2 (RARA SI KELINCI):
   - Gerak          : Tombol Panah    atau   Stik PS3/PS4 P2 (Analog / D-Pad)
   - Aksi 1         : K               atau   Tombol [X] (Cross)
   - Aksi 2 / Rakit : L               atau   Tombol [Kotak] (Square)
@@ -30,9 +30,10 @@ Umum:
   - Layar Penuh    : F11
 
 TIPS CEPAT:
-- Mulai bermain untuk menjajal Ekspedisi Gerbang LEGO 3D (5 Stage + Boss Fight
-  sambil merakit bricks!), atau tekan "LANGSUNG KE TAMAN" di Peta Stage jika
-  ingin langsung menjelajahi 8 wahana taman bermain!
+- Tekan MULAI BERMAIN di Menu Utama untuk langsung menjelajahi 9 wahana fisik
+  di Taman Bermain bersama Tupi si Tupai & Rara si Kelinci!
+- Masuki wahana EKSPEDISI LEGO (gapura kuil balok di sisi tenggara taman) untuk
+  petualangan 3D Bricks ala Indiana Jones (5 Stage + Boss Fight sambil merakit!).
 - Di Gedung Olahraga (ala Wii Sports), kamu bisa main Tenis Taman, Boling Ceria
   2 jalur bareng, dan Panahan Target!
 

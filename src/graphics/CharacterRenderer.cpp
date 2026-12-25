@@ -563,7 +563,7 @@ namespace {
         DrawInkCircle({base.x - 14.5f * s * sx, armY}, 4.5f * s, Palette::TUPI_PRIMARY, ink * 0.85f);
         DrawInkCircle({base.x + 14.5f * s * sx, armY}, 4.5f * s, Palette::TUPI_PRIMARY, ink * 0.85f);
 
-        // Chibi fox head
+        // Chibi squirrel (Tupai) head
         Vector2 head{base.x + sway * 0.25f, base.y - 31.0f * s};
         float headRx = 17.5f * s * sx;
         float headRy = 15.2f * s * sy;
@@ -823,7 +823,7 @@ void EmitTrailParticle(ParticleSystem& particles, PlayerId id, Vector2 pos, floa
 
         case TrailType::Elemental:
             if (id == PlayerId::Tupi) {
-                // Api Rubah: fiery orange-gold embers
+                // Api Tupai: fiery orange-gold embers
                 p.color = (GetRandomValue(0, 1) == 0) ? Color{255, 122, 36, 255} : Color{255, 206, 62, 255};
                 p.shape = ParticleShape::Square;
                 p.size = 6.4f;

@@ -191,7 +191,7 @@ const char* GetTrailName(PlayerId id, TrailType type) {
         case TrailType::GoldenStars: return "Bintang Emas";
         case TrailType::PinkHearts:  return "Hati Pink";
         case TrailType::Rainbow:     return "Pelangi Ceria";
-        case TrailType::Elemental:   return isTupi ? "Api Rubah" : "Kilau Mint";
+        case TrailType::Elemental:   return isTupi ? "Api Tupai" : "Kilau Mint";
         case TrailType::Count:       break;
     }
     return "Polos";

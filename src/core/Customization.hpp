@@ -69,7 +69,7 @@ enum class TrailType : int {
     GoldenStars = 1,  // Bintang Emas
     PinkHearts = 2,   // Hati Pink
     Rainbow = 3,      // Pelangi
-    Elemental = 4,    // Api Rubah (Tupi) / Kilau Mint (Rara)
+    Elemental = 4,    // Api Tupai (Tupi) / Kilau Mint (Rara)
     Count = 5
 };
 

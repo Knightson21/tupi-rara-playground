@@ -83,17 +83,11 @@ void MainMenuScene::Update(float dt, const InputManager& input, SceneManager& ma
 }
 
 void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& manager) {
-    // Top-right F11 fullscreen badge & Ekspedisi LEGO 5-Stage replay badge below it
+    // Top-right F11 fullscreen badge
     Rectangle f11Badge{SCREEN_WIDTH - 196.0f, 18.0f, 174.0f, 36.0f};
-    Rectangle legoBadge{SCREEN_WIDTH - 246.0f, 64.0f, 224.0f, 36.0f};
     if (input.IsMouseClicked(f11Badge)) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         SettingsManager::RequestFullscreenToggle();
-        return;
-    }
-    if (input.IsMouseClicked(legoBadge)) {
-        AudioManager::PlaySfx(SfxType::AttractionEnter);
-        manager.RequestSceneChange(SceneType::GerbangPetualangan);
         return;
     }
 
@@ -157,11 +151,7 @@ void MainMenuScene::UpdateMainButtons(const InputManager& input, SceneManager& m
     if (input.IsAnyConfirmPressed() || mouseActivated) {
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (menuSelection_ == 0) {
-            if (!SaveManager::Get().introAdventureCleared) {
-                manager.RequestSceneChange(SceneType::GerbangPetualangan);
-            } else {
-                manager.RequestSceneChange(SceneType::Hub);
-            }
+            manager.RequestSceneChange(SceneType::Hub);
         } else if (menuSelection_ == 1) {
             activePanel_ = SubPanel::Settings;
             settingsSelection_ = 0;
@@ -562,17 +552,8 @@ void MainMenuScene::DrawMainButtons() const {
 
     UIHelper::DrawCenteredOutlinedText("MULAI BERMAIN", SCREEN_WIDTH / 2, static_cast<int>(pRect.y + 18.0f),
                                        32, WHITE, Palette::INK, 3);
-    const char* playSub = SaveManager::Get().introAdventureCleared
-                              ? "Masuk ke Taman Bermain 2-Pemain"
-                              : "Ekspedisi 3D LEGO (5 Stage) Menuju Taman!";
-    UIHelper::DrawCenteredOutlinedText(playSub, SCREEN_WIDTH / 2,
+    UIHelper::DrawCenteredOutlinedText("Masuk ke Taman Bermain 2-Pemain (9 Wahana)", SCREEN_WIDTH / 2,
                                        static_cast<int>(pRect.y + 54.0f), 14, {236, 255, 210, 255}, Palette::INK, 1);
-
-    // Top-right clickable Ekspedisi LEGO 5-Stage badge cleanly below F11 pill
-    Rectangle legoBadge{SCREEN_WIDTH - 246.0f, 64.0f, 224.0f, 36.0f};
-    UIHelper::DrawGlossyRect(legoBadge, {242, 174, 46, 255}, {182, 114, 24, 255}, Palette::UI_GOLD, 0.48f, 2.2f);
-    UIHelper::DrawCenteredOutlinedText("EKSPEDISI LEGO (5 STAGE)", static_cast<int>(legoBadge.x + legoBadge.width * 0.5f),
-                                       static_cast<int>(legoBadge.y + 10.0f), 13, WHITE, Palette::INK, 1);
 
     // 4 secondary painted wooden buttons neatly arranged in a 2x2 grid below MULAI BERMAIN
     const char* labels[4] = {"PENGATURAN", "CARA BERMAIN", "TENTANG GAME", "KELUAR GAME"};
@@ -683,14 +664,14 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
     UIHelper::DrawPanel(p2Card, Palette::UI_PANEL_LIGHT, Palette::RARA_PRIMARY, 0.14f, 2.4f);
 
     CharacterRenderer::DrawPortrait(PlayerId::Tupi, {p1Card.x + 36.0f, p1Card.y + 34.0f}, 18.0f);
-    UIHelper::DrawOutlinedText("PLAYER 1 - TUPI", static_cast<int>(p1Card.x + 64.0f), static_cast<int>(p1Card.y + 22.0f), 20, Palette::TUPI_PRIMARY, Palette::INK, 1);
+    UIHelper::DrawOutlinedText("PLAYER 1 - TUPI (TUPAI)", static_cast<int>(p1Card.x + 64.0f), static_cast<int>(p1Card.y + 22.0f), 19, Palette::TUPI_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("Keyboard : W / A / S / D (Gerak)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 70.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("Aksi 1   : F  (Lompat / Masuk / Serang)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 98.0f), 15, Palette::UI_GREEN);
     UIHelper::DrawTextSmooth("Aksi 2   : G  (Jurus / Dash / Sapa)", static_cast<int>(p1Card.x + 20.0f), static_cast<int>(p1Card.y + 126.0f), 15, Palette::UI_AMBER);
     UIHelper::DrawTextSmooth("Stik PS3/PS4: Analog/D-Pad + [X] Aksi 1 + [Kotak] Aksi 2", static_cast<int>(p1Card.x + 16.0f), static_cast<int>(p1Card.y + 158.0f), 12, Palette::UI_MUTED);
 
     CharacterRenderer::DrawPortrait(PlayerId::Rara, {p2Card.x + 36.0f, p2Card.y + 34.0f}, 18.0f);
-    UIHelper::DrawOutlinedText("PLAYER 2 - RARA", static_cast<int>(p2Card.x + 64.0f), static_cast<int>(p2Card.y + 22.0f), 20, Palette::RARA_PRIMARY, Palette::INK, 1);
+    UIHelper::DrawOutlinedText("PLAYER 2 - RARA (KELINCI)", static_cast<int>(p2Card.x + 64.0f), static_cast<int>(p2Card.y + 22.0f), 18, Palette::RARA_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("Keyboard : Tombol Panah (Gerak)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 70.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("Aksi 1   : K  (Lompat / Masuk / Serang)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 98.0f), 15, Palette::TUPI_ACCENT);
     UIHelper::DrawTextSmooth("Aksi 2   : L  (Jurus / Dash / Sapa)", static_cast<int>(p2Card.x + 20.0f), static_cast<int>(p2Card.y + 126.0f), 15, Palette::RARA_PRIMARY);
@@ -700,7 +681,7 @@ void MainMenuScene::DrawHowToPlayModal(const InputManager& input) const {
     Rectangle guideBox{modal.x + 28.0f, modal.y + 288.0f, modal.width - 56.0f, 166.0f};
     UIHelper::DrawPanel(guideBox, {34, 48, 70, 240}, Palette::UI_GOLD, 0.14f, 2.0f);
     UIHelper::DrawOutlinedText("MENJELAJAHI TAMAN BERMAIN:", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 14.0f), 18, Palette::UI_GOLD, Palette::INK, 1);
-    UIHelper::DrawTextSmooth("1. Gerakkan Tupi & Rara bebas mengelilingi taman alami untuk mendekati 8 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
+    UIHelper::DrawTextSmooth("1. Gerakkan Tupi (Tupai) & Rara (Kelinci) mengelilingi taman alami ke 9 wahana fisik.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 48.0f), 15, WHITE);
     UIHelper::DrawTextSmooth("2. Stik PS3 (base USB/Wireless) & PS4 (DS4) otomatis terdeteksi! Tekan START/OPTIONS untuk Jeda.", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 76.0f), 14, WHITE);
     UIHelper::DrawTextSmooth("3. Tekan Aksi 1 (F / K / [X]) di dekat wahana ATAU berdiri berdua 1.5 detik untuk bermain!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 104.0f), 15, Palette::UI_GREEN);
     UIHelper::DrawTextSmooth("4. Di Duel Taman 3D: [Kotak]/[Segitiga] = Pukul, [X]/[Bulat] = Tendang, L1 = Sidestep, R1 = Banting/Rage!", static_cast<int>(guideBox.x + 20.0f), static_cast<int>(guideBox.y + 132.0f), 14, Palette::RARA_SECONDARY);
@@ -720,13 +701,13 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.22.0  |  Game 2-Pemain Lokal (Stik PS3/PS4, Keyboard & Mouse UI)",
-                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 15, Palette::UI_GREEN);
+    UIHelper::DrawCenteredText("Versi 2.23.0  |  Tupi si Tupai & Rara si Kelinci (PS3/PS4, Keyboard & Mouse)",
+                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 14, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 324.0f};
     UIHelper::DrawPanel(infoBox, Palette::UI_PANEL_LIGHT, Palette::UI_BORDER, 0.14f, 1.8f);
-    UIHelper::DrawTextSmooth("Ekspedisi 3D LEGO (5 Stage) + 8 Wahana Taman Bermain:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 16, Palette::UI_GOLD);
-    UIHelper::DrawTextSmooth("- Ekspedisi Gerbang LEGO (3D Bricks ala Indiana Jones + Boss Fight Rakit!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 38.0f), 13, Palette::UI_AMBER);
+    UIHelper::DrawTextSmooth("9 Wahana Interaktif di Taman Bermain Alami:", static_cast<int>(infoBox.x + 20.0f), static_cast<int>(infoBox.y + 12.0f), 16, Palette::UI_GOLD);
+    UIHelper::DrawTextSmooth("- Ekspedisi LEGO (Wahana 3D Bricks ala Indiana Jones: 5 Stage & Boss Rakit!)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 38.0f), 13, Palette::UI_AMBER);
     UIHelper::DrawTextSmooth("- Adu Sapi (5 Jalur + Sapi Roket & Emas + Sudden Death)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 62.0f), 13, WHITE);
     UIHelper::DrawTextSmooth("- Pertahankan Benteng (Co-op Brotato Survivor 6 Senjata & Boss)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 86.0f), 13, WHITE);
     UIHelper::DrawTextSmooth("- Kabur dari Labirin (Co-op Pico Park 15 Stage + Pilih Stage & Bintang)", static_cast<int>(infoBox.x + 26.0f), static_cast<int>(infoBox.y + 110.0f), 13, WHITE);
