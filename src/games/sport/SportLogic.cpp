@@ -167,6 +167,37 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         pl.y = ClampF(pl.y, 0.10f, 0.90f);
     }
 
+    constexpr float kGravity = 1.38f;
+    // Exact ballistic shot solver: guarantees every serve, normal return, smash & lob
+    // arcs gracefully over the net and lands cleanly INSIDE the opponent's court!
+    auto launchBallisticShot = [&](int hitterIdx, float targetX, float targetY, float baseFlightT, float minNetZ) {
+        float flightT = baseFlightT;
+        float vx = 0.0f;
+        float vy = 0.0f;
+        float vz = 0.0f;
+        for (int iter = 0; iter < 4; ++iter) {
+            vx = (targetX - ball_.x) / flightT;
+            vy = (targetY - ball_.y) / flightT;
+            vz = (0.5f * kGravity * flightT * flightT - ball_.z) / flightT;
+            if (std::fabs(vx) > 0.001f) {
+                float tNet = (0.50f - ball_.x) / vx;
+                if (tNet > 0.0f && tNet < flightT) {
+                    float zNet = ball_.z + vz * tNet - 0.5f * kGravity * tNet * tNet;
+                    if (zNet < minNetZ) {
+                        flightT += 0.10f;
+                        continue;
+                    }
+                }
+            }
+            break;
+        }
+        ball_.vx = vx;
+        ball_.vy = vy;
+        ball_.vz = vz;
+        ball_.lastHitter = hitterIdx;
+        ball_.bouncesOnSide = 0;
+    };
+
     // Serve phase
     if (serving_) {
         serveBobTime_ += dt;
@@ -180,17 +211,15 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
             bool lobServe = srvCmd.action2Pressed;
             serving_ = false;
             ball_.inPlay = true;
-            ball_.lastHitter = server_;
-            ball_.bouncesOnSide = 0;
             ball_.isSmash = false;
             ball_.isLob = lobServe;
 
-            float dirX = (server_ == 0) ? 1.0f : -1.0f;
+            float targetX = (server_ == 0)
+                ? ClampF(0.76f + srvCmd.moveX * 0.08f, 0.64f, 0.88f)
+                : ClampF(0.24f + srvCmd.moveX * 0.08f, 0.12f, 0.36f);
             float targetY = ClampF(0.50f + srvCmd.moveY * 0.28f, 0.18f, 0.82f);
-            float flightT = lobServe ? 1.48f : 1.15f;
-            ball_.vx = dirX * (lobServe ? 0.48f : 0.62f);
-            ball_.vy = (targetY - ball_.y) / flightT;
-            ball_.vz = lobServe ? 0.92f : 0.54f;
+            float flightT = lobServe ? 1.38f : 1.02f;
+            launchBallisticShot(server_, targetX, targetY, flightT, lobServe ? 0.34f : 0.14f);
 
             players_[server_].swingTimer = 0.30f;
             players_[server_].swingCooldown = 0.22f;
@@ -223,7 +252,6 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
     }
 
     // Ball motion & floatier arcade gravity
-    constexpr float kGravity = 1.38f;
     float prevX = ball_.x;
     ball_.x += ball_.vx * dt;
     ball_.y += ball_.vy * dt;
@@ -233,14 +261,14 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
     // Reset side bounce counter when ball crosses net
     if ((prevX < 0.50f && ball_.x >= 0.50f) || (prevX > 0.50f && ball_.x <= 0.50f)) {
         ball_.bouncesOnSide = 0;
-        if (ball_.z < 0.022f) {
-            // Only very low shots catch the net
+        if (ball_.z < 0.015f) {
+            // Only ground-skimming misfires catch the net
             AwardPoint(1 - ball_.lastHitter, "KENA NET!", events);
             return;
-        } else if (ball_.z < 0.085f) {
+        } else if (ball_.z < 0.09f) {
             // Exciting net cord lift!
-            ball_.vz = std::max(ball_.vz, 0.26f);
-            ball_.vx *= 0.90f;
+            ball_.vz = std::max(ball_.vz, 0.24f);
+            ball_.vx *= 0.92f;
         }
     }
 
@@ -257,33 +285,35 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         float dx = ball_.x - pl.x;
         float dy = ball_.y - pl.y;
         float dist = std::sqrt(dx * dx + dy * dy);
-        if (std::fabs(dx) <= 0.185f && std::fabs(dy) <= 0.225f && ball_.z <= 0.68f) {
+        if (std::fabs(dx) <= 0.195f && std::fabs(dy) <= 0.235f && ball_.z <= 0.72f) {
             const auto& c = cmds[i];
             bool isLob = pl.swingIsLob;
-            bool isSmash = (!isLob && dist <= 0.115f && ball_.z >= 0.08f && ball_.z <= 0.44f);
+            bool isSmash = (!isLob && dist <= 0.12f && ball_.z >= 0.08f && ball_.z <= 0.46f);
 
-            float dirX = (i == 0) ? 1.0f : -1.0f;
-            float speedBoost = 1.0f + std::min(rallyCount_, 8) * 0.018f;
-            // Smart Wii-Sports court-assist targeting keeps shots inside opponent court cleanly!
-            float targetY = ClampF(0.50f + c.moveY * 0.34f, 0.16f, 0.84f);
-            float oppLandX = (i == 0) ? 0.80f : 0.20f;
-            float travelDist = std::max(0.28f, std::fabs(oppLandX - ball_.x));
+            float speedBoost = 1.0f + std::min(rallyCount_, 8) * 0.022f;
+            // Directional court targeting: Left/Right controls depth (drop shot vs deep), Up/Down controls cross-court angle!
+            float depthShift = (i == 0) ? (c.moveX * 0.11f) : (-c.moveX * 0.11f);
+            float baseTargetX = (i == 0) ? (isSmash ? 0.80f : (isLob ? 0.84f : 0.77f))
+                                         : (isSmash ? 0.20f : (isLob ? 0.16f : 0.23f));
+            float targetX = (i == 0) ? ClampF(baseTargetX + depthShift, 0.62f, 0.90f)
+                                     : ClampF(baseTargetX - depthShift, 0.10f, 0.38f);
+            float targetY = ClampF(0.50f + c.moveY * 0.34f, 0.14f, 0.86f);
 
+            float distX = std::max(0.24f, std::fabs(targetX - ball_.x));
+            float baseFlightT = 0.95f;
+            float minNetZ = 0.14f;
             if (isSmash) {
-                ball_.vx = dirX * 0.86f * speedBoost;
-                ball_.vz = 0.34f;
+                baseFlightT = ClampF((distX / 0.92f) / speedBoost, 0.56f, 0.82f);
+                minNetZ = 0.12f;
             } else if (isLob) {
-                ball_.vx = dirX * 0.48f;
-                ball_.vz = 0.96f;
+                baseFlightT = ClampF(distX / 0.46f, 1.22f, 1.50f);
+                minNetZ = 0.38f;
             } else {
-                ball_.vx = dirX * 0.66f * speedBoost;
-                ball_.vz = 0.56f;
+                baseFlightT = ClampF((distX / 0.70f) / speedBoost, 0.76f, 1.08f);
+                minNetZ = 0.16f;
             }
-            float estTime = std::max(0.45f, travelDist / std::fabs(ball_.vx));
-            ball_.vy = (targetY - ball_.y) / estTime;
 
-            ball_.lastHitter = i;
-            ball_.bouncesOnSide = 0;
+            launchBallisticShot(i, targetX, targetY, baseFlightT, minNetZ);
             ball_.isSmash = isSmash;
             ball_.isLob = isLob;
             pl.hitFlash = isSmash ? 0.36f : 0.20f;
@@ -307,7 +337,7 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         }
     }
 
-    // Ground bounce check
+    // Ground bounce check (forgiving outer court lines so rallies keep flowing!)
     if (ball_.z <= 0.0f) {
         ball_.z = 0.0f;
         ball_.vz = std::fabs(ball_.vz) * 0.72f;
@@ -321,7 +351,7 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         bEv.y = ball_.y;
         events.push_back(bEv);
 
-        bool outBounds = (ball_.y < 0.07f || ball_.y > 0.93f || ball_.x < 0.02f || ball_.x > 0.98f);
+        bool outBounds = (ball_.y < 0.03f || ball_.y > 0.97f || ball_.x < -0.02f || ball_.x > 1.02f);
         if (ball_.bouncesOnSide == 1 && outBounds) {
             AwardPoint(1 - ball_.lastHitter, "OUT!", events);
             return;
@@ -334,7 +364,7 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
     }
 
     // Far out-of-bounds backwall safety
-    if (ball_.x < -0.08f || ball_.x > 1.08f || ball_.y < -0.15f || ball_.y > 1.15f) {
+    if (ball_.x < -0.10f || ball_.x > 1.10f || ball_.y < -0.18f || ball_.y > 1.18f) {
         if (ball_.bouncesOnSide >= 1) {
             int receiverSide = (ball_.x < 0.50f) ? 0 : 1;
             AwardPoint(1 - receiverSide, "POIN BERSIH!", events);
@@ -376,14 +406,14 @@ void BowlingMatch::SetupDemoShowcase() {
     lanes_[0].callout = "STRIKE!!";
     lanes_[0].calloutTimer = 1.6f;
 
-    // Rara aiming with curved hook arrow & power meter ready
+    // Rara aiming with dramatic sweeping hook curve into the 1-3 pocket!
     lanes_[1].currentFrame = 2;
     lanes_[1].frames[0] = {8, 2, 15, false, true, true};
     lanes_[1].frames[1] = {10, 0, 20, true, false, true};
     lanes_[1].totalScore = 35;
     lanes_[1].phase = BowlingPhase::Power;
-    lanes_[1].aimX = -0.14f;
-    lanes_[1].spin = 0.42f;
+    lanes_[1].aimX = -0.48f;
+    lanes_[1].spin = 0.76f;
     lanes_[1].power = 0.88f;
     lanes_[1].ballX = lanes_[1].aimX;
     lanes_[1].ballY = 0.10f;
@@ -446,11 +476,14 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
     }
 
     if (lane.phase == BowlingPhase::Aim) {
-        lane.aimX = ClampF(lane.aimX + cmd.moveX * 0.82f * dt, -0.68f, 0.68f);
-        // Up/Down adjusts spin hook gently without accidentally throwing into gutter
-        lane.spin = ClampF(lane.spin - cmd.moveY * 0.95f * dt, -1.0f, 1.0f);
+        lane.aimX = ClampF(lane.aimX + cmd.moveX * 0.85f * dt, -0.68f, 0.68f);
+        // Up/Down adjusts spin hook cleanly
+        lane.spin = ClampF(lane.spin - cmd.moveY * 1.45f * dt, -1.0f, 1.0f);
+        // Action 2 (G/L/[Kotak]) quick-cycles: Straight -> Right Hook -> Left Hook!
         if (cmd.action2Pressed) {
-            lane.spin = 0.0f;
+            if (std::fabs(lane.spin) < 0.15f) lane.spin = 0.72f;
+            else if (lane.spin > 0.0f) lane.spin = -0.72f;
+            else lane.spin = 0.0f;
         }
         lane.ballX = lane.aimX;
         lane.ballY = 0.09f;
@@ -476,12 +509,21 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
             lane.powerDir = 1.0f;
         }
 
+        // Intuitive Wii-Bowling curve aiming during Power phase: Left/Right (or Up/Down) bends the hook arrow live!
+        float curveInput = (std::fabs(cmd.moveX) > 0.08f) ? cmd.moveX : (-cmd.moveY);
+        lane.spin = ClampF(lane.spin + curveInput * 1.55f * dt, -1.0f, 1.0f);
+        if (cmd.action2Pressed) {
+            if (std::fabs(lane.spin) < 0.15f) lane.spin = 0.72f;
+            else if (lane.spin > 0.0f) lane.spin = -0.72f;
+            else lane.spin = 0.0f;
+        }
+
         if (cmd.action1Pressed) {
             lane.phase = BowlingPhase::Rolling;
             lane.ballActive = true;
             lane.ballX = lane.aimX;
             lane.ballY = 0.10f;
-            lane.ballVx = lane.spin * 0.14f;
+            lane.ballVx = lane.spin * 0.36f;
             lane.ballVy = 0.78f + lane.power * 0.50f;
             lane.inGutter = false;
             lane.pinsAtRollStart = CountStandingPins(lane);
@@ -569,12 +611,16 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
 
     if (lane.phase == BowlingPhase::Rolling) {
         if (!lane.inGutter) {
-            if (lane.ballY > 0.18f) {
-                lane.ballVx += lane.spin * 0.78f * dt;
+            if (lane.ballY > 0.16f) {
+                lane.ballVx += lane.spin * 1.95f * dt;
+                // Fun responsive mid-roll after-touch spin steering with Left/Right!
+                if (lane.ballY < 0.76f && std::fabs(cmd.moveX) > 0.08f) {
+                    lane.ballVx += cmd.moveX * 1.25f * dt;
+                }
             }
             lane.ballX += lane.ballVx * dt;
             lane.ballY += lane.ballVy * dt;
-            lane.ballSpinAngle += (lane.ballVy * 12.0f) * dt;
+            lane.ballSpinAngle += (lane.ballVy * 12.0f + std::fabs(lane.ballVx) * 8.0f) * dt;
 
             if (std::fabs(lane.ballX) > 0.79f && lane.ballY < 0.78f) {
                 lane.inGutter = true;

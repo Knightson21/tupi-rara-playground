@@ -186,10 +186,81 @@ static void TestArcheryBullseyeAndRounds() {
     std::cout << "[PASS] TestArcheryBullseyeAndRounds\n";
 }
 
+static void TestTennisNoAccidentalOutsAndBowlingCurves() {
+    // 1. Tennis: Aggressive net-position normal, lob, and angled shots NEVER go OUT!
+    {
+        TennisMatch match;
+        std::vector<SportEvent> events;
+        SportCommand p1{}, p2{};
+        // P1 walks forward toward net & aims full down-angle on serve and lob return
+        p1.moveX = 1.0f;
+        p1.moveY = 1.0f;
+        for (int f = 0; f < 40; ++f) match.Step(1.0f / 60.0f, p1, p2, events);
+
+        p1.action2Pressed = true; // High lob serve from near the net!
+        match.Step(1.0f / 60.0f, p1, p2, events);
+        p1.action2Pressed = false;
+        p1.moveX = 0.0f;
+        p1.moveY = 0.0f;
+
+        bool sawOut = false;
+        bool sawBounceIn = false;
+        for (int f = 0; f < 220; ++f) {
+            events.clear();
+            match.Step(1.0f / 60.0f, p1, p2, events);
+            for (const auto& ev : events) {
+                if (ev.type == SportSfxEvent::Bounce && match.GetBall().x > 0.50f && match.GetBall().x < 0.98f &&
+                    match.GetBall().y > 0.05f && match.GetBall().y < 0.95f) {
+                    sawBounceIn = true;
+                }
+                if (ev.callout.find("OUT!") != std::string::npos) {
+                    sawOut = true;
+                }
+            }
+            if (sawBounceIn || sawOut) break;
+        }
+        REQUIRE(sawBounceIn);
+        REQUIRE(!sawOut);
+    }
+
+    // 2. Bowling: Bending curve with A/D during Power phase + mid-roll spin steering curves laterally!
+    {
+        BowlingMatch match;
+        std::vector<SportEvent> events;
+        SportCommand p1{}, p2{};
+
+        // P1 starts left (-0.30) and curves RIGHT during Power phase with moveX = +1.0!
+        p1.moveX = -1.0f;
+        for (int f = 0; f < 24; ++f) match.Step(1.0f / 60.0f, p1, p2, events);
+        p1.moveX = 0.0f;
+        float startAimX = match.GetLanes()[0].aimX;
+        REQUIRE(startAimX < -0.20f);
+
+        // Enter Power phase & bend hook curve RIGHT using moveX = +1.0
+        p1.action1Pressed = true;
+        match.Step(1.0f / 60.0f, p1, p2, events);
+        p1.action1Pressed = false;
+        p1.moveX = 1.0f;
+        for (int f = 0; f < 25; ++f) match.Step(1.0f / 60.0f, p1, p2, events);
+        REQUIRE(match.GetLanes()[0].spin > 0.45f);
+
+        // Launch curved ball and add slight mid-roll steering!
+        p1.action1Pressed = true;
+        match.Step(1.0f / 60.0f, p1, p2, events);
+        p1.action1Pressed = false;
+        p1.moveX = 0.5f;
+        for (int f = 0; f < 40; ++f) match.Step(1.0f / 60.0f, p1, p2, events);
+        REQUIRE(match.GetLanes()[0].ballX > startAimX + 0.18f);
+    }
+
+    std::cout << "[PASS] TestTennisNoAccidentalOutsAndBowlingCurves\n";
+}
+
 int main() {
     TestTennisServeRallyAndScoring();
     TestBowlingPinPhysicsAndScoring();
     TestArcheryBullseyeAndRounds();
+    TestTennisNoAccidentalOutsAndBowlingCurves();
     std::cout << "ALL SPORT WII-GAMES TESTS PASSED!\n";
     return 0;
 }

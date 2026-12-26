@@ -1041,19 +1041,39 @@ void SportScene::DrawBowling(const InputManager& input) const {
             DrawTriangle(tip, fl, fr, ColorAlpha({146, 92, 42, 255}, 0.65f));
         }
 
-        // Curved Aiming Guide Arrow (Wii Bowling style!) during Aim & Power phases
+        // Physics-accurate Curved Aiming Guide Arrow (Wii Bowling style!) during Aim & Power phases
         if (lane.phase == sport::BowlingPhase::Aim || lane.phase == sport::BowlingPhase::Power) {
-            Vector2 prevP = ProjectBowlingLane(i, lane.aimX, 0.12f);
-            for (int s = 1; s <= 14; ++s) {
-                float t = static_cast<float>(s) / 14.0f;
-                float py = 0.12f + t * 0.64f;
-                float curveOff = (t > 0.12f) ? (lane.spin * 0.48f * (t - 0.12f) * (t - 0.12f) + lane.spin * 0.08f * t) : 0.0f;
-                float px = std::clamp(lane.aimX + curveOff, -0.76f, 0.76f);
-                Vector2 curP = ProjectBowlingLane(i, px, py);
-                DrawLineEx(prevP, curP, 5.5f - t * 2.0f, ColorAlpha(pCol, 0.88f));
+            float simX = lane.aimX;
+            float simY = 0.10f;
+            float simVx = lane.spin * 0.36f;
+            float simVy = (lane.phase == sport::BowlingPhase::Power) ? (0.78f + lane.power * 0.50f) : 1.12f;
+            Vector2 prevP = ProjectBowlingLane(i, simX, simY);
+            Vector2 midP = prevP;
+            constexpr float simDt = 0.042f;
+            for (int s = 1; s <= 18; ++s) {
+                if (simY > 0.16f) simVx += lane.spin * 1.95f * simDt;
+                simX += simVx * simDt;
+                simY += simVy * simDt;
+                if (simY > 0.78f) simY = 0.78f;
+                float clampedX = std::clamp(simX, -0.78f, 0.78f);
+                Vector2 curP = ProjectBowlingLane(i, clampedX, simY);
+                if (s == 7) midP = curP;
+                float frac = static_cast<float>(s) / 18.0f;
+                Color guideCol = (std::fabs(lane.spin) > 0.12f) ? Palette::UI_GOLD : pCol;
+                DrawLineEx(prevP, curP, 6.4f - frac * 2.2f, ColorAlpha(guideCol, 0.92f));
                 prevP = curP;
+                if (simY >= 0.78f || std::fabs(simX) > 0.79f) break;
             }
-            DrawCircleV(prevP, 6.5f, Palette::UI_GOLD);
+            DrawCircleV(prevP, 7.2f, Palette::INK);
+            DrawCircleV(prevP, 5.4f, Palette::UI_GOLD);
+
+            // Live Hook Curve pill cleanly placed mid-lane (zero overlap with pins!)
+            const char* hookTxt = (lane.spin > 0.12f) ? "HOOK KANAN >>" : ((lane.spin < -0.12f) ? "<< HOOK KIRI" : "LURUS");
+            Rectangle hPill{midP.x - 62.0f, midP.y - 13.0f, 124.0f, 24.0f};
+            UIHelper::DrawPanel(hPill, ColorAlpha(Palette::UI_PANEL, 0.88f),
+                                (std::fabs(lane.spin) > 0.12f) ? Palette::UI_GOLD : pCol, 0.45f, 1.8f);
+            UIHelper::DrawCenteredOutlinedText(hookTxt, static_cast<int>(midP.x), static_cast<int>(midP.y - 7.0f),
+                                               12, (std::fabs(lane.spin) > 0.12f) ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
         }
 
         // Draw 10 Pins back-to-front (highest y first), clipping pins that fell into the back pit!
@@ -1102,7 +1122,7 @@ void SportScene::DrawBowling(const InputManager& input) const {
         float meterX = (i == 0) ? 62.0f : (SCREEN_WIDTH - 102.0f);
         Rectangle meterBg{meterX, 270.0f, 38.0f, 236.0f};
         UIHelper::DrawPanel(meterBg, {26, 36, 54, 235}, pCol, 0.35f, 2.4f);
-        float fillFrac = (lane.phase == sport::BowlingPhase::Power) ? lane.power : 0.30f;
+        float fillFrac = (lane.phase == sport::BowlingPhase::Power) ? lane.power : 0.42f;
         float fillH = (meterBg.height - 12.0f) * fillFrac;
         Color fillCol = (fillFrac > 0.82f) ? Palette::UI_GOLD : (fillFrac > 0.55f ? Palette::UI_GREEN : Color{72, 186, 248, 255});
         DrawRectangleRounded({meterBg.x + 6.0f, meterBg.y + meterBg.height - 6.0f - fillH, meterBg.width - 12.0f, fillH},
@@ -1113,13 +1133,15 @@ void SportScene::DrawBowling(const InputManager& input) const {
         // Phase instruction pill tucked cleanly below the approach
         const char* phaseHint = "SELESAI!";
         if (lane.phase == sport::BowlingPhase::Aim) {
-            phaseHint = (i == 0) ? "A/D Posisi | W/S Spin | F/[X] Kunci" : "Panah Posisi/Spin | K/[X] Kunci";
+            phaseHint = (i == 0) ? "A/D Posisi | W/S/G Lengkung | F/[X] Kunci" : "Panah Posisi/Lengkung | L/K/[X] Kunci";
         } else if (lane.phase == sport::BowlingPhase::Power) {
-            phaseHint = (i == 0) ? "TEKAN F / [X] SAAT PENUH!" : "TEKAN K / [X] SAAT PENUH!";
-        } else if (lane.phase == sport::BowlingPhase::Rolling || lane.phase == sport::BowlingPhase::Settling) {
-            phaseHint = "MELUNCUR...";
+            phaseHint = (i == 0) ? "A/D Atur Lengkung (Hook) | F/[X] LEMPAR!" : "Kiri/Kanan Hook | K/[X] LEMPAR!";
+        } else if (lane.phase == sport::BowlingPhase::Rolling) {
+            phaseHint = (i == 0) ? "A/D BELOKKAN SPIN BOLA!" : "KIRI/KANAN BELOKKAN SPIN BOLA!";
+        } else if (lane.phase == sport::BowlingPhase::Settling) {
+            phaseHint = "MENGHITUNG PIN...";
         }
-        Rectangle phBox{laneCenterX - 186.0f, 668.0f, 372.0f, 30.0f};
+        Rectangle phBox{laneCenterX - 196.0f, 668.0f, 392.0f, 30.0f};
         UIHelper::DrawPanel(phBox, ColorAlpha(Palette::UI_PANEL, 0.92f), pCol, 0.45f, 1.8f);
         UIHelper::DrawCenteredOutlinedText(phaseHint, static_cast<int>(laneCenterX), static_cast<int>(phBox.y + 7.0f),
                                            12, Palette::UI_GOLD, Palette::INK, 1);
