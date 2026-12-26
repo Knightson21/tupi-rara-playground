@@ -6,7 +6,6 @@
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
-#include "rlgl.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -17,20 +16,24 @@ namespace {
 
 constexpr float kPi = 3.14159265358979323846f;
 
-Color BrickColorByIdx(int idx) {
-    static constexpr Color kPalette[6] = {
-        {214, 134, 62, 255},  // Warm Wood / Tan Brick
-        {158, 152, 144, 255}, // Temple Stone Brick
-        {74, 178, 76, 255},   // Jungle Green Brick
-        {218, 92, 54, 255},   // Terracotta Urn Brick
-        {246, 198, 48, 255},  // LEGO Treasure Gold Brick
-        {238, 104, 168, 255}  // Rara Explorer Pink Brick
-    };
-    return kPalette[((idx % 6) + 6) % 6];
-}
-
 Vector3 ToRayVec(adventure::Vec3 v) {
     return {v.x, v.y, v.z};
+}
+
+float WrapAngleDeltaDeg(float target, float current) {
+    float d = std::fmod(target - current + 540.0f, 360.0f) - 180.0f;
+    return d;
+}
+
+Color BiomeDustColor(adventure::StageId st) {
+    switch (st) {
+        case adventure::StageId::JungleTemple:  return {196, 184, 142, 220};
+        case adventure::StageId::BoulderTrap:   return {214, 178, 128, 220};
+        case adventure::StageId::ChasmRuins:    return {196, 168, 162, 220};
+        case adventure::StageId::TreasureVault: return {244, 214, 138, 220};
+        case adventure::StageId::BossAltar:     return {172, 142, 128, 220};
+    }
+    return {210, 198, 174, 220};
 }
 
 } // namespace
@@ -48,13 +51,20 @@ AdventureScene::~AdventureScene() {
 void AdventureScene::Ensure3DAssetsLoaded() {
     if (assetsLoaded_) return;
     pbr_.Init();
-    unitCube_ = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
-    unitCyl_ = LoadModelFromMesh(GenMeshCylinder(0.5f, 1.0f, 18));
-    unitSphere_ = LoadModelFromMesh(GenMeshSphere(0.5f, 18, 14));
+    unitCube_   = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+    unitCyl_    = LoadModelFromMesh(GenMeshCylinder(0.5f, 1.0f, 20));
+    unitSphere_ = LoadModelFromMesh(GenMeshSphere(0.5f, 20, 14));
+    unitCone_   = LoadModelFromMesh(GenMeshCone(0.5f, 1.0f, 16));
+    unitTorus_  = LoadModelFromMesh(GenMeshTorus(0.16f, 1.0f, 14, 28));
+    unitHemi_   = LoadModelFromMesh(GenMeshSphere(0.5f, 16, 10));
     if (pbr_.IsReady()) {
-        unitCube_.materials[0].shader = pbr_.GetShader();
-        unitCyl_.materials[0].shader = pbr_.GetShader();
-        unitSphere_.materials[0].shader = pbr_.GetShader();
+        Shader sh = pbr_.GetShader();
+        unitCube_.materials[0].shader = sh;
+        unitCyl_.materials[0].shader = sh;
+        unitSphere_.materials[0].shader = sh;
+        unitCone_.materials[0].shader = sh;
+        unitTorus_.materials[0].shader = sh;
+        unitHemi_.materials[0].shader = sh;
     }
     assetsLoaded_ = true;
 }
@@ -64,6 +74,9 @@ void AdventureScene::Unload3DAssets() {
     UnloadModel(unitCube_);
     UnloadModel(unitCyl_);
     UnloadModel(unitSphere_);
+    UnloadModel(unitCone_);
+    UnloadModel(unitTorus_);
+    UnloadModel(unitHemi_);
     pbr_.Unload();
     assetsLoaded_ = false;
 }
@@ -78,6 +91,9 @@ void AdventureScene::OnEnter(SceneManager& manager) {
     bannerTimer_ = 0.0f;
     activeBanner_.clear();
     particles_.Clear();
+    vfxParticles_.clear();
+    vfxRings_.clear();
+    popups_.clear();
 }
 
 void AdventureScene::Reset() {
@@ -96,6 +112,7 @@ void AdventureScene::QuickStartStage(adventure::StageId stage, bool bossShowcase
         world_.SetupBossDemoShowcase();
         activeBanner_ = "BOSS FIGHT FASE 1: RAKIT KATAPEL BALOK SAMBIL HINDAR!";
         bannerTimer_ = 2.0f;
+        SeedStageShowcaseVfx();
     } else if (stage == adventure::StageId::BoulderTrap) {
         // Trigger boulder rolling live for dramatic visual showcase!
         adventure::AdventureCommand p1{}, p2{};
@@ -104,9 +121,22 @@ void AdventureScene::QuickStartStage(adventure::StageId stage, bool bossShowcase
             p1.moveX = 1.0f;
             p2.moveX = 1.0f;
             world_.Step(1.0f / 60.0f, p1, p2, evs);
+            UpdateAnimationsAndVfx(1.0f / 60.0f);
         }
         activeBanner_ = "AWAS! BATU RAKSASA GELINDING! LARI & RAKIT PENAHAN!";
         bannerTimer_ = 2.0f;
+        SeedStageShowcaseVfx();
+    } else {
+        // Step a handful of frames so characters face forward nicely with lively ambient VFX!
+        adventure::AdventureCommand p1{}, p2{};
+        std::vector<adventure::AdventureEvent> evs;
+        for (int f = 0; f < 22; ++f) {
+            p1.moveX = (f < 14) ? 0.85f : 0.0f;
+            p2.moveX = (f < 16) ? 0.75f : 0.0f;
+            world_.Step(1.0f / 60.0f, p1, p2, evs);
+            UpdateAnimationsAndVfx(1.0f / 60.0f);
+        }
+        SeedStageShowcaseVfx();
     }
     UpdateCamera(0.5f);
 }
@@ -126,7 +156,20 @@ void AdventureScene::StartStage(adventure::StageId stage) {
     inputGuard_ = 0.25f;
     bannerTimer_ = 2.6f;
     activeBanner_ = adventure::AdventureWorld::GetStageName(stage);
+    studHudPop_ = 0.0f;
+    lastStudCount_ = world_.GetStudsTotal();
     particles_.Clear();
+    vfxParticles_.clear();
+    vfxRings_.clear();
+    popups_.clear();
+    for (int i = 0; i < 2; ++i) {
+        playerAnim_[i] = adventure::PlayerAnimState{};
+        const auto& pl = world_.GetPlayers()[i];
+        playerAnim_[i].prevPos = ToRayVec(pl.pos);
+        playerAnim_[i].smoothYawDeg = std::atan2(pl.facingX, pl.facingZ) * RAD2DEG;
+        playerAnim_[i].blinkTimer = 1.6f + static_cast<float>(i) * 1.1f;
+        playerAnim_[i].initialized = true;
+    }
 
     const auto& pls = world_.GetPlayers();
     camFocus_ = {(pls[0].pos.x + pls[1].pos.x) * 0.5f, 0.7f, (pls[0].pos.z + pls[1].pos.z) * 0.5f};
@@ -166,26 +209,199 @@ void AdventureScene::RecordStageProgress() {
     SaveManager::Save();
 }
 
+// ============================================================================
+// 3D VFX SPAWNERS & EXPRESSIVE CHARACTER ANIMATION UPDATE
+// ============================================================================
+float AdventureScene::NextVfxRand01() {
+    vfxRng_ ^= (vfxRng_ << 13);
+    vfxRng_ ^= (vfxRng_ >> 17);
+    vfxRng_ ^= (vfxRng_ << 5);
+    return static_cast<float>(vfxRng_ & 0xFFFFu) / 65535.0f;
+}
+
+void AdventureScene::SpawnVfxBurst(Vector3 origin, Color col, int count, float minSpd, float maxSpd,
+                                   float minSize, float maxSize, float life, adventure::VfxShape shape,
+                                   bool emissive, float gravity) {
+    if (vfxParticles_.size() > 260) return;
+    for (int i = 0; i < count; ++i) {
+        float ang = NextVfxRand01() * 2.0f * kPi;
+        float spd = minSpd + NextVfxRand01() * (maxSpd - minSpd);
+        adventure::VfxParticle3D p;
+        p.pos = origin;
+        p.vel = {
+            std::cos(ang) * spd,
+            (gravity > 0.0f ? (2.2f + NextVfxRand01() * 3.8f) : (0.5f + NextVfxRand01() * 1.8f)),
+            std::sin(ang) * spd
+        };
+        p.color = col;
+        p.size = minSize + NextVfxRand01() * (maxSize - minSize);
+        p.life = life * (0.72f + NextVfxRand01() * 0.45f);
+        p.maxLife = p.life;
+        p.gravity = gravity;
+        p.rotDeg = NextVfxRand01() * 360.0f;
+        p.rotSpeed = (NextVfxRand01() - 0.5f) * 380.0f;
+        p.shape = shape;
+        p.emissive = emissive;
+        vfxParticles_.push_back(p);
+    }
+}
+
+void AdventureScene::SpawnVfxRing(Vector3 origin, Color col, float startR, float maxR, float thickness, float life) {
+    if (vfxRings_.size() > 24) return;
+    adventure::VfxRing3D r;
+    r.pos = origin;
+    r.color = col;
+    r.radius = startR;
+    r.maxRadius = maxR;
+    r.thickness = thickness;
+    r.life = life;
+    r.maxLife = life;
+    vfxRings_.push_back(r);
+}
+
+void AdventureScene::SpawnWorldPopup(Vector3 pos, const std::string& text, Color col, float scale) {
+    if (popups_.size() > 18) return;
+    adventure::WorldPopup wp;
+    wp.pos = pos;
+    wp.text = text;
+    wp.color = col;
+    wp.life = 0.95f;
+    wp.maxLife = 0.95f;
+    wp.scale = scale;
+    popups_.push_back(wp);
+}
+
+void AdventureScene::SeedStageShowcaseVfx() {
+    auto st = world_.GetStage();
+    if (st == adventure::StageId::JungleTemple) {
+        SpawnVfxBurst({-3.0f, 1.4f, -1.0f}, {255, 242, 138, 255}, 12, 0.4f, 1.4f, 0.06f, 0.12f, 1.4f,
+                      adventure::VfxShape::Ember, true, -0.4f);
+    } else if (st == adventure::StageId::BoulderTrap) {
+        const auto& bld = world_.GetBoulder();
+        SpawnVfxBurst({bld.pos.x - 1.2f, 0.35f, bld.pos.z}, BiomeDustColor(st), 14, 1.2f, 3.6f, 0.18f, 0.36f, 0.85f,
+                      adventure::VfxShape::Dust, false, 2.5f);
+        SpawnVfxBurst({bld.pos.x, 0.5f, bld.pos.z}, {255, 206, 92, 255}, 8, 1.8f, 4.2f, 0.08f, 0.16f, 0.65f,
+                      adventure::VfxShape::Spark, true, 10.0f);
+    } else if (st == adventure::StageId::ChasmRuins) {
+        SpawnVfxBurst({5.8f, 1.8f, 1.6f}, {86, 224, 255, 255}, 12, 0.5f, 1.8f, 0.08f, 0.14f, 1.2f,
+                      adventure::VfxShape::Spark, true, -0.6f);
+    } else if (st == adventure::StageId::TreasureVault) {
+        SpawnVfxBurst({1.5f, 1.2f, -2.5f}, Palette::UI_GOLD, 14, 0.6f, 1.8f, 0.07f, 0.14f, 1.2f,
+                      adventure::VfxShape::Star, true, -0.4f);
+    } else if (st == adventure::StageId::BossAltar) {
+        SpawnVfxRing({-4.8f, 0.25f, 1.4f}, Palette::UI_GOLD, 0.5f, 2.6f, 0.14f, 0.65f);
+        SpawnVfxBurst({-4.8f, 1.1f, 1.4f}, Palette::UI_GOLD, 12, 1.2f, 3.2f, 0.08f, 0.15f, 0.85f,
+                      adventure::VfxShape::Star, true, 5.0f);
+        SpawnVfxBurst({0.0f, 1.2f, -2.6f}, {255, 134, 42, 255}, 16, 1.5f, 4.2f, 0.09f, 0.18f, 1.1f,
+                      adventure::VfxShape::Ember, true, -1.2f);
+    }
+}
+
 void AdventureScene::ProcessEvents(const std::vector<adventure::AdventureEvent>& events) {
+    auto st = world_.GetStage();
     for (const auto& ev : events) {
+        Vector3 p = ToRayVec(ev.pos);
         switch (ev.sfx) {
-            case adventure::AdventureSfx::BrickBreak:    AudioManager::PlaySfx(SfxType::BrickBreak); screenShake_ = 4.5f; break;
-            case adventure::AdventureSfx::BrickClick:    AudioManager::PlaySfx(SfxType::BrickClick); break;
-            case adventure::AdventureSfx::BuildComplete: AudioManager::PlaySfx(SfxType::BuildComplete); screenShake_ = 3.5f; break;
-            case adventure::AdventureSfx::StudPickup:    AudioManager::PlaySfx(SfxType::StudPickup); break;
-            case adventure::AdventureSfx::WhipCrack:     AudioManager::PlaySfx(SfxType::WhipCrack); break;
-            case adventure::AdventureSfx::Jump:          AudioManager::PlaySfx(SfxType::Hop); break;
-            case adventure::AdventureSfx::EnemyHit:      AudioManager::PlaySfx(SfxType::FightHitLight); break;
-            case adventure::AdventureSfx::PlayerHurt:    AudioManager::PlaySfx(SfxType::HeroHurt); screenShake_ = 5.0f; break;
-            case adventure::AdventureSfx::BoulderRumble: AudioManager::PlaySfx(SfxType::BarnImpact); screenShake_ = 8.0f; break;
-            case adventure::AdventureSfx::BossRoar:      AudioManager::PlaySfx(SfxType::FightHitHeavy); screenShake_ = 6.0f; break;
-            case adventure::AdventureSfx::BossStun:      AudioManager::PlaySfx(SfxType::FightWallSplat); screenShake_ = 9.0f; break;
-            case adventure::AdventureSfx::ArtifactFound: AudioManager::PlaySfx(SfxType::KeyChime); break;
+            case adventure::AdventureSfx::BrickBreak:
+                AudioManager::PlaySfx(SfxType::BrickBreak);
+                screenShake_ = 4.5f;
+                SpawnVfxBurst({p.x, p.y + 0.6f, p.z}, {255, 232, 138, 255}, 10, 2.0f, 5.2f, 0.08f, 0.16f, 0.55f,
+                              adventure::VfxShape::BrickChip, false, 14.0f);
+                SpawnVfxBurst({p.x, p.y + 0.5f, p.z}, BiomeDustColor(st), 7, 0.8f, 2.5f, 0.18f, 0.34f, 0.55f,
+                              adventure::VfxShape::Dust, false, 2.0f);
+                SpawnVfxRing({p.x, p.y + 0.15f, p.z}, {255, 214, 72, 255}, 0.25f, 1.6f, 0.10f, 0.32f);
+                break;
+            case adventure::AdventureSfx::BrickClick:
+                AudioManager::PlaySfx(SfxType::BrickClick);
+                SpawnVfxBurst({p.x, p.y + 0.85f, p.z}, Palette::UI_GOLD, 5, 1.4f, 3.2f, 0.06f, 0.12f, 0.42f,
+                              adventure::VfxShape::Star, true, 5.0f);
+                break;
+            case adventure::AdventureSfx::BuildComplete:
+                AudioManager::PlaySfx(SfxType::BuildComplete);
+                screenShake_ = 3.8f;
+                SpawnVfxBurst({p.x, p.y + 1.0f, p.z}, Palette::UI_GOLD, 18, 2.4f, 5.8f, 0.09f, 0.18f, 0.85f,
+                              adventure::VfxShape::Star, true, 8.0f);
+                SpawnVfxRing({p.x, p.y + 0.15f, p.z}, Palette::UI_GREEN, 0.35f, 3.4f, 0.16f, 0.55f);
+                SpawnWorldPopup({p.x, p.y + 2.2f, p.z}, "SELESAI! +250", Palette::UI_GREEN, 1.15f);
+                break;
+            case adventure::AdventureSfx::StudPickup:
+                AudioManager::PlaySfx(SfxType::StudPickup);
+                studHudPop_ = 1.0f;
+                SpawnVfxBurst({p.x, p.y + 0.4f, p.z},
+                              (ev.value >= 1000) ? Color{86, 206, 255, 255} : Palette::UI_GOLD,
+                              6, 1.0f, 2.6f, 0.06f, 0.12f, 0.42f, adventure::VfxShape::Spark, true, 3.0f);
+                if (ev.value >= 100) {
+                    char buf[24];
+                    std::snprintf(buf, sizeof(buf), "+%d", ev.value);
+                    SpawnWorldPopup({p.x, p.y + 1.1f, p.z}, buf,
+                                    (ev.value >= 1000) ? Color{86, 212, 255, 255} : Palette::UI_GOLD,
+                                    (ev.value >= 1000) ? 1.25f : 0.95f);
+                }
+                break;
+            case adventure::AdventureSfx::WhipCrack:
+                AudioManager::PlaySfx(SfxType::WhipCrack);
+                screenShake_ = 2.8f;
+                SpawnVfxBurst({p.x, p.y + 0.8f, p.z}, {255, 236, 128, 255}, 12, 2.2f, 5.5f, 0.07f, 0.14f, 0.45f,
+                              adventure::VfxShape::Star, true, 6.0f);
+                SpawnVfxRing({p.x, p.y + 0.8f, p.z}, Palette::UI_GOLD, 0.2f, 1.8f, 0.12f, 0.35f);
+                SpawnWorldPopup({p.x, p.y + 1.8f, p.z}, "KRAK!!", Palette::UI_GOLD, 1.1f);
+                break;
+            case adventure::AdventureSfx::Jump:
+                AudioManager::PlaySfx(SfxType::Hop);
+                if (ev.player >= 0 && ev.player < 2) {
+                    playerAnim_[ev.player].squashY = 1.26f;
+                    playerAnim_[ev.player].squashVel = 0.0f;
+                }
+                SpawnVfxBurst({p.x, p.y + 0.12f, p.z}, BiomeDustColor(st), 6, 0.8f, 2.2f, 0.14f, 0.24f, 0.42f,
+                              adventure::VfxShape::Dust, false, 1.5f);
+                SpawnVfxRing({p.x, p.y + 0.06f, p.z}, ColorAlpha(WHITE, 0.7f), 0.15f, 1.05f, 0.08f, 0.28f);
+                break;
+            case adventure::AdventureSfx::EnemyHit:
+                AudioManager::PlaySfx(SfxType::FightHitLight);
+                screenShake_ = 3.2f;
+                SpawnVfxBurst({p.x, p.y + 0.8f, p.z}, {255, 198, 72, 255}, 10, 2.0f, 4.8f, 0.07f, 0.15f, 0.45f,
+                              adventure::VfxShape::Star, true, 9.0f);
+                break;
+            case adventure::AdventureSfx::PlayerHurt:
+                AudioManager::PlaySfx(SfxType::HeroHurt);
+                screenShake_ = 5.5f;
+                if (ev.player >= 0 && ev.player < 2) {
+                    playerAnim_[ev.player].hurtRecoil = 1.0f;
+                }
+                SpawnVfxBurst({p.x, p.y + 0.8f, p.z}, {255, 92, 82, 255}, 12, 2.0f, 4.8f, 0.08f, 0.16f, 0.55f,
+                              adventure::VfxShape::Spark, true, 10.0f);
+                break;
+            case adventure::AdventureSfx::BoulderRumble:
+                AudioManager::PlaySfx(SfxType::BarnImpact);
+                screenShake_ = 8.5f;
+                SpawnVfxBurst({p.x, p.y + 0.6f, p.z}, BiomeDustColor(st), 18, 2.2f, 6.0f, 0.22f, 0.44f, 0.85f,
+                              adventure::VfxShape::Dust, false, 4.0f);
+                break;
+            case adventure::AdventureSfx::BossRoar:
+                AudioManager::PlaySfx(SfxType::FightHitHeavy);
+                screenShake_ = 6.5f;
+                SpawnVfxBurst({p.x, p.y + 1.2f, p.z}, {255, 128, 42, 255}, 18, 2.4f, 6.2f, 0.10f, 0.20f, 0.75f,
+                              adventure::VfxShape::Ember, true, 4.0f);
+                break;
+            case adventure::AdventureSfx::BossStun:
+                AudioManager::PlaySfx(SfxType::FightWallSplat);
+                screenShake_ = 9.5f;
+                SpawnVfxBurst({p.x, p.y + 2.2f, p.z}, {86, 224, 255, 255}, 22, 2.5f, 6.5f, 0.10f, 0.22f, 0.90f,
+                              adventure::VfxShape::Star, true, 6.0f);
+                SpawnVfxRing({p.x, p.y + 0.25f, p.z}, {86, 224, 255, 255}, 0.8f, 5.2f, 0.22f, 0.65f);
+                SpawnWorldPopup({p.x, p.y + 4.4f, p.z}, "GOLEM STUN!!", {86, 224, 255, 255}, 1.35f);
+                break;
+            case adventure::AdventureSfx::ArtifactFound:
+                AudioManager::PlaySfx(SfxType::KeyChime);
+                SpawnVfxBurst({p.x, p.y + 0.8f, p.z}, Palette::UI_GOLD, 22, 2.2f, 5.6f, 0.10f, 0.20f, 1.0f,
+                              adventure::VfxShape::Star, true, 5.0f);
+                SpawnWorldPopup({p.x, p.y + 2.0f, p.z}, "ARTEFAK +500!", Palette::UI_GOLD, 1.3f);
+                break;
             case adventure::AdventureSfx::StageClear:
             case adventure::AdventureSfx::GateOpened:
                 AudioManager::PlaySfx(SfxType::MatchVictory);
-                screenShake_ = 6.0f;
-                particles_.EmitBurst({SCREEN_WIDTH * 0.5f, 220.0f}, Palette::UI_GOLD, 36, 80.0f, 280.0f, 4.5f, 9.5f, 0.9f, ParticleShape::Star);
+                screenShake_ = 6.5f;
+                particles_.EmitBurst({SCREEN_WIDTH * 0.5f, 220.0f}, Palette::UI_GOLD, 42, 80.0f, 290.0f, 4.5f, 9.5f, 0.95f, ParticleShape::Star);
                 break;
             default: break;
         }
@@ -196,6 +412,184 @@ void AdventureScene::ProcessEvents(const std::vector<adventure::AdventureEvent>&
     }
 }
 
+void AdventureScene::UpdateAnimationsAndVfx(float dt) {
+    if (studHudPop_ > 0.0f) studHudPop_ = std::max(0.0f, studHudPop_ - dt * 3.8f);
+    if (world_.GetStudsTotal() > lastStudCount_) {
+        studHudPop_ = 1.0f;
+    }
+    lastStudCount_ = world_.GetStudsTotal();
+
+    const auto st = world_.GetStage();
+    const auto& pls = world_.GetPlayers();
+
+    // 1. Update expressive per-player minifigure animation states
+    for (int i = 0; i < 2; ++i) {
+        const auto& pl = pls[i];
+        auto& anim = playerAnim_[i];
+        Vector3 curPos = ToRayVec(pl.pos);
+        if (!anim.initialized) {
+            anim.prevPos = curPos;
+            anim.smoothYawDeg = std::atan2(pl.facingX, pl.facingZ) * RAD2DEG;
+            anim.initialized = true;
+        }
+
+        float dx = curPos.x - anim.prevPos.x;
+        float dz = curPos.z - anim.prevPos.z;
+        float horizSpd = std::sqrt(dx * dx + dz * dz) / std::max(0.001f, dt);
+        float targetNormSpd = std::clamp(horizSpd / 6.4f, 0.0f, 1.0f);
+        anim.smoothSpeed += (targetNormSpd - anim.smoothSpeed) * std::min(1.0f, dt * 12.0f);
+
+        // Smooth shortest-arc facing rotation
+        float targetYaw = std::atan2(pl.facingX, pl.facingZ) * RAD2DEG;
+        anim.smoothYawDeg += WrapAngleDeltaDeg(targetYaw, anim.smoothYawDeg) * std::min(1.0f, dt * 16.0f);
+
+        // Dynamic forward lean while running
+        float targetLean = anim.smoothSpeed * 13.5f;
+        anim.runLeanDeg += (targetLean - anim.runLeanDeg) * std::min(1.0f, dt * 10.0f);
+
+        // Landing impact squash & dust burst!
+        if (!anim.wasOnGround && pl.onGround && pl.respawnTimer <= 0.0f) {
+            anim.squashY = 0.76f;
+            anim.squashVel = 0.0f;
+            SpawnVfxBurst({curPos.x, curPos.y + 0.10f, curPos.z}, BiomeDustColor(st), 6, 0.8f, 2.1f, 0.14f, 0.24f, 0.42f,
+                          adventure::VfxShape::Dust, false, 1.2f);
+        }
+        anim.wasOnGround = pl.onGround;
+
+        // Spring-damped squash/stretch recovery toward 1.0
+        float force = (1.0f - anim.squashY) * 140.0f - anim.squashVel * 14.0f;
+        anim.squashVel += force * dt;
+        anim.squashY = std::clamp(anim.squashY + anim.squashVel * dt, 0.68f, 1.32f);
+
+        // Tail wag (Tupi Tupai) & Bunny ear bounce (Rara Kelinci)
+        anim.tailWagPhase += dt * (3.8f + anim.smoothSpeed * 8.5f);
+        if (anim.hurtRecoil > 0.0f) anim.hurtRecoil = std::max(0.0f, anim.hurtRecoil - dt * 3.5f);
+
+        // Periodic minifigure eye blinking
+        if (anim.blinkDuration > 0.0f) {
+            anim.blinkDuration = std::max(0.0f, anim.blinkDuration - dt);
+        } else {
+            anim.blinkTimer -= dt;
+            if (anim.blinkTimer <= 0.0f) {
+                anim.blinkDuration = 0.13f;
+                anim.blinkTimer = 2.4f + NextVfxRand01() * 2.6f;
+            }
+        }
+
+        // Biome footstep dust puffs while sprinting on ground
+        if (pl.onGround && anim.smoothSpeed > 0.35f && pl.respawnTimer <= 0.0f) {
+            anim.footstepTimer -= dt;
+            if (anim.footstepTimer <= 0.0f) {
+                anim.footstepTimer = 0.22f;
+                SpawnVfxBurst({curPos.x, curPos.y + 0.08f, curPos.z}, BiomeDustColor(st), 2, 0.3f, 1.1f, 0.11f, 0.19f, 0.36f,
+                              adventure::VfxShape::Dust, false, 0.6f);
+            }
+        }
+
+        // Master-Builder sparkling dust while actively building!
+        if (pl.buildingProjectId >= 0) {
+            anim.buildSparkTimer -= dt;
+            if (anim.buildSparkTimer <= 0.0f) {
+                anim.buildSparkTimer = 0.14f;
+                SpawnVfxBurst({curPos.x + pl.facingX * 0.7f, curPos.y + 0.9f, curPos.z + pl.facingZ * 0.7f},
+                              Palette::UI_GOLD, 3, 0.9f, 2.4f, 0.06f, 0.12f, 0.42f,
+                              adventure::VfxShape::Star, true, 3.0f);
+            }
+        }
+
+        anim.prevPos = curPos;
+    }
+
+    // 2. Stage 2 Giant Rolling Boulder continuous dust & gravel spray!
+    const auto& bld = world_.GetBoulder();
+    if (bld.enabled && bld.active && !bld.destroyed) {
+        boulderDustTimer_ -= dt;
+        if (boulderDustTimer_ <= 0.0f) {
+            boulderDustTimer_ = 0.065f;
+            SpawnVfxBurst({bld.pos.x - 1.1f, 0.28f, bld.pos.z + (NextVfxRand01() - 0.5f) * 1.8f},
+                          BiomeDustColor(st), 2, 0.6f, 2.2f, 0.20f, 0.38f, 0.62f,
+                          adventure::VfxShape::Dust, false, 1.5f);
+            SpawnVfxBurst({bld.pos.x - 0.6f, 0.35f, bld.pos.z}, {162, 138, 102, 255}, 1, 1.8f, 4.2f, 0.08f, 0.14f, 0.55f,
+                          adventure::VfxShape::BrickChip, false, 12.0f);
+        }
+    }
+
+    // 3. Ambient Biome 3D Particles (Fireflies, Torch Embers, Treasure Glints, Volcanic Ash!)
+    ambientVfxTimer_ -= dt;
+    if (ambientVfxTimer_ <= 0.0f && vfxParticles_.size() < 180) {
+        ambientVfxTimer_ = (st == adventure::StageId::BossAltar) ? 0.07f : 0.13f;
+        float rx = camFocus_.x + (NextVfxRand01() - 0.5f) * 18.0f;
+        float rz = camFocus_.z + (NextVfxRand01() - 0.5f) * 10.0f;
+        if (st == adventure::StageId::JungleTemple) {
+            SpawnVfxBurst({rx, 0.6f + NextVfxRand01() * 2.6f, rz}, {242, 255, 148, 220}, 1, 0.15f, 0.55f, 0.05f, 0.10f, 1.6f,
+                          adventure::VfxShape::Ember, true, -0.35f);
+        } else if (st == adventure::StageId::BoulderTrap) {
+            SpawnVfxBurst({rx, 2.4f + NextVfxRand01() * 1.4f, -4.6f}, {255, 168, 56, 220}, 1, 0.2f, 0.7f, 0.05f, 0.09f, 1.3f,
+                          adventure::VfxShape::Ember, true, -0.7f);
+        } else if (st == adventure::StageId::ChasmRuins) {
+            SpawnVfxBurst({rx, 0.4f + NextVfxRand01() * 2.5f, rz}, {86, 224, 255, 220}, 1, 0.2f, 0.65f, 0.05f, 0.10f, 1.4f,
+                          adventure::VfxShape::Spark, true, -0.55f);
+        } else if (st == adventure::StageId::TreasureVault) {
+            SpawnVfxBurst({rx, 0.4f + NextVfxRand01() * 2.2f, rz}, Palette::UI_GOLD, 1, 0.15f, 0.55f, 0.05f, 0.10f, 1.2f,
+                          adventure::VfxShape::Star, true, -0.30f);
+        } else {
+            // Stage 5: Glowing Volcanic Lava Embers rising from the surrounding magma moat!
+            SpawnVfxBurst({rx, -0.6f, (NextVfxRand01() > 0.5f) ? -6.8f : 6.4f}, {255, 134, 42, 255}, 1, 0.3f, 1.1f, 0.06f, 0.13f, 1.8f,
+                          adventure::VfxShape::Ember, true, -1.6f);
+        }
+    }
+
+    // 4. Update Dynamic PBR Impact Point Light (Boss molten core / Whip / Build / Torch glow!)
+    if (st == adventure::StageId::BossAltar && world_.GetBoss().enabled && world_.GetBoss().state != adventure::BossState::Defeated) {
+        const auto& b = world_.GetBoss();
+        dynamicLightPos_ = {b.pos.x, 3.2f, b.pos.z + 1.4f};
+        dynamicLightCol_ = (b.state == adventure::BossState::Stunned) ? Color{86, 224, 255, 255} : Color{255, 134, 42, 255};
+        dynamicLightIntensity_ = b.shockwaveActive ? 3.8f : (2.1f + std::sin(elapsedTime_ * 6.0f) * 0.4f);
+    } else if (pls[0].whipTimer > 0.0f) {
+        dynamicLightPos_ = {pls[0].whipTip.x, pls[0].whipTip.y + 1.1f, pls[0].whipTip.z};
+        dynamicLightCol_ = {255, 224, 92, 255};
+        dynamicLightIntensity_ = 2.8f * (pls[0].whipTimer / 0.35f);
+    } else {
+        dynamicLightPos_ = {camFocus_.x, 3.2f, -4.4f};
+        dynamicLightCol_ = (st == adventure::StageId::TreasureVault) ? Color{102, 212, 255, 255} : Color{255, 176, 68, 255};
+        dynamicLightIntensity_ = 1.4f + std::sin(elapsedTime_ * 9.0f) * 0.25f;
+    }
+
+    // 5. Integrate 3D VFX Particles, Rings & Floating World Popups
+    for (auto& pt : vfxParticles_) {
+        pt.life -= dt;
+        pt.vel.y -= pt.gravity * dt;
+        pt.pos.x += pt.vel.x * dt;
+        pt.pos.y += pt.vel.y * dt;
+        pt.pos.z += pt.vel.z * dt;
+        pt.rotDeg += pt.rotSpeed * dt;
+        if (pt.gravity > 0.0f && pt.pos.y < 0.08f) {
+            pt.pos.y = 0.08f;
+            pt.vel.y = std::fabs(pt.vel.y) * 0.35f;
+            pt.vel.x *= 0.72f;
+            pt.vel.z *= 0.72f;
+        }
+    }
+    vfxParticles_.erase(std::remove_if(vfxParticles_.begin(), vfxParticles_.end(),
+                                       [](const adventure::VfxParticle3D& p) { return p.life <= 0.0f; }),
+                        vfxParticles_.end());
+
+    for (auto& r : vfxRings_) {
+        r.life -= dt;
+    }
+    vfxRings_.erase(std::remove_if(vfxRings_.begin(), vfxRings_.end(),
+                                   [](const adventure::VfxRing3D& r) { return r.life <= 0.0f; }),
+                    vfxRings_.end());
+
+    for (auto& wp : popups_) {
+        wp.life -= dt;
+        wp.pos.y += dt * 1.45f;
+    }
+    popups_.erase(std::remove_if(popups_.begin(), popups_.end(),
+                                 [](const adventure::WorldPopup& w) { return w.life <= 0.0f; }),
+                  popups_.end());
+}
+
 void AdventureScene::UpdateCamera(float dt) {
     const auto& pls = world_.GetPlayers();
     float targetX = (pls[0].pos.x + pls[1].pos.x) * 0.5f;
@@ -204,9 +598,9 @@ void AdventureScene::UpdateCamera(float dt) {
                            (pls[0].pos.z - pls[1].pos.z) * (pls[0].pos.z - pls[1].pos.z));
 
     if (world_.GetStage() == adventure::StageId::BossAltar) {
-        // Frame both heroes AND the entire towering Boss Idol Golem cleanly below top HUD!
-        targetX = targetX * 0.35f;
-        targetZ = targetZ * 0.25f - 0.15f;
+        // Frame both heroes, the lava moat edges, AND the entire towering Boss Idol Golem cleanly below top HUD!
+        targetX = targetX * 0.32f;
+        targetZ = targetZ * 0.22f - 0.15f;
     } else {
         targetX = std::clamp(targetX, world_.GetWorldMinX() + 4.8f, world_.GetWorldMaxX() - 4.8f);
         targetZ = std::clamp(targetZ, -1.6f, 1.6f);
@@ -214,17 +608,17 @@ void AdventureScene::UpdateCamera(float dt) {
 
     float lerp = std::min(1.0f, dt * 5.2f);
     camFocus_.x += (targetX - camFocus_.x) * lerp;
-    camFocus_.y = (world_.GetStage() == adventure::StageId::BossAltar) ? 1.55f : 0.75f;
+    camFocus_.y = (world_.GetStage() == adventure::StageId::BossAltar) ? 2.15f : 0.85f;
     camFocus_.z += (targetZ - camFocus_.z) * lerp;
 
     float zoomOut = std::clamp((dist - 5.5f) * 0.48f, 0.0f, 4.2f);
-    if (world_.GetStage() == adventure::StageId::BossAltar) zoomOut = 4.6f;
+    if (world_.GetStage() == adventure::StageId::BossAltar) zoomOut = 6.2f;
 
-    float shakeX = (screenShake_ > 0.05f) ? std::sin(elapsedTime_ * 64.0f) * screenShake_ * 0.03f : 0.0f;
-    float shakeY = (screenShake_ > 0.05f) ? std::cos(elapsedTime_ * 52.0f) * screenShake_ * 0.025f : 0.0f;
+    float shakeX = (screenShake_ > 0.05f) ? std::sin(elapsedTime_ * 64.0f) * screenShake_ * 0.032f : 0.0f;
+    float shakeY = (screenShake_ > 0.05f) ? std::cos(elapsedTime_ * 52.0f) * screenShake_ * 0.026f : 0.0f;
 
     cam_.target = {camFocus_.x + shakeX, camFocus_.y + shakeY, camFocus_.z};
-    cam_.position = {camFocus_.x + shakeX, 9.8f + zoomOut * 0.55f + shakeY, camFocus_.z + 13.4f + zoomOut};
+    cam_.position = {camFocus_.x + shakeX, 9.8f + zoomOut * 0.56f + shakeY, camFocus_.z + 13.4f + zoomOut};
 }
 
 void AdventureScene::Update(float dt, const InputManager& input, SceneManager& manager) {
@@ -254,12 +648,11 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
             mapSelection_ = (mapSelection_ + 1) % adventure::kStageCount;
         }
 
-        // 5 Expedition Stage Cards
         const float cardW = 224.0f;
-        const float cardH = 326.0f;
+        const float cardH = 332.0f;
         const float gap = 20.0f;
         const float startX = SCREEN_WIDTH * 0.5f - (cardW * 5.0f + gap * 4.0f) * 0.5f;
-        const float startY = 178.0f;
+        const float startY = 172.0f;
         bool clicked = false;
         for (int i = 0; i < adventure::kStageCount; ++i) {
             Rectangle r{startX + static_cast<float>(i) * (cardW + gap), startY, cardW, cardH};
@@ -274,7 +667,6 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
         if (mapSelection_ != prev) AudioManager::PlaySfx(SfxType::UiMove);
 
         if (input.IsAnyConfirmPressed() || clicked) {
-            // Allow playing any unlocked stage (and always Stage 1!)
             if (mapSelection_ <= maxIdx || save.introAdventureCleared) {
                 AudioManager::PlaySfx(SfxType::AttractionEnter);
                 StartStage(static_cast<adventure::StageId>(mapSelection_));
@@ -286,7 +678,6 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
     }
 
     if (phase_ == AdventurePhase::Playing) {
-        // Clickable top-left "Peta Stage" button
         Rectangle mapBtn{18.0f, 14.0f, 152.0f, 34.0f};
         if (inputGuard_ <= 0.0f && input.IsMouseClicked(mapBtn)) {
             AudioManager::PlaySfx(SfxType::UiBack);
@@ -301,6 +692,7 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
         std::vector<adventure::AdventureEvent> events;
         world_.Step(dt, c1, c2, events);
         ProcessEvents(events);
+        UpdateAnimationsAndVfx(dt);
         UpdateCamera(dt);
 
         if (world_.IsStageCleared()) {
@@ -350,564 +742,7 @@ void AdventureScene::Update(float dt, const InputManager& input, SceneManager& m
 }
 
 // ============================================================================
-// 3D LEGO BRICKS PBR RENDERING
-// ============================================================================
-void AdventureScene::DrawBoxLit(Vector3 center, Vector3 size, Color col, float rotYDeg) const {
-    DrawModelEx(unitCube_, center, {0.0f, 1.0f, 0.0f}, rotYDeg, size, col);
-}
-
-void AdventureScene::DrawCylLit(Vector3 baseCenter, float radius, float height, Color col) const {
-    DrawModelEx(unitCyl_, baseCenter, {0.0f, 1.0f, 0.0f}, 0.0f, {radius * 2.0f, height, radius * 2.0f}, col);
-}
-
-void AdventureScene::DrawSphereLit(Vector3 center, float radius, Color col) const {
-    DrawModelEx(unitSphere_, center, {0.0f, 1.0f, 0.0f}, 0.0f, {radius * 2.0f, radius * 2.0f, radius * 2.0f}, col);
-}
-
-void AdventureScene::DrawBrick(Vector3 center, float sx, float sy, float sz, Color col, int studsX, int studsZ, float rotYDeg) const {
-    // Classic glossy ABS plastic LEGO brick body + embossed top cylinder studs!
-    rlPushMatrix();
-    rlTranslatef(center.x, center.y, center.z);
-    if (std::fabs(rotYDeg) > 0.01f) rlRotatef(rotYDeg, 0.0f, 1.0f, 0.0f);
-
-    DrawModelEx(unitCube_, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, 0.0f, {sx, sy, sz}, col);
-
-    if (studsX > 0 && studsZ > 0) {
-        float stepX = sx / static_cast<float>(studsX);
-        float stepZ = sz / static_cast<float>(studsZ);
-        float studR = std::min(stepX, stepZ) * 0.28f;
-        float studH = std::min(0.14f, sy * 0.25f);
-        for (int ix = 0; ix < studsX; ++ix) {
-            for (int iz = 0; iz < studsZ; ++iz) {
-                float ox = -sx * 0.5f + stepX * (static_cast<float>(ix) + 0.5f);
-                float oz = -sz * 0.5f + stepZ * (static_cast<float>(iz) + 0.5f);
-                DrawModelEx(unitCyl_, {ox, sy * 0.5f, oz}, {0.0f, 1.0f, 0.0f}, 0.0f, {studR * 2.0f, studH, studR * 2.0f}, col);
-            }
-        }
-    }
-    rlPopMatrix();
-}
-
-void AdventureScene::DrawMinifig(const adventure::LegoPlayer& pl) const {
-    if (pl.respawnTimer > 0.0f) return;
-    if (pl.invulnTimer > 0.0f && static_cast<int>(elapsedTime_ * 18.0f) % 2 == 0) return;
-
-    bool isTupi = (pl.id == 0);
-    float yawDeg = std::atan2(pl.facingX, pl.facingZ) * RAD2DEG;
-    bool moving = (pl.walkPhase > 0.0f);
-    float stride = moving ? std::sin(pl.walkPhase) * 0.22f : 0.0f;
-    float buildBounce = (pl.buildingProjectId >= 0) ? std::fabs(std::sin(elapsedTime_ * 14.0f)) * 0.14f : 0.0f;
-    float armSwing = (pl.attackTimer > 0.0f) ? 1.15f : (pl.buildingProjectId >= 0 ? std::sin(elapsedTime_ * 16.0f) * 0.55f : stride);
-
-    // Glossy LEGO ABS plastic material!
-    duel::PBRMaterialParams legoPlastic{duel::PBRMaterialType::Standard, 0.22f, 0.05f, 0.0f, 0.0f};
-    pbr_.SetMaterial(legoPlastic);
-
-    // Contact shadow disc
-    DrawCylinder({pl.pos.x, 0.03f, pl.pos.z}, 0.52f, 0.52f, 0.02f, 16, ColorAlpha(Palette::INK, 0.35f));
-
-    rlPushMatrix();
-    rlTranslatef(pl.pos.x, pl.pos.y + buildBounce, pl.pos.z);
-    rlRotatef(yawDeg, 0.0f, 1.0f, 0.0f);
-
-    Color furCol = isTupi ? Color{242, 134, 42, 255} : Color{248, 136, 186, 255};
-    Color torsoCol = isTupi ? Color{118, 72, 42, 255} : Color{236, 98, 152, 255}; // Indy leather jacket vs Explorer vest
-    Color shirtCol = isTupi ? Color{236, 218, 184, 255} : Color{252, 242, 248, 255};
-    Color legCol = isTupi ? Color{92, 68, 48, 255} : Color{68, 86, 128, 255};
-
-    // Articulated LEGO Blocky Legs + Hip Brick
-    DrawBoxLit({-0.19f, 0.24f, stride * 0.55f},  {0.26f, 0.48f, 0.30f}, legCol);
-    DrawBoxLit({ 0.19f, 0.24f, -stride * 0.55f}, {0.26f, 0.48f, 0.30f}, legCol);
-    DrawBoxLit({0.0f, 0.52f, 0.0f}, {0.62f, 0.14f, 0.34f}, {62, 44, 30, 255}); // Explorer belt
-
-    // Classic LEGO Minifigure Torso Block + Satchel Strap / Explorer Scarf
-    DrawBoxLit({0.0f, 0.88f, 0.0f}, {0.64f, 0.62f, 0.36f}, torsoCol);
-    DrawBoxLit({0.0f, 0.88f, 0.185f}, {0.26f, 0.50f, 0.04f}, shirtCol);
-    if (isTupi) {
-        // Indy Satchel Strap & iconic upright curled bushy LEGO Squirrel (Tupai) Tail!
-        DrawBoxLit({0.0f, 0.88f, 0.195f}, {0.10f, 0.58f, 0.05f}, {68, 42, 24, 255}, 25.0f);
-        // Upright stacked curved squirrel tail bricks with warm cream belly stripe!
-        DrawBrick({0.0f, 0.62f, -0.32f}, 0.28f, 0.28f, 0.34f, furCol, 1, 1);
-        DrawBrick({0.0f, 0.90f, -0.44f}, 0.34f, 0.38f, 0.34f, furCol, 1, 1);
-        DrawBrick({0.0f, 1.24f, -0.38f}, 0.36f, 0.32f, 0.38f, furCol, 2, 1);
-        DrawBoxLit({0.0f, 1.00f, -0.30f}, {0.22f, 0.42f, 0.14f}, {252, 244, 224, 255}); // Fluffy cream squirrel tail swirl
-        DrawBoxLit({0.0f, 1.36f, -0.26f}, {0.24f, 0.18f, 0.20f}, {252, 244, 224, 255});
-    } else {
-        // Explorer Mint Scarf & Brick Mini Backpack behind!
-        DrawBoxLit({0.0f, 1.15f, 0.0f}, {0.58f, 0.12f, 0.40f}, {86, 218, 178, 255});
-        DrawBrick({0.0f, 0.86f, -0.28f}, 0.46f, 0.44f, 0.22f, {196, 152, 92, 255}, 2, 1);
-    }
-
-    // Articulated LEGO Arms + C-Grip Hands + Indy Whip / Mechanic Wrench!
-    DrawBoxLit({-0.44f, 0.88f, -armSwing * 0.25f}, {0.20f, 0.48f, 0.22f}, torsoCol);
-    DrawSphereLit({-0.44f, 0.60f, -armSwing * 0.28f}, 0.12f, furCol);
-
-    DrawBoxLit({ 0.44f, 0.88f + armSwing * 0.18f, armSwing * 0.35f}, {0.20f, 0.48f, 0.22f}, torsoCol);
-    Vector3 rHand{0.44f, 0.62f + armSwing * 0.22f, 0.14f + armSwing * 0.42f};
-    DrawSphereLit(rHand, 0.12f, furCol);
-
-    if (isTupi) {
-        // Coiled Indy Leather Whip in hand!
-        DrawBoxLit({rHand.x, rHand.y, rHand.z + 0.18f}, {0.10f, 0.10f, 0.38f}, {98, 56, 28, 255});
-    } else {
-        // Gleaming Silver LEGO Wrench in Rara's hand!
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.20f, 0.90f));
-        DrawBoxLit({rHand.x, rHand.y + 0.10f, rHand.z + 0.24f}, {0.10f, 0.10f, 0.52f}, {198, 210, 224, 255});
-        DrawBoxLit({rHand.x, rHand.y + 0.10f, rHand.z + 0.48f}, {0.24f, 0.10f, 0.16f}, {198, 210, 224, 255});
-        pbr_.SetMaterial(legoPlastic);
-    }
-
-    // Iconic Cylindrical LEGO Minifigure Head + Top Stud!
-    DrawCylLit({0.0f, 1.22f, 0.0f}, 0.31f, 0.52f, furCol);
-    DrawCylLit({0.0f, 1.74f, 0.0f}, 0.15f, 0.12f, furCol);
-    // Expressive LEGO Printed Eyes & Snout
-    DrawSphereLit({-0.12f, 1.50f, 0.28f}, 0.065f, {24, 28, 36, 255});
-    DrawSphereLit({ 0.12f, 1.50f, 0.28f}, 0.065f, {24, 28, 36, 255});
-    DrawSphereLit({-0.10f, 1.52f, 0.32f}, 0.025f, WHITE);
-    DrawSphereLit({ 0.14f, 1.52f, 0.32f}, 0.025f, WHITE);
-    DrawBoxLit({0.0f, 1.38f, 0.29f}, {0.18f, 0.09f, 0.08f}, {252, 238, 216, 255});
-
-    // Character-specific LEGO Ears + Adventurer Hats!
-    if (isTupi) {
-        // Cute rounded LEGO Squirrel (Tupai) ears peeking out below the iconic Indy Fedora!
-        DrawSphereLit({-0.29f, 1.69f, 0.02f}, 0.13f, furCol);
-        DrawSphereLit({ 0.29f, 1.69f, 0.02f}, 0.13f, furCol);
-        DrawSphereLit({-0.29f, 1.69f, 0.08f}, 0.075f, {252, 212, 186, 255});
-        DrawSphereLit({ 0.29f, 1.69f, 0.08f}, 0.075f, {252, 212, 186, 255});
-        // Classic LEGO Indy Fedora Hat!
-        DrawCylLit({0.0f, 1.74f, 0.0f}, 0.50f, 0.07f, {118, 76, 42, 255});
-        DrawCylLit({0.0f, 1.80f, 0.0f}, 0.32f, 0.24f, {138, 92, 54, 255});
-        DrawCylLit({0.0f, 1.81f, 0.0f}, 0.33f, 0.07f, {58, 36, 22, 255});
-    } else {
-        // Tall LEGO Bunny Ears + Explorer Safari Hat & Mint Bow!
-        DrawCylLit({0.0f, 1.73f, 0.0f}, 0.48f, 0.07f, {226, 192, 138, 255});
-        DrawCylLit({0.0f, 1.79f, 0.0f}, 0.31f, 0.19f, {242, 212, 162, 255});
-        DrawCylLit({0.0f, 1.80f, 0.0f}, 0.32f, 0.06f, Palette::RARA_PRIMARY);
-        DrawBoxLit({-0.16f, 2.08f, 0.0f}, {0.13f, 0.38f, 0.12f}, furCol);
-        DrawBoxLit({ 0.16f, 2.08f, 0.0f}, {0.13f, 0.38f, 0.12f}, furCol);
-        DrawBoxLit({ 0.22f, 1.88f, 0.18f}, {0.18f, 0.12f, 0.10f}, {86, 224, 178, 255});
-    }
-
-    rlPopMatrix();
-
-    // Extended Indy Whip Lash in world space when whipping!
-    if (isTupi && pl.whipTimer > 0.0f) {
-        Vector3 start{pl.pos.x, pl.pos.y + 0.9f, pl.pos.z};
-        Vector3 end = ToRayVec(pl.whipTip);
-        end.y += 0.6f;
-        for (int s = 0; s <= 10; ++s) {
-            float t = static_cast<float>(s) / 10.0f;
-            Vector3 p{
-                start.x + (end.x - start.x) * t,
-                start.y + (end.y - start.y) * t + std::sin(t * kPi) * 0.55f,
-                start.z + (end.z - start.z) * t
-            };
-            DrawSphereLit(p, 0.08f, {118, 68, 32, 255});
-        }
-    }
-}
-
-void AdventureScene::DrawEnvironment3D() const {
-    auto st = world_.GetStage();
-    float minX = world_.GetWorldMinX();
-    float maxX = world_.GetWorldMaxX();
-    float cMin = world_.GetChasmMinX();
-    float cMax = world_.GetChasmMaxX();
-
-    Color floorCol = {196, 172, 128, 255};
-    Color wallCol  = {156, 138, 108, 255};
-    if (st == adventure::StageId::JungleTemple) {
-        floorCol = {112, 186, 86, 255};
-        wallCol = {144, 146, 132, 255};
-    } else if (st == adventure::StageId::BoulderTrap) {
-        floorCol = {188, 148, 92, 255};
-        wallCol = {138, 102, 64, 255};
-    } else if (st == adventure::StageId::ChasmRuins) {
-        floorCol = {154, 152, 146, 255};
-        wallCol = {118, 122, 132, 255};
-    } else if (st == adventure::StageId::TreasureVault) {
-        floorCol = {206, 176, 108, 255};
-        wallCol = {166, 126, 62, 255};
-    } else {
-        floorCol = {178, 162, 132, 255};
-        wallCol = {146, 124, 96, 255};
-    }
-
-    pbr_.SetMaterial(duel::PBRMaterialParams{duel::PBRMaterialType::Standard, 0.34f, 0.04f, 0.0f, 0.0f});
-
-    // Main LEGO Baseplate Floor Tiles (with gap for chasm!)
-    float zHalf = (st == adventure::StageId::BossAltar) ? 7.2f : 5.4f;
-    for (float x = minX - 2.0f; x <= maxX + 2.0f; x += 2.0f) {
-        if (x + 0.9f > cMin && x - 0.9f < cMax) {
-            // Glossy studded LEGO water bricks!
-            pbr_.SetMaterial(duel::PBRMaterialParams{duel::PBRMaterialType::Standard, 0.14f, 0.12f, 0.0f, 0.0f});
-            Color waterCol = (st == adventure::StageId::JungleTemple) ? Color{44, 168, 244, 255} : Color{62, 98, 152, 255};
-            DrawBrick({x, -2.35f, 0.0f}, 2.0f, 0.50f, zHalf * 2.0f, waterCol, 2, 5);
-            // Shimmering white LEGO foam tile accents
-            float foamZ = std::sin(elapsedTime_ * 2.4f + x) * 2.4f;
-            DrawBoxLit({x, -2.02f, foamZ}, {0.8f, 0.08f, 0.55f}, {228, 246, 255, 255});
-            pbr_.SetMaterial(duel::PBRMaterialParams{duel::PBRMaterialType::Standard, 0.34f, 0.04f, 0.0f, 0.0f});
-            continue;
-        }
-        DrawBrick({x, -0.45f, 0.0f}, 2.0f, 0.90f, zHalf * 2.0f, floorCol, 2, 5);
-    }
-
-    // Solid elevated platforms & built LEGO bridges
-    for (const auto& plat : world_.GetPlatforms()) {
-        if (plat.requiredBuildId >= 0) {
-            bool built = false;
-            for (const auto& b : world_.GetBuilds()) {
-                if (b.id == plat.requiredBuildId && b.completed) built = true;
-            }
-            if (!built) continue;
-        }
-        Vector3 c{(plat.minPos.x + plat.maxPos.x) * 0.5f, (plat.minPos.y + plat.maxPos.y) * 0.5f, (plat.minPos.z + plat.maxPos.z) * 0.5f};
-        Vector3 s{plat.maxPos.x - plat.minPos.x, plat.maxPos.y - plat.minPos.y, plat.maxPos.z - plat.minPos.z};
-        DrawBrick(c, s.x, s.y, s.z, BrickColorByIdx(plat.colorIndex), std::max(2, static_cast<int>(s.x)), std::max(2, static_cast<int>(s.z)));
-    }
-
-    // Back Temple Brick Wall + Torch Sconces + Jungle Trees!
-    float wallZ = -zHalf - 0.8f;
-    for (float x = minX - 2.0f; x <= maxX + 2.0f; x += 3.0f) {
-        DrawBrick({x, 1.8f, wallZ}, 3.0f, 3.6f, 1.4f, wallCol, 2, 1);
-        if (static_cast<int>(std::fabs(x)) % 6 == 0) {
-            // LEGO Torch Brazier with flickering glowing brick flame!
-            DrawBrick({x, 2.2f, wallZ + 0.9f}, 0.55f, 0.9f, 0.55f, {88, 72, 62, 255}, 1, 1);
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.4f));
-            float flicker = 0.28f + std::sin(elapsedTime_ * 14.0f + x) * 0.06f;
-            DrawSphereLit({x, 2.9f, wallZ + 0.9f}, flicker, {255, 186, 48, 255});
-            pbr_.SetMaterial(duel::PBRMaterialParams{duel::PBRMaterialType::Standard, 0.34f, 0.04f, 0.0f, 0.0f});
-        }
-    }
-
-    // Stage 1: LEGO Jungle Palm / Brick Trees along north border
-    if (st == adventure::StageId::JungleTemple) {
-        const float treeXs[5] = {-8.5f, -2.5f, 7.5f, 15.5f, 19.5f};
-        for (float tx : treeXs) {
-            DrawBrick({tx, 1.5f, wallZ + 1.2f}, 0.65f, 3.0f, 0.65f, {138, 86, 46, 255}, 1, 1);
-            DrawBrick({tx, 3.4f, wallZ + 1.2f}, 2.4f, 0.7f, 2.4f, {64, 184, 72, 255}, 3, 3);
-            DrawBrick({tx, 4.1f, wallZ + 1.2f}, 1.6f, 0.6f, 1.6f, {92, 206, 84, 255}, 2, 2);
-        }
-    }
-
-    // Temple Exit Archway for Stages 1-4
-    if (st != adventure::StageId::BossAltar) {
-        Vector3 ep = ToRayVec(world_.GetExitPos());
-        Color gateCol = world_.IsExitOpen() ? Color{246, 204, 62, 255} : Color{128, 122, 114, 255};
-        DrawBrick({ep.x, 1.8f, ep.z - 2.0f}, 1.2f, 3.6f, 1.2f, gateCol, 2, 2);
-        DrawBrick({ep.x, 1.8f, ep.z + 2.0f}, 1.2f, 3.6f, 1.2f, gateCol, 2, 2);
-        DrawBrick({ep.x, 3.8f, ep.z}, 1.4f, 0.9f, 5.4f, gateCol, 2, 4);
-        if (world_.IsExitOpen()) {
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.0f));
-            DrawBoxLit({ep.x + 0.3f, 1.7f, ep.z}, {0.25f, 3.2f, 2.8f}, {116, 246, 178, 255});
-        } else {
-            DrawBrick({ep.x, 1.7f, ep.z}, 0.6f, 3.2f, 2.8f, {96, 86, 76, 255}, 1, 3);
-        }
-    }
-}
-
-void AdventureScene::DrawPropsAndMechanisms3D() const {
-    duel::PBRMaterialParams legoPlastic{duel::PBRMaterialType::Standard, 0.24f, 0.05f, 0.0f, 0.0f};
-    pbr_.SetMaterial(legoPlastic);
-
-    for (const auto& prop : world_.GetProps()) {
-        if (!prop.alive) continue;
-        Vector3 p = ToRayVec(prop.pos);
-        Color col = BrickColorByIdx(prop.colorIndex);
-        if (prop.kind == adventure::PropKind::Crate) {
-            DrawBrick({p.x, p.y + 0.60f, p.z}, 1.25f, 1.20f, 1.25f, col, 2, 2);
-        } else if (prop.kind == adventure::PropKind::Bush) {
-            DrawBrick({p.x, p.y + 0.45f, p.z}, 1.45f, 0.90f, 1.45f, {64, 186, 74, 255}, 2, 2);
-            DrawBrick({p.x, p.y + 1.05f, p.z}, 0.95f, 0.50f, 0.95f, {98, 212, 86, 255}, 2, 2);
-        } else if (prop.kind == adventure::PropKind::TempleUrn) {
-            DrawCylLit({p.x, p.y, p.z}, 0.52f, 1.15f, col);
-            DrawCylLit({p.x, p.y + 1.15f, p.z}, 0.38f, 0.22f, {246, 198, 62, 255});
-        } else if (prop.kind == adventure::PropKind::CrackedPillar) {
-            DrawBrick({p.x, p.y + 1.1f, p.z}, 1.2f, 2.2f, 1.2f, {164, 158, 148, 255}, 2, 2);
-        } else {
-            // Treasure Chest!
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.22f, 0.85f));
-            DrawBrick({p.x, p.y + 0.55f, p.z}, 1.45f, 1.10f, 1.05f, {246, 198, 52, 255}, 2, 2);
-            pbr_.SetMaterial(legoPlastic);
-        }
-    }
-
-    for (const auto& m : world_.GetMechanisms()) {
-        if (!m.active) continue;
-        Vector3 p = ToRayVec(m.pos);
-        if (m.kind == adventure::MechKind::WhipRing) {
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.18f, 0.92f));
-            DrawBrick({p.x, 1.1f, p.z}, 0.7f, 2.2f, 0.7f, m.activated ? Color{86, 224, 128, 255} : Color{252, 186, 42, 255}, 1, 1);
-            DrawSphereLit({p.x, 2.4f, p.z}, 0.42f, m.activated ? Color{86, 224, 128, 255} : Color{255, 224, 62, 255});
-        } else if (m.kind == adventure::MechKind::WrenchPanel) {
-            pbr_.SetMaterial(legoPlastic);
-            DrawBrick({p.x, 0.85f, p.z}, 1.3f, 1.7f, 0.8f, m.activated ? Color{72, 214, 126, 255} : Color{62, 168, 246, 255}, 2, 1);
-            DrawCylLit({p.x, 1.7f, p.z}, 0.42f, 0.25f, Palette::UI_GOLD);
-        } else if (m.kind == adventure::MechKind::GlyphTablet) {
-            pbr_.SetMaterial(legoPlastic);
-            DrawBrick({p.x, 1.25f, p.z}, 1.6f, 2.5f, 0.55f, {168, 152, 126, 255}, 2, 1);
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(1.8f));
-            Color gCol = m.activated ? Color{88, 248, 148, 255} : Color{86, 206, 255, 255};
-            DrawBoxLit({p.x - 0.35f, 1.55f, p.z + 0.30f}, {0.26f, 0.26f, 0.08f}, gCol);
-            DrawBoxLit({p.x,         1.55f, p.z + 0.30f}, {0.26f, 0.26f, 0.08f}, Palette::UI_GOLD);
-            DrawBoxLit({p.x + 0.35f, 1.55f, p.z + 0.30f}, {0.26f, 0.26f, 0.08f}, Palette::RARA_PRIMARY);
-        } else if (m.kind == adventure::MechKind::SlingshotTarget) {
-            if (!m.activated) {
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(1.9f));
-                DrawSphereLit(p, 0.65f, {246, 56, 68, 255});
-                DrawSphereLit({p.x, p.y, p.z + 0.25f}, 0.35f, WHITE);
-            }
-        } else if (m.kind == adventure::MechKind::GoldenIdol) {
-            DrawBrick({p.x, 0.6f, p.z}, 1.3f, 1.2f, 1.3f, {146, 138, 126, 255}, 2, 2);
-            if (!m.activated) {
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.14f, 0.96f));
-                float bob = std::sin(elapsedTime_ * 4.5f) * 0.14f;
-                DrawCylLit({p.x, 1.35f + bob, p.z}, 0.38f, 0.95f, {255, 214, 52, 255});
-                DrawSphereLit({p.x, 2.45f + bob, p.z}, 0.36f, {255, 224, 72, 255});
-            }
-        } else if (m.kind == adventure::MechKind::TwinPlateA || m.kind == adventure::MechKind::TwinPlateB) {
-            pbr_.SetMaterial(legoPlastic);
-            Color c = m.activated ? Color{76, 226, 122, 255} : Color{242, 92, 76, 255};
-            DrawBrick({p.x, 0.10f, p.z}, 1.7f, 0.20f, 1.7f, c, 2, 2);
-        }
-        pbr_.SetMaterial(legoPlastic);
-    }
-
-    // Secret Golden Artifact Relic
-    const auto& art = world_.GetArtifact();
-    if (art.unlocked && !art.collected) {
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.14f, 0.96f));
-        Vector3 ap = ToRayVec(art.pos);
-        ap.y += std::sin(elapsedTime_ * 4.2f) * 0.18f;
-        DrawBrick(ap, 0.85f, 0.85f, 0.85f, {255, 216, 48, 255}, 2, 2, elapsedTime_ * 95.0f);
-        pbr_.SetMaterial(legoPlastic);
-    }
-}
-
-void AdventureScene::DrawBuilds3D() const {
-    duel::PBRMaterialParams legoPlastic{duel::PBRMaterialType::Standard, 0.22f, 0.05f, 0.0f, 0.0f};
-
-    for (const auto& b : world_.GetBuilds()) {
-        if (!b.unlocked) continue;
-        Vector3 p = ToRayVec(b.pos);
-
-        if (!b.completed) {
-            // Iconic Bouncing Bricks 3D pile + animated bricks flying into assembled silhouette!
-            pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(1.6f));
-            DrawCylinder({p.x, 0.05f, p.z}, b.radius * 0.85f, b.radius * 0.85f, 0.04f, 24,
-                         ColorAlpha((b.beingBuiltByP1 || b.beingBuiltByP2) ? Palette::UI_GREEN : Palette::UI_GOLD, 0.42f));
-
-            pbr_.SetMaterial(legoPlastic);
-            int totalBricks = 7;
-            int snappedBricks = static_cast<int>(b.progress * static_cast<float>(totalBricks));
-            for (int k = 0; k < totalBricks; ++k) {
-                float phase = elapsedTime_ * 7.5f + static_cast<float>(k) * 1.1f;
-                float hop = std::fabs(std::sin(phase)) * ((b.beingBuiltByP1 || b.beingBuiltByP2) ? 0.65f : 0.34f);
-                float ang = static_cast<float>(k) * (2.0f * kPi / static_cast<float>(totalBricks));
-                Vector3 pilePos{p.x + std::cos(ang) * 0.95f, 0.24f + hop, p.z + std::sin(ang) * 0.85f};
-                Vector3 builtPos{p.x + (static_cast<float>(k % 3) - 1.0f) * 0.65f, 0.35f + static_cast<float>(k / 3) * 0.55f, p.z};
-
-                if (k < snappedBricks) {
-                    DrawBrick(builtPos, 0.85f, 0.48f, 0.65f, BrickColorByIdx(k), 2, 1);
-                } else {
-                    DrawBrick(pilePos, 0.72f, 0.38f, 0.46f, BrickColorByIdx(k), 2, 1, elapsedTime_ * 45.0f + static_cast<float>(k) * 30.0f);
-                }
-            }
-        } else {
-            // Completed LEGO Structure!
-            pbr_.SetMaterial(legoPlastic);
-            if (b.kind == adventure::BuildKind::StoneBarricade) {
-                DrawBrick({p.x, 1.3f, p.z}, 1.4f, 2.6f, 5.2f, {158, 152, 142, 255}, 2, 5);
-                DrawBrick({p.x, 2.8f, p.z}, 1.6f, 0.55f, 5.4f, Palette::UI_GOLD, 2, 5);
-            } else if (b.kind == adventure::BuildKind::GoldenKey) {
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.16f, 0.94f));
-                DrawBrick({p.x, 1.1f, p.z}, 2.4f, 0.55f, 0.55f, {255, 212, 46, 255}, 3, 1);
-                DrawCylLit({p.x - 1.2f, 0.85f, p.z}, 0.65f, 0.55f, {255, 212, 46, 255});
-            } else if (b.kind == adventure::BuildKind::BossCatapult) {
-                DrawBrick({p.x, 0.45f, p.z}, 2.2f, 0.90f, 1.8f, {154, 96, 48, 255}, 3, 2);
-                DrawBrick({p.x, 1.35f, p.z - 0.3f}, 0.55f, 1.4f, 1.8f, {246, 178, 48, 255}, 1, 2);
-            } else if (b.kind == adventure::BuildKind::BossWhipCrane) {
-                DrawBrick({p.x, 1.8f, p.z}, 0.8f, 3.6f, 0.8f, {168, 112, 52, 255}, 1, 1);
-                DrawBrick({p.x - 1.2f, 3.4f, p.z}, 2.8f, 0.55f, 0.7f, {246, 198, 48, 255}, 3, 1);
-            } else if (b.kind == adventure::BuildKind::BossSunCannon) {
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.18f, 0.92f));
-                DrawBrick({p.x, 0.65f, p.z}, 2.4f, 1.3f, 2.0f, {246, 198, 48, 255}, 3, 2);
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.4f));
-                DrawCylLit({p.x, 1.3f, p.z - 0.6f}, 0.55f, 1.2f, {255, 232, 86, 255});
-            } else if (b.kind == adventure::BuildKind::PlaygroundGate) {
-                // GRAND TUPI & RARA PLAYGROUND GATE!
-                DrawBrick({p.x - 3.0f, 2.3f, p.z}, 1.4f, 4.6f, 1.4f, Palette::TUPI_PRIMARY, 2, 2);
-                DrawBrick({p.x + 3.0f, 2.3f, p.z}, 1.4f, 4.6f, 1.4f, Palette::RARA_PRIMARY, 2, 2);
-                DrawBrick({p.x, 4.9f, p.z}, 7.8f, 1.2f, 1.6f, Palette::UI_GOLD, 6, 2);
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.2f));
-                DrawBoxLit({p.x, 2.2f, p.z}, {4.6f, 4.0f, 0.35f}, {116, 248, 198, 255});
-            }
-        }
-    }
-}
-
-void AdventureScene::DrawEnemiesAndBoss3D() const {
-    duel::PBRMaterialParams legoPlastic{duel::PBRMaterialType::Standard, 0.24f, 0.05f, 0.0f, 0.0f};
-    pbr_.SetMaterial(legoPlastic);
-
-    // Stage 2: Giant Rolling LEGO Boulder!
-    const auto& bld = world_.GetBoulder();
-    if (bld.enabled && !bld.destroyed) {
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetStone(0.75f));
-        rlPushMatrix();
-        rlTranslatef(bld.pos.x, bld.pos.y, bld.pos.z);
-        rlRotatef(-bld.rotAngle, 0.0f, 0.0f, 1.0f);
-        DrawSphereLit({0.0f, 0.0f, 0.0f}, bld.radius, {146, 136, 122, 255});
-        // Embossed LEGO boulder brick studs!
-        for (int a = 0; a < 6; ++a) {
-            float rad = static_cast<float>(a) * (kPi / 3.0f);
-            DrawBoxLit({std::cos(rad) * (bld.radius - 0.1f), std::sin(rad) * (bld.radius - 0.1f), 0.0f},
-                       {0.7f, 0.7f, 1.2f}, {122, 114, 102, 255});
-        }
-        rlPopMatrix();
-        pbr_.SetMaterial(legoPlastic);
-    }
-
-    // Brick Slimes & Shielded Temple Guards
-    for (const auto& en : world_.GetEnemies()) {
-        if (!en.alive) continue;
-        Vector3 p = ToRayVec(en.pos);
-        float hop = (en.kind == adventure::EnemyKind::BrickSlime) ? std::fabs(std::sin(en.hopPhase)) * 0.38f : 0.0f;
-        Color c = (en.hitFlash > 0.0f) ? WHITE
-                  : ((en.kind == adventure::EnemyKind::BrickSlime) ? Color{86, 212, 82, 255} : Color{186, 62, 54, 255});
-        if (en.kind == adventure::EnemyKind::BrickSlime) {
-            DrawBrick({p.x, p.y + 0.45f + hop, p.z}, 1.05f, 0.85f, 1.05f, c, 2, 2);
-            DrawSphereLit({p.x - 0.22f, p.y + 0.62f + hop, p.z + 0.52f}, 0.10f, {24, 28, 36, 255});
-            DrawSphereLit({p.x + 0.22f, p.y + 0.62f + hop, p.z + 0.52f}, 0.10f, {24, 28, 36, 255});
-        } else {
-            // LEGO Temple Guard Minifig with Golden Shield!
-            DrawBrick({p.x, p.y + 0.9f, p.z}, 0.85f, 1.4f, 0.55f, c, 2, 1);
-            DrawCylLit({p.x, p.y + 1.6f, p.z}, 0.34f, 0.50f, {236, 198, 72, 255});
-            if (en.shielded) {
-                pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.18f, 0.92f));
-                DrawBrick({p.x + en.dir * 0.58f, p.y + 0.95f, p.z + 0.32f}, 0.28f, 1.25f, 0.95f, {252, 206, 54, 255}, 1, 2);
-                pbr_.SetMaterial(legoPlastic);
-            }
-        }
-    }
-
-    // Stage 5: TOWERING 3D LEGO IDOL GOLEM BOSS!
-    const auto& boss = world_.GetBoss();
-    if (boss.enabled && boss.state != adventure::BossState::Defeated) {
-        Vector3 bp = ToRayVec(boss.pos);
-        float breathe = std::sin(elapsedTime_ * 3.8f) * 0.14f;
-        float slamOffset = (boss.state == adventure::BossState::TelegraphSmash) ? 0.65f
-                           : ((boss.state == adventure::BossState::Stunned) ? -0.55f : 0.0f);
-        Color bodyCol = (boss.hitFlash > 0.0f) ? WHITE
-                        : ((boss.state == adventure::BossState::Stunned) ? Color{152, 168, 192, 255} : Color{144, 128, 102, 255});
-        Color goldCol = {252, 204, 48, 255};
-
-        // Massive LEGO Stone Legs & Torso
-        DrawBrick({bp.x - 1.15f, 0.85f, bp.z}, 1.3f, 1.7f, 1.4f, bodyCol, 2, 2);
-        DrawBrick({bp.x + 1.15f, 0.85f, bp.z}, 1.3f, 1.7f, 1.4f, bodyCol, 2, 2);
-        DrawBrick({bp.x, 2.55f + breathe + slamOffset * 0.4f, bp.z}, 3.6f, 2.2f, 2.2f, bodyCol, 4, 2);
-
-        // Golden Chest Idol Crest
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.16f, 0.94f));
-        DrawBrick({bp.x, 2.55f + breathe + slamOffset * 0.4f, bp.z + 1.18f}, 1.8f, 1.2f, 0.35f, goldCol, 2, 1);
-
-        // Giant Articulated Stone Fists
-        pbr_.SetMaterial(legoPlastic);
-        float fistY = 1.65f + slamOffset * 1.4f + std::sin(elapsedTime_ * 4.5f) * 0.25f;
-        DrawBrick({bp.x - 2.55f, fistY, bp.z + 0.55f}, 1.35f, 1.45f, 1.35f, bodyCol, 2, 2);
-        DrawBrick({bp.x + 2.55f, fistY, bp.z + 0.55f}, 1.35f, 1.45f, 1.35f, bodyCol, 2, 2);
-
-        // Towering Carved LEGO Idol Head + Glowing Eyes!
-        DrawBrick({bp.x, 4.35f + breathe + slamOffset * 0.5f, bp.z}, 2.4f, 1.7f, 2.0f, bodyCol, 3, 2);
-        DrawBrick({bp.x, 5.40f + breathe + slamOffset * 0.5f, bp.z}, 2.8f, 0.55f, 2.2f, goldCol, 4, 2);
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.4f));
-        Color eyeCol = (boss.state == adventure::BossState::Stunned) ? Color{86, 224, 255, 255} : Color{255, 72, 56, 255};
-        DrawBoxLit({bp.x - 0.55f, 4.45f + breathe + slamOffset * 0.5f, bp.z + 1.05f}, {0.48f, 0.32f, 0.14f}, eyeCol);
-        DrawBoxLit({bp.x + 0.55f, 4.45f + breathe + slamOffset * 0.5f, bp.z + 1.05f}, {0.48f, 0.32f, 0.14f}, eyeCol);
-
-        // Dizzy Golden LEGO Stars orbiting head when Stunned!
-        if (boss.state == adventure::BossState::Stunned) {
-            for (int s = 0; s < 4; ++s) {
-                float ang = elapsedTime_ * 5.0f + static_cast<float>(s) * (kPi * 0.5f);
-                DrawSphereLit({bp.x + std::cos(ang) * 1.8f, 5.95f, bp.z + std::sin(ang) * 1.4f}, 0.24f, Palette::UI_GOLD);
-            }
-        }
-
-        // Expanding Golden Shockwave Ring!
-        if (boss.shockwaveActive) {
-            for (int seg = 0; seg < 28; ++seg) {
-                float ang = static_cast<float>(seg) * (2.0f * kPi / 28.0f);
-                DrawSphereLit({bp.x + std::cos(ang) * boss.shockwaveRadius, 0.25f, bp.z + std::sin(ang) * boss.shockwaveRadius},
-                              0.26f, {255, 196, 52, 255});
-            }
-        }
-    }
-
-    // Active Projectiles (Rara slingshot & Boss thrown LEGO boulders)
-    for (const auto& pr : world_.GetProjectiles()) {
-        pbr_.SetMaterial(duel::DuelPBRRenderer::PresetEmissive(2.0f));
-        DrawSphereLit(ToRayVec(pr.pos), (pr.owner == -1) ? 0.58f : 0.22f,
-                      (pr.owner == -1) ? Color{198, 128, 62, 255} : Palette::RARA_PRIMARY);
-    }
-}
-
-void AdventureScene::DrawStudsAndDebris3D() const {
-    // Gleaming Metallic LEGO Studs!
-    pbr_.SetMaterial(duel::DuelPBRRenderer::PresetMetal(0.14f, 0.96f));
-    for (const auto& s : world_.GetStuds()) {
-        if (s.collected) continue;
-        Color c = {206, 214, 226, 255}; // Silver 10
-        if (s.value >= 10000) c = {196, 86, 248, 255};      // Purple 10,000
-        else if (s.value >= 1000) c = {56, 168, 252, 255};  // Blue 1,000
-        else if (s.value >= 100) c = {255, 212, 48, 255};   // Gold 100
-
-        rlPushMatrix();
-        rlTranslatef(s.pos.x, s.pos.y + std::sin(elapsedTime_ * 5.0f + s.pos.x) * 0.08f, s.pos.z);
-        rlRotatef(elapsedTime_ * 140.0f + s.pos.x * 30.0f, 0.0f, 1.0f, 0.0f);
-        DrawModelEx(unitCyl_, {0.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f}, 90.0f, {0.42f, 0.16f, 0.42f}, c);
-        rlPopMatrix();
-    }
-
-    // Bursting 3D LEGO Brick Debris
-    pbr_.SetMaterial(duel::PBRMaterialParams{duel::PBRMaterialType::Standard, 0.24f, 0.05f, 0.0f, 0.0f});
-    for (const auto& d : world_.GetDebris()) {
-        DrawBrick(ToRayVec(d.pos), 0.36f, 0.24f, 0.24f, BrickColorByIdx(d.colorIndex), 2, 1, d.rotY);
-    }
-}
-
-void AdventureScene::Draw3D(const InputManager& input) const {
-    (void)input;
-    if (!assetsLoaded_) return;
-
-    // Warm Indiana Jones golden-adventure sky gradient backdrop
-    auto st = world_.GetStage();
-    Color skyTop = (st == adventure::StageId::JungleTemple) ? Color{68, 178, 246, 255}
-                   : ((st == adventure::StageId::BossAltar) ? Color{88, 52, 118, 255} : Color{56, 48, 68, 255});
-    Color skyBot = (st == adventure::StageId::JungleTemple) ? Color{212, 242, 255, 255}
-                   : ((st == adventure::StageId::BossAltar) ? Color{236, 138, 72, 255} : Color{148, 108, 76, 255});
-    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), skyTop, skyBot);
-
-    duel::StageLightingRig rig = duel::DuelPBRRenderer::GetNeutralStudioRig();
-    rig.keyDir = {0.42f, 0.82f, 0.38f};
-    rig.keyColor = {2.55f, 2.36f, 2.02f};
-    rig.rimColor = {0.95f, 1.30f, 1.75f};
-    pbr_.BeginStage(cam_, rig);
-    pbr_.SetTime(elapsedTime_);
-    pbr_.SetShadowPass(false);
-
-    BeginMode3D(cam_);
-    DrawEnvironment3D();
-    DrawPropsAndMechanisms3D();
-    DrawBuilds3D();
-    DrawEnemiesAndBoss3D();
-    DrawMinifig(world_.GetPlayers()[0]);
-    DrawMinifig(world_.GetPlayers()[1]);
-    DrawStudsAndDebris3D();
-    EndMode3D();
-}
-
-// ============================================================================
-// 2D STAGE MAP, LEGO HUD & OVERLAYS
+// 2D ILLUSTRATED INDIANA JONES EXPEDITION MAP & POLISHED LEGO HUD
 // ============================================================================
 void AdventureScene::Draw(const InputManager& input) const {
     if (phase_ == AdventurePhase::StageMap) {
@@ -915,6 +750,7 @@ void AdventureScene::Draw(const InputManager& input) const {
         return;
     }
 
+    DrawWorldPopups2D();
     DrawPlayingHUD(input);
     particles_.Draw();
 
@@ -923,16 +759,162 @@ void AdventureScene::Draw(const InputManager& input) const {
     }
 }
 
-void AdventureScene::DrawStageMap(const InputManager& input) const {
-    // Parchment Indiana Jones Treasure Expedition Map backdrop!
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {236, 212, 162, 255}, {198, 162, 108, 255});
+void AdventureScene::DrawCompassRose(Vector2 c, float r) const {
+    // Antique brass Indiana Jones Compass Rose (strict CCW screen-space triangles!)
+    DrawCircle(static_cast<int>(c.x), static_cast<int>(c.y), r + 4.0f, ColorAlpha({92, 58, 28, 255}, 0.50f));
+    DrawCircleLines(static_cast<int>(c.x), static_cast<int>(c.y), r, {132, 86, 42, 210});
+    DrawCircleLines(static_cast<int>(c.x), static_cast<int>(c.y), r * 0.74f, ColorAlpha({148, 98, 48, 255}, 0.65f));
 
-    // Subtle antique map border & dotted expedition trail connecting the 5 Stages
-    DrawRectangleLinesEx({14.0f, 14.0f, SCREEN_WIDTH - 28.0f, SCREEN_HEIGHT - 28.0f}, 4.0f, {126, 84, 42, 255});
+    Color darkBrass = {112, 68, 32, 220};
+    Color goldBrass = {224, 172, 62, 235};
+    // North needle (red/gold)
+    DrawTriangle({c.x, c.y - r * 1.12f}, {c.x - r * 0.20f, c.y}, {c.x + r * 0.20f, c.y}, {198, 56, 46, 235});
+    // South needle
+    DrawTriangle({c.x, c.y + r * 1.05f}, {c.x + r * 0.20f, c.y}, {c.x - r * 0.20f, c.y}, darkBrass);
+    // East needle
+    DrawTriangle({c.x + r * 1.05f, c.y}, {c.x, c.y - r * 0.18f}, {c.x, c.y + r * 0.18f}, goldBrass);
+    // West needle
+    DrawTriangle({c.x - r * 1.05f, c.y}, {c.x, c.y + r * 0.18f}, {c.x, c.y - r * 0.18f}, darkBrass);
+
+    DrawCircle(static_cast<int>(c.x), static_cast<int>(c.y), r * 0.18f, Palette::UI_GOLD);
+    UIHelper::DrawCenteredText("U", static_cast<int>(c.x), static_cast<int>(c.y - r - 15.0f), 11, {98, 52, 24, 235});
+}
+
+void AdventureScene::DrawStageCardDiorama(int stageIdx, Rectangle box, bool unlocked) const {
+    float x = box.x;
+    float y = box.y;
+    float w = box.width;
+    float h = box.height;
+
+    if (stageIdx == 0) {
+        // STAGE 1: Sunlit Mayan Jungle Pyramid, Palm Tree & Sparkling Blue LEGO River!
+        DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                               {46, 162, 242, 255}, {214, 242, 198, 255});
+        DrawCircle(static_cast<int>(x + w * 0.80f), static_cast<int>(y + 24.0f), 14.0f, {255, 240, 148, 255});
+        // Stepped Mayan Temple Pyramid
+        Color pyr = {138, 132, 112, 255};
+        DrawRectangle(static_cast<int>(x + 56), static_cast<int>(y + 72), 88, 22, pyr);
+        DrawRectangle(static_cast<int>(x + 68), static_cast<int>(y + 54), 64, 20, {154, 148, 124, 255});
+        DrawRectangle(static_cast<int>(x + 82), static_cast<int>(y + 38), 36, 18, {168, 162, 138, 255});
+        // Green jungle banks & blue river + wooden LEGO bridge
+        DrawRectangle(static_cast<int>(x), static_cast<int>(y + h - 34), static_cast<int>(w), 34, {72, 178, 76, 255});
+        DrawRectangle(static_cast<int>(x + w * 0.36f), static_cast<int>(y + h - 34), static_cast<int>(w * 0.28f), 34, {42, 168, 242, 255});
+        DrawRectangle(static_cast<int>(x + w * 0.33f), static_cast<int>(y + h - 26), static_cast<int>(w * 0.34f), 11, {178, 112, 54, 255});
+        // Palm Tree silhouette on left
+        DrawRectangle(static_cast<int>(x + 24), static_cast<int>(y + 42), 8, 52, {126, 78, 40, 255});
+        DrawCircle(static_cast<int>(x + 28), static_cast<int>(y + 38), 16.0f, {52, 168, 66, 255});
+        DrawCircle(static_cast<int>(x + 16), static_cast<int>(y + 42), 11.0f, {76, 198, 74, 255});
+        DrawCircle(static_cast<int>(x + 40), static_cast<int>(y + 42), 11.0f, {76, 198, 74, 255});
+    } else if (stageIdx == 1) {
+        // STAGE 2: Torchlit Sandstone Temple Corridor + Giant Rolling LEGO Boulder!
+        DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                               {46, 28, 22, 255}, {148, 92, 46, 255});
+        // Sandstone arch pillars & glowing torches
+        DrawRectangle(static_cast<int>(x + 12), static_cast<int>(y + 12), 20, static_cast<int>(h - 24), {128, 92, 56, 255});
+        DrawRectangle(static_cast<int>(x + w - 32), static_cast<int>(y + 12), 20, static_cast<int>(h - 24), {128, 92, 56, 255});
+        DrawCircle(static_cast<int>(x + 22), static_cast<int>(y + 38), 11.0f, ColorAlpha({255, 168, 52, 255}, 0.55f));
+        DrawCircle(static_cast<int>(x + w - 22), static_cast<int>(y + 38), 11.0f, ColorAlpha({255, 168, 52, 255}, 0.55f));
+        // Floor
+        DrawRectangle(static_cast<int>(x), static_cast<int>(y + h - 28), static_cast<int>(w), 28, {178, 136, 82, 255});
+        // Giant Rolling LEGO Boulder with speed streaks!
+        float bx = x + w * 0.44f;
+        float by = y + h * 0.58f;
+        DrawCircle(static_cast<int>(bx), static_cast<int>(by), 34.0f, {92, 84, 74, 255});
+        DrawCircle(static_cast<int>(bx - 2), static_cast<int>(by - 2), 30.0f, {146, 134, 118, 255});
+        DrawRectangle(static_cast<int>(bx - 14), static_cast<int>(by - 14), 12, 12, {104, 128, 76, 255});
+        DrawRectangle(static_cast<int>(bx + 6), static_cast<int>(by + 4), 12, 10, {118, 108, 94, 255});
+        // Golden Idol gleaming on right!
+        DrawRectangle(static_cast<int>(x + w * 0.72f), static_cast<int>(y + h - 54), 18, 26, Palette::UI_GOLD);
+        DrawCircle(static_cast<int>(x + w * 0.72f + 9), static_cast<int>(y + h - 58), 9.0f, {255, 224, 72, 255});
+    } else if (stageIdx == 2) {
+        // STAGE 3: Dramatic Sunset Gorge, Glowing Cyan Rune Tablet & Golden Whip Arc!
+        DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                               {46, 36, 94, 255}, {238, 132, 74, 255});
+        DrawCircle(static_cast<int>(x + w * 0.5f), static_cast<int>(y + 42), 20.0f, {255, 226, 136, 255});
+        // Left & Right Chasm Cliffs + Center Island
+        DrawRectangle(static_cast<int>(x), static_cast<int>(y + h - 42), 48, 42, {96, 86, 98, 255});
+        DrawRectangle(static_cast<int>(x + w - 48), static_cast<int>(y + h - 42), 48, 42, {96, 86, 98, 255});
+        DrawRectangle(static_cast<int>(x + w * 0.38f), static_cast<int>(y + h - 38), 46, 38, {126, 118, 124, 255});
+        // Glowing Cyan Rune Tablet on island!
+        DrawRectangle(static_cast<int>(x + w * 0.44f), static_cast<int>(y + h - 74), 22, 36, {158, 148, 132, 255});
+        DrawRectangle(static_cast<int>(x + w * 0.47f), static_cast<int>(y + h - 66), 12, 8, {86, 228, 255, 255});
+        DrawRectangle(static_cast<int>(x + w * 0.47f), static_cast<int>(y + h - 54), 12, 6, Palette::UI_GOLD);
+        // Golden whip arc
+        DrawRing({x + 56.0f, y + 48.0f}, 24.0f, 28.0f, 10.0f, 150.0f, 16, Palette::UI_GOLD);
+    } else if (stageIdx == 3) {
+        // STAGE 4: Royal Sapphire & Gold Treasure Vault + Ruby/Emerald Gems + Giant Golden Key!
+        DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                               {22, 34, 68, 255}, {118, 86, 34, 255});
+        // Stepped Gold Pyramid Pile
+        DrawRectangle(static_cast<int>(x + 26), static_cast<int>(y + h - 30), static_cast<int>(w - 52), 30, {226, 178, 46, 255});
+        DrawRectangle(static_cast<int>(x + 48), static_cast<int>(y + h - 50), static_cast<int>(w - 96), 22, {248, 206, 56, 255});
+        // Sparkling Gems (CCW screen-space triangles!)
+        DrawTriangle({x + 36, y + h - 30}, {x + 56, y + h - 30}, {x + 46, y + h - 58}, {248, 56, 86, 255});
+        DrawTriangle({x + w - 56, y + h - 30}, {x + w - 36, y + h - 30}, {x + w - 46, y + h - 60}, {56, 232, 142, 255});
+        // Giant Golden Key gleaming in center!
+        DrawCircle(static_cast<int>(x + 62), static_cast<int>(y + 42), 14.0f, Palette::UI_GOLD);
+        DrawCircle(static_cast<int>(x + 62), static_cast<int>(y + 42), 6.0f, {248, 56, 86, 255});
+        DrawRectangle(static_cast<int>(x + 74), static_cast<int>(y + 37), 62, 10, Palette::UI_GOLD);
+        DrawRectangle(static_cast<int>(x + 114), static_cast<int>(y + 47), 8, 12, Palette::UI_GOLD);
+        DrawRectangle(static_cast<int>(x + 126), static_cast<int>(y + 47), 8, 14, Palette::UI_GOLD);
+    } else {
+        // STAGE 5: Volcanic Molten Lava Moat + Towering Glowing-Eyed Mayan Idol Golem Boss!
+        DrawRectangleGradientV(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h),
+                               {34, 16, 54, 255}, {214, 72, 36, 255});
+        // Glowing lava moat bottom
+        DrawRectangle(static_cast<int>(x), static_cast<int>(y + h - 22), static_cast<int>(w), 22, {255, 112, 32, 255});
+        DrawRectangle(static_cast<int>(x + 18), static_cast<int>(y + h - 14), static_cast<int>(w - 36), 6, {255, 214, 68, 255});
+        // Towering Mayan Idol Golem silhouette!
+        float gx = x + w * 0.5f;
+        DrawRectangle(static_cast<int>(gx - 38), static_cast<int>(y + 48), 76, 48, {118, 104, 88, 255}); // Shoulders
+        DrawRectangle(static_cast<int>(gx - 24), static_cast<int>(y + 24), 48, 30, {136, 120, 98, 255}); // Head
+        DrawRectangle(static_cast<int>(gx - 30), static_cast<int>(y + 14), 60, 12, Palette::UI_GOLD);    // Crown!
+        // Glowing Ruby Boss Eyes & Molten Chest Core!
+        DrawRectangle(static_cast<int>(gx - 15), static_cast<int>(y + 34), 10, 6, {255, 58, 48, 255});
+        DrawRectangle(static_cast<int>(gx + 5),  static_cast<int>(y + 34), 10, 6, {255, 58, 48, 255});
+        DrawCircle(static_cast<int>(gx), static_cast<int>(y + 72), 11.0f, {255, 152, 42, 255});
+        DrawCircle(static_cast<int>(gx), static_cast<int>(y + 72), 6.0f, {255, 234, 122, 255});
+    }
+
+    if (!unlocked) {
+        DrawRectangle(static_cast<int>(x), static_cast<int>(y), static_cast<int>(w), static_cast<int>(h), ColorAlpha({18, 22, 32, 255}, 0.56f));
+        float lx = x + w * 0.5f;
+        float ly = y + h * 0.54f;
+        DrawCircle(static_cast<int>(lx), static_cast<int>(ly - 2.0f), 20.0f, ColorAlpha(Palette::INK, 0.72f));
+        DrawCircleLines(static_cast<int>(lx), static_cast<int>(ly - 10.0f), 9.0f, Palette::UI_GOLD);
+        DrawRectangleRounded({lx - 12.0f, ly - 8.0f, 24.0f, 20.0f}, 0.25f, 6, Palette::UI_GOLD);
+        DrawCircle(static_cast<int>(lx), static_cast<int>(ly + 1.0f), 3.0f, Palette::INK);
+    }
+
+    // Crisp glossy vignette frame border
+    DrawRectangleRoundedLinesEx(box, 0.14f, 8, 2.2f, Palette::INK);
+}
+
+void AdventureScene::DrawStageMap(const InputManager& input) const {
+    // Rich Aged Parchment Indiana Jones Treasure Expedition Map!
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {242, 220, 170, 255}, {198, 160, 102, 255});
+    // Subtle aged parchment corner vignette
+    DrawRectangleGradientH(0, 0, 160, SCREEN_HEIGHT, ColorAlpha({118, 76, 36, 255}, 0.24f), ColorAlpha({118, 76, 36, 255}, 0.0f));
+    DrawRectangleGradientH(SCREEN_WIDTH - 160, 0, 160, SCREEN_HEIGHT, ColorAlpha({118, 76, 36, 255}, 0.0f), ColorAlpha({118, 76, 36, 255}, 0.24f));
+
+    // Double-line antique map border + Brass Corner Stud Rivets
+    DrawRectangleLinesEx({12.0f, 12.0f, SCREEN_WIDTH - 24.0f, SCREEN_HEIGHT - 24.0f}, 4.0f, {118, 76, 36, 255});
+    DrawRectangleLinesEx({20.0f, 20.0f, SCREEN_WIDTH - 40.0f, SCREEN_HEIGHT - 40.0f}, 1.5f, ColorAlpha({146, 98, 48, 255}, 0.72f));
+    const Vector2 rivets[4] = {{26, 26}, {SCREEN_WIDTH - 26, 26}, {26, SCREEN_HEIGHT - 26}, {SCREEN_WIDTH - 26, SCREEN_HEIGHT - 26}};
+    for (Vector2 rv : rivets) {
+        DrawCircle(static_cast<int>(rv.x), static_cast<int>(rv.y), 6.5f, {96, 58, 26, 255});
+        DrawCircle(static_cast<int>(rv.x), static_cast<int>(rv.y), 4.2f, Palette::UI_GOLD);
+    }
+
+    // Ornate Compass Rose in top-right corner of the parchment!
+    DrawCompassRose({SCREEN_WIDTH - 86.0f, 78.0f}, 34.0f);
+
+    // Animated Classic Indy Red Dotted Expedition Route connecting all 5 Stages!
+    float routePulse = std::fmod(elapsedTime_ * 14.0f, 26.0f);
     for (int i = 0; i < 42; ++i) {
-        float x = 110.0f + static_cast<float>(i) * 26.0f;
-        float y = 340.0f + std::sin(static_cast<float>(i) * 0.45f) * 32.0f;
-        DrawCircle(static_cast<int>(x), static_cast<int>(y), 4.5f, ColorAlpha({188, 52, 42, 255}, 0.55f));
+        float x = 104.0f + static_cast<float>(i) * 26.0f + routePulse * 0.25f;
+        float y = 338.0f + std::sin(static_cast<float>(i) * 0.42f) * 34.0f;
+        DrawCircle(static_cast<int>(x), static_cast<int>(y), 4.5f, ColorAlpha({188, 46, 38, 255}, 0.62f));
     }
 
     // Top Navigation Button back to Playground Hub
@@ -942,12 +924,12 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText("< KE TAMAN", static_cast<int>(backHub.x + backHub.width * 0.5f),
                                        static_cast<int>(backHub.y + 11.0f), 14, WHITE, Palette::INK, 1);
 
-    // Header Title Plaque
-    Rectangle header{SCREEN_WIDTH * 0.5f - 344.0f, 16.0f, 688.0f, 118.0f};
+    // Header Wood Title Plaque
+    Rectangle header{SCREEN_WIDTH * 0.5f - 356.0f, 14.0f, 712.0f, 120.0f};
     UIHelper::DrawWoodBanner(header, 0.20f);
-    UIHelper::DrawCenteredOutlinedText("WAHANA EKSPEDISI LEGO (3D BRICKS)", SCREEN_WIDTH / 2, 28, 28, Palette::UI_GOLD, Palette::INK, 2);
+    UIHelper::DrawCenteredOutlinedText("EKSPEDISI GERBANG LEGO (3D BRICKS)", SCREEN_WIDTH / 2, 26, 28, Palette::UI_GOLD, Palette::INK, 2);
     UIHelper::DrawCenteredOutlinedText("Petualangan 5 Stage ala Indiana Jones - Tupi (Tupai) & Rara (Kelinci)!",
-                                       SCREEN_WIDTH / 2, 66, 14, {255, 240, 206, 255}, Palette::INK, 1);
+                                       SCREEN_WIDTH / 2, 64, 14, {255, 240, 206, 255}, Palette::INK, 1);
 
     const auto& save = SaveManager::Get();
     int artCount = 0;
@@ -959,12 +941,12 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
                   save.adventureUnlockedStage, artCount, save.adventureBestStuds);
     UIHelper::DrawCenteredOutlinedText(progBuf, SCREEN_WIDTH / 2, 96, 14, Palette::UI_GREEN, Palette::INK, 1);
 
-    // 5 Illustrated Expedition Stage Cards
+    // 5 Illustrated Expedition Stage Cards with Custom Mini-Diorama Artwork!
     const float cardW = 224.0f;
-    const float cardH = 326.0f;
+    const float cardH = 332.0f;
     const float gap = 20.0f;
     const float startX = SCREEN_WIDTH * 0.5f - (cardW * 5.0f + gap * 4.0f) * 0.5f;
-    const float startY = 178.0f;
+    const float startY = 172.0f;
 
     const Color stageColors[5] = {
         {68, 178, 86, 255},
@@ -989,57 +971,84 @@ void AdventureScene::DrawStageMap(const InputManager& input) const {
         float lift = sel ? (-10.0f + std::sin(elapsedTime_ * 5.0f) * 2.5f) : 0.0f;
         Rectangle r{startX + static_cast<float>(i) * (cardW + gap), startY + lift, cardW, cardH};
 
-        DrawRectangleRounded({r.x + 5.0f, startY + 10.0f, r.width, r.height}, 0.14f, 8, ColorAlpha(Palette::INK, 0.26f));
-        UIHelper::DrawPanel(r, unlocked ? Color{44, 52, 68, 245} : Color{36, 38, 46, 232},
+        DrawRectangleRounded({r.x + 5.0f, startY + 10.0f, r.width, r.height}, 0.14f, 8, ColorAlpha(Palette::INK, 0.28f));
+        UIHelper::DrawPanel(r, unlocked ? Color{40, 48, 64, 248} : Color{36, 38, 46, 232},
                             sel ? Palette::UI_GOLD : (unlocked ? stageColors[i] : Color{96, 98, 108, 255}), 0.14f, sel ? 3.8f : 2.2f);
 
-        // Top Stage Emblem
-        Rectangle artBox{r.x + 12.0f, r.y + 12.0f, r.width - 24.0f, 118.0f};
-        UIHelper::DrawGlossyRect(artBox, unlocked ? stageColors[i] : Color{72, 76, 86, 255},
-                                 {32, 38, 48, 255}, Palette::INK, 0.16f, 2.0f);
+        // Top Stage Mini-Diorama Illustration!
+        Rectangle artBox{r.x + 12.0f, r.y + 12.0f, r.width - 24.0f, 122.0f};
+        DrawStageCardDiorama(i, artBox, unlocked);
+
+        // Crisp Stage Number Pill badge on top-left of diorama
+        Rectangle stPill{artBox.x + 6.0f, artBox.y + 6.0f, 74.0f, 22.0f};
+        DrawRectangleRounded(stPill, 0.45f, 6, ColorAlpha(Palette::INK, 0.80f));
         char stNum[16];
         std::snprintf(stNum, sizeof(stNum), "STAGE %d", i + 1);
-        UIHelper::DrawCenteredOutlinedText(stNum, static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(artBox.y + 18.0f),
-                                           22, Palette::UI_GOLD, Palette::INK, 2);
-        UIHelper::DrawCenteredOutlinedText(unlocked ? (cleared ? "TAMAT!" : "SIAP MAIN") : "TERKUNCI",
-                                           static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(artBox.y + 56.0f),
-                                           16, cleared ? Palette::UI_GREEN : (unlocked ? WHITE : Palette::UI_MUTED), Palette::INK, 1);
-        UIHelper::DrawCenteredText(hasArt ? "Artefak Emas: ADA!" : "Artefak: Belum",
-                                   static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(artBox.y + 88.0f),
-                                   12, hasArt ? Palette::UI_GOLD : Color{216, 224, 236, 220});
+        UIHelper::DrawCenteredOutlinedText(stNum, static_cast<int>(stPill.x + stPill.width * 0.5f),
+                                           static_cast<int>(stPill.y + 4.0f), 11, Palette::UI_GOLD, Palette::INK, 1);
+
+        // Status badge on top-right of diorama
+        Rectangle stStat{artBox.x + artBox.width - 74.0f, artBox.y + 6.0f, 68.0f, 22.0f};
+        DrawRectangleRounded(stStat, 0.45f, 6, unlocked ? (cleared ? Color{42, 168, 86, 235} : Color{48, 128, 212, 235}) : Color{72, 76, 86, 235});
+        UIHelper::DrawCenteredOutlinedText(unlocked ? (cleared ? "TAMAT!" : "SIAP") : "KUNCI",
+                                           static_cast<int>(stStat.x + stStat.width * 0.5f),
+                                           static_cast<int>(stStat.y + 4.0f), 11, WHITE, Palette::INK, 1);
 
         UIHelper::DrawCenteredOutlinedText(shortNames[i], static_cast<int>(r.x + r.width * 0.5f),
-                                           static_cast<int>(r.y + 146.0f), 17, sel ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
+                                           static_cast<int>(r.y + 148.0f), 17, sel ? Palette::UI_GOLD : WHITE, Palette::INK, 1);
         UIHelper::DrawCenteredText(roleTips[i], static_cast<int>(r.x + r.width * 0.5f),
-                                   static_cast<int>(r.y + 178.0f), 12, {206, 224, 242, 255});
+                                   static_cast<int>(r.y + 176.0f), 12, {206, 224, 242, 255});
+
+        // Artifact badge pill
+        Rectangle artPill{r.x + 28.0f, r.y + 204.0f, r.width - 56.0f, 24.0f};
+        DrawRectangleRounded(artPill, 0.45f, 6, hasArt ? ColorAlpha({246, 198, 48, 255}, 0.24f) : ColorAlpha(BLACK, 0.30f));
+        UIHelper::DrawCenteredText(hasArt ? "Artefak Emas: ADA!" : "Artefak Harta: 0/1",
+                                   static_cast<int>(r.x + r.width * 0.5f), static_cast<int>(artPill.y + 5.0f),
+                                   11, hasArt ? Palette::UI_GOLD : Color{186, 198, 214, 230});
 
         if (i == 4) {
             UIHelper::DrawCenteredOutlinedText("HADIAH: TOPI FEDORA INDY!", static_cast<int>(r.x + r.width * 0.5f),
-                                               static_cast<int>(r.y + 206.0f), 11, Palette::UI_AMBER, Palette::INK, 1);
+                                               static_cast<int>(r.y + 236.0f), 11, Palette::UI_AMBER, Palette::INK, 1);
         }
 
-        Rectangle playBtn{r.x + 18.0f, r.y + r.height - 56.0f, r.width - 36.0f, 40.0f};
-        UIHelper::DrawMenuButton(playBtn, unlocked ? (sel ? "BERANGKAT!" : "PILIH") : "TERKUNCI",
+        Rectangle playBtn{r.x + 18.0f, r.y + r.height - 54.0f, r.width - 36.0f, 40.0f};
+        UIHelper::DrawMenuButton(playBtn, unlocked ? (sel ? "MAIN!" : "PILIH") : "TERKUNCI",
                                  sel && unlocked, unlocked ? stageColors[i] : Color{86, 92, 104, 255}, elapsedTime_);
     }
 
     // Bottom Role Legend for Tupi "Indy" (Tupai) & Rara "Explorer" (Kelinci)
-    Rectangle roleBar{SCREEN_WIDTH * 0.5f - 540.0f, SCREEN_HEIGHT - 134.0f, 1080.0f, 106.0f};
+    Rectangle roleBar{SCREEN_WIDTH * 0.5f - 548.0f, SCREEN_HEIGHT - 132.0f, 1096.0f, 104.0f};
     UIHelper::DrawPanel(roleBar, ColorAlpha(Palette::UI_PANEL, 0.94f), Palette::UI_GOLD, 0.22f, 2.4f);
 
-    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {roleBar.x + 56.0f, roleBar.y + 53.0f}, 30.0f);
-    UIHelper::DrawOutlinedText("TUPI SI TUPAI 'INDY' (P1)", static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 16.0f), 17, Palette::TUPI_PRIMARY, Palette::INK, 1);
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {roleBar.x + 56.0f, roleBar.y + 52.0f}, 30.0f);
+    UIHelper::DrawOutlinedText("TUPI SI TUPAI 'INDY' (P1)", static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 15.0f), 17, Palette::TUPI_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("WASD | F/[X] Pukul | G/[Kotak] Rakit & CAMBUK | Space Lompat",
-                             static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 44.0f), 12, WHITE);
+                             static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 42.0f), 12, WHITE);
     UIHelper::DrawTextSmooth("Peran: Tarik kait emas, ayun jurang, & lucuti perisai penjaga!",
-                             static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 68.0f), 12, Palette::UI_GOLD);
+                             static_cast<int>(roleBar.x + 98.0f), static_cast<int>(roleBar.y + 66.0f), 12, Palette::UI_GOLD);
 
-    CharacterRenderer::DrawPortrait(PlayerId::Rara, {roleBar.x + 566.0f, roleBar.y + 53.0f}, 30.0f);
-    UIHelper::DrawOutlinedText("RARA SI KELINCI 'EXPLORER' (P2)", static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 16.0f), 17, Palette::RARA_PRIMARY, Palette::INK, 1);
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, {roleBar.x + 576.0f, roleBar.y + 52.0f}, 30.0f);
+    UIHelper::DrawOutlinedText("RARA SI KELINCI 'EXPLORER' (P2)", static_cast<int>(roleBar.x + 618.0f), static_cast<int>(roleBar.y + 15.0f), 17, Palette::RARA_PRIMARY, Palette::INK, 1);
     UIHelper::DrawTextSmooth("Panah | K/[X] Pukul/Ketapel | L/[Kotak] Rakit & KUNCI PAS | RShift Lompat",
-                             static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 44.0f), 12, WHITE);
+                             static_cast<int>(roleBar.x + 618.0f), static_cast<int>(roleBar.y + 42.0f), 12, WHITE);
     UIHelper::DrawTextSmooth("Peran: Perbaiki mesin, baca prasasti, tembak target & lompat tinggi!",
-                             static_cast<int>(roleBar.x + 608.0f), static_cast<int>(roleBar.y + 68.0f), 12, Palette::UI_GREEN);
+                             static_cast<int>(roleBar.x + 618.0f), static_cast<int>(roleBar.y + 66.0f), 12, Palette::UI_GREEN);
+}
+
+void AdventureScene::DrawWorldPopups2D() const {
+    float scaleX = static_cast<float>(SCREEN_WIDTH) / static_cast<float>(std::max(1, GetScreenWidth()));
+    float scaleY = static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(std::max(1, GetScreenHeight()));
+
+    for (const auto& wp : popups_) {
+        Vector2 sp = GetWorldToScreen(wp.pos, cam_);
+        float vx = sp.x * scaleX;
+        float vy = sp.y * scaleY;
+        if (vx < 30.0f || vx > SCREEN_WIDTH - 30.0f || vy < 50.0f || vy > SCREEN_HEIGHT - 50.0f) continue;
+        float alpha = std::clamp(wp.life / std::max(0.01f, wp.maxLife) * 1.4f, 0.0f, 1.0f);
+        int fontSize = static_cast<int>(16.0f * wp.scale);
+        UIHelper::DrawCenteredOutlinedText(wp.text.c_str(), static_cast<int>(vx), static_cast<int>(vy),
+                                           fontSize, ColorAlpha(wp.color, alpha), ColorAlpha(Palette::INK, alpha), 2);
+    }
 }
 
 void AdventureScene::DrawPlayingHUD(const InputManager& input) const {
@@ -1050,43 +1059,52 @@ void AdventureScene::DrawPlayingHUD(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText("< Peta 5 Stage", static_cast<int>(mapBtn.x + mapBtn.width * 0.5f),
                                        static_cast<int>(mapBtn.y + 8.0f), 13, WHITE, Palette::INK, 1);
 
-    // Classic LEGO Top-Left (P1 Tupi) & Top-Right (P2 Rara) Heart + Portrait HUD!
+    // Classic LEGO Top-Left (P1 Tupi) & Top-Right (P2 Rara) Glossy Heart + Portrait HUD!
     const auto& pls = world_.GetPlayers();
     for (int i = 0; i < 2; ++i) {
         const auto& pl = pls[i];
         Color pCol = (i == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
         float px = (i == 0) ? 182.0f : (SCREEN_WIDTH - 282.0f);
         Rectangle card{px, 10.0f, 264.0f, 64.0f};
-        UIHelper::DrawPanel(card, ColorAlpha(Palette::UI_PANEL, 0.90f), pCol, 0.28f, 2.4f);
+        UIHelper::DrawPanel(card, ColorAlpha(Palette::UI_PANEL, 0.92f), pCol, 0.28f, 2.5f);
         CharacterRenderer::DrawPortrait((i == 0) ? PlayerId::Tupi : PlayerId::Rara, {card.x + 34.0f, card.y + 32.0f}, 21.0f);
         UIHelper::DrawOutlinedText((i == 0) ? "TUPI INDY" : "RARA EXPLORER",
                                    static_cast<int>(card.x + 64.0f), static_cast<int>(card.y + 8.0f), 15, pCol, Palette::INK, 1);
-        // 4 Classic Crisp LEGO Hearts (CCW triangle winding!)
+
+        // 4 Glossy Crisp LEGO Hearts with subtle heartbeat pulse on active heart!
         for (int h = 0; h < pl.maxHearts; ++h) {
             float hx = card.x + 76.0f + static_cast<float>(h) * 30.0f;
-            float hy = card.y + 40.0f;
-            Color hc = (h < pl.hearts) ? Color{244, 54, 68, 255} : Color{68, 72, 86, 255};
-            DrawCircle(static_cast<int>(hx - 5.0f), static_cast<int>(hy - 2.0f), 7.0f, Palette::INK);
-            DrawCircle(static_cast<int>(hx + 5.0f), static_cast<int>(hy - 2.0f), 7.0f, Palette::INK);
-            DrawTriangle({hx - 12.0f, hy - 1.0f}, {hx, hy + 12.5f}, {hx + 12.0f, hy - 1.0f}, Palette::INK);
-            DrawCircle(static_cast<int>(hx - 5.0f), static_cast<int>(hy - 2.0f), 5.2f, hc);
-            DrawCircle(static_cast<int>(hx + 5.0f), static_cast<int>(hy - 2.0f), 5.2f, hc);
-            DrawTriangle({hx - 9.8f, hy - 0.5f}, {hx, hy + 10.2f}, {hx + 9.8f, hy - 0.5f}, hc);
+            float hy = card.y + 41.0f;
+            bool full = (h < pl.hearts);
+            float pulse = (full && h == pl.hearts - 1) ? (1.0f + std::sin(elapsedTime_ * 6.0f) * 0.06f) : 1.0f;
+            Color hc = full ? Color{244, 52, 68, 255} : Color{64, 68, 82, 255};
+            DrawCircle(static_cast<int>(hx - 5.0f * pulse), static_cast<int>(hy - 2.0f * pulse), 7.2f * pulse, Palette::INK);
+            DrawCircle(static_cast<int>(hx + 5.0f * pulse), static_cast<int>(hy - 2.0f * pulse), 7.2f * pulse, Palette::INK);
+            DrawTriangle({hx - 12.0f * pulse, hy - 1.0f * pulse}, {hx, hy + 12.5f * pulse}, {hx + 12.0f * pulse, hy - 1.0f * pulse}, Palette::INK);
+            DrawCircle(static_cast<int>(hx - 5.0f * pulse), static_cast<int>(hy - 2.0f * pulse), 5.3f * pulse, hc);
+            DrawCircle(static_cast<int>(hx + 5.0f * pulse), static_cast<int>(hy - 2.0f * pulse), 5.3f * pulse, hc);
+            DrawTriangle({hx - 9.8f * pulse, hy - 0.5f * pulse}, {hx, hy + 10.2f * pulse}, {hx + 9.8f * pulse, hy - 0.5f * pulse}, hc);
+            if (full) {
+                DrawCircle(static_cast<int>(hx - 5.5f), static_cast<int>(hy - 4.0f), 2.0f, ColorAlpha(WHITE, 0.72f));
+            }
         }
     }
 
-    // Center Studs Counter + True Adventurer Progress Bar!
-    Rectangle centerHud{SCREEN_WIDTH * 0.5f - 184.0f, 10.0f, 368.0f, 68.0f};
-    UIHelper::DrawPanel(centerHud, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.26f, 2.4f);
+    // Center Studs Counter + Spinning Metallic LEGO Stud Coin + True Adventurer Progress Bar!
+    Rectangle centerHud{SCREEN_WIDTH * 0.5f - 188.0f, 10.0f, 376.0f, 68.0f};
+    UIHelper::DrawPanel(centerHud, ColorAlpha(Palette::UI_PANEL, 0.93f), Palette::UI_GOLD, 0.26f, 2.5f);
 
-    // Golden LEGO Stud Coin Icon
-    DrawCircle(static_cast<int>(centerHud.x + 32.0f), static_cast<int>(centerHud.y + 24.0f), 13.0f, Palette::INK);
-    DrawCircle(static_cast<int>(centerHud.x + 32.0f), static_cast<int>(centerHud.y + 24.0f), 10.5f, Palette::UI_GOLD);
-    DrawCircle(static_cast<int>(centerHud.x + 32.0f), static_cast<int>(centerHud.y + 24.0f), 5.5f, {255, 240, 152, 255});
+    float coinScale = 1.0f + studHudPop_ * 0.24f;
+    float spinX = std::max(0.32f, std::fabs(std::cos(elapsedTime_ * 3.4f)));
+    int cx = static_cast<int>(centerHud.x + 32.0f);
+    int cy = static_cast<int>(centerHud.y + 24.0f);
+    DrawEllipse(cx, cy, 13.5f * coinScale * spinX, 13.5f * coinScale, Palette::INK);
+    DrawEllipse(cx, cy, 10.8f * coinScale * spinX, 10.8f * coinScale, Palette::UI_GOLD);
+    DrawEllipse(cx, cy, 5.5f * coinScale * spinX, 5.5f * coinScale, {255, 244, 168, 255});
 
     char studTxt[64];
     std::snprintf(studTxt, sizeof(studTxt), "%d STUDS", world_.GetStudsTotal());
-    UIHelper::DrawOutlinedText(studTxt, static_cast<int>(centerHud.x + 54.0f), static_cast<int>(centerHud.y + 13.0f),
+    UIHelper::DrawOutlinedText(studTxt, static_cast<int>(centerHud.x + 54.0f), static_cast<int>(centerHud.y + 12.0f),
                                20, Palette::UI_GOLD, Palette::INK, 2);
 
     const char* artTxt = world_.GetArtifact().collected ? "ARTEFAK: 1/1!" : "ARTEFAK: 0/1";
@@ -1103,32 +1121,36 @@ void AdventureScene::DrawPlayingHUD(const InputManager& input) const {
     // Stage 5 Boss HP Bar!
     const auto& boss = world_.GetBoss();
     if (boss.enabled && boss.state != adventure::BossState::Defeated) {
-        Rectangle bossBar{SCREEN_WIDTH * 0.5f - 216.0f, 82.0f, 432.0f, 36.0f};
-        UIHelper::DrawPanel(bossBar, ColorAlpha({46, 22, 28, 255}, 0.92f), {252, 118, 72, 255}, 0.35f, 2.4f);
-        UIHelper::DrawOutlinedText("BOSS: GOLEM BERHALA LEGO", static_cast<int>(bossBar.x + 16.0f),
-                                   static_cast<int>(bossBar.y + 9.0f), 15, Palette::UI_GOLD, Palette::INK, 1);
+        Rectangle bossBar{SCREEN_WIDTH * 0.5f - 224.0f, 82.0f, 448.0f, 38.0f};
+        UIHelper::DrawPanel(bossBar, ColorAlpha({46, 18, 26, 255}, 0.94f), {252, 124, 62, 255}, 0.36f, 2.5f);
+        UIHelper::DrawOutlinedText("BOSS: GOLEM BERHALA LEGO", static_cast<int>(bossBar.x + 18.0f),
+                                   static_cast<int>(bossBar.y + 10.0f), 15, Palette::UI_GOLD, Palette::INK, 1);
         for (int h = 0; h < boss.maxHp; ++h) {
-            float hx = bossBar.x + bossBar.width - 110.0f + static_cast<float>(h) * 34.0f;
-            float hy = bossBar.y + 18.0f;
-            Color hc = (h < boss.hp) ? Color{248, 62, 72, 255} : Color{64, 54, 58, 255};
-            DrawCircle(static_cast<int>(hx), static_cast<int>(hy), 10.5f, Palette::INK);
-            DrawCircle(static_cast<int>(hx), static_cast<int>(hy), 8.2f, hc);
+            float hx = bossBar.x + bossBar.width - 114.0f + static_cast<float>(h) * 36.0f;
+            float hy = bossBar.y + 19.0f;
+            bool alive = (h < boss.hp);
+            Color hc = alive ? Color{252, 62, 72, 255} : Color{64, 52, 58, 255};
+            DrawCircle(static_cast<int>(hx), static_cast<int>(hy), 11.5f, Palette::INK);
+            DrawCircle(static_cast<int>(hx), static_cast<int>(hy), 9.0f, hc);
+            if (alive) {
+                DrawCircle(static_cast<int>(hx - 2.5f), static_cast<int>(hy - 2.5f), 2.8f, ColorAlpha(WHITE, 0.7f));
+            }
         }
     }
 
     // Floating 3D->2D Build Progress Bars above active unlocked BuildProjects!
+    float scaleX = static_cast<float>(SCREEN_WIDTH) / static_cast<float>(std::max(1, GetScreenWidth()));
+    float scaleY = static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(std::max(1, GetScreenHeight()));
     for (const auto& b : world_.GetBuilds()) {
         if (!b.unlocked || b.completed) continue;
-        Vector3 worldPos{b.pos.x, b.pos.y + 2.0f, b.pos.z};
-        Vector2 sp = GetWorldToScreen(worldPos, cam_);
-        // Convert backbuffer coords to virtual 1280x720 coords
-        float vx = sp.x * (static_cast<float>(SCREEN_WIDTH) / static_cast<float>(std::max(1, GetScreenWidth())));
-        float vy = sp.y * (static_cast<float>(SCREEN_HEIGHT) / static_cast<float>(std::max(1, GetScreenHeight())));
+        Vector2 sp = GetWorldToScreen({b.pos.x, b.pos.y + 2.25f, b.pos.z}, cam_);
+        float vx = sp.x * scaleX;
+        float vy = sp.y * scaleY;
         if (vx > 40.0f && vx < SCREEN_WIDTH - 40.0f && vy > 70.0f && vy < SCREEN_HEIGHT - 80.0f) {
-            Rectangle pr{vx - 110.0f, vy - 26.0f, 220.0f, 44.0f};
+            Rectangle pr{vx - 112.0f, vy - 26.0f, 224.0f, 44.0f};
             bool coop2x = b.beingBuiltByP1 && b.beingBuiltByP2;
-            UIHelper::DrawPanel(pr, ColorAlpha(Palette::UI_PANEL, 0.90f),
-                                coop2x ? Palette::UI_GREEN : Palette::UI_GOLD, 0.35f, 2.0f);
+            UIHelper::DrawPanel(pr, ColorAlpha(Palette::UI_PANEL, 0.92f),
+                                coop2x ? Palette::UI_GREEN : Palette::UI_GOLD, 0.35f, 2.2f);
             UIHelper::DrawCenteredOutlinedText(b.label.c_str(), static_cast<int>(vx), static_cast<int>(pr.y + 4.0f),
                                                11, Palette::UI_GOLD, Palette::INK, 1);
             UIHelper::DrawProgressBar({pr.x + 10.0f, pr.y + 20.0f, pr.width - 20.0f, 16.0f},
@@ -1138,16 +1160,37 @@ void AdventureScene::DrawPlayingHUD(const InputManager& input) const {
         }
     }
 
+    // Contextual World-Space Action Prompt Pills when near Mechanisms!
+    for (const auto& m : world_.GetMechanisms()) {
+        if (!m.active || m.activated) continue;
+        bool nearPlayer = false;
+        for (int i = 0; i < 2; ++i) {
+            float dx = pls[i].pos.x - m.pos.x;
+            float dz = pls[i].pos.z - m.pos.z;
+            if (std::sqrt(dx * dx + dz * dz) <= m.radius + 1.8f) nearPlayer = true;
+        }
+        if (!nearPlayer) continue;
+        Vector2 sp = GetWorldToScreen({m.pos.x, m.pos.y + 2.75f, m.pos.z}, cam_);
+        float vx = sp.x * scaleX;
+        float vy = sp.y * scaleY;
+        if (vx > 60.0f && vx < SCREEN_WIDTH - 60.0f && vy > 76.0f && vy < SCREEN_HEIGHT - 84.0f) {
+            Rectangle pill{vx - 96.0f, vy - 16.0f, 192.0f, 28.0f};
+            UIHelper::DrawPanel(pill, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.45f, 1.8f);
+            UIHelper::DrawCenteredOutlinedText(m.label.c_str(), static_cast<int>(vx), static_cast<int>(pill.y + 7.0f),
+                                               11, Palette::UI_GOLD, Palette::INK, 1);
+        }
+    }
+
     // Dynamic Event Callout Banner (kept clear of Boss Golem head in Stage 5)
     if (bannerTimer_ > 0.0f && !activeBanner_.empty() && (!boss.enabled || boss.state == adventure::BossState::Defeated)) {
-        Rectangle ban{SCREEN_WIDTH * 0.5f - 310.0f, 90.0f, 620.0f, 44.0f};
+        Rectangle ban{SCREEN_WIDTH * 0.5f - 310.0f, 88.0f, 620.0f, 44.0f};
         UIHelper::DrawPanel(ban, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.42f, 2.6f);
         UIHelper::DrawCenteredOutlinedText(activeBanner_.c_str(), SCREEN_WIDTH / 2, static_cast<int>(ban.y + 11.0f),
                                            18, Palette::UI_GOLD, Palette::INK, 2);
     }
 
     // Bottom Objective & Controls Strip
-    Rectangle foot{SCREEN_WIDTH * 0.5f - 510.0f, SCREEN_HEIGHT - 64.0f, 1020.0f, 52.0f};
+    Rectangle foot{SCREEN_WIDTH * 0.5f - 516.0f, SCREEN_HEIGHT - 64.0f, 1032.0f, 52.0f};
     UIHelper::DrawPanel(foot, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.35f, 2.0f);
     UIHelper::DrawCenteredOutlinedText(world_.GetObjectiveText().c_str(), SCREEN_WIDTH / 2, SCREEN_HEIGHT - 56,
                                        15, Palette::UI_GOLD, Palette::INK, 1);

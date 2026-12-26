@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(TupiRaraPlayground VERSION 2.26.0 LANGUAGES CXX)
+project(TupiRaraPlayground VERSION 2.27.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,6 +61,7 @@ set(SOURCES
     src/scenes/ZombieScene.cpp
     src/scenes/SportScene.cpp
     src/scenes/AdventureScene.cpp
+    src/scenes/AdventureRender3D.cpp
 )
 
 add_executable(${PROJECT_NAME} ${SOURCES})
