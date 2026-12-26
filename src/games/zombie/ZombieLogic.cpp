@@ -11,54 +11,199 @@ namespace zombie {
 
 namespace {
 
-constexpr PlantSpec PLANT_SPECS[PLANT_COUNT] = {
+constexpr PlantSpec PLANT_SPECS[TOTAL_PLANT_TYPES] = {
+    // 8 Classic Base Seeds (0..7)
     {
         PlantType::Sunflower,
         "Bunga Matahari", "Matahari",
-        "Menghasilkan +25 Matahari berkala (lebih cepat di Malam!).",
-        50, 5.0f, 80.0f, 11.0f, {255, 212, 54, 255}
+        "Menghasilkan +25 Matahari berkala (lebih cepat di Malam!).", "",
+        50, 5.0f, 80.0f, 11.0f, {255, 212, 54, 255}, false, FusionTier::Base
     },
     {
         PlantType::Peashooter,
         "Penembak Kacang", "Kacang",
-        "Menembak kacang hijau ke zombie di jalur!",
-        100, 4.5f, 85.0f, 1.45f, {98, 216, 78, 255}
+        "Menembak kacang hijau (22 dmg)! Kacang + Kacang = Ganda x2!", "",
+        100, 4.5f, 85.0f, 1.45f, {98, 216, 78, 255}, false, FusionTier::Base
     },
     {
         PlantType::SnowPea,
         "Kacang Es", "Kacang Es",
-        "Kacang es melambatkan kecepatan & gigitan zombie 50%!",
-        175, 6.0f, 85.0f, 1.50f, {86, 212, 255, 255}
+        "Kacang es melambatkan kecepatan & gigitan zombie 50%!", "",
+        175, 6.0f, 85.0f, 1.50f, {86, 212, 255, 255}, false, FusionTier::Base
     },
     {
         PlantType::WallNut,
         "Kacang Dinding", "Dinding",
-        "Perisai keras 380 HP! Tanam ulang di atasnya untuk sembuhkan!",
-        50, 10.0f, 380.0f, 99.0f, {206, 152, 86, 255}
+        "Perisai keras 380 HP! Dinding sehat + Dinding = Giant Bowling!", "",
+        50, 10.0f, 380.0f, 99.0f, {206, 152, 86, 255}, false, FusionTier::Base
     },
     {
         PlantType::CherryBomb,
         "Bom Ceri", "Bom Ceri",
-        "Ledakan instan 3x3 menyapu semua zombie di sekitarnya (300 dmg)!",
-        150, 16.0f, 120.0f, 0.85f, {244, 66, 86, 255}
+        "Ledakan instan 3x3 (520 dmg) atau Fusion Cherry-shooter / Bomber!", "",
+        150, 16.0f, 120.0f, 0.85f, {244, 66, 86, 255}, false, FusionTier::Base
     },
     {
         PlantType::Repeater,
         "Penembak Ganda", "Ganda x2",
-        "Menembakkan 2 kacang sekaligus tiap serang (44 dmg)!",
-        200, 6.5f, 90.0f, 1.50f, {58, 186, 98, 255}
+        "2 kacang per tembakan! (Juga bisa dari Kacang + Kacang!).", "",
+        200, 6.5f, 90.0f, 1.50f, {58, 186, 98, 255}, false, FusionTier::Base
     },
     {
         PlantType::PotatoMine,
         "Ranjau Kentang", "Kentang",
-        "Murah 25 Sun! Aktif setelah 5 detik, meledak 360 dmg saat diinjak!",
-        25, 12.0f, 80.0f, 5.0f, {194, 148, 92, 255}
+        "Murah 25 Sun! Aktif 5 detik, meledak 560 dmg saat diinjak!", "",
+        25, 12.0f, 80.0f, 5.0f, {194, 148, 92, 255}, false, FusionTier::Base
     },
     {
         PlantType::Jalapeno,
         "Cabai Jalapeno", "Jalapeno",
-        "Membakar SELURUH 1 jalur (320 dmg) & menghilangkan Kabut sementara!",
-        125, 19.0f, 120.0f, 0.70f, {246, 82, 46, 255}
+        "Membakar 1 jalur penuh (540 dmg) & halau Kabut! Bisa di-Fusion!", "",
+        125, 19.0f, 120.0f, 0.70f, {246, 82, 46, 255}, false, FusionTier::Base
+    },
+
+    // Tier 1 Common Fusions (8..22) - Authentic PvZ: Fusion Wiki!
+    {
+        PlantType::TwinSunflower,
+        "Twin Sunflower", "Kembar",
+        "COMMON FUSION: Menghasilkan 2x Matahari (+50 Sun) tiap siklus!",
+        "Matahari + Matahari",
+        100, 5.0f, 130.0f, 10.5f, {255, 224, 68, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::PeaSunflower,
+        "Sunshooter", "SunShoot",
+        "COMMON FUSION: Menembak Sun-Pea emas (26 dmg) & hasilkan +25 Sun!",
+        "Kacang + Matahari",
+        150, 5.0f, 135.0f, 1.45f, {218, 234, 72, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::PeaNut,
+        "Pea-nut", "Pea-Nut",
+        "COMMON FUSION: Perisai 440 HP yang menembak kacang TEMBUS zombie!",
+        "Dinding + Kacang",
+        150, 7.0f, 440.0f, 1.45f, {188, 182, 86, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::GatlingPea,
+        "Gatling Pea", "Gatling",
+        "UPGRADED FUSION: Menembakkan 4 kacang beruntun (bisa di-Fusion lagi!).",
+        "Ganda x2 + Kacang / Ganda x2",
+        300, 8.0f, 150.0f, 1.45f, {48, 178, 86, 255}, true, FusionTier::Upgraded
+    },
+    {
+        PlantType::SnowRepeater,
+        "Snow Repeater", "Snow x2",
+        "UPGRADED FUSION: Menembak 2 kacang es beruntun yang membekukan!",
+        "Kacang Es + Kacang / Ganda x2",
+        275, 7.0f, 145.0f, 1.45f, {82, 224, 255, 255}, true, FusionTier::Upgraded
+    },
+    {
+        PlantType::CherryPeashooter,
+        "Cherry-shooter", "CherryPea",
+        "COMMON FUSION: Menembak Peluru Ceri Meledak (65 dmg splash)!",
+        "Kacang + Bom Ceri",
+        250, 8.0f, 150.0f, 1.70f, {246, 68, 92, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::FlamePeashooter,
+        "Blaze Pea", "BlazePea",
+        "COMMON FUSION: Semburan api saat Fusion + Bola Api 58 dmg & halau kabut!",
+        "Kacang + Jalapeno",
+        225, 8.0f, 150.0f, 1.55f, {255, 118, 42, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::SunNut,
+        "Sun-nut", "Sun-Nut",
+        "COMMON FUSION: Dinding emas 440 HP! Hasilkan Sun berkala & saat digigit!",
+        "Dinding + Matahari",
+        100, 7.0f, 440.0f, 9.5f, {255, 206, 66, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::FrostNut,
+        "Frost-nut", "FrostNut",
+        "COMMON FUSION: Dinding es 460 HP! Membekukan penggigit & tembak es!",
+        "Dinding + Kacang Es",
+        225, 8.0f, 460.0f, 1.80f, {104, 224, 255, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::CherryNut,
+        "Cherry-nut", "CherryNut",
+        "COMMON FUSION: Ledakan Ceri saat Fusion + 460 HP + 3x3 KABOOM saat hancur!",
+        "Dinding + Bom Ceri",
+        200, 9.0f, 460.0f, 99.0f, {238, 66, 86, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::JalapenoNut,
+        "Flame-nut", "FlameNut",
+        "COMMON FUSION: Dinding api 460 HP! Membakar 1 BARIS PENUH saat hancur!",
+        "Dinding + Jalapeno",
+        175, 9.0f, 460.0f, 99.0f, {252, 92, 46, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::PotatoNut,
+        "Mine-nut", "Mine-Nut",
+        "COMMON FUSION: Dinding 440 HP! Gelombang SPUDOW berkala ke depan!",
+        "Dinding + Kentang",
+        75, 8.0f, 440.0f, 6.5f, {206, 146, 84, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::PotatoShooter,
+        "Potato-shooter", "PotatoPea",
+        "COMMON FUSION: Refund +50 Sun! Tembak makin cepat saat zombie dekat + SPUDOW!",
+        "Kacang + Kentang",
+        125, 6.0f, 130.0f, 1.45f, {214, 162, 98, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::SunMine,
+        "Sun Mine", "SunMine",
+        "COMMON FUSION: Ranjau emas cepat aktif (3.5s), meledak + hujan +75 Sun!",
+        "Matahari + Kentang",
+        75, 10.0f, 95.0f, 3.5f, {255, 212, 74, 255}, true, FusionTier::Common
+    },
+    {
+        PlantType::GiantWallNut,
+        "Giant Wall-nut", "GiantNut",
+        "COMMON FUSION: Kenari raksasa langsung MENGGELINDING melindas 1 baris!",
+        "Dinding (Sehat) + Dinding",
+        100, 12.0f, 1200.0f, 99.0f, {222, 166, 94, 255}, true, FusionTier::Common
+    },
+
+    // Tier 2/3 Upgraded & Super Chain Fusions (23..27) - Authentic PvZ: Fusion!
+    {
+        PlantType::CherryBomber,
+        "Cherry-bomber", "Bomber",
+        "SUPER FUSION: Ledakan 3x3 saat Fusion + menembak Bom Ceri 145 dmg luas!",
+        "Cherry-shooter + Bom Ceri",
+        400, 12.0f, 220.0f, 2.35f, {222, 34, 58, 255}, true, FusionTier::Super
+    },
+    {
+        PlantType::GatlingCherry,
+        "Gatling Cherry", "GatCherry",
+        "UPGRADED FUSION: Menembakkan 4 Peluru Ceri Meledak sekaligus!",
+        "Gatling Pea + Bom Ceri / CherryPea + Ganda",
+        450, 10.0f, 200.0f, 1.65f, {244, 54, 72, 255}, true, FusionTier::Upgraded
+    },
+    {
+        PlantType::GatlingSnowPea,
+        "Gatling Snow Pea", "GatSnow",
+        "UPGRADED FUSION: Menembakkan 4 Kacang Es pembeku beruntun super cepat!",
+        "Gatling Pea + Kacang Es / Snow x2 + Ganda",
+        450, 10.0f, 195.0f, 1.45f, {78, 218, 255, 255}, true, FusionTier::Upgraded
+    },
+    {
+        PlantType::GatlingBlaze,
+        "Gatling Blaze", "GatBlaze",
+        "UPGRADED FUSION: Menembakkan 4 Bola Api Jalapeno penghancur Gargantuar!",
+        "Gatling Pea + Jalapeno / BlazePea + Ganda",
+        450, 10.0f, 200.0f, 1.55f, {255, 112, 34, 255}, true, FusionTier::Upgraded
+    },
+    {
+        PlantType::DoubleSunshooter,
+        "Double Sunshooter", "SunShoot2",
+        "UPGRADED FUSION: Menembak 2x Sun-Pea emas & menghasilkan +50 Sun!",
+        "Sunshooter + Matahari / Kembar + Kacang",
+        200, 7.0f, 175.0f, 1.40f, {255, 232, 86, 255}, true, FusionTier::Upgraded
     }
 };
 
@@ -233,8 +378,114 @@ const char* GetBiomeName(LawnBiome biome) {
 }
 
 const PlantSpec& GetPlantSpec(PlantType type) {
-    int idx = std::clamp(static_cast<int>(type), 0, PLANT_COUNT - 1);
+    int idx = std::clamp(static_cast<int>(type), 0, TOTAL_PLANT_TYPES - 1);
     return PLANT_SPECS[idx];
+}
+
+bool TryGetFusionResult(PlantType a, PlantType b, PlantType& outFusion) {
+    auto matchPair = [&](PlantType x, PlantType y) {
+        return (a == x && b == y) || (a == y && b == x);
+    };
+
+    // --- Tier 2 / Tier 3 Upgraded & Super Chain Fusions (check higher chains first!) ---
+    if (matchPair(PlantType::CherryPeashooter, PlantType::CherryBomb)) {
+        outFusion = PlantType::CherryBomber; // SUPER FUSION!
+        return true;
+    }
+    if (matchPair(PlantType::GatlingPea, PlantType::CherryBomb) ||
+        matchPair(PlantType::CherryPeashooter, PlantType::Repeater)) {
+        outFusion = PlantType::GatlingCherry;
+        return true;
+    }
+    if (matchPair(PlantType::GatlingPea, PlantType::SnowPea) ||
+        matchPair(PlantType::SnowRepeater, PlantType::Repeater) ||
+        matchPair(PlantType::SnowRepeater, PlantType::SnowPea)) {
+        outFusion = PlantType::GatlingSnowPea;
+        return true;
+    }
+    if (matchPair(PlantType::GatlingPea, PlantType::Jalapeno) ||
+        matchPair(PlantType::FlamePeashooter, PlantType::Repeater)) {
+        outFusion = PlantType::GatlingBlaze;
+        return true;
+    }
+    if (matchPair(PlantType::PeaSunflower, PlantType::Sunflower) ||
+        matchPair(PlantType::TwinSunflower, PlantType::Peashooter) ||
+        matchPair(PlantType::PeaSunflower, PlantType::Peashooter)) {
+        outFusion = PlantType::DoubleSunshooter;
+        return true;
+    }
+
+    // --- Tier 1 Common Fusions (Authentic PvZ: Fusion Wiki!) ---
+    if (matchPair(PlantType::Peashooter, PlantType::Peashooter)) {
+        outFusion = PlantType::Repeater; // Authentic PvZ Fusion rule!
+        return true;
+    }
+    if (matchPair(PlantType::Sunflower, PlantType::Sunflower)) {
+        outFusion = PlantType::TwinSunflower;
+        return true;
+    }
+    if (matchPair(PlantType::Peashooter, PlantType::Sunflower)) {
+        outFusion = PlantType::PeaSunflower; // Sunshooter!
+        return true;
+    }
+    if (matchPair(PlantType::Peashooter, PlantType::WallNut)) {
+        outFusion = PlantType::PeaNut; // Piercing Pea-nut!
+        return true;
+    }
+    if (matchPair(PlantType::Peashooter, PlantType::PotatoMine)) {
+        outFusion = PlantType::PotatoShooter;
+        return true;
+    }
+    if (matchPair(PlantType::Sunflower, PlantType::PotatoMine)) {
+        outFusion = PlantType::SunMine;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::WallNut)) {
+        outFusion = PlantType::GiantWallNut; // Bowling Giant Wall-nut!
+        return true;
+    }
+    if (matchPair(PlantType::Repeater, PlantType::Repeater) ||
+        matchPair(PlantType::Repeater, PlantType::Peashooter)) {
+        outFusion = PlantType::GatlingPea;
+        return true;
+    }
+    if (matchPair(PlantType::SnowPea, PlantType::Repeater) ||
+        matchPair(PlantType::SnowPea, PlantType::Peashooter) ||
+        matchPair(PlantType::SnowPea, PlantType::SnowPea)) {
+        outFusion = PlantType::SnowRepeater;
+        return true;
+    }
+    if (matchPair(PlantType::Peashooter, PlantType::CherryBomb) ||
+        matchPair(PlantType::Repeater, PlantType::CherryBomb)) {
+        outFusion = PlantType::CherryPeashooter;
+        return true;
+    }
+    if (matchPair(PlantType::Peashooter, PlantType::Jalapeno) ||
+        matchPair(PlantType::Repeater, PlantType::Jalapeno)) {
+        outFusion = PlantType::FlamePeashooter;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::Sunflower)) {
+        outFusion = PlantType::SunNut;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::SnowPea)) {
+        outFusion = PlantType::FrostNut;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::CherryBomb)) {
+        outFusion = PlantType::CherryNut;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::Jalapeno)) {
+        outFusion = PlantType::JalapenoNut;
+        return true;
+    }
+    if (matchPair(PlantType::WallNut, PlantType::PotatoMine)) {
+        outFusion = PlantType::PotatoNut;
+        return true;
+    }
+    return false;
 }
 
 const ZombieInfoSpec& GetZombieInfoSpec(ZombieType type) {
@@ -342,8 +593,7 @@ void ZombieSimulation::SpawnBiomeGraves(int count) {
     while (static_cast<int>(graves_.size()) < count && attempts < 80) {
         ++attempts;
         int r = static_cast<int>(NextRand() % ROWS);
-        if (hasPoolLane_ && r == POOL_ROW) continue;
-        int c = 5 + static_cast<int>(NextRand() % 4); // Columns 5..8
+        int c = 5 + static_cast<int>(NextRand() % 4); // Right-side grass columns 5..8 (never in left 4-col pool!)
         if (HasGraveAt(r, c)) continue;
         graves_.push_back({r, c, static_cast<int>(NextRand() % 3)});
     }
@@ -480,9 +730,29 @@ float ZombieSimulation::GetWaveProgress() const {
     return std::clamp(elapsedTime_ / CLASSIC_FINAL_WAVE_TIME, 0.0f, 1.0f);
 }
 
-int ZombieSimulation::GetEffectivePlantCost(PlantType type, int row) const {
+bool ZombieSimulation::IsPoolTile(int row, int col) const {
+    // First 4 columns from the left (cols 0..3) across ALL 5 rows are the swimming pool!
+    return hasPoolLane_ && row >= 0 && row < ROWS && col >= 0 && col < POOL_COL_COUNT;
+}
+
+bool ZombieSimulation::IsPointInPool(Vector2 pos) const {
+    if (!hasPoolLane_) return false;
+    float poolRight = LAWN_LEFT + POOL_COL_COUNT * CELL_W;
+    return pos.x >= LAWN_LEFT - 6.0f && pos.x <= poolRight - 4.0f &&
+           pos.y >= LAWN_TOP + 2.0f && pos.y <= LAWN_BOTTOM - 2.0f;
+}
+
+bool ZombieSimulation::IsNightAtmosphere() const {
+    // Classic PvZ: Night, Pool, Fog, and Level 5-10 Dr. Zomboss Roof Battle are all nighttime!
+    return biome_ == LawnBiome::Night ||
+           biome_ == LawnBiome::Pool ||
+           biome_ == LawnBiome::Fog ||
+           (biome_ == LawnBiome::Roof && isBossLevel_);
+}
+
+int ZombieSimulation::GetEffectivePlantCost(PlantType type, int row, int col) const {
     int cost = GetPlantSpec(type).sunCost;
-    if (hasPoolLane_ && row == POOL_ROW) {
+    if (IsPoolTile(row, col)) {
         cost += LILYPAD_EXTRA_SUN;
     }
     return cost;
@@ -491,6 +761,26 @@ int ZombieSimulation::GetEffectivePlantCost(PlantType type, int row) const {
 bool ZombieSimulation::HasGraveAt(int row, int col) const {
     for (const auto& g : graves_) {
         if (g.row == row && g.col == col) return true;
+    }
+    return false;
+}
+
+const PlantEntity* ZombieSimulation::GetPlantAt(int row, int col) const {
+    for (const auto& pl : plants_) {
+        if (pl.row == row && pl.col == col && !pl.exploded && pl.hp > 0.0f) {
+            return &pl;
+        }
+    }
+    return nullptr;
+}
+
+bool ZombieSimulation::CanFuseAt(PlantType incoming, int row, int col, PlantType* outResult) const {
+    const PlantEntity* existing = GetPlantAt(row, col);
+    if (existing == nullptr) return false;
+    PlantType fused = PlantType::TwinSunflower;
+    if (TryGetFusionResult(existing->type, incoming, fused)) {
+        if (outResult) *outResult = fused;
+        return true;
     }
     return false;
 }
@@ -523,19 +813,21 @@ bool ZombieSimulation::TryPlantAt(PlayerId actor, PlantType type, int row, int c
     auto& hero = heroes_[static_cast<int>(actor)];
     const auto& spec = GetPlantSpec(type);
     int pIdx = static_cast<int>(type);
-    int effectiveCost = GetEffectivePlantCost(type, row);
-
-    if (sun_ < effectiveCost || hero.seedCooldowns[static_cast<size_t>(pIdx)] > 0.0f) {
+    bool isBaseSeed = (pIdx >= 0 && pIdx < PLANT_COUNT);
+    if (isBaseSeed && hero.seedCooldowns[static_cast<size_t>(pIdx)] > 0.0f) {
         return false;
     }
 
     PlantEntity* existing = FindPlantAt(row, col);
     if (existing != nullptr) {
-        // Wall-Nut first-aid repair! Planting Wall-Nut over a damaged Wall-Nut heals it to full!
+        // 1. Wall-Nut first-aid repair! Planting Wall-Nut over a DAMAGED Wall-Nut (<85% HP) heals it to full!
+        //    (Planting Wall-Nut over a HEALTHY Wall-Nut fuses into Bowling Giant Wall-nut!)
         if (type == PlantType::WallNut && existing->type == PlantType::WallNut && existing->hp < existing->maxHp * 0.85f) {
+            if (sun_ < spec.sunCost) return false;
             sun_ -= spec.sunCost; // Already on LilyPad if in pool!
             existing->hp = existing->maxHp;
-            hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
+            existing->spawnPopTimer = 0.30f;
+            if (isBaseSeed) hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
             hero.plantAnimTimer = 0.25f;
             ZombieEvent ev;
             ev.type = ZombieEventType::PlantPlaced;
@@ -545,11 +837,81 @@ bool ZombieSimulation::TryPlantAt(PlayerId actor, PlantType type, int row, int c
             frameEvents_.push_back(ev);
             return true;
         }
+
+        // 2. Instant Combo Bomb Synergies from PvZ Fusion Wiki (Sun Bomb / Sun Pepper)!
+        bool sunBombCombo = (existing->type == PlantType::Sunflower && type == PlantType::CherryBomb);
+        bool sunPepperCombo = (existing->type == PlantType::Sunflower && type == PlantType::Jalapeno);
+        if (sunBombCombo || sunPepperCombo) {
+            if (sun_ < spec.sunCost) return false;
+            sun_ -= spec.sunCost;
+            if (isBaseSeed) hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
+            hero.plantAnimTimer = 0.30f;
+            Vector2 cPos = GetCellCenter(row, col);
+            if (sunBombCombo) {
+                DetonateCherryBomb(*existing);
+            } else {
+                DetonateJalapeno(*existing);
+            }
+            for (int k = 0; k < 4; ++k) {
+                SpawnSunDirect({cPos.x + (k - 1.5f) * 18.0f, cPos.y - 16.0f}, cPos.y + 18.0f, SUN_ORB_VALUE, false);
+            }
+            existing->exploded = true;
+            return true;
+        }
+
+        // 3. PvZ Fusion! Planting a compatible seed directly onto an existing plant fuses them!
+        PlantType fused = PlantType::TwinSunflower;
+        if (TryGetFusionResult(existing->type, type, fused)) {
+            int fuseCost = spec.sunCost; // Already on LilyPad if in pool!
+            if (sun_ < fuseCost) return false;
+            sun_ -= fuseCost;
+            if (isBaseSeed) hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
+            hero.plantAnimTimer = 0.30f;
+            hero.plantsPlanted++;
+            totalPlantsPlanted_++;
+
+            const auto& fSpec = GetPlantSpec(fused);
+            existing->type = fused;
+            existing->maxHp = fSpec.maxHp;
+            existing->hp = fSpec.maxHp;
+            existing->armed = (fused != PlantType::SunMine);
+            existing->burstRemaining = 0;
+            existing->actionTimer = (fused == PlantType::SunMine) ? fSpec.actionInterval : 0.40f;
+            existing->secondaryTimer = 4.5f;
+            existing->hurtFlash = 0.0f;
+            existing->spawnPopTimer = 0.38f;
+            existing->shootRecoilTimer = 0.0f;
+            existing->rollingX = (fused == PlantType::GiantWallNut) ? GetCellCenter(row, col).x : 0.0f;
+
+            // Authentic PvZ Fusion On-Fusion Bonus Effects!
+            if (fused == PlantType::PotatoShooter) {
+                sun_ += 50; // Wiki: Potato-shooter instantly returns +50 Sun on fusion!
+            } else if (fused == PlantType::CherryBomber || fused == PlantType::CherryNut ||
+                       fused == PlantType::GatlingCherry) {
+                DetonateCherryBomb(*existing); // Wiki: 3x3 Cherry explosion right on fusion!
+            } else if (fused == PlantType::FlamePeashooter || fused == PlantType::GatlingBlaze) {
+                if (hasFog_) fogClearTimer_ = std::max(fogClearTimer_, 6.0f);
+                flameRows_.push_back({row, 0.35f, 0.35f});
+            }
+
+            ZombieEvent ev;
+            ev.type = ZombieEventType::PlantFused;
+            ev.pos = GetCellCenter(row, col);
+            ev.actor = actor;
+            ev.value = static_cast<int>(fused);
+            frameEvents_.push_back(ev);
+            return true;
+        }
+        return false;
+    }
+
+    int effectiveCost = GetEffectivePlantCost(type, row, col);
+    if (sun_ < effectiveCost) {
         return false;
     }
 
     sun_ -= effectiveCost;
-    hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
+    if (isBaseSeed) hero.seedCooldowns[static_cast<size_t>(pIdx)] = spec.cooldown;
     hero.plantAnimTimer = 0.28f;
     hero.plantsPlanted++;
     totalPlantsPlanted_++;
@@ -561,17 +923,22 @@ bool ZombieSimulation::TryPlantAt(PlayerId actor, PlantType type, int row, int c
     pl.col = col;
     pl.hp = spec.maxHp;
     pl.maxHp = spec.maxHp;
-    pl.onLilyPad = (hasPoolLane_ && row == POOL_ROW);
+    pl.onLilyPad = IsPoolTile(row, col);
     pl.onFlowerPot = (biome_ == LawnBiome::Roof);
-    pl.armed = (type != PlantType::PotatoMine);
-    if (type == PlantType::Sunflower) {
+    pl.armed = (type != PlantType::PotatoMine && type != PlantType::SunMine);
+    if (type == PlantType::Sunflower || type == PlantType::TwinSunflower) {
         pl.actionTimer = hasSkySun_ ? 5.5f : 4.2f;
-    } else if (type == PlantType::CherryBomb || type == PlantType::Jalapeno || type == PlantType::PotatoMine) {
+    } else if (type == PlantType::CherryBomb || type == PlantType::Jalapeno ||
+               type == PlantType::PotatoMine || type == PlantType::SunMine) {
         pl.actionTimer = spec.actionInterval;
     } else {
         pl.actionTimer = 0.45f;
     }
+    pl.secondaryTimer = 4.5f;
     pl.animPhase = static_cast<float>(pl.id) * 0.9f;
+    pl.spawnPopTimer = 0.34f;
+    pl.blinkSeed = static_cast<float>(pl.id) * 1.73f;
+    pl.rollingX = (type == PlantType::GiantWallNut) ? GetCellCenter(row, col).x : 0.0f;
     plants_.push_back(pl);
 
     ZombieEvent ev;
@@ -581,6 +948,138 @@ bool ZombieSimulation::TryPlantAt(PlayerId actor, PlantType type, int row, int c
     ev.value = pIdx;
     frameEvents_.push_back(ev);
     return true;
+}
+
+bool ZombieSimulation::TryPickupOrDropPlant(PlayerId actor, int row, int col) {
+    if (phase_ != MatchPhase::Playing) return false;
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+
+    auto& hero = heroes_[static_cast<int>(actor)];
+
+    // Case A: Hero is NOT carrying -> pick up living plant at (row, col)!
+    if (!hero.carryingPlant) {
+        for (auto it = plants_.begin(); it != plants_.end(); ++it) {
+            if (it->row == row && it->col == col && !it->exploded && it->hp > 0.0f) {
+                if (it->type == PlantType::CherryBomb || it->type == PlantType::Jalapeno ||
+                    it->type == PlantType::GiantWallNut) {
+                    return false; // Instant bombs / rolling giant nuts can't be picked up mid-action
+                }
+                hero.carryingPlant = true;
+                hero.carriedType = it->type;
+                hero.carriedHp = it->hp;
+                hero.carriedMaxHp = it->maxHp;
+                hero.carriedArmed = it->armed;
+                hero.plantAnimTimer = 0.22f;
+                int pickedIdx = static_cast<int>(it->type);
+                plants_.erase(it);
+
+                ZombieEvent ev;
+                ev.type = ZombieEventType::PlantPickedUp;
+                ev.pos = GetCellCenter(row, col);
+                ev.actor = actor;
+                ev.value = pickedIdx;
+                frameEvents_.push_back(ev);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Case B: Hero IS carrying -> FUSE onto compatible plant OR drop onto empty tile!
+    if (HasGraveAt(row, col)) return false;
+
+    PlantEntity* existing = FindPlantAt(row, col);
+    if (existing != nullptr) {
+        PlantType fused = PlantType::TwinSunflower;
+        if (TryGetFusionResult(existing->type, hero.carriedType, fused)) {
+            const auto& fSpec = GetPlantSpec(fused);
+            existing->type = fused;
+            existing->maxHp = fSpec.maxHp;
+            existing->hp = fSpec.maxHp;
+            existing->armed = (fused != PlantType::SunMine);
+            existing->burstRemaining = 0;
+            existing->actionTimer = (fused == PlantType::SunMine) ? fSpec.actionInterval : 0.35f;
+            existing->secondaryTimer = 4.2f;
+            existing->hurtFlash = 0.0f;
+            existing->spawnPopTimer = 0.38f;
+            existing->shootRecoilTimer = 0.0f;
+            existing->rollingX = (fused == PlantType::GiantWallNut) ? GetCellCenter(row, col).x : 0.0f;
+            hero.carryingPlant = false;
+            hero.plantAnimTimer = 0.30f;
+
+            if (fused == PlantType::PotatoShooter) {
+                sun_ += 50;
+            } else if (fused == PlantType::CherryBomber || fused == PlantType::CherryNut ||
+                       fused == PlantType::GatlingCherry) {
+                DetonateCherryBomb(*existing);
+            } else if (fused == PlantType::FlamePeashooter || fused == PlantType::GatlingBlaze) {
+                if (hasFog_) fogClearTimer_ = std::max(fogClearTimer_, 6.0f);
+                flameRows_.push_back({row, 0.35f, 0.35f});
+            }
+
+            ZombieEvent ev;
+            ev.type = ZombieEventType::PlantFused;
+            ev.pos = GetCellCenter(row, col);
+            ev.actor = actor;
+            ev.value = static_cast<int>(fused);
+            frameEvents_.push_back(ev);
+            return true;
+        }
+        return false; // Occupied by non-compatible plant
+    }
+
+    // Empty tile -> place carried plant down!
+    PlantEntity pl;
+    pl.id = nextId_++;
+    pl.type = hero.carriedType;
+    pl.row = row;
+    pl.col = col;
+    pl.hp = hero.carriedHp;
+    pl.maxHp = hero.carriedMaxHp;
+    pl.armed = hero.carriedArmed;
+    pl.onLilyPad = IsPoolTile(row, col);
+    pl.onFlowerPot = (biome_ == LawnBiome::Roof);
+    pl.actionTimer = (pl.type == PlantType::Sunflower || pl.type == PlantType::TwinSunflower) ? 4.5f : 0.45f;
+    pl.secondaryTimer = 4.5f;
+    pl.animPhase = static_cast<float>(pl.id) * 0.9f;
+    pl.spawnPopTimer = 0.30f;
+    pl.blinkSeed = static_cast<float>(pl.id) * 1.73f;
+    plants_.push_back(pl);
+
+    hero.carryingPlant = false;
+    hero.plantAnimTimer = 0.24f;
+
+    ZombieEvent ev;
+    ev.type = ZombieEventType::PlantPlaced;
+    ev.pos = GetCellCenter(row, col);
+    ev.actor = actor;
+    ev.value = static_cast<int>(pl.type);
+    frameEvents_.push_back(ev);
+    return true;
+}
+
+bool ZombieSimulation::TryShovelPlantAt(PlayerId actor, int row, int col) {
+    if (phase_ != MatchPhase::Playing) return false;
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+
+    for (auto it = plants_.begin(); it != plants_.end(); ++it) {
+        if (it->row == row && it->col == col && !it->exploded && it->hp > 0.0f) {
+            int digType = static_cast<int>(it->type);
+            plants_.erase(it);
+            sun_ += SHOVEL_REFUND_SUN;
+            auto& hero = heroes_[static_cast<int>(actor)];
+            hero.swingTimer = 0.22f;
+
+            ZombieEvent ev;
+            ev.type = ZombieEventType::PlantShoveled;
+            ev.pos = GetCellCenter(row, col);
+            ev.actor = actor;
+            ev.value = digType;
+            frameEvents_.push_back(ev);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool ZombieSimulation::CollectSunAtPoint(Vector2 pt, float radius) {
@@ -604,6 +1103,32 @@ bool ZombieSimulation::CollectSunAtPoint(Vector2 pt, float radius) {
     return any;
 }
 
+int GetZombieArmorStage(ZombieType type, float hpRatio) {
+    switch (type) {
+        case ZombieType::Conehead:
+            if (hpRatio > 0.66f) return 3;
+            if (hpRatio > 0.46f) return 2;
+            if (hpRatio > 0.34f) return 1;
+            return 0;
+        case ZombieType::Buckethead:
+            if (hpRatio > 0.66f) return 3;
+            if (hpRatio > 0.44f) return 2;
+            if (hpRatio > 0.28f) return 1;
+            return 0;
+        case ZombieType::Football:
+            if (hpRatio > 0.65f) return 3;
+            if (hpRatio > 0.38f) return 2;
+            if (hpRatio > 0.16f) return 1;
+            return 0;
+        case ZombieType::Newspaper:
+            if (hpRatio > 0.74f) return 3;
+            if (hpRatio > 0.52f) return 2;
+            return 0;
+        default:
+            return 0;
+    }
+}
+
 int ZombieSimulation::SpawnZombieDirect(ZombieType type, int row, float x) {
     row = std::clamp(row, 0, ROWS - 1);
     ZombieEntity z;
@@ -613,7 +1138,8 @@ int ZombieSimulation::SpawnZombieDirect(ZombieType type, int row, float x) {
     z.x = x;
     z.y = GetCellCenter(row, 0).y;
     z.animPhase = static_cast<float>(z.id) * 0.7f;
-    z.inPool = (hasPoolLane_ && row == POOL_ROW && type != ZombieType::Zomboss);
+    float poolRightX = LAWN_LEFT + POOL_COL_COUNT * CELL_W - 6.0f;
+    z.inPool = (hasPoolLane_ && type != ZombieType::Zomboss && x <= poolRightX);
 
     switch (type) {
         case ZombieType::Basic:
@@ -675,6 +1201,7 @@ int ZombieSimulation::SpawnZombieDirect(ZombieType type, int row, float x) {
     }
 
     z.hp = z.maxHp;
+    z.lastArmorStage = GetZombieArmorStage(type, 1.0f);
     zombies_.push_back(z);
     return z.id;
 }
@@ -805,8 +1332,31 @@ void ZombieSimulation::UpdateHero(HeroGardener& h, const GardenerCommand& cmd, f
     h.pos.y = std::clamp(h.pos.y, LAWN_TOP + 16.0f, LAWN_BOTTOM - 16.0f);
     h.onLawn = WorldToCell(h.pos, h.hoverRow, h.hoverCol);
 
-    if (cmd.plantPressed) {
-        TryPlantAt(h.id, static_cast<PlantType>(h.selectedPlant), h.hoverRow, h.hoverCol);
+    if (cmd.shovelPressed) {
+        if (h.carryingPlant) {
+            // Shoveling while carrying discards carried plant cleanly for +25 Sun refund!
+            h.carryingPlant = false;
+            sun_ += SHOVEL_REFUND_SUN;
+            h.swingTimer = 0.22f;
+            ZombieEvent ev;
+            ev.type = ZombieEventType::PlantShoveled;
+            ev.pos = h.pos;
+            ev.actor = h.id;
+            ev.value = static_cast<int>(h.carriedType);
+            frameEvents_.push_back(ev);
+        } else {
+            TryShovelPlantAt(h.id, h.hoverRow, h.hoverCol);
+        }
+    }
+
+    if (cmd.pickupFusePressed) {
+        TryPickupOrDropPlant(h.id, h.hoverRow, h.hoverCol);
+    } else if (cmd.plantPressed) {
+        if (h.carryingPlant) {
+            TryPickupOrDropPlant(h.id, h.hoverRow, h.hoverCol);
+        } else {
+            TryPlantAt(h.id, static_cast<PlantType>(h.selectedPlant), h.hoverRow, h.hoverCol);
+        }
     }
 
     if (cmd.attackPressed && h.attackCooldown <= 0.0f) {
@@ -978,6 +1528,9 @@ void ZombieSimulation::UpdatePlants(float dt) {
     for (auto& pl : plants_) {
         pl.animPhase += dt * 3.8f;
         pl.hurtFlash = std::max(0.0f, pl.hurtFlash - dt * 3.0f);
+        pl.shootRecoilTimer = std::max(0.0f, pl.shootRecoilTimer - dt);
+        pl.spawnPopTimer = std::max(0.0f, pl.spawnPopTimer - dt);
+        pl.sunChargeGlow = std::max(0.0f, pl.sunChargeGlow - dt * 2.5f);
         if (pl.hp <= 0.0f || pl.exploded) continue;
 
         const auto& spec = GetPlantSpec(pl.type);
@@ -1001,17 +1554,25 @@ void ZombieSimulation::UpdatePlants(float dt) {
             continue;
         }
 
-        if (pl.type == PlantType::PotatoMine) {
+        if (pl.type == PlantType::PotatoMine || pl.type == PlantType::SunMine) {
             if (!pl.armed) {
                 pl.actionTimer -= dt;
                 if (pl.actionTimer <= 0.0f) {
                     pl.armed = true;
+                    pl.spawnPopTimer = 0.36f; // Energetic pop out of the dirt mound!
                 }
             } else {
                 for (const auto& z : zombies_) {
                     if (z.hp > 0.0f && z.row == pl.row && std::fabs(z.x - cellPos.x) <= 38.0f) {
                         pl.exploded = true;
                         DetonatePotatoMine(pl);
+                        if (pl.type == PlantType::SunMine) {
+                            // Authentic PvZ Fusion Sun Mine rains +75 Sun on detonation!
+                            for (int k = 0; k < 3; ++k) {
+                                SpawnSunDirect({cellPos.x + (k - 1) * 18.0f, cellPos.y - 16.0f},
+                                               cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                            }
+                        }
                         break;
                     }
                 }
@@ -1019,26 +1580,200 @@ void ZombieSimulation::UpdatePlants(float dt) {
             continue;
         }
 
-        if (pl.type == PlantType::Sunflower) {
+        // Authentic PvZ Fusion Bowling Giant Wall-nut: rolls right down the lane crushing EVERY zombie!
+        if (pl.type == PlantType::GiantWallNut) {
+            if (pl.rollingX <= 0.0f) pl.rollingX = cellPos.x;
+            pl.rollingX += 295.0f * dt;
+            pl.animPhase += dt * 7.0f; // Fast rolling spin
+            for (auto& z : zombies_) {
+                if (z.hp <= 0.0f) continue;
+                bool isBoss = (z.type == ZombieType::Zomboss);
+                if (!isBoss && z.row != pl.row) continue;
+                if (std::fabs(z.x - pl.rollingX) <= z.radius + 30.0f) {
+                    z.hp -= 600.0f * dt * 10.0f; // Crushing bowling damage!
+                    z.hitFlash = 1.0f;
+                    if (!isBoss) z.knockbackVelX = std::max(z.knockbackVelX, 220.0f);
+                    if (z.hp <= 0.0f) {
+                        totalZombiesKilled_++;
+                        ZombieEvent kev;
+                        kev.type = ZombieEventType::ZombieKilled;
+                        kev.pos = {z.x, z.y};
+                        frameEvents_.push_back(kev);
+                    }
+                }
+            }
+            if (pl.rollingX > LAWN_RIGHT + 54.0f) {
+                pl.exploded = true;
+            }
+            continue;
+        }
+
+        // Pure Sun Producers: Sunflower & Fusion TwinSunflower (+50 Sun!)
+        if (pl.type == PlantType::Sunflower || pl.type == PlantType::TwinSunflower) {
             pl.actionTimer -= dt;
+            if (pl.actionTimer < 1.6f) {
+                pl.sunChargeGlow = std::clamp(1.0f - pl.actionTimer / 1.6f, 0.0f, 1.0f);
+            }
             if (pl.actionTimer <= 0.0f) {
-                SpawnSunDirect({cellPos.x, cellPos.y - 16.0f}, cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                if (pl.type == PlantType::TwinSunflower) {
+                    SpawnSunDirect({cellPos.x - 10.0f, cellPos.y - 16.0f}, cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                    SpawnSunDirect({cellPos.x + 10.0f, cellPos.y - 16.0f}, cellPos.y + 20.0f, SUN_ORB_VALUE, false);
+                } else {
+                    SpawnSunDirect({cellPos.x, cellPos.y - 16.0f}, cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                }
+                pl.shootRecoilTimer = 0.32f;
+                pl.sunChargeGlow = 1.0f;
                 pl.actionTimer = hasSkySun_ ? spec.actionInterval : (spec.actionInterval * 0.78f);
             }
             continue;
         }
 
+        // Dual-Action Fusion Sun Producers: Sunshooter (PeaSunflower), DoubleSunshooter (+50!), & SunNut!
+        if (pl.type == PlantType::PeaSunflower || pl.type == PlantType::DoubleSunshooter || pl.type == PlantType::SunNut) {
+            pl.secondaryTimer -= dt;
+            if (pl.secondaryTimer < 1.5f) {
+                pl.sunChargeGlow = std::clamp(1.0f - pl.secondaryTimer / 1.5f, 0.0f, 1.0f);
+            }
+            if (pl.secondaryTimer <= 0.0f) {
+                if (pl.type == PlantType::DoubleSunshooter) {
+                    SpawnSunDirect({cellPos.x - 10.0f, cellPos.y - 18.0f}, cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                    SpawnSunDirect({cellPos.x + 10.0f, cellPos.y - 18.0f}, cellPos.y + 20.0f, SUN_ORB_VALUE, false);
+                } else {
+                    SpawnSunDirect({cellPos.x, cellPos.y - 18.0f}, cellPos.y + 18.0f, SUN_ORB_VALUE, false);
+                }
+                pl.shootRecoilTimer = 0.28f;
+                pl.sunChargeGlow = 1.0f;
+                pl.secondaryTimer = hasSkySun_ ? 10.0f : 8.0f;
+            }
+        }
+
+        // Fusion Mine-nut (PotatoNut): periodic SPUDOW shockwave against close zombies without dying!
+        if (pl.type == PlantType::PotatoNut) {
+            pl.secondaryTimer = std::max(0.0f, pl.secondaryTimer - dt);
+            if (pl.secondaryTimer <= 0.0f) {
+                bool hitAny = false;
+                for (auto& z : zombies_) {
+                    if (z.hp > 0.0f && z.row == pl.row && std::fabs(z.x - cellPos.x) <= 68.0f) {
+                        z.hp -= 190.0f;
+                        z.hitFlash = 1.0f;
+                        z.knockbackVelX = std::max(z.knockbackVelX, 175.0f);
+                        if (z.hp <= 0.0f) {
+                            totalZombiesKilled_++;
+                            ZombieEvent kev;
+                            kev.type = ZombieEventType::ZombieKilled;
+                            kev.pos = {z.x, z.y};
+                            frameEvents_.push_back(kev);
+                        }
+                        hitAny = true;
+                    }
+                }
+                if (hitAny) {
+                    pl.secondaryTimer = spec.actionInterval;
+                    pl.shootRecoilTimer = 0.30f;
+                    ZombieEvent ev;
+                    ev.type = ZombieEventType::PotatoExploded;
+                    ev.pos = cellPos;
+                    frameEvents_.push_back(ev);
+                }
+            }
+            continue;
+        }
+
+        // Fusion Potato-shooter proximity SPUDOW detonation if zombie steps right onto it!
+        if (pl.type == PlantType::PotatoShooter && pl.armed) {
+            for (const auto& z : zombies_) {
+                if (z.hp > 0.0f && z.row == pl.row && std::fabs(z.x - cellPos.x) <= 34.0f) {
+                    pl.exploded = true;
+                    DetonatePotatoMine(pl);
+                    // Wiki: releases potato puffs burst in lane on detonation!
+                    for (int k = 0; k < 4; ++k) {
+                        LawnProjectile bp;
+                        bp.kind = ProjKind::PotatoPuff;
+                        bp.row = pl.row;
+                        bp.pos = {cellPos.x + 12.0f + k * 8.0f, cellPos.y - 6.0f + (k - 1.5f) * 7.0f};
+                        bp.vel = {510.0f, (k - 1.5f) * 35.0f};
+                        bp.damage = 32.0f;
+                        bp.radius = 7.5f;
+                        projectiles_.push_back(bp);
+                    }
+                    break;
+                }
+            }
+            if (pl.exploded) continue;
+        }
+
+        auto makePlantProjectile = [&](const PlantEntity& shooter) -> LawnProjectile {
+            LawnProjectile p;
+            p.row = shooter.row;
+            p.pos = {cellPos.x + 24.0f, cellPos.y - 8.0f};
+            p.vel = {470.0f, 0.0f};
+            p.damage = 22.0f;
+
+            switch (shooter.type) {
+                case PlantType::SnowPea:
+                case PlantType::SnowRepeater:
+                case PlantType::FrostNut:
+                case PlantType::GatlingSnowPea:
+                    p.kind = ProjKind::FrostPea;
+                    p.chillDuration = 4.8f;
+                    break;
+                case PlantType::CherryPeashooter:
+                case PlantType::GatlingCherry:
+                    p.kind = ProjKind::CherryPea;
+                    p.damage = 65.0f;
+                    p.radius = 10.0f;
+                    p.splashRadius = 78.0f;
+                    break;
+                case PlantType::CherryBomber:
+                    p.kind = ProjKind::MegaCherry;
+                    p.damage = 145.0f;
+                    p.radius = 13.0f;
+                    p.vel = {410.0f, 0.0f};
+                    p.splashRadius = 112.0f;
+                    break;
+                case PlantType::FlamePeashooter:
+                case PlantType::GatlingBlaze:
+                    p.kind = ProjKind::FirePea;
+                    p.damage = 58.0f;
+                    p.radius = 10.5f;
+                    p.splashRadius = 64.0f;
+                    break;
+                case PlantType::PeaSunflower:
+                case PlantType::DoubleSunshooter:
+                    p.kind = ProjKind::SunPea;
+                    p.damage = 26.0f;
+                    p.radius = 8.6f;
+                    break;
+                case PlantType::PeaNut:
+                    p.kind = ProjKind::PiercingPea;
+                    p.damage = 24.0f;
+                    p.radius = 8.4f;
+                    p.piercing = true; // Authentic PvZ Fusion Pea-nut pierces zombies!
+                    break;
+                case PlantType::PotatoShooter:
+                    p.kind = ProjKind::PotatoPuff;
+                    p.damage = 30.0f;
+                    p.radius = 7.6f;
+                    p.pos = {cellPos.x + 20.0f, cellPos.y + 2.0f};
+                    break;
+                default:
+                    p.kind = ProjKind::Pea;
+                    break;
+            }
+            return p;
+        };
+
+        // Burst follow-up peas (Repeater x2, SnowRepeater x2, DoubleSunshooter x2, Gatling family x4!)
         if (pl.burstRemaining > 0) {
             pl.burstTimer -= dt;
             if (pl.burstTimer <= 0.0f) {
-                LawnProjectile p;
-                p.kind = ProjKind::Pea;
-                p.row = pl.row;
-                p.pos = {cellPos.x + 24.0f, cellPos.y - 8.0f};
-                p.vel = {460.0f, 0.0f};
-                p.damage = 22.0f;
+                LawnProjectile p = makePlantProjectile(pl);
                 projectiles_.push_back(p);
                 pl.burstRemaining--;
+                bool isGatling = (pl.type == PlantType::GatlingPea || pl.type == PlantType::GatlingCherry ||
+                                  pl.type == PlantType::GatlingSnowPea || pl.type == PlantType::GatlingBlaze);
+                pl.burstTimer = isGatling ? 0.11f : 0.16f;
+                pl.shootRecoilTimer = 0.22f;
                 ZombieEvent ev;
                 ev.type = ZombieEventType::PeaFired;
                 ev.pos = p.pos;
@@ -1046,23 +1781,45 @@ void ZombieSimulation::UpdatePlants(float dt) {
             }
         }
 
-        if (pl.type == PlantType::Peashooter || pl.type == PlantType::SnowPea || pl.type == PlantType::Repeater) {
+        // All Shooting Plants (Base + Authentic PvZ Fusion!)
+        bool isShooter = (pl.type == PlantType::Peashooter || pl.type == PlantType::SnowPea ||
+                          pl.type == PlantType::Repeater || pl.type == PlantType::PeaSunflower ||
+                          pl.type == PlantType::DoubleSunshooter || pl.type == PlantType::PeaNut ||
+                          pl.type == PlantType::GatlingPea || pl.type == PlantType::SnowRepeater ||
+                          pl.type == PlantType::CherryPeashooter || pl.type == PlantType::CherryBomber ||
+                          pl.type == PlantType::FlamePeashooter || pl.type == PlantType::FrostNut ||
+                          pl.type == PlantType::PotatoShooter || pl.type == PlantType::GatlingCherry ||
+                          pl.type == PlantType::GatlingSnowPea || pl.type == PlantType::GatlingBlaze);
+        if (isShooter) {
             pl.actionTimer -= dt;
             if (pl.actionTimer <= 0.0f && HasZombieAheadInRow(pl.row, cellPos.x)) {
-                LawnProjectile p;
-                p.kind = (pl.type == PlantType::SnowPea) ? ProjKind::FrostPea : ProjKind::Pea;
-                p.row = pl.row;
-                p.pos = {cellPos.x + 24.0f, cellPos.y - 8.0f};
-                p.vel = {460.0f, 0.0f};
-                p.damage = 22.0f;
-                p.chillDuration = (pl.type == PlantType::SnowPea) ? 4.5f : 0.0f;
+                LawnProjectile p = makePlantProjectile(pl);
                 projectiles_.push_back(p);
 
-                if (pl.type == PlantType::Repeater) {
+                if (pl.type == PlantType::Repeater || pl.type == PlantType::SnowRepeater ||
+                    pl.type == PlantType::DoubleSunshooter) {
                     pl.burstRemaining = 1;
                     pl.burstTimer = 0.16f;
+                } else if (pl.type == PlantType::GatlingPea || pl.type == PlantType::GatlingCherry ||
+                           pl.type == PlantType::GatlingSnowPea || pl.type == PlantType::GatlingBlaze) {
+                    pl.burstRemaining = 3;
+                    pl.burstTimer = 0.11f;
                 }
-                pl.actionTimer = spec.actionInterval;
+                pl.shootRecoilTimer = 0.26f;
+
+                // Wiki: Potato-shooter ramps fire speed from 1.45s down to 0.48s as zombies approach!
+                if (pl.type == PlantType::PotatoShooter) {
+                    float minDist = 700.0f;
+                    for (const auto& z : zombies_) {
+                        if (z.hp > 0.0f && (z.row == pl.row || z.type == ZombieType::Zomboss) && z.x >= cellPos.x - 10.0f) {
+                            minDist = std::min(minDist, z.x - cellPos.x);
+                        }
+                    }
+                    float t = std::clamp(minDist / 520.0f, 0.0f, 1.0f);
+                    pl.actionTimer = 0.48f + t * 0.97f;
+                } else {
+                    pl.actionTimer = spec.actionInterval;
+                }
 
                 ZombieEvent ev;
                 ev.type = ZombieEventType::PeaFired;
@@ -1092,6 +1849,7 @@ void ZombieSimulation::UpdateProjectiles(float dt) {
 
         for (auto& z : zombies_) {
             if (z.hp <= 0.0f) continue;
+            if (it->piercing && z.id == it->lastHitZombieId) continue;
             bool isBoss = (z.type == ZombieType::Zomboss);
             if (!isBoss && z.row != it->row && std::fabs(z.y - it->pos.y) > CELL_H * 0.42f) continue;
 
@@ -1103,6 +1861,29 @@ void ZombieSimulation::UpdateProjectiles(float dt) {
                 z.hitFlash = 1.0f;
                 if (it->chillDuration > 0.0f && !isBoss) {
                     z.chillTimer = std::max(z.chillTimer, it->chillDuration);
+                }
+
+                // Splash AOE for Fusion CherryPea, MegaCherry & FirePea!
+                if (it->splashRadius > 0.0f) {
+                    float spSq = it->splashRadius * it->splashRadius;
+                    float spDmg = it->damage * 0.55f;
+                    for (auto& oz : zombies_) {
+                        if (&oz == &z || oz.hp <= 0.0f) continue;
+                        if (VecDistSq({oz.x, oz.y}, it->pos) <= spSq) {
+                            oz.hp -= spDmg;
+                            oz.hitFlash = 1.0f;
+                            if (oz.hp <= 0.0f) {
+                                totalZombiesKilled_++;
+                                ZombieEvent kev;
+                                kev.type = ZombieEventType::ZombieKilled;
+                                kev.pos = {oz.x, oz.y};
+                                frameEvents_.push_back(kev);
+                            }
+                        }
+                    }
+                    if (it->kind == ProjKind::FirePea && hasFog_) {
+                        fogClearTimer_ = std::max(fogClearTimer_, 2.5f);
+                    }
                 }
 
                 ZombieEvent hev;
@@ -1118,8 +1899,13 @@ void ZombieSimulation::UpdateProjectiles(float dt) {
                     kev.pos = {z.x, z.y};
                     frameEvents_.push_back(kev);
                 }
-                hit = true;
-                break;
+
+                if (it->piercing) {
+                    it->lastHitZombieId = z.id;
+                } else {
+                    hit = true;
+                    break;
+                }
             }
         }
 
@@ -1138,6 +1924,31 @@ void ZombieSimulation::UpdateZombies(float dt) {
         if (z.hp <= 0.0f) continue;
         z.chillTimer = std::max(0.0f, z.chillTimer - dt);
         z.hitFlash = std::max(0.0f, z.hitFlash - dt * 3.5f);
+        z.armorBreakFlash = std::max(0.0f, z.armorBreakFlash - dt * 3.5f);
+
+        float hpRatio = std::clamp(z.hp / std::max(1.0f, z.maxHp), 0.0f, 1.0f);
+
+        // Universal PvZ arm-drop threshold at 50% HP (all non-Boss zombies)
+        if (z.type != ZombieType::Zomboss && !z.armDropTriggered && hpRatio <= 0.50f) {
+            z.armDropTriggered = true;
+            ZombieEvent aev;
+            aev.type = ZombieEventType::ZombieArmDropped;
+            aev.pos = {z.x - 14.0f, z.y - 4.0f};
+            aev.value = static_cast<int>(z.type);
+            frameEvents_.push_back(aev);
+        }
+
+        // 3-stage armor degradation tracking (Conehead, Buckethead, Football, Newspaper)
+        int curArmorStage = GetZombieArmorStage(z.type, hpRatio);
+        if (curArmorStage < z.lastArmorStage) {
+            z.lastArmorStage = curArmorStage;
+            z.armorBreakFlash = 1.0f;
+            ZombieEvent bev;
+            bev.type = ZombieEventType::ZombieArmorBroken;
+            bev.pos = {z.x, z.y - 26.0f};
+            bev.value = static_cast<int>(z.type);
+            frameEvents_.push_back(bev);
+        }
 
         // Newspaper Zombie enrages when newspaper shield breaks (< 52% HP)!
         if (z.type == ZombieType::Newspaper && !z.enraged && z.hp < z.maxHp * 0.52f) {
@@ -1186,6 +1997,12 @@ void ZombieSimulation::UpdateZombies(float dt) {
             z.knockbackVelX *= std::max(0.0f, 1.0f - dt * 8.0f);
         }
 
+        // First 4 columns from left (cols 0..3, ALL 5 rows) are pool: zombies put on ducky tube upon splashing in!
+        if (hasPoolLane_) {
+            float poolRightX = LAWN_LEFT + POOL_COL_COUNT * CELL_W - 6.0f;
+            z.inPool = (z.x <= poolRightX && z.x >= LAWN_LEFT - 10.0f);
+        }
+
         PlantEntity* targetPlant = nullptr;
         for (auto& pl : plants_) {
             if (pl.hp <= 0.0f || pl.exploded || pl.row != z.row) continue;
@@ -1200,15 +2017,38 @@ void ZombieSimulation::UpdateZombies(float dt) {
 
         if (targetPlant != nullptr) {
             z.isBiting = true;
+            z.biteCycleTimer += dt * (z.enraged ? 13.0f : 8.5f) * chillMult;
+            float prevHp = targetPlant->hp;
             targetPlant->hp -= z.biteDps * chillMult * dt;
             targetPlant->hurtFlash = 0.65f;
+
+            // Reactive PvZ Fusion Wall-Nut effects when bitten!
+            if (targetPlant->type == PlantType::FrostNut) {
+                z.chillTimer = std::max(z.chillTimer, 4.0f);
+            } else if (targetPlant->type == PlantType::JalapenoNut) {
+                z.hp -= 16.0f * dt; // Burns biting zombie!
+            } else if (targetPlant->type == PlantType::SunNut &&
+                       prevHp > targetPlant->maxHp * 0.5f && targetPlant->hp <= targetPlant->maxHp * 0.5f) {
+                Vector2 pPos = GetCellCenter(targetPlant->row, targetPlant->col);
+                SpawnSunDirect({pPos.x, pPos.y - 16.0f}, pPos.y + 18.0f, SUN_ORB_VALUE, false);
+            }
+
             if (targetPlant->hp <= 0.0f) {
-                ZombieEvent ev;
-                ev.type = ZombieEventType::PlantEaten;
-                ev.pos = GetCellCenter(targetPlant->row, targetPlant->col);
-                frameEvents_.push_back(ev);
+                if (targetPlant->type == PlantType::CherryNut) {
+                    targetPlant->exploded = true;
+                    DetonateCherryBomb(*targetPlant);
+                } else if (targetPlant->type == PlantType::JalapenoNut) {
+                    targetPlant->exploded = true;
+                    DetonateJalapeno(*targetPlant);
+                } else {
+                    ZombieEvent ev;
+                    ev.type = ZombieEventType::PlantEaten;
+                    ev.pos = GetCellCenter(targetPlant->row, targetPlant->col);
+                    frameEvents_.push_back(ev);
+                }
             }
         } else {
+            z.biteCycleTimer = std::max(0.0f, z.biteCycleTimer - dt * 6.0f);
             z.x -= z.baseSpeed * chillMult * dt;
         }
 

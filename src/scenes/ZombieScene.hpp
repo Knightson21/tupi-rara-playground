@@ -30,13 +30,17 @@ public:
     void QuickOpenAdventureSelect(int worldIdx = 0);
     void QuickOpenSurvivalSelect();
     void QuickStartAdventureShowcase(int level1To50);
+    void QuickOpenAlmanac(int tab = 0);
+    void QuickShowcaseAllPlants(bool fusionShowcase = false);
+    void QuickShowcaseAllZombies();
+    void QuickShowcaseVfx();
 
 private:
     enum class UiState {
         PvzMainMenu,      // Classic PvZ 1 Tombstone Menu (Adventure, Survival, Level Select, Almanac)
         AdventureSelect,  // 50-Level Adventure Map (5 Worlds x 10 Levels: 1-1 .. 5-10)
         SurvivalSelect,   // 11 Classic PvZ Survival Modes (5 Normal + 5 Hard + 1 Pool Endless)
-        Almanac,          // Classic PvZ Almanac (8 Plants + 7 Zombies)
+        Almanac,          // Classic PvZ Almanac (8 Plants + 20 PvZ Fusion + 7 Zombies)
         Playing
     };
 
@@ -48,6 +52,13 @@ private:
         int fontSize = 18;
         float life = 0.0f;
         float maxLife = 0.85f;
+    };
+
+    struct ExplosionVfx {
+        Vector2 pos{0.0f, 0.0f};
+        bool isPotato = false; // false = Cherry KABOOM!!, true = Potato SPUDOW!!
+        float life = 0.0f;
+        float maxLife = 0.95f;
     };
 
     void StartAdventure(int level1To50);
@@ -74,10 +85,12 @@ private:
     void DrawZombies() const;
     void DrawZombie(const zombie::ZombieEntity& z) const;
     void DrawFlameRows() const;
+    void DrawExplosionVfxs() const;
     void DrawProjectiles() const;
     void DrawSlashArcs() const;
     void DrawHeroes() const;
     void DrawFogOverlay() const;
+    void DrawBiomeAtmosphere() const;
     void DrawSunOrbs() const;
     void DrawFloatingTexts() const;
     void DrawHUD(const InputManager& input) const;
@@ -93,7 +106,7 @@ private:
     int advStageSel_ = 0;        // 0..9 within active world
     bool advUnlockAll_ = false;  // Optional couch co-op free-play unlock toggle
     int survivalSel_ = 0;        // 0..10 (11 Classic PvZ Survival modes)
-    int almanacTab_ = 0;         // 0: Plants (8), 1: Zombies (7)
+    int almanacTab_ = 0;         // 0: Plants (8), 1: PvZ Fusion (20), 2: Zombies (7)
     int almanacSel_ = 0;
     float menuGuard_ = 0.0f;
 
@@ -104,6 +117,7 @@ private:
     zombie::ZombieSimulation sim_;
     ParticleSystem particles_;
     std::vector<FloatingText> floatingTexts_;
+    std::vector<ExplosionVfx> explosions_;
 
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
@@ -114,6 +128,9 @@ private:
     float endInputGuard_ = 0.0f;
     bool resultRecorded_ = false;
     int endSelection_ = 0;
+    bool shovelMouseMode_ = false;
+    int lastSunAmount_ = 0;
+    float sunPopTimer_ = 0.0f;
 };
 
 } // namespace trp

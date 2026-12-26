@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(TupiRaraPlayground VERSION 2.24.0 LANGUAGES CXX)
+project(TupiRaraPlayground VERSION 2.25.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,10 @@ set(SOURCES
     src/graphics/CowRenderer.cpp
     src/graphics/PlaygroundMapRenderer.cpp
     src/graphics/UIHelper.cpp
+    src/graphics/ZombieEnvArt.cpp
+    src/graphics/ZombiePlantArt.cpp
+    src/graphics/ZombieEnemyArt.cpp
+    src/graphics/ZombieUiArt.cpp
     src/games/adusapi/AduSapiLogic.cpp
     src/games/benteng/BentengLogic.cpp
     src/games/labirin/LabirinLogic.cpp

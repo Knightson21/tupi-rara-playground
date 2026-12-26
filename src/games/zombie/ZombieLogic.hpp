@@ -21,12 +21,15 @@ constexpr float CELL_H      = 102.0f;
 constexpr float LAWN_RIGHT  = LAWN_LEFT + COLS * CELL_W;  // 1140.0f
 constexpr float LAWN_BOTTOM = LAWN_TOP + ROWS * CELL_H;   // 642.0f
 
-constexpr int PLANT_COUNT = 8;
+constexpr int PLANT_COUNT = 8;        // 8 Base Seed Bank packets
+constexpr int TOTAL_PLANT_TYPES = 28; // 8 Base + 20 Authentic PvZ Fusion Hybrids (Common + Upgraded + Super)!
 constexpr int ZOMBIE_TYPE_COUNT = 7;
 constexpr int ADVENTURE_LEVEL_COUNT = 50; // 5 Worlds x 10 Levels (1-1 .. 5-10)
 constexpr int SURVIVAL_MODE_COUNT = 11;   // 5 Normal + 5 Hard + 1 Pool Endless
-constexpr int POOL_ROW = 2;
+constexpr int POOL_ROW = 2;               // Reference row (kept for compatibility)
+constexpr int POOL_COL_COUNT = 4;         // First 4 columns from left (cols 0..3, ALL 5 rows) are swimming pool!
 constexpr int LILYPAD_EXTRA_SUN = 25;
+constexpr int SHOVEL_REFUND_SUN = 25;
 
 constexpr int STARTING_SUN = 150;
 constexpr int SUN_ORB_VALUE = 25;
@@ -39,22 +42,54 @@ constexpr float HERO_REVIVE_RADIUS = 72.0f;
 enum class LawnBiome : int {
     Day   = 0, // World 1: Halaman Siang
     Night = 1, // World 2: Halaman Malam (Batu Nisan, tanpa Sun langit)
-    Pool  = 2, // World 3: Kolam Renang Siang (Jalur tengah kolam + Teratai)
-    Fog   = 3, // World 4: Kolam Malam Berkabut (Kabut + Lentera Tupi/Rara)
-    Roof  = 4  // World 5: Atap Rumah Sunset (Pot Bunga + Ambush + Dr. Zomboss 5-10)
+    Pool  = 2, // World 3: Kolam Renang Malam (4 kolom kiri kolam + ban pelampung!)
+    Fog   = 3, // World 4: Kolam Malam Berkabut (4 kolom kiri kolam + Kabut + Lentera)
+    Roof  = 4  // World 5: Atap Rumah (Senja, & Malam Badai khusus Boss 5-10 Dr. Zomboss!)
 };
 
 const char* GetBiomeName(LawnBiome biome);
 
+enum class FusionTier : int {
+    Base     = 0, // 8 Classic Base Plants
+    Common   = 1, // Tier 1 Common Fusion (2 base plants)
+    Upgraded = 2, // Tier 2 Upgraded Chain Fusion (fuse a fusion again!)
+    Super    = 3  // Tier 3 Super Fusion (ultimate high-power fusion!)
+};
+
 enum class PlantType : int {
+    // 8 Classic Base Seeds (0..7)
     Sunflower  = 0, // 50 Sun  - Produces +25 Sun periodically
-    Peashooter = 1, // 100 Sun - Fires green peas (22 dmg)
+    Peashooter = 1, // 100 Sun - Fires green peas (22 dmg); Pea+Pea -> Repeater!
     SnowPea    = 2, // 175 Sun - Fires frost peas (22 dmg + 50% chill slow)
-    WallNut    = 3, // 50 Sun  - Heavy barrier (380 HP, First-Aid repairable)
-    CherryBomb = 4, // 150 Sun - 3x3 instant explosion (300 dmg)
+    WallNut    = 3, // 50 Sun  - Heavy barrier (380 HP; First-Aid if hurt, Giant Wall-nut if healthy!)
+    CherryBomb = 4, // 150 Sun - 3x3 instant explosion (520 dmg)
     Repeater   = 5, // 200 Sun - Fires 2 peas per volley (44 dmg)
-    PotatoMine = 6, // 25 Sun  - Arms in 5s, explodes on contact (360 dmg!)
-    Jalapeno   = 7  // 125 Sun - Burns entire row (320 dmg) & melts Fog!
+    PotatoMine = 6, // 25 Sun  - Arms in 5s, explodes on contact (560 dmg!)
+    Jalapeno   = 7, // 125 Sun - Burns entire row (540 dmg) & melts Fog!
+
+    // Tier 1 Common Fusions (8..22) - Authentic PvZ: Fusion Wiki Recipes!
+    TwinSunflower    = 8,  // Sunflower + Sunflower   -> 2x Sun (+50 Sun)!
+    PeaSunflower     = 9,  // Peashooter + Sunflower  -> Sunshooter: Fires Sun-Peas + makes Sun!
+    PeaNut           = 10, // Peashooter + WallNut    -> Piercing Peas + 440 HP wall!
+    GatlingPea       = 11, // Repeater + Pea/Repeater -> Upgraded: 4-pea machine gun volley!
+    SnowRepeater     = 12, // SnowPea + Pea/Repeater  -> 2x rapid frost peas!
+    CherryPeashooter = 13, // Peashooter + CherryBomb -> Cherry-shooter: Explosive Cherry bullets!
+    FlamePeashooter  = 14, // Peashooter + Jalapeno   -> Blaze Pea: Fire surge on fuse + Fireballs!
+    SunNut           = 15, // WallNut + Sunflower     -> Sun-nut: 440 HP wall makes Sun & drops Sun on bite!
+    FrostNut         = 16, // WallNut + SnowPea       -> Frost-nut: 460 HP ice wall chills biters + fires ice!
+    CherryNut        = 17, // WallNut + CherryBomb    -> Cherry-nut: Blast on fuse + 460 HP + 3x3 KABOOM on break!
+    JalapenoNut      = 18, // WallNut + Jalapeno      -> Flame-nut: 460 HP burns full row on break!
+    PotatoNut        = 19, // WallNut + PotatoMine    -> Mine-nut: 440 HP periodic SPUDOW knockback!
+    PotatoShooter    = 20, // Peashooter + PotatoMine -> Refunds +50 Sun, shoots faster when zombie is near, SPUDOW!
+    SunMine          = 21, // Sunflower + PotatoMine  -> Fast golden mine, explodes & rains +75 Sun!
+    GiantWallNut     = 22, // WallNut + WallNut       -> Bowling Giant Wall-nut rolls down lane crushing ALL zombies!
+
+    // Tier 2/3 Upgraded & Super Chain Fusions (23..27) - Authentic PvZ: Fusion Chains!
+    CherryBomber     = 23, // Cherry-shooter + CherryBomb  -> SUPER: 3x3 blast on fuse + lobs 145 dmg Mega-Cherries!
+    GatlingCherry    = 24, // GatlingPea + CherryBomb      -> UPGRADED: Fires 4 explosive Cherry bullets per volley!
+    GatlingSnowPea   = 25, // GatlingPea + SnowPea         -> UPGRADED: Fires 4 freezing Frost Peas per volley!
+    GatlingBlaze     = 26, // GatlingPea + Jalapeno        -> UPGRADED: Fires 4 blazing Fire Peas per volley!
+    DoubleSunshooter = 27  // Sunshooter + Sunflower       -> UPGRADED: Fires 2x Sun-Peas + generates +50 Sun!
 };
 
 struct PlantSpec {
@@ -62,14 +97,18 @@ struct PlantSpec {
     const char* name = "";
     const char* shortName = "";
     const char* desc = "";
+    const char* recipe = "";
     int sunCost = 50;
     float cooldown = 5.0f;
     float maxHp = 80.0f;
     float actionInterval = 1.5f;
     Color accentColor = WHITE;
+    bool isFusion = false;
+    FusionTier tier = FusionTier::Base;
 };
 
 const PlantSpec& GetPlantSpec(PlantType type);
+bool TryGetFusionResult(PlantType a, PlantType b, PlantType& outFusion);
 
 enum class ZombieType : int {
     Basic      = 0, // Classic garden zombie
@@ -140,14 +179,22 @@ struct PlantEntity {
     float hp = 80.0f;
     float maxHp = 80.0f;
     float actionTimer = 0.0f;
-    float burstTimer = 0.0f; // Repeater 2nd pea delay
+    float secondaryTimer = 4.5f; // Dual-action timer for PvZ Fusion hybrids (Sun production / Mine shockwave)
+    float burstTimer = 0.0f;     // Repeater / GatlingPea / SnowRepeater volley delay
     int burstRemaining = 0;
     float hurtFlash = 0.0f;
     float animPhase = 0.0f;
     bool exploded = false;
-    bool armed = true;       // PotatoMine starts false, arms after 5s!
-    bool onLilyPad = false;  // Auto-placed Lily Pad on Pool row
+    bool armed = true;        // PotatoMine / SunMine starts false, arms after timer!
+    bool onLilyPad = false;   // Auto-placed Lily Pad on left 4-col swimming pool
     bool onFlowerPot = false; // Auto-placed Flower Pot on Roof biome
+    float rollingX = 0.0f;    // Non-zero when GiantWallNut is bowling down its lane!
+
+    // Cosmetic HD animation state (zero gameplay impact)
+    float shootRecoilTimer = 0.0f; // Squash/stretch cheek puff & kickback on shot/sun emit
+    float spawnPopTimer = 0.34f;   // Elastic pop-in bounce when planted, fused, or armed
+    float sunChargeGlow = 0.0f;    // 0..1 golden charge buildup before emitting Sun
+    float blinkSeed = 0.0f;        // Per-plant async blinking phase seed
 };
 
 struct GraveStone {
@@ -179,15 +226,30 @@ struct ZombieEntity {
     float animPhase = 0.0f;
     bool isBiting = false;
     bool enraged = false;      // Newspaper zombie after paper breaks!
-    bool inPool = false;       // Wearing yellow rubber ducky tube on Pool row!
+    bool inPool = false;       // Wearing yellow rubber ducky tube in left 4-col pool!
     float bossActionTimer = 0.0f; // Zomboss summon / stomp cadence
+
+    // Cosmetic HD damage & animation state (zero gameplay impact)
+    float biteCycleTimer = 0.0f;
+    bool armDropTriggered = false;
+    float armorBreakFlash = 0.0f;
+    int lastArmorStage = 0;
 };
+
+// Shared 3-stage visual armor threshold helper (3=intact, 2=dented/torn, 1=heavy crack, 0=gone)
+int GetZombieArmorStage(ZombieType type, float hpRatio);
 
 enum class ProjKind {
     Pea,
     FrostPea,
-    Acorn,   // Tupi active ranged bonus
-    Carrot   // Rara active ranged shot (slight chill!)
+    CherryPea,   // Fusion: Explosive Cherry Bullet (AOE splash!)
+    FirePea,     // Fusion: Blazing Jalapeno Fireball (high dmg + melts fog!)
+    SunPea,      // Fusion: Radiant Golden Sun-Pea (Sunshooter / DoubleSunshooter!)
+    PiercingPea, // Fusion: Armored Pea-nut piercing bolt!
+    PotatoPuff,  // Fusion: Rapid Potato-shooter puff!
+    MegaCherry,  // Super Fusion: Giant 145-dmg Cherry-bomber explosive mortar!
+    Acorn,       // Tupi active ranged bonus
+    Carrot       // Rara active ranged shot (slight chill!)
 };
 
 struct LawnProjectile {
@@ -198,6 +260,9 @@ struct LawnProjectile {
     float damage = 22.0f;
     float radius = 8.0f;
     float chillDuration = 0.0f;
+    float splashRadius = 0.0f;
+    bool piercing = false;
+    int lastHitZombieId = -1;
     float life = 3.0f;
 };
 
@@ -245,6 +310,13 @@ struct HeroGardener {
     int selectedPlant = 0; // 0..PLANT_COUNT-1
     std::array<float, PLANT_COUNT> seedCooldowns{};
 
+    // PvZ Fusion: Pick up and carry a living plant to reposition or fuse onto another!
+    bool carryingPlant = false;
+    PlantType carriedType = PlantType::Sunflower;
+    float carriedHp = 80.0f;
+    float carriedMaxHp = 80.0f;
+    bool carriedArmed = true;
+
     int hoverRow = 2;
     int hoverCol = 1;
     bool onLawn = true;
@@ -261,8 +333,10 @@ struct HeroGardener {
 
 struct GardenerCommand {
     Vector2 move{0.0f, 0.0f};
-    bool plantPressed = false;      // Action 1: Plant selected seed at hero's tile
+    bool plantPressed = false;      // Action 1: Plant selected seed (or Fuse onto compatible plant!)
     bool attackPressed = false;     // Action 2: Direct melee/ranged hero attack vs zombies!
+    bool pickupFusePressed = false; // Action 3 (R / I / Triangle): Pick up plant -> carry -> drop or FUSE!
+    bool shovelPressed = false;     // Action 4 (X / M / Circle): Dig up plant with Shovel (+25 Sun refund)
     bool prevSeedPressed = false;   // Cycle seed left (Q / U / LB)
     bool nextSeedPressed = false;   // Cycle seed right (E / O / RB)
     int directSelectSeed = -1;      // Optional direct 0..7 pick (number keys or Mouse click)
@@ -283,6 +357,9 @@ enum class MatchPhase {
 
 enum class ZombieEventType {
     PlantPlaced,
+    PlantFused,
+    PlantPickedUp,
+    PlantShoveled,
     PlantEaten,
     CherryExploded,
     PotatoExploded,
@@ -290,6 +367,8 @@ enum class ZombieEventType {
     PeaFired,
     HeroAttacked,
     ZombieHit,
+    ZombieArmDropped,
+    ZombieArmorBroken,
     ZombieKilled,
     SunCollected,
     MowerTriggered,
@@ -324,15 +403,22 @@ public:
 
     // Direct actions (also callable from Mouse clicks or deterministic unit tests)
     bool TryPlantAt(PlayerId actor, PlantType type, int row, int col);
+    bool TryPickupOrDropPlant(PlayerId actor, int row, int col);
+    bool TryShovelPlantAt(PlayerId actor, int row, int col);
     bool CollectSunAtPoint(Vector2 pt, float radius = 38.0f);
     int SpawnZombieDirect(ZombieType type, int row, float x = LAWN_RIGHT + 26.0f);
     void SpawnSunDirect(Vector2 pos, float targetY, int value = SUN_ORB_VALUE, bool fromSky = false);
 
-    // Coordinate & cost helpers
+    // Coordinate, fusion & cost helpers
     static Vector2 GetCellCenter(int row, int col);
     static bool WorldToCell(Vector2 pos, int& outRow, int& outCol);
-    int GetEffectivePlantCost(PlantType type, int row) const;
+    bool IsPoolTile(int row, int col) const;
+    bool IsPointInPool(Vector2 pos) const;
+    bool IsNightAtmosphere() const;
+    int GetEffectivePlantCost(PlantType type, int row, int col = 0) const;
     bool HasGraveAt(int row, int col) const;
+    const PlantEntity* GetPlantAt(int row, int col) const;
+    bool CanFuseAt(PlantType incoming, int row, int col, PlantType* outResult = nullptr) const;
 
     // Accessors
     GameMode GetMode() const { return mode_; }
@@ -368,7 +454,9 @@ public:
     const HeroGardener& GetHero(PlayerId id) const { return heroes_[static_cast<int>(id)]; }
     HeroGardener& GetHeroMutable(PlayerId id) { return heroes_[static_cast<int>(id)]; }
     const std::vector<PlantEntity>& GetPlants() const { return plants_; }
+    std::vector<PlantEntity>& GetPlantsMutable() { return plants_; }
     const std::vector<ZombieEntity>& GetZombies() const { return zombies_; }
+    std::vector<ZombieEntity>& GetZombiesMutable() { return zombies_; }
     const std::vector<LawnProjectile>& GetProjectiles() const { return projectiles_; }
     const std::vector<SunOrb>& GetSunOrbs() const { return suns_; }
     const std::array<LawnMower, ROWS>& GetMowers() const { return mowers_; }

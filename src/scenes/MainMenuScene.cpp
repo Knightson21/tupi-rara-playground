@@ -701,7 +701,7 @@ void MainMenuScene::DrawAboutModal() const {
 
     UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, static_cast<int>(modal.y + 62.0f),
                                        26, WHITE, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Versi 2.24.0  |  Tupi si Tupai & Rara si Kelinci (PS3/PS4, Keyboard & Mouse)",
+    UIHelper::DrawCenteredText("Versi 2.25.0  |  Tupi si Tupai & Rara si Kelinci (PS3/PS4, Keyboard & Mouse)",
                                SCREEN_WIDTH / 2, static_cast<int>(modal.y + 96.0f), 14, Palette::UI_GREEN);
 
     Rectangle infoBox{modal.x + 32.0f, modal.y + 128.0f, modal.width - 64.0f, 324.0f};

@@ -61,6 +61,11 @@ int main(int argc, char** argv) {
     bool zombieAdvMenuDemo = false;
     bool zombieSurvMenuDemo = false;
     bool zombieBossDemo = false;
+    int zombieQuickLevel = -1;
+    int zombiePlantsDemo = -1; // 0 = Base 8 + WallNut 3 stages, 1 = 20 PvZ Fusion Hybrids
+    int zombieAlmanacTab = -1; // 0 = Base, 1 = Fusion, 2 = Zombies
+    bool zombieEnemiesDemo = false;
+    bool zombieVfxDemo = false;
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
@@ -129,6 +134,21 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--zombieboss") == 0) {
             startScene = trp::SceneType::KebunZombie;
             zombieBossDemo = true;
+        } else if (std::strcmp(argv[i], "--zombielevel") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieQuickLevel = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--zombieplants") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::KebunZombie;
+            zombiePlantsDemo = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--zombiealmanac") == 0 && i + 1 < argc) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieAlmanacTab = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--zombieenemies") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieEnemiesDemo = true;
+        } else if (std::strcmp(argv[i], "--zombievfx") == 0) {
+            startScene = trp::SceneType::KebunZombie;
+            zombieVfxDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
@@ -250,10 +270,20 @@ int main(int argc, char** argv) {
         if (bolaDemo) {
             bolaRaw->QuickShowcaseDemo();
         }
-        if (zombieBossDemo) {
+        if (zombieAlmanacTab >= 0) {
+            zombieRaw->QuickOpenAlmanac(zombieAlmanacTab);
+        } else if (zombieVfxDemo) {
+            zombieRaw->QuickShowcaseVfx();
+        } else if (zombieEnemiesDemo) {
+            zombieRaw->QuickShowcaseAllZombies();
+        } else if (zombiePlantsDemo >= 0) {
+            zombieRaw->QuickShowcaseAllPlants(zombiePlantsDemo > 0);
+        } else if (zombieQuickLevel >= 1) {
+            zombieRaw->QuickStartAdventureShowcase(zombieQuickLevel);
+        } else if (zombieBossDemo) {
             zombieRaw->QuickStartAdventureShowcase(50);
         } else if (zombieAdvMenuDemo) {
-            zombieRaw->QuickOpenAdventureSelect(4);
+            zombieRaw->QuickOpenAdventureSelect(0);
         } else if (zombieSurvMenuDemo) {
             zombieRaw->QuickOpenSurvivalSelect();
         } else if (zombieEndlessDemo) {

@@ -1,4 +1,4 @@
-# Tupi & Rara Playground v2.24.0 — itch.io & Multi-Platform Release Kit
+# Tupi & Rara Playground v2.25.0 — itch.io & Multi-Platform Release Kit
 
 Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Game Jolt**, dan **GitHub Releases**.
 
@@ -12,8 +12,8 @@ Panduan siap pakai untuk merilis **Tupi & Rara Playground** ke **itch.io**, **Ga
 | **Header Banner** | `docs/itch-assets/banner_1280x480.png` | `1280 × 720 px` (PNG, Widescreen uncropped) |
 | **HD Cover / Game Jolt** | `docs/itch-assets/cover_hd.png` | `1152 × 864 px` (PNG) |
 | **Gallery Screenshots (5–9 gambar)** | `docs/screenshots/01_*.png` .. `09_*.png` | Native `1920 × 1080 px` (1080p MSAA) |
-| **Windows x64 Build (Upload ke itch.io)** | `TupiRaraPlayground-v2.24.0-Windows-x64.zip` *(di `dist/` / GitHub Release)* | Berisi `TupiRaraPlayground.exe`, `CARA_BERMAIN.txt`, `LICENSE.txt`, dan `.itch.toml` (auto-launch di itch.io Desktop App!) |
-| **Linux x64 Build (Opsional)** | `TupiRaraPlayground-v2.24.0-Linux-x64.tar.gz` *(di `dist/` / GitHub Release)* | Native Linux x64 binary + `.itch.toml` |
+| **Windows x64 Build (Upload ke itch.io)** | `TupiRaraPlayground-v2.25.0-Windows-x64.zip` *(di `dist/` / GitHub Release)* | Berisi `TupiRaraPlayground.exe`, `CARA_BERMAIN.txt`, `LICENSE.txt`, dan `.itch.toml` (auto-launch di itch.io Desktop App!) |
+| **Linux x64 Build (Opsional)** | `TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz` *(di `dist/` / GitHub Release)* | Native Linux x64 binary + `.itch.toml` |
 
 ---
 
@@ -79,8 +79,8 @@ Ajak teman atau keluarga bermain bersama **Tupi si Tupai** & **Rara si Kelinci**
 2. Isi Title, Description, Tags, dan Multiplayer checklist dari Bagian 2 & 3 di atas.
 3. Upload Cover Image: `docs/itch-assets/cover_630x500.png` dan 5–9 screenshot dari `docs/screenshots/`.
 4. Di bagian **Uploads**, upload:
-   - `TupiRaraPlayground-v2.24.0-Windows-x64.zip` -> centang **Windows**
-   - `TupiRaraPlayground-v2.24.0-Linux-x64.tar.gz` -> centang **Linux**
+   - `TupiRaraPlayground-v2.25.0-Windows-x64.zip` -> centang **Windows**
+   - `TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz` -> centang **Linux**
 5. Klik **Save & view page**, cek tampilan, lalu ubah Visibility ke **Public**!
 
 ### Opsi B — Otomatis via `butler` CLI (Untuk Update Cepat Berikutnya)
@@ -89,6 +89,6 @@ Ajak teman atau keluarga bermain bersama **Tupi si Tupai** & **Rara si Kelinci**
 butler login
 
 # 2. Push build Windows & Linux langsung ke halaman itch.io kamu
-butler push TupiRaraPlayground-v2.24.0-Windows-x64.zip USERNAME/tupi-rara-playground:windows-x64 --userversion 2.24.0
-butler push TupiRaraPlayground-v2.24.0-Linux-x64.tar.gz USERNAME/tupi-rara-playground:linux-x64 --userversion 2.24.0
+butler push TupiRaraPlayground-v2.25.0-Windows-x64.zip USERNAME/tupi-rara-playground:windows-x64 --userversion 2.25.0
+butler push TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz USERNAME/tupi-rara-playground:linux-x64 --userversion 2.25.0
 ```

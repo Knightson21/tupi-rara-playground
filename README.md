@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.24.0-gold?style=for-the-badge" alt="Version v2.24.0" />
+  <img src="https://img.shields.io/badge/Version-v2.25.0-gold?style=for-the-badge" alt="Version v2.25.0" />
   <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux-0078D6?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Raylib%205.5%20%2B%20OpenGL%203.3-orange?style=for-the-badge" alt="Engine" />
   <img src="https://img.shields.io/badge/Tests-11%2F11%20CTest%20Passing-2ea44f?style=for-the-badge" alt="Tests" />
@@ -22,9 +22,9 @@
 
 | Platform | Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.24.0-Windows-x64.zip (2,4 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.24.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
-| **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe (6,6 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
-| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.24.0-Linux-x64.tar.gz (1,9 MB)](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.24.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
+| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.25.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.25.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
+| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
 | **Verifikasi SHA256** | **[SHA256SUMS.txt](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/SHA256SUMS.txt)** | Checksum resmi paket Windows & Linux |
 
 > **Zero External Files:** 100% grafik 2D hand-drawn, model 3D PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!
@@ -38,10 +38,10 @@
 | ![Menu Utama](docs/screenshots/01_main_menu.png) | ![Boss Golem LEGO 3D](docs/screenshots/03_lego_boss_3d.png) |
 | ![Hub Taman Bermain](docs/screenshots/02_hub_playground.png) | ![Batu Gelinding LEGO 3D](docs/screenshots/04_lego_boulder_3d.png) |
 
-| Gedung Olahraga & Kebun Zombie PvZ Klasik | Duel Taman 3D & Rumah Kostum |
+| Gedung Olahraga & Kebun Zombie PvZ Fusion HD | Duel Taman 3D & Rumah Kostum |
 | :---: | :---: |
 | ![Tenis Taman](docs/screenshots/05_gedung_olahraga_tenis.png) | ![Duel Taman 3D Chibi](docs/screenshots/07_duel_taman_3d.png) |
-| ![Kebun Zombie PvZ Menu & 50 Level](docs/screenshots/09_kebun_zombie.png) | ![Rumah Kostum](docs/screenshots/08_rumah_kostum.png) |
+| ![Kebun Zombie PvZ Fusion HD](docs/screenshots/09_kebun_zombie.png) | ![Rumah Kostum](docs/screenshots/08_rumah_kostum.png) |
 
 ---
 
@@ -50,10 +50,11 @@
 Dari **Menu Utama**, tekan **MULAI BERMAIN** untuk langsung masuk ke Taman Bermain bersama **Tupi si Tupai** dan **Rara si Kelinci**!
 *Filosofi: **"Wahana adalah tombol. Karakter adalah kursor. Taman adalah menu."*** Dekati wahana mana saja lalu tekan **Aksi 1** atau berdiri berdua selama 1,5 detik!
 
-1. **Kebun Zombie (Edisi PvZ Klasik — Menu Khusus, 50 Level Adventure & 11 Mode Survival!):**
-   Punya **Menu Batu Nisan PvZ Klasik** sendiri lengkap dengan **Almanak Kebun** (8 Tanaman termasuk *Ranjau Kentang* & *Cabai Jalapeno*, serta 7 Zombie termasuk *Zombie Koran*, *Gargantuar* & **Boss Dr. Zomboss**!):
-   - **50 Level Petualangan (`1-1` s/d `5-10`)** melintasi **5 Dunia**: *Halaman Siang*, *Halaman Malam* (Batu Nisan, tanpa Sun langit), *Kolam Renang* (Teratai & Zombie Bebek Karet), *Kolam Berkabut* (Lentera Tupi & Rara menembus kabut!), dan *Atap Rumah Sunset* (Pot Bunga + **Boss Level 5-10 Dr. Zomboss**!).
-   - **11 Pilihan Survival Klasik:** 5 Mode Normal (*5 Bendera*: Siang, Malam, Kolam, Kabut, Atap), 5 Mode Keras (*10 Bendera* + Gargantuar), dan **#11 Survival Kolam Tanpa Batas (Endless)**!
+1. **Kebun Zombie (Overhaul Visual Storybook PvZ HD + 20 PvZ Fusion + 50 Level Adventure + 11 Survival!):**
+   Hadir dengan **Menu Batu Nisan Granit Berlumut**, **Almanak Buku Kebun Berkulit** (*Polaroid* + pita merah), dan **HUD Seed-Bank Kayu Ek Tactile**:
+   - **28 Tanaman Hand-Painted HD** (8 Tanaman Dasar Klasik + **20 Tanaman PvZ: Fusion** autentik: *Common, Upgraded, & Super Fusion* termasuk *Cherry-bomber*, *Gatling Snow Pea*, *Gatling Blaze*, *Potato-shooter*, *Sun Mine*, & *Giant Wall-nut* boling!), plus fitur **Angkat Tanaman (`R`/`I`/`Segitiga`) untuk Fusion** dan **Sekop (`X`/`M`/`Bulat`) `+25 Sun`**!
+   - **7 Tipe Zombie Berartikulasi + Damage States:** 3 tahap kerusakan Kerucut/Ember/Koran, tangan copot `< 50% HP`, kristal beku, ban bebek karet di **Kolam Malam 4 Kolom Kiri** (dengan Tupi & Rara memakai ban pelampung!), *Gargantuar* lengkap dengan *Mini-Imp*, & **Boss Level 5-10 Dr. Zomboss Roof Mecha** di atap malam berhujan!
+   - **50 Level Petualangan (`1-1` s/d `5-10`)** melintasi 5 bioma (*Siang*, *Malam*, *Kolam Malam*, *Kolam Berkabut* dengan lentera hero, & *Atap*) + **11 Pilihan Survival Klasik** (5 Normal, 5 Keras, & **#11 Survival Kolam Endless**) + VFX `KABOOM!!`, `SPUDOW!!`, & lidah api Jalapeno!
 2. **Ekspedisi LEGO (Wahana Co-op 3D Bricks — 5 Stage Ala Indiana Jones + Boss Fight Rakit!):**
    Masuki gapura kuil LEGO di sisi tenggara taman! **Tupi si Tupai ("Indy")** dengan ekor tupai melengkung, cambuk & topi Fedora dan **Rara si Kelinci ("Explorer")** dengan telinga kelinci, kunci pas & ketapel berubah menjadi **Minifigure 3D LEGO** mengilap (PBR) untuk menaklukkan 5 Stage & Boss Golem!
 3. **Adu Sapi (Versus 5 Jalur):** Adu kekuatan 5 tipe sapi (termasuk *Sapi Roket* & *Sapi Emas*), boost dorongan, dan mode *Sudden Death*.

@@ -53,9 +53,9 @@ void TestSunflowerAndPeashooterKill() {
     Check(plantedSun && plantedPea, "Tupi & Rara can plant Sunflower and Peashooter");
     Check(sim.GetSun() == 500 - 50 - 100, "Planting deducts exact Sun costs");
 
-    // Duplicate plant on same tile is rejected
-    bool dup = sim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 0, 1);
-    Check(!dup, "Cannot double-plant Peashooter on occupied tile");
+    // Incompatible non-fusion plant on an occupied tile is rejected (Peashooter+Peashooter fuses into Repeater!)
+    bool dup = sim.TryPlantAt(PlayerId::Rara, PlantType::SnowPea, 0, 0);
+    Check(!dup, "Cannot plant incompatible seed on occupied Sunflower tile");
 
     // Move heroes away so they don't interfere
     sim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
@@ -336,17 +336,30 @@ void TestAdventure50AndSurvival11AndNewEntities() {
     Check(endlessSp.isEndless && endlessSp.targetFlags == 0 && endlessSp.biome == LawnBiome::Pool,
           "Survival #11 (index 10) is Pool Endless with infinite flags");
 
-    // 3. Pool Lily Pad extra cost (+25 Sun) on row 2
+    // 3. Left-half Pool (cols 0..4) Lily Pad extra cost (+25 Sun) vs right-half grass (cols 5..8)
     ZombieSimulation poolSim;
     poolSim.StartAdventureLevel(21, 901);
     poolSim.SetAutoSpawnEnabled(false);
     poolSim.SetSun(500);
-    Check(poolSim.GetEffectivePlantCost(PlantType::Peashooter, POOL_ROW) == 125,
-          "Pool lane adds +25 Sun automatic Lily Pad cost");
+    Check(poolSim.GetEffectivePlantCost(PlantType::Peashooter, POOL_ROW, 2) == 125,
+          "Left-half pool lane (col 2) adds +25 Sun automatic Lily Pad cost");
+    Check(poolSim.GetEffectivePlantCost(PlantType::Peashooter, POOL_ROW, 6) == 100,
+          "Right-half grass on Row 2 (col 6) has standard 100 Sun cost (no Lily Pad)");
     Check(poolSim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, POOL_ROW, 2),
-          "Planting on Pool row succeeds with Lily Pad");
+          "Planting on left-half Pool row succeeds with Lily Pad");
     Check(poolSim.GetSun() == 500 - 125 && poolSim.GetPlants()[0].onLilyPad,
-          "Pool plant deducts 125 Sun and flags onLilyPad = true");
+          "Pool plant on col 2 deducts 125 Sun and flags onLilyPad = true");
+    Check(poolSim.TryPlantAt(PlayerId::Rara, PlantType::WallNut, POOL_ROW, 6),
+          "Planting on right-half grass of Row 2 succeeds without Lily Pad");
+    Check(!poolSim.GetPlants().back().onLilyPad,
+          "Plant on col 6 of Row 2 sits on grass (onLilyPad = false)");
+    Check(poolSim.IsPointInPool(ZombieSimulation::GetCellCenter(POOL_ROW, 2)) &&
+              !poolSim.IsPointInPool(ZombieSimulation::GetCellCenter(POOL_ROW, 6)),
+          "IsPointInPool detects left-half water and excludes right-half grass");
+    poolSim.SpawnZombieDirect(ZombieType::Basic, POOL_ROW, ZombieSimulation::GetCellCenter(POOL_ROW, 6).x);
+    Check(!poolSim.GetZombies().back().inPool, "Zombie spawned on right-half grass (col 6) starts out of pool");
+    poolSim.SpawnZombieDirect(ZombieType::Basic, POOL_ROW, ZombieSimulation::GetCellCenter(POOL_ROW, 3).x);
+    Check(poolSim.GetZombies().back().inPool, "Zombie inside left-half pool (col 3) wears ducky floatie");
 
     // 4. Potato Mine arms after 5s and detonates on stepping zombie (SPUDOW!)
     ZombieSimulation mineSim;
@@ -398,6 +411,169 @@ void TestAdventure50AndSurvival11AndNewEntities() {
           "Survival: Siang starts in SurvivalFixed mode with 5 target flags");
 }
 
+void TestFullHeightNightPoolAndFusionAndShovel() {
+    // 1. 4-column full-height Pool (cols 0..3 across ALL 5 rows) & Nighttime atmosphere for Pool + Boss 5-10
+    ZombieSimulation poolSim;
+    poolSim.StartAdventureLevel(21, 951);
+    Check(poolSim.IsNightAtmosphere(), "Pool stage (3-1) uses classic PvZ nighttime atmosphere");
+    for (int r = 0; r < ROWS; ++r) {
+        Check(poolSim.IsPoolTile(r, 0) && poolSim.IsPoolTile(r, 3),
+              "Pool columns 0..3 are water on every row 0..4");
+        Check(!poolSim.IsPoolTile(r, 4) && !poolSim.IsPoolTile(r, 8),
+              "Columns 4..8 are grass on every row 0..4");
+    }
+    Check(poolSim.IsPointInPool(ZombieSimulation::GetCellCenter(0, 1)) &&
+              poolSim.IsPointInPool(ZombieSimulation::GetCellCenter(4, 3)) &&
+              !poolSim.IsPointInPool(ZombieSimulation::GetCellCenter(0, 4)),
+          "IsPointInPool covers full-height cols 0..3 and excludes cols 4..8");
+
+    ZombieSimulation daySim, roofNormalSim, bossRoofSim;
+    daySim.StartAdventureLevel(1, 952);
+    roofNormalSim.StartAdventureLevel(41, 953);
+    bossRoofSim.StartAdventureLevel(50, 954);
+    Check(!daySim.IsNightAtmosphere() && !roofNormalSim.IsNightAtmosphere(),
+          "Day (1-1) and normal Roof (5-1) are daytime");
+    Check(bossRoofSim.IsNightAtmosphere() && bossRoofSim.IsBossLevel(),
+          "Dr. Zomboss Roof Boss (5-10) uses classic PvZ stormy nighttime atmosphere");
+
+    // 2. PvZ Fusion recipes (symmetric lookup + direct Seed-on-Plant Fusion)
+    PlantType fusedOut = PlantType::Peashooter;
+    Check(TryGetFusionResult(PlantType::Sunflower, PlantType::Sunflower, fusedOut) &&
+              fusedOut == PlantType::TwinSunflower,
+          "Sunflower + Sunflower fuses into TwinSunflower");
+    Check(TryGetFusionResult(PlantType::Jalapeno, PlantType::Peashooter, fusedOut) &&
+              fusedOut == PlantType::FlamePeashooter,
+          "Jalapeno + Peashooter (symmetric) fuses into FlamePeashooter");
+    Check(TryGetFusionResult(PlantType::Repeater, PlantType::Repeater, fusedOut) &&
+              fusedOut == PlantType::GatlingPea,
+          "Repeater + Repeater fuses into GatlingPea");
+
+    ZombieSimulation fSim;
+    fSim.StartAdventureLevel(1, 955);
+    fSim.SetAutoSpawnEnabled(false);
+    fSim.SetSun(1000);
+    Check(fSim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 1, 5), "Plant base Peashooter at (1,5)");
+    Check(fSim.CanFuseAt(PlantType::Jalapeno, 1, 5, &fusedOut) && fusedOut == PlantType::FlamePeashooter,
+          "CanFuseAt detects FlamePeashooter fusion on (1,5)");
+    Check(fSim.TryPlantAt(PlayerId::Rara, PlantType::Jalapeno, 1, 5), "Direct seed-on-plant Fusion succeeds");
+    const PlantEntity* flame = fSim.GetPlantAt(1, 5);
+    Check(flame != nullptr && flame->type == PlantType::FlamePeashooter,
+          "Tile (1,5) transformed into FlamePeashooter");
+
+    // 3. Pick-up Plant & Carry onto another plant for FREE Fusion!
+    Check(fSim.TryPlantAt(PlayerId::Tupi, PlantType::WallNut, 2, 5), "Plant WallNut at (2,5)");
+    Check(fSim.TryPlantAt(PlayerId::Rara, PlantType::SnowPea, 2, 6), "Plant SnowPea at (2,6)");
+    int sunBeforePickup = fSim.GetSun();
+    Check(fSim.TryPickupOrDropPlant(PlayerId::Tupi, 2, 6), "Tupi lifts SnowPea from (2,6)");
+    Check(fSim.GetHero(PlayerId::Tupi).carryingPlant &&
+              fSim.GetHero(PlayerId::Tupi).carriedType == PlantType::SnowPea &&
+              fSim.GetPlantAt(2, 6) == nullptr,
+          "SnowPea is lifted off the lawn into Tupi's hands");
+    Check(fSim.TryPickupOrDropPlant(PlayerId::Tupi, 2, 5), "Tupi drops SnowPea onto WallNut at (2,5) to fuse!");
+    const PlantEntity* frostNut = fSim.GetPlantAt(2, 5);
+    Check(!fSim.GetHero(PlayerId::Tupi).carryingPlant &&
+              frostNut != nullptr && frostNut->type == PlantType::FrostNut &&
+              fSim.GetSun() == sunBeforePickup,
+          "Carried fusion produces FrostNut at (2,5) for FREE (0 Sun spent)");
+
+    // 4. Shovel dig-up removes plant cleanly & refunds +25 Sun!
+    int sunBeforeShovel = fSim.GetSun();
+    Check(fSim.TryShovelPlantAt(PlayerId::Rara, 2, 5), "Shovel digs up FrostNut at (2,5)");
+    Check(fSim.GetPlantAt(2, 5) == nullptr && fSim.GetSun() == sunBeforeShovel + SHOVEL_REFUND_SUN,
+          "Shovel removes plant and refunds +25 Sun");
+    Check(!fSim.TryShovelPlantAt(PlayerId::Rara, 2, 5), "Shovel on empty tile returns false");
+
+    // 5. Authentic PvZ: Fusion Wiki Chains (Pea+Pea->Repeater, Cherry-bomber Super Fusion,
+    //    Potato-shooter +50 Sun refund, Healthy Wall-nut + Wall-nut -> Giant Wall-nut bowling!)
+    Check(TryGetFusionResult(PlantType::Peashooter, PlantType::Peashooter, fusedOut) &&
+              fusedOut == PlantType::Repeater,
+          "Wiki Rule: Peashooter + Peashooter fuses into Repeater");
+    Check(TryGetFusionResult(PlantType::CherryPeashooter, PlantType::CherryBomb, fusedOut) &&
+              fusedOut == PlantType::CherryBomber &&
+              GetPlantSpec(PlantType::CherryBomber).tier == FusionTier::Super,
+          "Wiki Super Chain: Cherry-shooter + Cherry Bomb fuses into Cherry-bomber (Tier 3 Super)");
+    Check(TryGetFusionResult(PlantType::GatlingPea, PlantType::SnowPea, fusedOut) &&
+              fusedOut == PlantType::GatlingSnowPea &&
+              GetPlantSpec(PlantType::GatlingSnowPea).tier == FusionTier::Upgraded,
+          "Wiki Upgraded Chain: Gatling Pea + Snow Pea fuses into Gatling Snow Pea (Tier 2 Upgraded)");
+
+    ZombieSimulation wikiSim;
+    wikiSim.StartAdventureLevel(1, 956);
+    wikiSim.SetAutoSpawnEnabled(false);
+    wikiSim.SetSun(1000);
+    // Potato-shooter returns +50 Sun on fusion!
+    Check(wikiSim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 0, 2), "Plant Peashooter at (0,2)");
+    int sunBeforePotFuse = wikiSim.GetSun();
+    Check(wikiSim.TryPlantAt(PlayerId::Rara, PlantType::PotatoMine, 0, 2), "Fuse PotatoMine -> Potato-shooter");
+    Check(wikiSim.GetPlantAt(0, 2)->type == PlantType::PotatoShooter &&
+              wikiSim.GetSun() == sunBeforePotFuse - 25 + 50,
+          "Potato-shooter fuses and immediately returns +50 Sun");
+
+    // Healthy Wall-nut + Wall-nut -> Giant Wall-nut rolls down lane and crushes zombie!
+    wikiSim.SpawnZombieDirect(ZombieType::Basic, 3, ZombieSimulation::GetCellCenter(3, 5).x);
+    Check(wikiSim.TryPlantAt(PlayerId::Tupi, PlantType::WallNut, 3, 2), "Plant healthy WallNut at (3,2)");
+    Check(wikiSim.TryPlantAt(PlayerId::Rara, PlantType::WallNut, 3, 2), "Fuse healthy WallNut -> Giant Wall-nut");
+    Check(wikiSim.GetPlantAt(3, 2) != nullptr && wikiSim.GetPlantAt(3, 2)->type == PlantType::GiantWallNut,
+          "Healthy WallNut + WallNut produces Bowling Giant Wall-nut");
+    for (int i = 0; i < 120; ++i) {
+        wikiSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    }
+    Check(wikiSim.GetZombies().empty(), "Bowling Giant Wall-nut rolls down the lane and crushes zombie");
+}
+
+void TestZombieDamageStatesAndArmorStages() {
+    // 1. Verify 3-stage armor thresholds for Conehead, Buckethead, Football, and Newspaper
+    Check(GetZombieArmorStage(ZombieType::Conehead, 1.0f) == 3 &&
+              GetZombieArmorStage(ZombieType::Conehead, 0.55f) == 2 &&
+              GetZombieArmorStage(ZombieType::Conehead, 0.40f) == 1 &&
+              GetZombieArmorStage(ZombieType::Conehead, 0.25f) == 0,
+          "Conehead degrades cleanly through armor stages 3 -> 2 -> 1 -> 0");
+    Check(GetZombieArmorStage(ZombieType::Buckethead, 1.0f) == 3 &&
+              GetZombieArmorStage(ZombieType::Buckethead, 0.52f) == 2 &&
+              GetZombieArmorStage(ZombieType::Buckethead, 0.35f) == 1 &&
+              GetZombieArmorStage(ZombieType::Buckethead, 0.20f) == 0,
+          "Buckethead degrades cleanly through armor stages 3 -> 2 -> 1 -> 0");
+    Check(GetZombieArmorStage(ZombieType::Newspaper, 1.0f) == 3 &&
+              GetZombieArmorStage(ZombieType::Newspaper, 0.62f) == 2 &&
+              GetZombieArmorStage(ZombieType::Newspaper, 0.45f) == 0,
+          "Newspaper degrades cleanly Intact (3) -> Torn (2) -> Shredded/Enraged (0)");
+
+    // 2. Verify live simulation triggers ZombieArmorBroken and ZombieArmDropped at <50% HP
+    ZombieSimulation sim;
+    sim.StartAdventureLevel(1, 961);
+    sim.SetAutoSpawnEnabled(false);
+    int coneId = sim.SpawnZombieDirect(ZombieType::Conehead, 2, ZombieSimulation::GetCellCenter(2, 6).x);
+    Check(!sim.GetZombies().empty() && sim.GetZombies().back().lastArmorStage == 3,
+          "Newly spawned Conehead starts at armor stage 3");
+
+    // Drop HP to 55% (armor stage 2) -> expect ZombieArmorBroken, NOT arm drop yet
+    for (auto& z : sim.GetZombiesMutable()) {
+        if (z.id == coneId) z.hp = z.maxHp * 0.55f;
+    }
+    sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    bool sawArmorBreak = false;
+    bool sawArmDrop = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == ZombieEventType::ZombieArmorBroken) sawArmorBreak = true;
+        if (ev.type == ZombieEventType::ZombieArmDropped) sawArmDrop = true;
+    }
+    Check(sawArmorBreak && !sawArmDrop, "Crossing 66% HP emits ZombieArmorBroken without dropping arm yet");
+
+    // Drop HP to 42% (<= 50% HP & armor stage 1) -> expect BOTH ZombieArmDropped and ZombieArmorBroken!
+    for (auto& z : sim.GetZombiesMutable()) {
+        if (z.id == coneId) z.hp = z.maxHp * 0.42f;
+    }
+    sim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    sawArmorBreak = false;
+    sawArmDrop = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == ZombieEventType::ZombieArmorBroken) sawArmorBreak = true;
+        if (ev.type == ZombieEventType::ZombieArmDropped) sawArmDrop = true;
+    }
+    Check(sawArmorBreak && sawArmDrop && sim.GetZombies().back().armDropTriggered,
+          "Crossing 50% HP emits ZombieArmDropped and further armor degradation emits ZombieArmorBroken");
+}
+
 } // namespace
 
 int main() {
@@ -409,6 +585,8 @@ int main() {
     TestLawnMowerAndDefeatAndVictory();
     TestSurvivalEndlessMode();
     TestAdventure50AndSurvival11AndNewEntities();
+    TestFullHeightNightPoolAndFusionAndShovel();
+    TestZombieDamageStatesAndArmorStages();
 
     if (gFailures > 0) {
         std::fprintf(stderr, "ZombieCoopTests FAILED with %d failure(s).\n", gFailures);

@@ -1,5 +1,5 @@
 ================================================================
-  TUPI & RARA PLAYGROUND v2.24.0
+  TUPI & RARA PLAYGROUND v2.25.0
   Game 2-Pemain Lokal — Tupi si Tupai & Rara si Kelinci
 ================================================================
 
