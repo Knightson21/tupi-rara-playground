@@ -388,6 +388,180 @@ void TestSecretStarsAndAllFifteenLevelsProgression() {
     Expect(sim.IsAllCleared(), "Clearing Stage 15 with both players triggers Labirin Victory");
 }
 
+void TestAllFifteenStagesSolvabilityAudit() {
+    LabirinSimulation sim;
+
+    // 1. Geometry Audit across ALL 15 stages: zero springs blocked overhead by solid ceilings!
+    for (int lvl = 0; lvl < LEVEL_COUNT; ++lvl) {
+        sim.LoadLevel(lvl);
+        for (size_t si = 0; si < sim.GetSprings().size(); ++si) {
+            const auto& sp = sim.GetSprings()[si];
+            bool blockedOverhead = false;
+            for (const auto& s : sim.GetSolids()) {
+                // Skip top room ceiling (y <= ROOM_TOP + 20)
+                if (s.y <= ROOM_TOP + 20.0f) continue;
+                bool horizOverlap = (sp.rect.x < s.x + s.width) && (sp.rect.x + sp.rect.width > s.x);
+                bool aboveSpring = (s.y + s.height <= sp.rect.y) && (sp.rect.y - (s.y + s.height) < 220.0f);
+                if (horizOverlap && aboveSpring) {
+                    blockedOverhead = true;
+                }
+            }
+            for (const auto& mp : sim.GetMovingPlatforms()) {
+                bool horizOverlap = (sp.rect.x < mp.rect.x + mp.rect.width) && (sp.rect.x + sp.rect.width > mp.rect.x);
+                bool aboveSpring = (mp.rect.y + mp.rect.height <= sp.rect.y) && (sp.rect.y - (mp.rect.y + mp.rect.height) < 220.0f);
+                if (horizOverlap && aboveSpring) {
+                    blockedOverhead = true;
+                }
+            }
+            Expect(!blockedOverhead,
+                   "Stage " + std::to_string(lvl + 1) + " Spring #" + std::to_string(si + 1) +
+                   " has 100% open sky overhead (no ceiling or lift head-bonk)");
+        }
+
+        // Also ensure no vertical lift shaft intersects a bridge or solid overhead!
+        for (size_t mi = 0; mi < sim.GetMovingPlatforms().size(); ++mi) {
+            const auto& mp = sim.GetMovingPlatforms()[mi];
+            if (std::fabs(mp.endPos.y - mp.startPos.y) < 10.0f) continue;
+            float topY = std::min(mp.startPos.y, mp.endPos.y);
+            float botY = std::max(mp.startPos.y, mp.endPos.y);
+            Rectangle shaft{mp.startPos.x + 2.0f, topY - PLAYER_H, mp.size.x - 4.0f, (botY - topY) + PLAYER_H};
+            bool shaftBlocked = false;
+            for (const auto& m : sim.GetMechanisms()) {
+                if (m.kind == MechanismKind::Bridge) {
+                    bool ov = (shaft.x < m.rect.x + m.rect.width) && (shaft.x + shaft.width > m.rect.x) &&
+                              (shaft.y < m.rect.y + m.rect.height) && (shaft.y + shaft.height > m.rect.y);
+                    if (ov) shaftBlocked = true;
+                }
+            }
+            Expect(!shaftBlocked,
+                   "Stage " + std::to_string(lvl + 1) + " Vertical Lift #" + std::to_string(mi + 1) +
+                   " shaft is 100% unobstructed by bridges");
+        }
+    }
+
+    // 2. Stage 8 & Stage 15: Flipping permanent Purple Lever makes Vertical Lift oscillate up AND return down!
+    for (int lvl : {7, 14}) {
+        sim.LoadLevel(lvl);
+        StepFrames(sim, 3);
+        const auto& lv = sim.GetLevers()[0];
+        auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+        tupi.rect.x = lv.rect.x;
+        tupi.rect.y = lv.rect.y + lv.rect.height - PLAYER_H;
+        PlatformerCommand flip{};
+        flip.action2Pressed = true;
+        sim.Update(1.0f / 60.0f, flip, {});
+        Expect(sim.GetLevers()[0].activated, "Stage " + std::to_string(lvl + 1) + " Purple Lever activates");
+
+        float minY = 999.0f;
+        float maxYAfterPeak = 0.0f;
+        bool reachedTop = false;
+        for (int f = 0; f < 300; ++f) {
+            sim.Update(1.0f / 60.0f, {}, {});
+            float ly = sim.GetMovingPlatforms()[0].rect.y;
+            if (ly < minY) minY = ly;
+            if (ly <= sim.GetMovingPlatforms()[0].endPos.y + 2.0f) reachedTop = true;
+            if (reachedTop && ly > maxYAfterPeak) maxYAfterPeak = ly;
+        }
+        Expect(reachedTop && maxYAfterPeak > minY + 120.0f,
+               "Stage " + std::to_string(lvl + 1) + " lever-controlled lift oscillates UP and returns DOWN (anti soft-lock)");
+    }
+
+    // 3. Stage 10: Spring bounces player cleanly above Canopy y=410 without hitting underside!
+    sim.LoadLevel(9);
+    StepFrames(sim, 3);
+    {
+        const auto& sp = sim.GetSprings()[0];
+        auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+        tupi.rect.x = sp.rect.x + 12.0f;
+        tupi.rect.y = sp.rect.y - PLAYER_H - 2.0f;
+        tupi.vel = {0.0f, 30.0f};
+        float minBottom = 620.0f;
+        for (int f = 0; f < 45; ++f) {
+            PlatformerCommand right{};
+            right.moveX = (f > 18) ? 1.0f : 0.0f;
+            sim.Update(1.0f / 60.0f, right, {});
+            float b = sim.GetPlayer(PlayerId::Tupi).rect.y + PLAYER_H;
+            if (b < minBottom) minBottom = b;
+        }
+        Expect(minBottom < 395.0f, "Stage 10 Spring launches cleanly above Key Canopy (y=410)");
+    }
+
+    // 4. Stage 11: Flipping Blue Lever activates Blue Lift from ground floor up to Tier 1 (y=480) + all 3 springs clear Tier 2!
+    sim.LoadLevel(10);
+    StepFrames(sim, 3);
+    {
+        Expect(sim.GetMovingPlatforms().size() == 2, "Stage 11 has Blue & Gold ground-to-Tier-1 elevator lifts");
+        const auto& lv = sim.GetLevers()[0];
+        auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+        auto& rara = sim.GetPlayerMutable(PlayerId::Rara);
+        tupi.rect.x = lv.rect.x;
+        tupi.rect.y = lv.rect.y + lv.rect.height - PLAYER_H;
+        const auto& blueLift = sim.GetMovingPlatforms()[0];
+        rara.rect.x = blueLift.rect.x + 20.0f;
+        rara.rect.y = blueLift.rect.y - PLAYER_H;
+        float raraStartY = rara.rect.y;
+        PlatformerCommand flip{};
+        flip.action2Pressed = true;
+        sim.Update(1.0f / 60.0f, flip, {});
+        StepFrames(sim, 75);
+        Expect(sim.GetPlayer(PlayerId::Rara).rect.y < raraStartY - 100.0f,
+               "Stage 11 Blue Lever lift carries ground partner smoothly up to Tier 1");
+
+        // Verify center Spring #2 launches cleanly above Exit Cloud y=270!
+        const auto& sp2 = sim.GetSprings()[1];
+        tupi.rect.x = sp2.rect.x + 12.0f;
+        tupi.rect.y = sp2.rect.y - PLAYER_H - 2.0f;
+        tupi.vel = {0.0f, 30.0f};
+        float minBottom = 620.0f;
+        for (int f = 0; f < 45; ++f) {
+            sim.Update(1.0f / 60.0f, {}, {});
+            float b = sim.GetPlayer(PlayerId::Tupi).rect.y + PLAYER_H;
+            if (b < minBottom) minBottom = b;
+        }
+        Expect(minBottom < 260.0f, "Stage 11 Center Spring launches cleanly above Exit Cloud (y=270)");
+    }
+
+    // 5. Stage 14: Flush auto-lift ferries Left Crate smoothly across chasm + Heavy 2P Crate reaches Gold Button unobstructed!
+    sim.LoadLevel(13);
+    StepFrames(sim, 3);
+    {
+        const auto& hLift = sim.GetMovingPlatforms()[0];
+        Expect(std::fabs(hLift.startPos.y - 620.0f) < 0.5f,
+               "Stage 14 Horizontal Auto-Lift is flush with floor (y=620) for smooth crate pushing");
+
+        // Push left crate right onto the docked auto-lift
+        auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+        tupi.rect.x = sim.GetCrates()[0].rect.x - PLAYER_W - 1.0f;
+        tupi.rect.y = 620.0f - PLAYER_H;
+        PlatformerCommand right{};
+        right.moveX = 1.0f;
+        // Wait for lift to dock back at left or push right onto it right away
+        bool crateBoardedLift = false;
+        for (int f = 0; f < 220; ++f) {
+            sim.Update(1.0f / 60.0f, right, {});
+            if (sim.GetCrates()[0].rect.x > 380.0f && sim.GetCrates()[0].rect.y < 600.0f) {
+                crateBoardedLift = true;
+                break;
+            }
+        }
+        Expect(crateBoardedLift, "Stage 14 Left Crate slides smoothly onto flush Horizontal Auto-Lift");
+
+        // Verify Heavy 2P Crate on right floor pushes unobstructed all the way to Gold Button!
+        sim.LoadLevel(13);
+        StepFrames(sim, 3);
+        const auto& heavy = sim.GetCrates()[1];
+        auto& p1 = sim.GetPlayerMutable(PlayerId::Tupi);
+        auto& p2 = sim.GetPlayerMutable(PlayerId::Rara);
+        p1.rect.x = heavy.rect.x - PLAYER_W - 1.0f;
+        p1.rect.y = 620.0f - PLAYER_H;
+        p2.rect.x = p1.rect.x - PLAYER_W - 2.0f;
+        p2.rect.y = 620.0f - PLAYER_H;
+        StepFrames(sim, 90, right, right);
+        Expect(sim.GetButtons()[1].pressed && sim.GetMechanisms()[0].active,
+               "Stage 14 Heavy 2P Crate glides unobstructed onto Gold Button and opens Exit Gate");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -400,6 +574,7 @@ int main() {
     TestSpikeAndPitInstantRestart();
     TestPicoParkHeavyCrateAndTwoPlayerButton();
     TestSecretStarsAndAllFifteenLevelsProgression();
+    TestAllFifteenStagesSolvabilityAudit();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

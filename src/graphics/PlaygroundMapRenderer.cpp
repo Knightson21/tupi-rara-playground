@@ -179,17 +179,16 @@ void PlaygroundMapRenderer::BuildPaths() {
     steppingStones_.clear();
     pebbles_.clear();
 
-    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 9 staggered attractions!
+    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 8 staggered attractions!
     // Attractions:
     //   0 Adu Sapi:          (178, 198)  NW ranch hillside
     //   1 Benteng:           (464, 168)  N-NW stone bluff
     //   2 Kebun Zombie:      (764, 224)  N-NE sunlit garden
     //   3 Kabur Labirin:     (1074, 178) Far NE hedge nook
-    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome
-    //   5 Duel Taman:        (182, 526)  Far SW fighting glade
-    //   6 Rumah Tupi & Rara: (508, 534)  S-SW cozy cottage
-    //   7 Ekspedisi LEGO:    (782, 524)  S-SE brick temple archway (NEW!)
-    //   8 Bola Taman:        (1048, 502) Far SE football valley
+    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome (4 Sports incl. Bola Taman!)
+    //   5 Duel Taman:        (194, 526)  Far SW fighting glade
+    //   6 Rumah Tupi & Rara: (556, 534)  South-Center cozy cottage
+    //   7 Ekspedisi LEGO:    (936, 512)  Southeast brick temple archway
 
     // 1. Central Plaza West Promenade -> gentle S-curve to Gedung Olahraga entrance (352, 366)
     paths_.push_back({
@@ -209,15 +208,15 @@ void PlaygroundMapRenderer::BuildPaths() {
         32.0f, false
     });
 
-    // 4. Southwest Arena Trail: Gedung Olahraga south-west -> winding down to Duel Taman (182, 526)
+    // 4. Southwest Arena Trail: Gedung Olahraga south-west -> winding down to Duel Taman (194, 526)
     paths_.push_back({
-        SampleCubic({326.0f, 404.0f}, {288.0f, 444.0f}, {252.0f, 464.0f}, {220.0f, 504.0f}, 22),
+        SampleCubic({326.0f, 404.0f}, {288.0f, 444.0f}, {254.0f, 466.0f}, {226.0f, 504.0f}, 22),
         30.0f, false
     });
 
-    // 5. South Cottage Lane: Plaza south-west -> curving past wildflowers to Rumah Tupi & Rara (508, 534)
+    // 5. South Cottage Lane: Plaza south -> curving past wildflowers to Rumah Tupi & Rara (556, 534)
     paths_.push_back({
-        SampleCubic({594.0f, 424.0f}, {574.0f, 458.0f}, {532.0f, 478.0f}, {514.0f, 504.0f}, 18),
+        SampleCubic({604.0f, 424.0f}, {594.0f, 458.0f}, {566.0f, 480.0f}, {556.0f, 506.0f}, 18),
         32.0f, false
     });
 
@@ -227,42 +226,32 @@ void PlaygroundMapRenderer::BuildPaths() {
         30.0f, false
     });
 
-    // 7. South-East Expedition Trail: Plaza SE -> gentle sweep down to Ekspedisi LEGO Temple Archway (782, 524)
+    // 7. South-East Expedition Trail: Plaza SE -> arching south of East Lily Pond -> Ekspedisi LEGO (936, 512)
     paths_.push_back({
-        SampleCubic({666.0f, 414.0f}, {704.0f, 442.0f}, {742.0f, 472.0f}, {776.0f, 496.0f}, 20),
+        SampleCubic({684.0f, 402.0f}, {762.0f, 424.0f}, {838.0f, 464.0f}, {902.0f, 498.0f}, 24),
         32.0f, false
     });
 
-    // 8. East Lakeside Walk: Plaza East -> arching south of East Lily Pond (962, 344) -> Bola Taman (1048, 502)
-    paths_.push_back({
-        SampleCubic({702.0f, 382.0f}, {794.0f, 392.0f}, {884.0f, 434.0f}, {982.0f, 488.0f}, 24),
-        30.0f, false
-    });
-
-    // 9. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
+    // 8. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
     paths_.push_back({
         SampleCubic({822.0f, 242.0f}, {896.0f, 266.0f}, {978.0f, 248.0f}, {1048.0f, 212.0f}, 22),
         28.0f, false
     });
 
-    // 10. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
+    // 9. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
     // Far-West woodland trail linking Adu Sapi south -> Duel Taman north
     paths_.push_back({
-        SampleCubic({152.0f, 244.0f}, {116.0f, 326.0f}, {132.0f, 412.0f}, {162.0f, 482.0f}, 22),
+        SampleCubic({152.0f, 244.0f}, {116.0f, 326.0f}, {132.0f, 412.0f}, {168.0f, 482.0f}, 22),
         19.0f, true
     });
-    // Scenic East pond-edge loop linking Kabur Labirin south -> east of Lily Pond -> Bola Taman north
+    // Scenic East pond-edge loop linking Kabur Labirin south -> east of Lily Pond -> Ekspedisi LEGO north
     paths_.push_back({
-        SampleCubic({1092.0f, 232.0f}, {1140.0f, 308.0f}, {1126.0f, 396.0f}, {1076.0f, 464.0f}, 22),
+        SampleCubic({1092.0f, 232.0f}, {1140.0f, 318.0f}, {1096.0f, 412.0f}, {988.0f, 488.0f}, 24),
         19.0f, true
     });
-    // Cozy south footpath: Rumah Tupi & Rara east -> Ekspedisi LEGO -> Bola Taman west
+    // Cozy south footpath: Rumah Tupi & Rara east -> Ekspedisi LEGO west
     paths_.push_back({
-        SampleCubic({582.0f, 548.0f}, {648.0f, 562.0f}, {702.0f, 558.0f}, {744.0f, 542.0f}, 16),
-        19.0f, true
-    });
-    paths_.push_back({
-        SampleCubic({848.0f, 536.0f}, {900.0f, 550.0f}, {942.0f, 542.0f}, {974.0f, 522.0f}, 16),
+        SampleCubic({628.0f, 548.0f}, {716.0f, 566.0f}, {802.0f, 558.0f}, {878.0f, 532.0f}, 20),
         19.0f, true
     });
 

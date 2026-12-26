@@ -151,9 +151,9 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         return;
     }
 
-    // Player movement on their respective court halves
-    constexpr float kSpeedX = 0.48f;
-    constexpr float kSpeedY = 0.72f;
+    // Player movement on their respective court halves (snappy Wii-Sports arcade movement!)
+    constexpr float kSpeedX = 0.60f;
+    constexpr float kSpeedY = 0.90f;
     for (int i = 0; i < 2; ++i) {
         auto& pl = players_[i];
         const auto& c = cmds[i];
@@ -174,7 +174,7 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         const auto& srvCmd = cmds[server_];
         ball_.x = (server_ == 0) ? (srvPl.x + 0.055f) : (srvPl.x - 0.055f);
         ball_.y = srvPl.y;
-        ball_.z = 0.22f + std::sin(serveBobTime_ * 4.8f) * 0.06f;
+        ball_.z = 0.22f + std::sin(serveBobTime_ * 4.4f) * 0.05f;
 
         if (srvCmd.action1Pressed || srvCmd.action2Pressed) {
             bool lobServe = srvCmd.action2Pressed;
@@ -186,14 +186,14 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
             ball_.isLob = lobServe;
 
             float dirX = (server_ == 0) ? 1.0f : -1.0f;
-            float targetY = ClampF(0.50f + srvCmd.moveY * 0.34f, 0.16f, 0.84f);
-            float flightT = lobServe ? 1.40f : 1.05f;
-            ball_.vx = dirX * (lobServe ? 0.56f : 0.74f);
+            float targetY = ClampF(0.50f + srvCmd.moveY * 0.28f, 0.18f, 0.82f);
+            float flightT = lobServe ? 1.48f : 1.15f;
+            ball_.vx = dirX * (lobServe ? 0.48f : 0.62f);
             ball_.vy = (targetY - ball_.y) / flightT;
-            ball_.vz = lobServe ? 0.96f : 0.54f;
+            ball_.vz = lobServe ? 0.92f : 0.54f;
 
-            players_[server_].swingTimer = 0.24f;
-            players_[server_].swingCooldown = 0.26f;
+            players_[server_].swingTimer = 0.30f;
+            players_[server_].swingCooldown = 0.22f;
             players_[server_].swingIsLob = lobServe;
             players_[server_].hitFlash = 0.20f;
             rallyCount_ = 1;
@@ -210,20 +210,20 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
         return;
     }
 
-    // Trigger swings during rally
+    // Trigger swings during rally (generous 0.30s active window!)
     for (int i = 0; i < 2; ++i) {
         auto& pl = players_[i];
         const auto& c = cmds[i];
         if (pl.swingCooldown <= 0.0f && (c.action1Pressed || c.action2Pressed)) {
-            pl.swingTimer = 0.24f;
-            pl.swingCooldown = 0.26f;
+            pl.swingTimer = 0.30f;
+            pl.swingCooldown = 0.22f;
             pl.swingIsLob = c.action2Pressed;
             pl.swingRightHand = (ball_.y >= pl.y);
         }
     }
 
-    // Ball motion & gravity
-    constexpr float kGravity = 1.60f;
+    // Ball motion & floatier arcade gravity
+    constexpr float kGravity = 1.38f;
     float prevX = ball_.x;
     ball_.x += ball_.vx * dt;
     ball_.y += ball_.vy * dt;
@@ -233,50 +233,54 @@ void TennisMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2,
     // Reset side bounce counter when ball crosses net
     if ((prevX < 0.50f && ball_.x >= 0.50f) || (prevX > 0.50f && ball_.x <= 0.50f)) {
         ball_.bouncesOnSide = 0;
-        if (ball_.z < 0.032f) {
-            // Hit low into the net!
+        if (ball_.z < 0.022f) {
+            // Only very low shots catch the net
             AwardPoint(1 - ball_.lastHitter, "KENA NET!", events);
             return;
-        } else if (ball_.z < 0.075f) {
-            // Exciting net cord deflection!
-            ball_.vz = std::max(ball_.vz, 0.22f);
-            ball_.vx *= 0.88f;
+        } else if (ball_.z < 0.085f) {
+            // Exciting net cord lift!
+            ball_.vz = std::max(ball_.vz, 0.26f);
+            ball_.vx *= 0.90f;
         }
     }
 
-    // Check racket hit contact for both players during active swing window
+    // Check racket hit contact for both players during generous active swing window
     for (int i = 0; i < 2; ++i) {
         auto& pl = players_[i];
-        if (pl.swingTimer <= 0.04f || ball_.lastHitter == i) {
+        if (pl.swingTimer <= 0.02f || ball_.lastHitter == i) {
             continue;
         }
-        // Only allow hitting when ball is reasonably on your half (or close to net)
-        bool onMyHalf = (i == 0) ? (ball_.x <= 0.54f) : (ball_.x >= 0.46f);
+        // Allow hitting anywhere on your half (plus generous net volley reach)
+        bool onMyHalf = (i == 0) ? (ball_.x <= 0.56f) : (ball_.x >= 0.44f);
         if (!onMyHalf) continue;
 
         float dx = ball_.x - pl.x;
         float dy = ball_.y - pl.y;
         float dist = std::sqrt(dx * dx + dy * dy);
-        if (std::fabs(dx) <= 0.145f && std::fabs(dy) <= 0.175f && ball_.z <= 0.52f) {
+        if (std::fabs(dx) <= 0.185f && std::fabs(dy) <= 0.225f && ball_.z <= 0.68f) {
             const auto& c = cmds[i];
             bool isLob = pl.swingIsLob;
-            bool isSmash = (!isLob && dist <= 0.095f && ball_.z >= 0.10f && ball_.z <= 0.38f);
+            bool isSmash = (!isLob && dist <= 0.115f && ball_.z >= 0.08f && ball_.z <= 0.44f);
 
             float dirX = (i == 0) ? 1.0f : -1.0f;
-            float speedBoost = 1.0f + std::min(rallyCount_, 10) * 0.025f;
+            float speedBoost = 1.0f + std::min(rallyCount_, 8) * 0.018f;
+            // Smart Wii-Sports court-assist targeting keeps shots inside opponent court cleanly!
+            float targetY = ClampF(0.50f + c.moveY * 0.34f, 0.16f, 0.84f);
+            float oppLandX = (i == 0) ? 0.80f : 0.20f;
+            float travelDist = std::max(0.28f, std::fabs(oppLandX - ball_.x));
+
             if (isSmash) {
-                ball_.vx = dirX * 1.04f * speedBoost;
-                ball_.vz = 0.28f;
-                ball_.vy = c.moveY * 0.62f + (0.50f - ball_.y) * 0.28f;
+                ball_.vx = dirX * 0.86f * speedBoost;
+                ball_.vz = 0.34f;
             } else if (isLob) {
-                ball_.vx = dirX * 0.54f;
-                ball_.vz = 1.02f;
-                ball_.vy = c.moveY * 0.40f + (0.50f - ball_.y) * 0.25f;
+                ball_.vx = dirX * 0.48f;
+                ball_.vz = 0.96f;
             } else {
-                ball_.vx = dirX * 0.78f * speedBoost;
+                ball_.vx = dirX * 0.66f * speedBoost;
                 ball_.vz = 0.56f;
-                ball_.vy = c.moveY * 0.55f + (0.50f - ball_.y) * 0.22f;
             }
+            float estTime = std::max(0.45f, travelDist / std::fabs(ball_.vx));
+            ball_.vy = (targetY - ball_.y) / estTime;
 
             ball_.lastHitter = i;
             ball_.bouncesOnSide = 0;
@@ -442,9 +446,9 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
     }
 
     if (lane.phase == BowlingPhase::Aim) {
-        lane.aimX = ClampF(lane.aimX + cmd.moveX * 0.95f * dt, -0.68f, 0.68f);
-        // Up/Down adjusts spin hook cleanly
-        lane.spin = ClampF(lane.spin - cmd.moveY * 1.45f * dt, -1.0f, 1.0f);
+        lane.aimX = ClampF(lane.aimX + cmd.moveX * 0.82f * dt, -0.68f, 0.68f);
+        // Up/Down adjusts spin hook gently without accidentally throwing into gutter
+        lane.spin = ClampF(lane.spin - cmd.moveY * 0.95f * dt, -1.0f, 1.0f);
         if (cmd.action2Pressed) {
             lane.spin = 0.0f;
         }
@@ -455,19 +459,20 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
 
         if (cmd.action1Pressed) {
             lane.phase = BowlingPhase::Power;
-            lane.power = 0.30f;
+            lane.power = 0.42f;
             lane.powerDir = 1.0f;
         }
         return;
     }
 
     if (lane.phase == BowlingPhase::Power) {
-        lane.power += lane.powerDir * 1.28f * dt;
+        // Smoother, easier-to-time Wii power gauge
+        lane.power += lane.powerDir * 0.78f * dt;
         if (lane.power >= 1.0f) {
             lane.power = 1.0f;
             lane.powerDir = -1.0f;
-        } else if (lane.power <= 0.25f) {
-            lane.power = 0.25f;
+        } else if (lane.power <= 0.35f) {
+            lane.power = 0.35f;
             lane.powerDir = 1.0f;
         }
 
@@ -476,8 +481,8 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
             lane.ballActive = true;
             lane.ballX = lane.aimX;
             lane.ballY = 0.10f;
-            lane.ballVx = lane.spin * 0.12f;
-            lane.ballVy = 0.74f + lane.power * 0.56f;
+            lane.ballVx = lane.spin * 0.14f;
+            lane.ballVy = 0.78f + lane.power * 0.50f;
             lane.inGutter = false;
             lane.pinsAtRollStart = CountStandingPins(lane);
 
@@ -493,8 +498,9 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
 
     // Update scattered pins in both Rolling & Settling phases
     auto stepPins = [&](bool allowBallHit) {
-        constexpr float kBallR = 0.120f;
-        constexpr float kPinR = 0.058f;
+        // Generous Wii-Sports strike pocket & domino chain radii!
+        constexpr float kBallR = 0.142f;
+        constexpr float kPinR = 0.064f;
         bool anyNewHit = false;
 
         if (allowBallHit && lane.ballActive && !lane.inGutter) {
@@ -509,11 +515,11 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
                     float ny = (dist > 0.0001f) ? (dy / dist) : 1.0f;
                     pin.standing = false;
                     float speed = std::sqrt(lane.ballVx * lane.ballVx + lane.ballVy * lane.ballVy);
-                    pin.vx = nx * speed * 1.15f + lane.ballVx * 0.55f + (nx >= 0.0f ? 0.14f : -0.14f);
-                    pin.vy = ny * speed * 1.25f + 0.35f;
+                    pin.vx = nx * speed * 1.24f + lane.ballVx * 0.55f + (nx >= 0.0f ? 0.16f : -0.16f);
+                    pin.vy = ny * speed * 1.32f + 0.38f;
                     pin.fallDir = (nx >= 0.0f) ? 1.0f : -1.0f;
-                    lane.ballVx -= nx * 0.06f;
-                    lane.ballVy *= 0.94f;
+                    lane.ballVx -= nx * 0.045f;
+                    lane.ballVy *= 0.96f;
                     anyNewHit = true;
                 }
             }
@@ -526,12 +532,12 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
 
             pa.x += pa.vx * dt;
             pa.y += pa.vy * dt;
-            pa.vx *= std::max(0.0f, 1.0f - 2.2f * dt);
-            pa.vy *= std::max(0.0f, 1.0f - 2.2f * dt);
+            pa.vx *= std::max(0.0f, 1.0f - 2.0f * dt);
+            pa.vy *= std::max(0.0f, 1.0f - 2.0f * dt);
             pa.fallAngle = ClampF(pa.fallAngle + pa.fallDir * 280.0f * dt, -92.0f, 92.0f);
 
             float speedA = std::sqrt(pa.vx * pa.vx + pa.vy * pa.vy);
-            if (speedA < 0.12f) continue;
+            if (speedA < 0.10f) continue;
 
             for (int b = 0; b < BowlingLane::kPinCount; ++b) {
                 if (a == b || !lane.pins[b].standing) continue;
@@ -539,12 +545,12 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
                 float dx = pb.x - pa.x;
                 float dy = pb.y - pa.y;
                 float dist = std::sqrt(dx * dx + dy * dy);
-                if (dist < kPinR * 2.35f) {
+                if (dist < kPinR * 2.75f) {
                     float nx = (dist > 0.0001f) ? (dx / dist) : 0.0f;
                     float ny = (dist > 0.0001f) ? (dy / dist) : 1.0f;
                     pb.standing = false;
-                    pb.vx = nx * speedA * 0.92f + pa.vx * 0.35f;
-                    pb.vy = ny * speedA * 0.92f + pa.vy * 0.35f;
+                    pb.vx = nx * speedA * 1.02f + pa.vx * 0.38f;
+                    pb.vy = ny * speedA * 1.02f + pa.vy * 0.38f;
                     pb.fallDir = (nx >= 0.0f) ? 1.0f : -1.0f;
                     anyNewHit = true;
                 }
@@ -564,15 +570,15 @@ void BowlingMatch::UpdateLane(int idx, BowlingLane& lane, const SportCommand& cm
     if (lane.phase == BowlingPhase::Rolling) {
         if (!lane.inGutter) {
             if (lane.ballY > 0.18f) {
-                lane.ballVx += lane.spin * 1.15f * dt;
+                lane.ballVx += lane.spin * 0.78f * dt;
             }
             lane.ballX += lane.ballVx * dt;
             lane.ballY += lane.ballVy * dt;
             lane.ballSpinAngle += (lane.ballVy * 12.0f) * dt;
 
-            if (std::fabs(lane.ballX) > 0.78f && lane.ballY < 0.78f) {
+            if (std::fabs(lane.ballX) > 0.79f && lane.ballY < 0.78f) {
                 lane.inGutter = true;
-                lane.ballX = (lane.ballX > 0.0f) ? 0.86f : -0.86f;
+                lane.ballX = (lane.ballX > 0.0f) ? 0.88f : -0.88f;
                 lane.ballVx = 0.0f;
                 lane.callout = "GUTTER!";
                 lane.calloutTimer = 1.2f;
@@ -729,11 +735,11 @@ void ArcheryMatch::SetupDemoShowcase() {
 
 int ArcheryMatch::EvaluateTargetScore(float dx, float dy) {
     float dist = std::sqrt(dx * dx + dy * dy);
-    if (dist <= 0.14f) return 10;
-    if (dist <= 0.28f) return 8;
-    if (dist <= 0.44f) return 6;
-    if (dist <= 0.60f) return 4;
-    if (dist <= 0.76f) return 2;
+    if (dist <= 0.16f) return 10;
+    if (dist <= 0.31f) return 8;
+    if (dist <= 0.47f) return 6;
+    if (dist <= 0.63f) return 4;
+    if (dist <= 0.80f) return 2;
     return 0;
 }
 
@@ -743,13 +749,13 @@ void ArcheryMatch::SetupRound(int roundNumber) {
     targetX_ = 0.0f;
     targetY_ = 0.0f;
 
-    // Progressive deterministic breeze table across the 5 rounds (classic Wii Archery feel)
+    // Friendly progressive breeze table across the 5 rounds (classic Wii Archery fun!)
     static constexpr float kWindTable[kTotalRounds][2] = {
         { 0.00f,  0.00f}, // Round 1: Calm
-        { 0.16f, -0.04f}, // Round 2: Gentle right breeze
-        {-0.24f,  0.08f}, // Round 3: Left-down wind
-        { 0.28f, -0.12f}, // Round 4: Strong wind + gently drifting target
-        {-0.34f,  0.14f}  // Round 5: Championship gust + moving target
+        { 0.09f, -0.02f}, // Round 2: Soft right breeze
+        {-0.14f,  0.04f}, // Round 3: Gentle left-down breeze
+        { 0.17f, -0.06f}, // Round 4: Moderate breeze + slow drifting target
+        {-0.20f,  0.07f}  // Round 5: Championship breeze + smooth moving target
     };
     int idx = std::clamp(round_ - 1, 0, kTotalRounds - 1);
     windX_ = kWindTable[idx][0];
@@ -758,8 +764,8 @@ void ArcheryMatch::SetupRound(int roundNumber) {
     for (int i = 0; i < 2; ++i) {
         auto& a = archers_[i];
         a.state = ArcherState::Aiming;
-        a.aimX = (i == 0) ? -0.18f : 0.18f;
-        a.aimY = 0.12f;
+        a.aimX = (i == 0) ? -0.14f : 0.14f;
+        a.aimY = 0.08f;
         a.drawProgress = 0.0f;
         a.holdTime = 0.0f;
         a.steadyTimer = 0.0f;
@@ -776,9 +782,9 @@ void ArcheryMatch::ReleaseArrow(int idx, ArcherSlot& a, std::vector<SportEvent>&
     a.arrowPower = power;
     a.arrowFlightT = 0.0f;
 
-    // Wind drift + subtle gravity drop inversely scaled by bow draw power
-    float windFactor = 1.10f - 0.45f * power;
-    float drop = (1.0f - power) * 0.30f;
+    // Gentle wind drift + light gravity drop inversely scaled by bow draw power
+    float windFactor = 0.92f - 0.35f * power;
+    float drop = (1.0f - power) * 0.14f;
     a.arrowTargetX = a.aimX + windX_ * windFactor;
     a.arrowTargetY = a.aimY + windY_ * windFactor + drop;
 
@@ -799,18 +805,18 @@ void ArcheryMatch::UpdateArcher(int idx, ArcherSlot& a, const SportCommand& cmd,
     }
 
     if (a.state == ArcherState::Aiming || a.state == ArcherState::Drawing) {
-        a.swayPhase += dt * (a.state == ArcherState::Drawing ? 2.1f : 2.8f);
-        float swayAmp = (a.steadyTimer > 0.0f) ? 0.04f : ((a.state == ArcherState::Drawing) ? 0.12f : 0.18f);
+        a.swayPhase += dt * (a.state == ArcherState::Drawing ? 1.45f : 1.85f);
+        float swayAmp = (a.steadyTimer > 0.0f) ? 0.012f : ((a.state == ArcherState::Drawing) ? 0.055f : 0.085f);
         float swayX = std::cos(a.swayPhase) * swayAmp * dt;
         float swayY = std::sin(a.swayPhase * 1.45f) * swayAmp * dt;
 
-        float moveSpd = (a.state == ArcherState::Drawing) ? 0.62f : 0.96f;
+        float moveSpd = (a.state == ArcherState::Drawing) ? 0.72f : 1.02f;
         a.aimX = ClampF(a.aimX + cmd.moveX * moveSpd * dt + swayX, -0.95f, 0.95f);
         a.aimY = ClampF(a.aimY + cmd.moveY * moveSpd * dt + swayY, -0.95f, 0.95f);
 
         if (cmd.action2Pressed && !a.steadyUsedThisRound) {
             a.steadyUsedThisRound = true;
-            a.steadyTimer = 1.35f;
+            a.steadyTimer = 2.40f;
             a.callout = "FOKUS TENANG!";
             a.calloutTimer = 0.85f;
         }
@@ -818,7 +824,7 @@ void ArcheryMatch::UpdateArcher(int idx, ArcherSlot& a, const SportCommand& cmd,
         if (a.state == ArcherState::Aiming) {
             if (cmd.action1Pressed || cmd.action1Down) {
                 a.state = ArcherState::Drawing;
-                a.drawProgress = 0.12f;
+                a.drawProgress = 0.16f;
                 a.holdTime = 0.0f;
 
                 SportEvent ev;
@@ -827,8 +833,8 @@ void ArcheryMatch::UpdateArcher(int idx, ArcherSlot& a, const SportCommand& cmd,
                 events.push_back(ev);
             }
         } else {
-            // Drawing bowstring
-            a.drawProgress = ClampF(a.drawProgress + dt * 1.15f, 0.0f, 1.0f);
+            // Drawing bowstring smoothly & quickly
+            a.drawProgress = ClampF(a.drawProgress + dt * 1.55f, 0.0f, 1.0f);
             a.holdTime += dt;
 
             if (!cmd.action1Down) {
@@ -838,8 +844,8 @@ void ArcheryMatch::UpdateArcher(int idx, ArcherSlot& a, const SportCommand& cmd,
                     a.state = ArcherState::Aiming;
                     a.drawProgress = 0.0f;
                 }
-            } else if (a.holdTime >= 2.7f) {
-                // Arm fatigue auto-release!
+            } else if (a.holdTime >= 4.5f) {
+                // Generous arm patience before auto-release!
                 ReleaseArrow(idx, a, events);
             }
         }
@@ -891,14 +897,14 @@ void ArcheryMatch::Step(float dt, const SportCommand& p1, const SportCommand& p2
         return;
     }
 
-    // Moving targets in Rounds 4 and 5!
+    // Gentle moving targets in Rounds 4 and 5!
     if (round_ >= 4 && roundPauseTimer_ <= 0.0f) {
         targetMotionTime_ += dt;
-        float ampX = (round_ == 4) ? 0.24f : 0.34f;
-        float ampY = (round_ == 4) ? 0.00f : 0.14f;
-        float spd = (round_ == 4) ? 1.35f : 1.75f;
+        float ampX = (round_ == 4) ? 0.16f : 0.22f;
+        float ampY = (round_ == 4) ? 0.00f : 0.08f;
+        float spd = (round_ == 4) ? 0.90f : 1.15f;
         targetX_ = std::sin(targetMotionTime_ * spd) * ampX;
-        targetY_ = std::sin(targetMotionTime_ * spd * 1.4f) * ampY;
+        targetY_ = std::sin(targetMotionTime_ * spd * 1.3f) * ampY;
     }
 
     if (roundPauseTimer_ > 0.0f) {

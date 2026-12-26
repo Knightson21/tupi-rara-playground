@@ -182,7 +182,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.solids.push_back({20.0f, 620.0f, 420.0f, 54.0f});
         def.solids.push_back({680.0f, 620.0f, 580.0f, 54.0f});
 
-        def.solids.push_back({170.0f, 540.0f, 100.0f, 22.0f});
+        def.solids.push_back({154.0f, 540.0f, 116.0f, 22.0f});
         def.solids.push_back({300.0f, 400.0f, 140.0f, 24.0f});
         def.solids.push_back({428.0f, 346.0f, 12.0f, 54.0f});
 
@@ -248,23 +248,23 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
 
         // Balkon tengah tinggi (210px -> mulus dijangkau Jamur Trampolin!)
         def.solids.push_back({240.0f, 410.0f, 220.0f, 24.0f});
-        // Balkon kunci kanan tinggi (210px) + kanopi bintang (170px di atasnya via Jamur #2!)
-        def.solids.push_back({780.0f, 410.0f, 250.0f, 24.0f});
+        // Balkon kunci kanan tinggi (210px, bebas halangan langit di atas Jamur #2!) + kanopi bintang
+        def.solids.push_back({822.0f, 410.0f, 220.0f, 24.0f});
         def.solids.push_back({530.0f, 240.0f, 190.0f, 22.0f});
 
         // Ruang keluar kanan bawah dengan Pintu Emas
         def.solids.push_back({1110.0f, 84.0f, 44.0f, 406.0f});
         def.solids.push_back({1110.0f, 466.0f, 150.0f, 24.0f});
 
-        def.spikes.push_back({{808.0f, 604.0f, 60.0f, 16.0f}});
+        def.spikes.push_back({{832.0f, 604.0f, 56.0f, 16.0f}});
 
-        // Jamur Trampolin
+        // Jamur Trampolin (semua bebas halangan atap di atasnya!)
         def.springs.push_back({{162.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f}); // Naik ke balkon kiri
         def.springs.push_back({{748.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f}); // Naik ke balkon kunci
-        def.springs.push_back({{796.0f, 392.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f}); // Naik ke kanopi Bintang!
+        def.springs.push_back({{834.0f, 392.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f}); // Naik ke kanopi Bintang!
 
         def.crateSpawns.push_back({300.0f, 574.0f});
-        def.crateSpawns.push_back({900.0f, 574.0f});
+        def.crateSpawns.push_back({912.0f, 574.0f});
 
         def.buttons.push_back({0, {398.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f});
         def.mechanisms.push_back({0, MechanismKind::Bridge, {500.0f, 620.0f, 240.0f, 24.0f}, 0.0f, false});
@@ -272,7 +272,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.buttons.push_back({1, {1006.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f});
         def.mechanisms.push_back({1, MechanismKind::Gate, {1118.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        def.keyPos = {955.0f, 368.0f};
+        def.keyPos = {975.0f, 368.0f};
         def.hasStar = true;
         def.starPos = {625.0f, 198.0f}; // Di atas kanopi tengah!
         def.exitDoor = {1174.0f, 540.0f, 66.0f, 80.0f};
@@ -287,10 +287,10 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.solids.push_back({20.0f, 620.0f, 450.0f, 54.0f});
         def.solids.push_back({750.0f, 620.0f, 510.0f, 54.0f});
 
-        // Jalur atas terpisah kiri & kanan + pulau kunci di tengah atas
+        // Jalur atas terpisah kiri & kanan + pulau kunci di tengah atas (bebas halangan langit atas Jamur!)
         def.solids.push_back({220.0f, 420.0f, 270.0f, 24.0f});
         def.solids.push_back({550.0f, 330.0f, 180.0f, 22.0f}); // Pulau kunci
-        def.solids.push_back({790.0f, 420.0f, 260.0f, 24.0f});
+        def.solids.push_back({832.0f, 420.0f, 228.0f, 24.0f});
 
         // Ruang keluar kanan bawah dengan Pintu Emas
         def.solids.push_back({1110.0f, 84.0f, 44.0f, 406.0f});
@@ -298,10 +298,10 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
 
         def.spikes.push_back({{880.0f, 604.0f, 60.0f, 16.0f}});
 
-        // Jamur naik ke jalur atas kiri & dari jalur atas ke pulau kunci
+        // Jamur naik ke jalur atas kiri & dari jalur atas ke pulau kunci & jalur atas kanan
         def.springs.push_back({{148.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
         def.springs.push_back({{424.0f, 402.0f, 58.0f, 18.0f}, -690.0f, 0.0f});
-        def.springs.push_back({{772.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.springs.push_back({{758.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
 
         // Tuas Biru (channel 0 -> buka Jembatan bawah permanen) & Tuas Emas (channel 1 -> buka Pintu Keluar permanen)
         def.levers.push_back({0, {300.0f, 384.0f, 36.0f, 36.0f}, false});
@@ -318,7 +318,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
     } else if (index == 5) {
         // LEVEL 6: Lift Kerja Sama -> memperkenalkan PLATFORM LIFT BERGERAK (auto & tombol)!
         def.name = "Level 6: Lift Kerja Sama";
-        def.hint = "Naiki Lift mendatar melintasi jurang! Dorong kotak ke tombol biru agar Lift vertikal naik ke Kunci & Tuas!";
+        def.hint = "Naiki Lift mendatar melintasi jurang! Dorong kotak ke tombol biru agar Lift vertikal naik-turun ke Kunci & Tuas!";
 
         def.spawns = {Vector2{54.0f, 574.0f}, Vector2{100.0f, 574.0f}};
 
@@ -334,7 +334,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
 
         // Lift #1: Auto-lift horizontal lebar melintasi jurang (385 -> 745)
         def.movingPlatforms.push_back(MakeLift(-1, {385.0f, 594.0f}, {745.0f, 594.0f}, {132.0f, 22.0f}, 125.0f));
-        // Lift #2: Lift vertikal dikendalikan tombol biru (y=596 -> y=366)
+        // Lift #2: Lift vertikal dikendalikan tombol biru (otomatis naik-turun saat aktif -> bebas softlock!)
         def.movingPlatforms.push_back(MakeLift(0, {905.0f, 596.0f}, {905.0f, 366.0f}, {122.0f, 22.0f}, 145.0f));
 
         def.crateSpawns.push_back({155.0f, 574.0f});
@@ -396,9 +396,9 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.solids.push_back({20.0f, 620.0f, 400.0f, 54.0f});              // Halaman kiri
         def.solids.push_back({680.0f, 620.0f, 580.0f, 54.0f});             // Halaman kanan (jurang 420..680)
 
-        // Menara Tengah (y=415) & Loteng Mahkota atas (y=245)
+        // Menara Tengah (y=415) & Loteng Mahkota atas (y=245) - langit 100% bebas di atas Jamur x=704..762!
         def.solids.push_back({780.0f, 415.0f, 300.0f, 24.0f});
-        def.solids.push_back({290.0f, 245.0f, 300.0f, 24.0f});
+        def.solids.push_back({240.0f, 245.0f, 290.0f, 24.0f});
 
         // Ruang Takhta Keluar (kanan bawah)
         def.solids.push_back({1126.0f, 84.0f, 44.0f, 406.0f});
@@ -414,20 +414,20 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.buttons.push_back({0, {316.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({0, MechanismKind::Bridge, {420.0f, 620.0f, 260.0f, 24.0f}, 0.0f, false});
 
-        // Jamur Trampolin naik ke Menara Tengah
+        // Jamur Trampolin naik ke Menara Tengah (bebas halangan atap maupun Lift!)
         def.springs.push_back({{704.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
 
-        // Channel 2 (Ungu): Tuas di Menara Tengah menggerakkan Lift Menara ke Loteng Mahkota (Kunci & Bintang!)
+        // Channel 2 (Ungu): Tuas di Menara Tengah menggerakkan Lift Menara (554..684) naik-turun ke Loteng Mahkota!
         def.levers.push_back({2, {1008.0f, 379.0f, 36.0f, 36.0f}, false});
-        def.movingPlatforms.push_back(MakeLift(2, {620.0f, 415.0f}, {620.0f, 245.0f}, {130.0f, 22.0f}, 145.0f));
+        def.movingPlatforms.push_back(MakeLift(2, {554.0f, 415.0f}, {554.0f, 245.0f}, {130.0f, 22.0f}, 145.0f));
 
         // Channel 1 (Emas): Tombol Berwaktu Emas (juga bisa ditahan Kotak #2) membuka Gerbang Takhta
         def.buttons.push_back({1, {1022.0f, 608.0f, 80.0f, 12.0f}, false, 5.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        def.keyPos = {510.0f, 203.0f};
+        def.keyPos = {460.0f, 203.0f};
         def.hasStar = true;
-        def.starPos = {346.0f, 203.0f};
+        def.starPos = {296.0f, 203.0f};
         def.exitDoor = {1182.0f, 540.0f, 66.0f, 80.0f};
 
     } else if (index == 8) {
@@ -474,8 +474,8 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.solids.push_back({580.0f, 620.0f, 220.0f, 54.0f});
         def.solids.push_back({940.0f, 620.0f, 320.0f, 54.0f});
 
-        // Kanopi Kunci & Bintang di atas pulau tengah (210px -> Jamur Trampolin!)
-        def.solids.push_back({575.0f, 410.0f, 230.0f, 24.0f});
+        // Kanopi Kunci & Bintang di kanan Jamur (langit 100% terbuka di atas Jamur x=584..642!)
+        def.solids.push_back({658.0f, 410.0f, 198.0f, 24.0f});
         def.springs.push_back({{584.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
 
         // Channel 0 (Biru): Tombol 2P Berwaktu 6 dtk
@@ -487,48 +487,50 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.buttons.push_back({1, {952.0f, 608.0f, 70.0f, 12.0f}, false, 6.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({1, MechanismKind::Bridge, {800.0f, 620.0f, 140.0f, 24.0f}, 0.0f, false});
 
-        def.keyPos = {690.0f, 368.0f};
+        def.keyPos = {756.0f, 368.0f};
         def.hasStar = true;
-        def.starPos = {690.0f, 256.0f}; // Saling injak di atas kanopi tengah!
+        def.starPos = {756.0f, 256.0f}; // Saling injak di atas kanopi tengah!
         def.exitDoor = {1154.0f, 540.0f, 66.0f, 80.0f};
 
     } else if (index == 10) {
-        // LEVEL 11: Tangga Awan -> Menara Vertikal Pico Park (Saling Injak + Tuas Kembar + 3 Jamur Langit!)
+        // LEVEL 11: Tangga Awan -> Menara Vertikal Pico Park (Saling Injak + Tuas Lift + 3 Jamur Langit!)
         def.name = "Level 11: Tangga Awan";
-        def.hint = "Naik ke balkon kiri & kanan dengan Saling Injak, tarik kedua Tuas, lalu melambung ke Pintu Langit!";
+        def.hint = "Saling injak ke balkon kiri/kanan -> tarik Tuas agar Lift & Jembatan aktif buat rekan naik, lalu Jamur ke Awan!";
 
         def.spawns = {Vector2{565.0f, 574.0f}, Vector2{625.0f, 574.0f}};
 
         def.solids.push_back({20.0f, 620.0f, 1240.0f, 54.0f});
-        def.spikes.push_back({{390.0f, 604.0f, 60.0f, 16.0f}});
-        def.spikes.push_back({{830.0f, 604.0f, 60.0f, 16.0f}});
+        def.spikes.push_back({{346.0f, 604.0f, 60.0f, 16.0f}});
+        def.spikes.push_back({{874.0f, 604.0f, 60.0f, 16.0f}});
 
-        // Tingkat 1 (y = 480, 140px di atas lantai -> Saling Injak!)
-        def.solids.push_back({40.0f, 480.0f, 280.0f, 24.0f});
-        def.solids.push_back({540.0f, 480.0f, 200.0f, 24.0f});
-        def.solids.push_back({960.0f, 480.0f, 280.0f, 24.0f});
+        // Tingkat 1 (y = 480, 140px di atas lantai -> Saling Injak pertama, lalu Lift Tuas bawa rekan naik!)
+        def.solids.push_back({40.0f, 480.0f, 260.0f, 24.0f});
+        def.solids.push_back({520.0f, 480.0f, 240.0f, 24.0f});
+        def.solids.push_back({980.0f, 480.0f, 260.0f, 24.0f});
 
-        // Tingkat 2 Awan Langit (y = 270..280)
-        def.solids.push_back({110.0f, 280.0f, 220.0f, 24.0f});  // Sayap Kunci kiri
-        def.solids.push_back({460.0f, 270.0f, 360.0f, 24.0f});  // Balkon Pintu Keluar tengah
-        def.solids.push_back({950.0f, 280.0f, 220.0f, 24.0f});  // Sayap Bintang kanan
+        // Tingkat 2 Awan Langit (semua 3 Jamur memiliki langit 100% terbuka di atasnya!)
+        def.solids.push_back({40.0f, 280.0f, 186.0f, 24.0f});   // Sayap Kunci kiri
+        def.solids.push_back({450.0f, 270.0f, 236.0f, 24.0f});  // Balkon Pintu Keluar tengah
+        def.solids.push_back({1054.0f, 280.0f, 186.0f, 24.0f}); // Sayap Bintang kanan
 
-        // Tuas Biru & Emas membuka jembatan menuju tengah Tingkat 1
-        def.levers.push_back({0, {88.0f, 444.0f, 36.0f, 36.0f}, false});
-        def.mechanisms.push_back({0, MechanismKind::Bridge, {320.0f, 480.0f, 220.0f, 24.0f}, 0.0f, false});
+        // Tuas Biru & Emas membuka Jembatan Tingkat 1 sekaligus Lift dari lantai dasar (lubang lift 100% terbuka!)
+        def.levers.push_back({0, {84.0f, 444.0f, 36.0f, 36.0f}, false});
+        def.mechanisms.push_back({0, MechanismKind::Bridge, {300.0f, 480.0f, 120.0f, 24.0f}, 0.0f, false});
+        def.movingPlatforms.push_back(MakeLift(0, {424.0f, 598.0f}, {424.0f, 480.0f}, {90.0f, 22.0f}, 135.0f));
 
-        def.levers.push_back({1, {1154.0f, 444.0f, 36.0f, 36.0f}, false});
-        def.mechanisms.push_back({1, MechanismKind::Bridge, {740.0f, 480.0f, 220.0f, 24.0f}, 0.0f, false});
+        def.levers.push_back({1, {1156.0f, 444.0f, 36.0f, 36.0f}, false});
+        def.mechanisms.push_back({1, MechanismKind::Bridge, {860.0f, 480.0f, 120.0f, 24.0f}, 0.0f, false});
+        def.movingPlatforms.push_back(MakeLift(1, {766.0f, 598.0f}, {766.0f, 480.0f}, {90.0f, 22.0f}, 135.0f));
 
-        // 3 Jamur Trampolin menuju Awan Tingkat 2!
-        def.springs.push_back({{242.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
-        def.springs.push_back({{611.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
-        def.springs.push_back({{980.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        // 3 Jamur Trampolin menuju Awan Tingkat 2 (100% bebas benturan atap!)
+        def.springs.push_back({{236.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.springs.push_back({{700.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
+        def.springs.push_back({{986.0f, 462.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
 
-        def.keyPos = {220.0f, 238.0f};
+        def.keyPos = {132.0f, 238.0f};
         def.hasStar = true;
-        def.starPos = {1060.0f, 238.0f};
-        def.exitDoor = {606.0f, 190.0f, 68.0f, 80.0f};
+        def.starPos = {1146.0f, 238.0f};
+        def.exitDoor = {534.0f, 190.0f, 68.0f, 80.0f};
 
     } else if (index == 11) {
         // LEVEL 12: Estafet Lift -> 3 Lift Sinkron + Tombol Pilar Tengah!
@@ -553,7 +555,7 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.movingPlatforms.push_back(MakeLift(-1, {732.0f, 594.0f}, {884.0f, 594.0f}, {126.0f, 22.0f}, 115.0f));
         def.movingPlatforms.push_back(MakeLift(0, {1026.0f, 596.0f}, {1026.0f, 355.0f}, {112.0f, 22.0f}, 150.0f));
 
-        def.buttons.push_back({0, {600.0f, 608.0f, 80.0f, 12.0f}, false, 6.0f, 0.0f, 1, 0});
+        def.buttons.push_back({0, {600.0f, 608.0f, 80.0f, 12.0f}, false, 8.0f, 0.0f, 1, 0});
 
         // Tuas Emas di balkon atas membuka Gerbang Keluar permanen
         def.levers.push_back({1, {860.0f, 319.0f, 36.0f, 36.0f}, false});
@@ -601,37 +603,37 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
 
     } else if (index == 13) {
-        // LEVEL 14: Bawa Kotak Lift -> Dorong kotak melintasi Lift + Dorong Kotak Berat "2P" bersama!
+        // LEVEL 14: Bawa Kotak Lift -> Dorong kotak melintasi Lift sejajar lantai + Dorong Kotak Berat "2P" bersama!
         def.name = "Level 14: Bawa Kotak Lift";
-        def.hint = "Bawa kotak kiri lewat Lift (atau injak tombol biru) untuk Lift Kunci, lalu dorong kotak '2P' ke tombol emas!";
+        def.hint = "Dorong kotak kiri ke Lift rata lantai menuju tombol biru (Lift Kunci), lalu dorong kotak '2P' ke tombol emas!";
 
         def.spawns = {Vector2{46.0f, 574.0f}, Vector2{92.0f, 574.0f}};
 
-        def.solids.push_back({20.0f, 620.0f, 390.0f, 54.0f});
-        def.solids.push_back({710.0f, 620.0f, 550.0f, 54.0f});
+        def.solids.push_back({20.0f, 620.0f, 350.0f, 54.0f});   // Lantai kiri (20..370)
+        def.solids.push_back({650.0f, 620.0f, 610.0f, 54.0f});  // Lantai kanan (650..1260)
 
-        // Balkon Kunci atas kanan (y = 368)
-        def.solids.push_back({685.0f, 368.0f, 210.0f, 24.0f});
+        // Balkon Kunci atas tengah-kanan (y = 368, sejajar dengan ujung atas Vertical Lift!)
+        def.solids.push_back({490.0f, 368.0f, 250.0f, 24.0f});
 
         // Ruang keluar kanan bawah
         def.solids.push_back({1126.0f, 84.0f, 44.0f, 406.0f});
         def.solids.push_back({1126.0f, 466.0f, 134.0f, 24.0f});
 
-        // Auto Horizontal Lift pengangkut pemain & kotak!
-        def.movingPlatforms.push_back(MakeLift(-1, {420.0f, 598.0f}, {574.0f, 598.0f}, {126.0f, 22.0f}, 105.0f));
-        // Vertical Lift tombol biru menuju Balkon Kunci
-        def.movingPlatforms.push_back(MakeLift(0, {906.0f, 596.0f}, {906.0f, 368.0f}, {114.0f, 22.0f}, 145.0f));
+        // Auto Horizontal Lift SEJAJAR LANTAI (y = 620!) -> kotak meluncur mulus tanpa tersangkut!
+        def.movingPlatforms.push_back(MakeLift(-1, {372.0f, 620.0f}, {528.0f, 620.0f}, {120.0f, 22.0f}, 100.0f));
+        // Vertical Lift tombol biru di sebelah kiri Kotak 2P (tidak pernah menghalangi dorongan Kotak 2P!)
+        def.movingPlatforms.push_back(MakeLift(0, {758.0f, 596.0f}, {758.0f, 368.0f}, {98.0f, 22.0f}, 145.0f));
 
-        def.crateSpawns.push_back({160.0f, 574.0f});
-        def.heavyCrateSpawns.push_back({830.0f, 574.0f});
+        def.crateSpawns.push_back({150.0f, 574.0f});
+        def.heavyCrateSpawns.push_back({936.0f, 574.0f}); // Area dorong kanan 100% lapang!
 
-        def.buttons.push_back({0, {736.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
-        def.buttons.push_back({1, {1024.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.buttons.push_back({0, {664.0f, 608.0f, 76.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
+        def.buttons.push_back({1, {1034.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        def.keyPos = {822.0f, 326.0f};
+        def.keyPos = {680.0f, 326.0f};
         def.hasStar = true;
-        def.starPos = {724.0f, 326.0f};
+        def.starPos = {550.0f, 326.0f};
         def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
 
     } else {
@@ -644,33 +646,33 @@ LevelDefinition LabirinSimulation::BuildLevel(int index) {
         def.solids.push_back({20.0f, 620.0f, 430.0f, 54.0f});
         def.solids.push_back({670.0f, 620.0f, 590.0f, 54.0f});
 
-        // Balkon Tengah (y=410) & Loteng Mahkota Pico (y=232)
-        def.solids.push_back({680.0f, 410.0f, 260.0f, 24.0f});
-        def.solids.push_back({250.0f, 232.0f, 260.0f, 24.0f});
+        // Balkon Tengah (y=410) & Loteng Mahkota Pico (y=232) - langit 100% bebas di atas Jamur x=696..754!
+        def.solids.push_back({768.0f, 410.0f, 242.0f, 24.0f});
+        def.solids.push_back({248.0f, 232.0f, 286.0f, 24.0f});
 
         // Ruang Takhta Keluar
         def.solids.push_back({1126.0f, 84.0f, 44.0f, 406.0f});
         def.solids.push_back({1126.0f, 466.0f, 134.0f, 24.0f});
 
-        def.spikes.push_back({{786.0f, 604.0f, 60.0f, 16.0f}});
+        def.spikes.push_back({{816.0f, 604.0f, 60.0f, 16.0f}});
 
         // Babak 1: Kotak Berat "2P" -> Tombol Biru (Jembatan)
         def.heavyCrateSpawns.push_back({154.0f, 574.0f});
         def.buttons.push_back({0, {348.0f, 608.0f, 80.0f, 12.0f}, false, 0.0f, 0.0f, 1, 0});
         def.mechanisms.push_back({0, MechanismKind::Bridge, {450.0f, 620.0f, 220.0f, 24.0f}, 0.0f, false});
 
-        // Babak 2: Jamur Trampolin -> Balkon Tengah -> Tuas Ungu -> Lift Vertikal ke Loteng Kunci & Bintang!
+        // Babak 2: Jamur Trampolin (696..754) -> Balkon Tengah (768..1010) -> Tuas Ungu -> Lift (556..682) ke Loteng!
         def.springs.push_back({{696.0f, 602.0f, 58.0f, 18.0f}, SPRING_BOUNCE_VEL, 0.0f});
-        def.levers.push_back({2, {884.0f, 374.0f, 36.0f, 36.0f}, false});
-        def.movingPlatforms.push_back(MakeLift(2, {532.0f, 410.0f}, {532.0f, 232.0f}, {126.0f, 22.0f}, 145.0f));
+        def.levers.push_back({2, {948.0f, 374.0f, 36.0f, 36.0f}, false});
+        def.movingPlatforms.push_back(MakeLift(2, {556.0f, 410.0f}, {556.0f, 232.0f}, {126.0f, 22.0f}, 145.0f));
 
         // Babak 3: Tombol Berat "2P" Berwaktu Emas (6.5 dtk) -> Gerbang Istana!
         def.buttons.push_back({1, {968.0f, 608.0f, 118.0f, 12.0f}, false, 6.5f, 0.0f, 2, 0});
         def.mechanisms.push_back({1, MechanismKind::Gate, {1134.0f, 490.0f, 28.0f, 130.0f}, 0.0f, false});
 
-        def.keyPos = {445.0f, 190.0f};
+        def.keyPos = {468.0f, 190.0f};
         def.hasStar = true;
-        def.starPos = {300.0f, 190.0f};
+        def.starPos = {304.0f, 190.0f};
         def.exitDoor = {1184.0f, 540.0f, 66.0f, 80.0f};
     }
 
@@ -827,7 +829,7 @@ void LabirinSimulation::UpdateMovingPlatforms(float dt) {
         float rate = (dist > 1.0f) ? (mp.speed / dist) : 1.0f;
 
         if (mp.channel < 0) {
-            // Auto-oscillating lift with cozy 0.5s dwell at both endpoints
+            // Auto-oscillating lift with cozy 0.75s dwell at both endpoints (great for ferrying crates & players!)
             if (mp.pauseTimer > 0.0f) {
                 mp.pauseTimer = std::max(0.0f, mp.pauseTimer - dt);
             } else {
@@ -835,21 +837,38 @@ void LabirinSimulation::UpdateMovingPlatforms(float dt) {
                 if (mp.progress >= 1.0f) {
                     mp.progress = 1.0f;
                     mp.dir = -1.0f;
-                    mp.pauseTimer = 0.50f;
+                    mp.pauseTimer = 0.75f;
                 } else if (mp.progress <= 0.0f) {
                     mp.progress = 0.0f;
                     mp.dir = 1.0f;
-                    mp.pauseTimer = 0.50f;
+                    mp.pauseTimer = 0.75f;
                 }
             }
         } else {
-            // Channel-controlled lift: travels toward endPos when active, returns when inactive
+            // Channel-controlled lift: oscillates smoothly between startPos and endPos while active
+            // (so permanent levers or crates on buttons NEVER strand players below!), returning to startPos when off.
             bool active = (mp.channel < 4) ? channelActive_[mp.channel] : false;
-            float target = active ? 1.0f : 0.0f;
-            if (mp.progress < target) {
-                mp.progress = std::min(target, mp.progress + rate * dt);
-            } else if (mp.progress > target) {
-                mp.progress = std::max(target, mp.progress - rate * dt);
+            if (active) {
+                if (mp.pauseTimer > 0.0f) {
+                    mp.pauseTimer = std::max(0.0f, mp.pauseTimer - dt);
+                } else {
+                    mp.progress += mp.dir * rate * dt;
+                    if (mp.progress >= 1.0f) {
+                        mp.progress = 1.0f;
+                        mp.dir = -1.0f;
+                        mp.pauseTimer = 0.75f;
+                    } else if (mp.progress <= 0.0f) {
+                        mp.progress = 0.0f;
+                        mp.dir = 1.0f;
+                        mp.pauseTimer = 0.75f;
+                    }
+                }
+            } else {
+                mp.pauseTimer = 0.0f;
+                mp.dir = 1.0f;
+                if (mp.progress > 0.0f) {
+                    mp.progress = std::max(0.0f, mp.progress - rate * dt);
+                }
             }
         }
 
@@ -920,7 +939,7 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
         for (int pIdx = 0; pIdx < PLAYER_COUNT; ++pIdx) {
             auto& p = players_[pIdx];
             const auto& cmd = cmds[pIdx];
-            if (!OverlapsExpandedX(p.rect, crate.rect, 8.0f)) continue;
+            if (!OverlapsExpandedX(p.rect, crate.rect, 10.0f)) continue;
             if (std::fabs(cmd.moveX) < 0.25f) continue;
 
             float pCenterX = p.rect.x + p.rect.width * 0.5f;
@@ -938,7 +957,7 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             }
         }
 
-        // Pico Park Chain-Push support: if partner stands right behind the pusher and pushes the same way!
+        // Pico Park Chain-Push support: if partner stands behind/near the pusher and pushes the same way!
         if (contributors == 1) {
             int pusherIdx = contributed[0] ? 0 : 1;
             int helperIdx = 1 - pusherIdx;
@@ -946,7 +965,7 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             if (std::fabs(helperCmd.moveX) >= 0.25f) {
                 float helperSign = (helperCmd.moveX > 0.0f) ? 1.0f : -1.0f;
                 if (helperSign == contribDir[pusherIdx] &&
-                    OverlapsExpandedX(players_[helperIdx].rect, players_[pusherIdx].rect, 18.0f)) {
+                    OverlapsExpandedX(players_[helperIdx].rect, players_[pusherIdx].rect, 28.0f)) {
                     sumDir += helperSign;
                     contributors++;
                     players_[helperIdx].grabbingCrate = true;
@@ -977,7 +996,18 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
             Rectangle nextR = crate.rect;
             nextR.x += dx;
 
-            if (!RectOverlapsAny(nextR, envSolids, static_cast<int>(i))) {
+            // Gentle 4px step-assist onto flush moving lifts/edges so crates glide without snagging
+            bool canMove = !RectOverlapsAny(nextR, envSolids, static_cast<int>(i));
+            if (!canMove) {
+                Rectangle steppedR = nextR;
+                steppedR.y -= 4.0f;
+                if (!RectOverlapsAny(steppedR, envSolids, static_cast<int>(i))) {
+                    nextR = steppedR;
+                    canMove = true;
+                }
+            }
+
+            if (canMove) {
                 crate.beingPushed = true;
                 for (auto& p : players_) {
                     bool onTop = (std::fabs((p.rect.y + p.rect.height) - crate.rect.y) < 4.0f) &&
@@ -991,7 +1021,8 @@ void LabirinSimulation::UpdateCrates(float dt, const std::array<PlatformerComman
                         }
                     }
                 }
-                crate.rect.x += dx;
+                crate.rect.x = nextR.x;
+                crate.rect.y = nextR.y;
             }
         }
 

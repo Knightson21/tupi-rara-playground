@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.25.0-gold?style=for-the-badge" alt="Version v2.25.0" />
+  <img src="https://img.shields.io/badge/Version-v2.26.0-gold?style=for-the-badge" alt="Version v2.26.0" />
   <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux-0078D6?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Raylib%205.5%20%2B%20OpenGL%203.3-orange?style=for-the-badge" alt="Engine" />
   <img src="https://img.shields.io/badge/Tests-11%2F11%20CTest%20Passing-2ea44f?style=for-the-badge" alt="Tests" />
@@ -22,9 +22,9 @@
 
 | Platform | Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.25.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.25.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.26.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.26.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
 | **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
-| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
+| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.26.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.26.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
 | **Verifikasi SHA256** | **[SHA256SUMS.txt](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/SHA256SUMS.txt)** | Checksum resmi paket Windows & Linux |
 
 > **Zero External Files:** 100% grafik 2D hand-drawn, model 3D PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!

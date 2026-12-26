@@ -208,8 +208,8 @@ void SceneManager::UpdatePauseMenu(const InputManager& input) {
             case 1: // Restart
                 RequestRestartCurrent();
                 break;
-            case 2: // Back to Playground
-                RequestSceneChange(SceneType::Hub);
+            case 2: // Back to Gedung Olahraga (for BolaTaman) or Playground
+                RequestSceneChange(currentType_ == SceneType::BolaTaman ? SceneType::GedungOlahraga : SceneType::Hub);
                 break;
         }
     }
@@ -265,7 +265,7 @@ void SceneManager::DrawPauseMenu() const {
     const char* labels[3] = {
         "Resume",
         "Restart",
-        "Kembali ke Playground"
+        (currentType_ == SceneType::BolaTaman) ? "Kembali ke Gedung Olahraga" : "Kembali ke Playground"
     };
     const Color accents[3] = {
         Palette::UI_GREEN,

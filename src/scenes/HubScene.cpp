@@ -21,7 +21,8 @@ HubScene::HubScene() {
 void HubScene::InitEnvironment() {
     mapRenderer_.BuildLayout(playBounds_);
 
-    // 9 Physical Playground Park Attractions arranged organically & asymmetrically around the park
+    // 8 Physical Playground Park Attractions arranged organically & asymmetrically around the park
+    // (Bola Taman is now inside Gedung Olahraga alongside Tenis, Boling & Panahan!)
     attractions_[0] = PhysicalAttraction{
         SceneType::AduSapi,
         "ADU SAPI",
@@ -69,7 +70,7 @@ void HubScene::InitEnvironment() {
     attractions_[4] = PhysicalAttraction{
         SceneType::GedungOlahraga,
         "GEDUNG OLAHRAGA",
-        "Versus - Tenis, Boling & Panahan",
+        "4 Cabang: Tenis, Boling, Panahan & Bola",
         {352.0f, 366.0f},
         {352.0f, 442.0f},
         388.0f,
@@ -81,8 +82,8 @@ void HubScene::InitEnvironment() {
         SceneType::DuelTaman,
         "DUEL TAMAN",
         "Versus - Duel Chibi 3D",
-        {182.0f, 526.0f},
-        {182.0f, 594.0f},
+        {194.0f, 526.0f},
+        {194.0f, 594.0f},
         520.0f,
         98.0f,
         {244, 82, 96, 255}
@@ -92,8 +93,8 @@ void HubScene::InitEnvironment() {
         SceneType::RumahKostum,
         "RUMAH TUPI & RARA",
         "Kostum, Aksesoris & Trail",
-        {508.0f, 534.0f},
-        {508.0f, 606.0f},
+        {556.0f, 534.0f},
+        {556.0f, 606.0f},
         556.0f,
         96.0f,
         {248, 108, 166, 255}
@@ -103,22 +104,11 @@ void HubScene::InitEnvironment() {
         SceneType::GerbangPetualangan,
         "EKSPEDISI LEGO",
         "Co-op 3D - 5 Stage & Boss",
-        {782.0f, 524.0f},
-        {782.0f, 596.0f},
-        532.0f,
-        98.0f,
-        {246, 192, 46, 255}
-    };
-
-    attractions_[8] = PhysicalAttraction{
-        SceneType::BolaTaman,
-        "BOLA TAMAN",
-        "Versus - Sepak Bola 1v1",
-        {1048.0f, 502.0f},
-        {1048.0f, 576.0f},
-        498.0f,
+        {936.0f, 512.0f},
+        {936.0f, 584.0f},
+        520.0f,
         100.0f,
-        {162, 102, 248, 255}
+        {246, 192, 46, 255}
     };
 }
 
@@ -471,12 +461,15 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
                 return buf;
             }
             break;
-        case SceneType::GedungOlahraga:
-            if (sessionStats_.sportTupiWins + sessionStats_.sportRaraWins > 0) {
-                std::snprintf(buf, sizeof(buf), "%d - %d", sessionStats_.sportTupiWins, sessionStats_.sportRaraWins);
+        case SceneType::GedungOlahraga: {
+            int tWins = sessionStats_.sportTupiWins + sessionStats_.bolaTupiWins;
+            int rWins = sessionStats_.sportRaraWins + sessionStats_.bolaRaraWins;
+            if (tWins + rWins > 0) {
+                std::snprintf(buf, sizeof(buf), "%d - %d", tWins, rWins);
                 return buf;
             }
             break;
+        }
         case SceneType::GerbangPetualangan: {
             const auto& save = SaveManager::Get();
             if (save.introAdventureCleared) {

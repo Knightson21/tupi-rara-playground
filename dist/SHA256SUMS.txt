@@ -1,3 +1,2 @@
-b45ae2c67ea02606843bac01db69b6bd2b5cb0aac4cd79758206ab4ca149ea64  TupiRaraPlayground-v2.25.0-Windows-x64.zip
-227031fc1df522abed2a32ad6900619cf67a3f61f9ce5ea2e282c5ae10063dc9  TupiRaraPlayground-v2.25.0-Linux-x64.tar.gz
-925bddb7f0c28a12885b26682c84ad8cbd5a76e75e9c15230c357e89b9e18aee  TupiRaraPlayground.exe
+ba17c664784f9d835f9fe331777c20c1f62729c1060ff4155bde26a6edbce29e  TupiRaraPlayground-v2.26.0-Windows-x64.zip
+7509956b6c6be5037a70ee379954050f8acd9ac7f937759d9b04265a05448857  TupiRaraPlayground-v2.26.0-Linux-x64.tar.gz

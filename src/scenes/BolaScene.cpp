@@ -77,6 +77,14 @@ void BolaScene::Update(float dt, const InputManager& input, SceneManager& manage
         return;
     }
 
+    // Clickable "< Ganti Cabang" pill in top HUD to return smoothly to Gedung Olahraga lobby
+    Rectangle sportBackBtn{288.0f, 26.0f, 154.0f, 36.0f};
+    if (visualTime_ > 0.25f && input.IsMouseClicked(sportBackBtn)) {
+        AudioManager::PlaySfx(SfxType::UiBack);
+        manager.RequestSceneChange(SceneType::GedungOlahraga);
+        return;
+    }
+
     auto makeCmd = [&](PlayerId pid) {
         const auto& s = input.GetState(pid);
         BolaCommand cmd;
@@ -158,15 +166,17 @@ void BolaScene::ProcessEvents() {
 
 void BolaScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) {
     int prev = endSelection_;
-    if (input.IsAnyUpPressed() || input.IsAnyDownPressed() ||
-        input.IsAnyLeftPressed() || input.IsAnyRightPressed()) {
-        endSelection_ = 1 - endSelection_;
+    if (input.IsAnyUpPressed() || input.IsAnyLeftPressed()) {
+        endSelection_ = (endSelection_ + 2) % 3;
+    }
+    if (input.IsAnyDownPressed() || input.IsAnyRightPressed()) {
+        endSelection_ = (endSelection_ + 1) % 3;
     }
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 110.0f, 640.0f, 500.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 88.0f, 640.0f, 548.0f};
     bool clicked = false;
-    for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
+    for (int i = 0; i < 3; ++i) {
+        Rectangle btn{modal.x + 110.0f, 396.0f + i * 62.0f, modal.width - 220.0f, 50.0f};
         if (input.IsMouseMoved() && input.IsMouseHovered(btn)) endSelection_ = i;
         if (input.IsMouseClicked(btn)) {
             endSelection_ = i;
@@ -179,12 +189,14 @@ void BolaScene::UpdateEndMenu(const InputManager& input, SceneManager& manager) 
         AudioManager::PlaySfx(SfxType::UiConfirm);
         if (endSelection_ == 0) {
             Reset();
+        } else if (endSelection_ == 1) {
+            manager.RequestSceneChange(SceneType::GedungOlahraga);
         } else {
             manager.RequestSceneChange(SceneType::Hub);
         }
     } else if (input.IsAnyCancelPressed()) {
         AudioManager::PlaySfx(SfxType::UiBack);
-        manager.RequestSceneChange(SceneType::Hub);
+        manager.RequestSceneChange(SceneType::GedungOlahraga);
     }
 }
 
@@ -418,6 +430,14 @@ void BolaScene::DrawHUD(const InputManager& input) const {
                               (d1 >= 0.99f) ? Palette::UI_GREEN : Palette::TUPI_ACCENT,
                               {32, 42, 58, 255}, WHITE, (d1 >= 0.99f) ? "DASH SIAP!" : "Dash...");
 
+    // Clickable "< Ganti Cabang" pill between Tupi HUD and Center Scoreboard
+    Rectangle sportBackBtn{288.0f, 26.0f, 154.0f, 36.0f};
+    UIHelper::DrawGlossyRect(sportBackBtn,
+                             input.IsMouseHovered(sportBackBtn) ? Color{210, 132, 74, 255} : Color{162, 102, 58, 255},
+                             {108, 66, 34, 255}, {246, 210, 152, 240}, 0.45f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText("< Ganti Cabang", static_cast<int>(sportBackBtn.x + sportBackBtn.width * 0.5f),
+                                       static_cast<int>(sportBackBtn.y + 9.0f), 14, WHITE, Palette::INK, 1);
+
     // Center Scoreboard Banner
     Rectangle scoreBoard{SCREEN_WIDTH * 0.5f - 178.0f, 8.0f, 356.0f, 72.0f};
     UIHelper::DrawWoodBanner(scoreBoard, 0.28f);
@@ -470,21 +490,21 @@ void BolaScene::DrawMatchOverOverlay() const {
     bool tupiWon = (sim_.GetWinner() == PlayerId::Tupi);
     Color winColor = tupiWon ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 110.0f, 640.0f, 500.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 88.0f, 640.0f, 548.0f};
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, winColor, 0.10f, 3.5f);
 
-    UIHelper::DrawTrophyIcon({modal.x + 56.0f, 152.0f}, 1.25f, Palette::UI_GOLD);
-    UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 152.0f}, 1.25f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + 56.0f, 130.0f}, 1.25f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 130.0f}, 1.25f, Palette::UI_GOLD);
 
     UIHelper::DrawCenteredTextShadow(tupiWon ? "TUPI MENANG BOLA TAMAN!" : "RARA MENANG BOLA TAMAN!",
-                                     SCREEN_WIDTH / 2, 136, 30, Palette::UI_GOLD);
+                                     SCREEN_WIDTH / 2, 114, 30, Palette::UI_GOLD);
     char scoreSub[64];
     std::snprintf(scoreSub, sizeof(scoreSub), "Skor Akhir: Tupi %d - %d Rara",
                   sim_.GetScore(PlayerId::Tupi), sim_.GetScore(PlayerId::Rara));
-    UIHelper::DrawCenteredText(scoreSub, SCREEN_WIDTH / 2, 180, 19, winColor);
+    UIHelper::DrawCenteredText(scoreSub, SCREEN_WIDTH / 2, 158, 19, winColor);
 
     CharacterVisualState winVS;
-    winVS.pos = {SCREEN_WIDTH * 0.5f, 304.0f};
+    winVS.pos = {SCREEN_WIDTH * 0.5f, 282.0f};
     winVS.facing = {0.0f, 1.0f};
     winVS.walkPhase = visualTime_;
     winVS.hopHeight = std::fabs(std::sin(visualTime_ * 6.0f)) * 18.0f;
@@ -496,13 +516,14 @@ void BolaScene::DrawMatchOverOverlay() const {
     char tK[16], rK[16];
     std::snprintf(tK, sizeof(tK), "%d", sim_.GetPlayer(PlayerId::Tupi).kicks);
     std::snprintf(rK, sizeof(rK), "%d", sim_.GetPlayer(PlayerId::Rara).kicks);
-    UIHelper::DrawStatPill({modal.x + 100.0f, 342.0f, 200.0f, 48.0f}, "TENDANGAN TUPI", tK, Palette::TUPI_PRIMARY);
-    UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 342.0f, 200.0f, 48.0f}, "TENDANGAN RARA", rK, Palette::RARA_PRIMARY);
+    UIHelper::DrawStatPill({modal.x + 100.0f, 322.0f, 200.0f, 48.0f}, "TENDANGAN TUPI", tK, Palette::TUPI_PRIMARY);
+    UIHelper::DrawStatPill({modal.x + modal.width - 300.0f, 322.0f, 200.0f, 48.0f}, "TENDANGAN RARA", rK, Palette::RARA_PRIMARY);
 
-    const char* opts[2] = {"Main Lagi", "Kembali ke Playground"};
-    for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 110.0f, 418.0f + i * 68.0f, modal.width - 220.0f, 52.0f};
-        UIHelper::DrawMenuButton(btn, opts[i], i == endSelection_, winColor, visualTime_);
+    const char* opts[3] = {"Main Lagi", "Pilih Olahraga Lain", "Kembali ke Playground"};
+    const Color accents[3] = {Palette::UI_GREEN, {66, 178, 248, 255}, winColor};
+    for (int i = 0; i < 3; ++i) {
+        Rectangle btn{modal.x + 110.0f, 396.0f + i * 62.0f, modal.width - 220.0f, 50.0f};
+        UIHelper::DrawMenuButton(btn, opts[i], i == endSelection_, accents[i], visualTime_);
     }
 
     UIHelper::DrawCenteredText("Atas/Bawah: Pilih   |   A / F / K / Enter: Konfirmasi",

@@ -131,7 +131,7 @@ void DrawOlympicTarget(Vector2 center, float radius) {
     DrawCircleV(center, radius * 1.07f, Palette::INK);
     DrawCircleV(center, radius * 1.03f, {226, 188, 108, 255});
 
-    // 5 Olympic concentric rings matching EvaluateTargetScore thresholds (0.76, 0.60, 0.44, 0.28, 0.14)
+    // 5 Olympic concentric rings matching EvaluateTargetScore thresholds (0.80, 0.63, 0.47, 0.31, 0.16)
     struct RingDef {
         float frac;
         Color fill;
@@ -139,9 +139,9 @@ void DrawOlympicTarget(Vector2 center, float radius) {
     const RingDef rings[5] = {
         {1.00f, {248, 250, 254, 255}}, // 2 pts (White)
         {0.79f, {52, 60, 74, 255}},    // 4 pts (Dark Slate)
-        {0.58f, {56, 178, 246, 255}},  // 6 pts (Sky Blue)
-        {0.37f, {240, 68, 76, 255}},   // 8 pts (Crimson Red)
-        {0.19f, {255, 214, 48, 255}}   // 10 pts (Gold Bullseye)
+        {0.59f, {56, 178, 246, 255}},  // 6 pts (Sky Blue)
+        {0.39f, {240, 68, 76, 255}},   // 8 pts (Crimson Red)
+        {0.20f, {255, 214, 48, 255}}   // 10 pts (Gold Bullseye)
     };
     for (int i = 0; i < 5; ++i) {
         DrawCircleV(center, radius * rings[i].frac, rings[i].fill);
@@ -169,8 +169,9 @@ SportScene::SportScene() {
 }
 
 void SportScene::OnEnter(SceneManager& manager) {
-    statTupiWins_ = manager.GetStats().sportTupiWins;
-    statRaraWins_ = manager.GetStats().sportRaraWins;
+    const auto& st = manager.GetStats();
+    statTupiWins_ = st.sportTupiWins + st.bolaTupiWins;
+    statRaraWins_ = st.sportRaraWins + st.bolaRaraWins;
     Reset();
 }
 
@@ -272,23 +273,24 @@ void SportScene::UpdateLobby(float dt, const InputManager& input, SceneManager& 
         return;
     }
 
+    constexpr int kSportCardCount = 4;
     int prev = lobbyHoverIdx_;
     if (input.IsAnyLeftPressed()) {
-        lobbyHoverIdx_ = (lobbyHoverIdx_ + 2) % 3;
+        lobbyHoverIdx_ = (lobbyHoverIdx_ + kSportCardCount - 1) % kSportCardCount;
     }
     if (input.IsAnyRightPressed()) {
-        lobbyHoverIdx_ = (lobbyHoverIdx_ + 1) % 3;
+        lobbyHoverIdx_ = (lobbyHoverIdx_ + 1) % kSportCardCount;
     }
 
-    // Card rectangles matching DrawLobby()
-    const float cardW = 356.0f;
+    // 4 balanced Wii-Sports card rectangles matching DrawLobby()
+    const float cardW = 282.0f;
     const float cardH = 358.0f;
-    const float gap = 28.0f;
-    const float startX = SCREEN_WIDTH * 0.5f - (cardW * 3.0f + gap * 2.0f) * 0.5f;
-    const float startY = 170.0f;
+    const float gap = 20.0f;
+    const float startX = SCREEN_WIDTH * 0.5f - (cardW * 4.0f + gap * 3.0f) * 0.5f;
+    const float startY = 166.0f;
 
     bool clickedCard = false;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kSportCardCount; ++i) {
         Rectangle r{startX + static_cast<float>(i) * (cardW + gap), startY, cardW, cardH};
         if (input.IsMouseMoved() && input.IsMouseHovered(r)) {
             lobbyHoverIdx_ = i;
@@ -305,7 +307,11 @@ void SportScene::UpdateLobby(float dt, const InputManager& input, SceneManager& 
 
     if (input.IsAnyConfirmPressed() || clickedCard) {
         AudioManager::PlaySfx(SfxType::AttractionEnter);
-        StartSelectedSport(static_cast<sport::SportEventType>(lobbyHoverIdx_));
+        if (lobbyHoverIdx_ == 3) {
+            manager.RequestSceneChange(SceneType::BolaTaman);
+        } else {
+            StartSelectedSport(static_cast<sport::SportEventType>(lobbyHoverIdx_));
+        }
     }
 }
 
@@ -390,8 +396,9 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
                     } else if (matchWinner_ == 1) {
                         manager.RecordSportWin(PlayerId::Rara);
                     }
-                    statTupiWins_ = manager.GetStats().sportTupiWins;
-                    statRaraWins_ = manager.GetStats().sportRaraWins;
+                    const auto& st = manager.GetStats();
+                    statTupiWins_ = st.sportTupiWins + st.bolaTupiWins;
+                    statRaraWins_ = st.sportRaraWins + st.bolaRaraWins;
                 }
                 particles_.EmitBurst({SCREEN_WIDTH * 0.5f, 240.0f}, Palette::UI_GOLD, 42, 90.0f, 320.0f, 5.0f, 10.0f, 0.9f, ParticleShape::Star);
                 break;
@@ -522,7 +529,7 @@ Vector2 SportScene::ProjectArcheryTarget(int playerIdx, float tx, float ty) cons
     float cx = (playerIdx == 0) ? 336.0f : 944.0f;
     float cy = 374.0f;
     float targetR = 148.0f;
-    return {cx + tx * (targetR / 0.76f), cy + ty * (targetR / 0.76f)};
+    return {cx + tx * (targetR / 0.80f), cy + ty * (targetR / 0.80f)};
 }
 
 // ============================================================================
@@ -606,10 +613,10 @@ void SportScene::DrawLobby(const InputManager& input) const {
     DrawOlympicRings({titlePlate.x + titlePlate.width - 62.0f, titlePlate.y + 44.0f}, 10.5f, 2.8f);
     UIHelper::DrawCenteredOutlinedText("GEDUNG OLAHRAGA", SCREEN_WIDTH / 2, 22, 32,
                                        {38, 136, 224, 255}, Palette::INK, 2);
-    UIHelper::DrawCenteredText("Tupi & Rara Sports Club  -  Pilih Cabang Olahraga 2 Pemain!",
+    UIHelper::DrawCenteredText("Tupi & Rara Sports Club  -  4 Cabang Olahraga 2 Pemain!",
                                SCREEN_WIDTH / 2, 62, 14, {56, 86, 118, 255});
 
-    // 3 Illustrated Sport Cards
+    // 4 Illustrated Sport Cards (Tenis, Boling, Panahan & Bola Taman!)
     struct SportCardInfo {
         const char* title;
         const char* badge;
@@ -619,34 +626,40 @@ void SportScene::DrawLobby(const InputManager& input) const {
         Color botCol;
         Color accent;
     };
-    const SportCardInfo cards[3] = {
+    const SportCardInfo cards[4] = {
         {
             "TENIS TAMAN", "DUEL 2P - 7 POIN",
-            "Ayun raket & pukulan SMASH KILAT!",
-            "Gerak + F/K/[X] Pukul | G/L/[Kotak] Lob",
+            "Ayun raket & SMASH KILAT!",
+            "Gerak + F/K/[X] | G/L Lob",
             {76, 198, 124, 255}, {44, 146, 92, 255}, {252, 226, 62, 255}
         },
         {
-            "BOLING CERIA", "2 JALUR BARENG - 5 FRAME",
-            "Atur posisi, spin curve & kekuatan lempar!",
-            "A/D Posisi | W/S Spin | F/K/[X] Lempar",
+            "BOLING CERIA", "2 JALUR - 5 FRAME",
+            "Atur posisi, spin & lempar!",
+            "A/D Posisi | W/S Spin | F/K",
             {242, 156, 62, 255}, {198, 102, 36, 255}, {255, 234, 152, 255}
         },
         {
-            "PANAHAN TARGET", "5 RONDE - ARAH ANGIN",
-            "Tahan busur, baca angin & incar Bullseye 10!",
-            "Gerak Bidik | Tahan F/K/[X] Panah | G/L Fokus",
+            "PANAHAN TARGET", "5 RONDE - ANGIN",
+            "Bidik santai & Bullseye 10!",
+            "Gerak Bidik | Tahan F/K | G/L",
             {68, 168, 246, 255}, {38, 108, 192, 255}, {255, 212, 72, 255}
+        },
+        {
+            "BOLA TAMAN", "SEPAK BOLA 1v1 - 5 GOL",
+            "Duel bola 2P + Power-Up seru!",
+            "Gerak | F/K Tendang | G/L Dash",
+            {148, 96, 238, 255}, {92, 56, 182, 255}, {122, 240, 142, 255}
         }
     };
 
-    const float cardW = 356.0f;
+    const float cardW = 282.0f;
     const float cardH = 358.0f;
-    const float gap = 28.0f;
-    const float startX = SCREEN_WIDTH * 0.5f - (cardW * 3.0f + gap * 2.0f) * 0.5f;
-    const float startY = 170.0f;
+    const float gap = 20.0f;
+    const float startX = SCREEN_WIDTH * 0.5f - (cardW * 4.0f + gap * 3.0f) * 0.5f;
+    const float startY = 166.0f;
 
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         bool sel = (lobbyHoverIdx_ == i);
         float lift = sel ? (-10.0f + std::sin(elapsedTime_ * 5.0f) * 2.5f) : 0.0f;
         Rectangle r{startX + static_cast<float>(i) * (cardW + gap), startY + lift, cardW, cardH};
@@ -659,67 +672,101 @@ void SportScene::DrawLobby(const InputManager& input) const {
                                  sel ? Palette::UI_GOLD : Color{168, 198, 224, 255}, 0.14f, sel ? 4.0f : 2.2f);
 
         // Illustrated hero artwork window inside top half of card
-        Rectangle art{r.x + 14.0f, r.y + 14.0f, r.width - 28.0f, 178.0f};
+        Rectangle art{r.x + 12.0f, r.y + 12.0f, r.width - 24.0f, 174.0f};
         UIHelper::DrawGlossyRect(art, cards[i].topCol, cards[i].botCol, Palette::INK, 0.14f, 2.2f);
 
         Vector2 ac{art.x + art.width * 0.5f, art.y + art.height * 0.5f};
         if (i == 0) {
             // Tennis Court & Racket Hero Art
-            DrawQuadFilled({art.x + 36.0f, art.y + 52.0f}, {art.x + art.width - 36.0f, art.y + 52.0f},
-                           {art.x + art.width - 14.0f, art.y + art.height - 16.0f}, {art.x + 14.0f, art.y + art.height - 16.0f},
+            DrawQuadFilled({art.x + 28.0f, art.y + 52.0f}, {art.x + art.width - 28.0f, art.y + 52.0f},
+                           {art.x + art.width - 10.0f, art.y + art.height - 14.0f}, {art.x + 10.0f, art.y + art.height - 14.0f},
                            {44, 152, 212, 255});
-            DrawLineEx({art.x + 36.0f, art.y + 52.0f}, {art.x + art.width - 36.0f, art.y + 52.0f}, 2.5f, WHITE);
-            DrawLineEx({ac.x, art.y + 52.0f}, {ac.x, art.y + art.height - 16.0f}, 3.0f, WHITE);
-            DrawLineEx({art.x + 24.0f, art.y + 106.0f}, {art.x + art.width - 24.0f, art.y + 106.0f}, 3.5f, WHITE);
-            DrawCartoonRacket({ac.x - 56.0f, ac.y + 44.0f}, -52.0f, Palette::TUPI_PRIMARY, sel);
-            DrawCartoonRacket({ac.x + 56.0f, ac.y + 44.0f}, -128.0f, Palette::RARA_PRIMARY, sel);
+            DrawLineEx({art.x + 28.0f, art.y + 52.0f}, {art.x + art.width - 28.0f, art.y + 52.0f}, 2.5f, WHITE);
+            DrawLineEx({ac.x, art.y + 52.0f}, {ac.x, art.y + art.height - 14.0f}, 3.0f, WHITE);
+            DrawLineEx({art.x + 18.0f, art.y + 104.0f}, {art.x + art.width - 18.0f, art.y + 104.0f}, 3.5f, WHITE);
+            DrawCartoonRacket({ac.x - 46.0f, ac.y + 42.0f}, -52.0f, Palette::TUPI_PRIMARY, sel);
+            DrawCartoonRacket({ac.x + 46.0f, ac.y + 42.0f}, -128.0f, Palette::RARA_PRIMARY, sel);
             float bY = ac.y - 24.0f + std::sin(elapsedTime_ * 5.5f) * 8.0f;
-            DrawCircleV({ac.x, bY}, 15.0f, Palette::INK);
-            DrawCircleV({ac.x, bY}, 12.5f, {226, 246, 52, 255});
-            DrawCircleLinesV({ac.x - 5.0f, bY}, 8.0f, WHITE);
+            DrawCircleV({ac.x, bY}, 14.5f, Palette::INK);
+            DrawCircleV({ac.x, bY}, 12.0f, {226, 246, 52, 255});
+            DrawCircleLinesV({ac.x - 4.5f, bY}, 7.5f, WHITE);
         } else if (i == 1) {
-            // Bowling Alley & 6 mini pins + glossy blue/orange ball
-            DrawQuadFilled({ac.x - 56.0f, art.y + 18.0f}, {ac.x + 56.0f, art.y + 18.0f},
-                           {ac.x + 114.0f, art.y + art.height - 12.0f}, {ac.x - 114.0f, art.y + art.height - 12.0f},
+            // Bowling Alley & 6 mini pins + glossy blue ball
+            DrawQuadFilled({ac.x - 46.0f, art.y + 18.0f}, {ac.x + 46.0f, art.y + 18.0f},
+                           {ac.x + 98.0f, art.y + art.height - 10.0f}, {ac.x - 98.0f, art.y + art.height - 10.0f},
                            {236, 198, 134, 255});
-            DrawBowlingPinCartoon({ac.x - 28.0f, art.y + 84.0f}, 0.85f, 0.0f);
-            DrawBowlingPinCartoon({ac.x + 28.0f, art.y + 84.0f}, 0.85f, 0.0f);
-            DrawBowlingPinCartoon({ac.x - 14.0f, art.y + 98.0f}, 0.92f, 0.0f);
-            DrawBowlingPinCartoon({ac.x + 14.0f, art.y + 98.0f}, 0.92f, 0.0f);
-            DrawBowlingPinCartoon({ac.x, art.y + 112.0f}, 1.0f, sel ? std::sin(elapsedTime_ * 7.0f) * 8.0f : 0.0f);
-            Vector2 bPos{ac.x - 42.0f + std::sin(elapsedTime_ * 2.5f) * 8.0f, art.y + 142.0f};
-            DrawCircleV(bPos, 24.0f, Palette::INK);
-            DrawCircleV(bPos, 21.0f, {48, 128, 242, 255});
-            DrawCircleV({bPos.x - 6.0f, bPos.y - 6.0f}, 6.0f, ColorAlpha(WHITE, 0.55f));
-            DrawCircleV({bPos.x + 4.0f, bPos.y - 3.0f}, 2.6f, Palette::INK);
-            DrawCircleV({bPos.x + 10.0f, bPos.y + 2.0f}, 2.6f, Palette::INK);
-            DrawCircleV({bPos.x + 3.0f, bPos.y + 5.0f}, 2.6f, Palette::INK);
-        } else {
+            DrawBowlingPinCartoon({ac.x - 26.0f, art.y + 82.0f}, 0.80f, 0.0f);
+            DrawBowlingPinCartoon({ac.x + 26.0f, art.y + 82.0f}, 0.80f, 0.0f);
+            DrawBowlingPinCartoon({ac.x - 13.0f, art.y + 96.0f}, 0.88f, 0.0f);
+            DrawBowlingPinCartoon({ac.x + 13.0f, art.y + 96.0f}, 0.88f, 0.0f);
+            DrawBowlingPinCartoon({ac.x, art.y + 110.0f}, 0.96f, sel ? std::sin(elapsedTime_ * 7.0f) * 8.0f : 0.0f);
+            Vector2 bPos{ac.x - 36.0f + std::sin(elapsedTime_ * 2.5f) * 8.0f, art.y + 140.0f};
+            DrawCircleV(bPos, 22.0f, Palette::INK);
+            DrawCircleV(bPos, 19.0f, {48, 128, 242, 255});
+            DrawCircleV({bPos.x - 5.5f, bPos.y - 5.5f}, 5.5f, ColorAlpha(WHITE, 0.55f));
+            DrawCircleV({bPos.x + 4.0f, bPos.y - 3.0f}, 2.4f, Palette::INK);
+            DrawCircleV({bPos.x + 9.5f, bPos.y + 2.0f}, 2.4f, Palette::INK);
+            DrawCircleV({bPos.x + 3.0f, bPos.y + 5.0f}, 2.4f, Palette::INK);
+        } else if (i == 2) {
             // Olympic Archery Target & Bullseye Arrow
-            DrawOlympicTarget({ac.x + 18.0f, ac.y + 2.0f}, 62.0f);
+            DrawOlympicTarget({ac.x + 18.0f, ac.y + 2.0f}, 56.0f);
             DrawStuckArrow({ac.x + 18.0f, ac.y + 2.0f}, Palette::TUPI_PRIMARY);
-            DrawStuckArrow({ac.x + 34.0f, ac.y - 16.0f}, Palette::RARA_PRIMARY);
+            DrawStuckArrow({ac.x + 32.0f, ac.y - 14.0f}, Palette::RARA_PRIMARY);
             // Stylized curved wooden bow on left
-            DrawRing({ac.x - 98.0f, ac.y + 6.0f}, 44.0f, 51.0f, -68.0f, 68.0f, 18, Palette::WOOD_LIGHT);
-            DrawLineEx({ac.x - 80.0f, ac.y - 36.0f}, {ac.x - 80.0f, ac.y + 48.0f}, 2.0f, WHITE);
+            DrawRing({ac.x - 82.0f, ac.y + 6.0f}, 38.0f, 44.0f, -68.0f, 68.0f, 18, Palette::WOOD_LIGHT);
+            DrawLineEx({ac.x - 66.0f, ac.y - 32.0f}, {ac.x - 66.0f, ac.y + 44.0f}, 2.0f, WHITE);
+        } else {
+            // Bola Taman Football Pitch + Twin Goals + Glossy Spinning Cartoon Soccer Ball!
+            Rectangle pitch{art.x + 14.0f, art.y + 46.0f, art.width - 28.0f, art.height - 62.0f};
+            DrawRectangleRounded(pitch, 0.14f, 6, {82, 186, 72, 255});
+            for (int s = 0; s < 5; s += 2) {
+                float sw = pitch.width / 5.0f;
+                DrawRectangle(static_cast<int>(pitch.x + s * sw), static_cast<int>(pitch.y + 3.0f),
+                              static_cast<int>(sw), static_cast<int>(pitch.height - 6.0f), ColorAlpha({124, 218, 92, 255}, 0.55f));
+            }
+            DrawRectangleRoundedLinesEx(pitch, 0.14f, 6, 2.4f, WHITE);
+            DrawLineEx({ac.x, pitch.y}, {ac.x, pitch.y + pitch.height}, 2.4f, WHITE);
+            DrawCircleLinesV({ac.x, pitch.y + pitch.height * 0.5f}, 24.0f, WHITE);
+            // Left & Right Goals
+            DrawRectangleRounded({pitch.x - 6.0f, pitch.y + 26.0f, 14.0f, 60.0f}, 0.2f, 4, ColorAlpha(Palette::TUPI_PRIMARY, 0.45f));
+            DrawRectangleRoundedLinesEx({pitch.x - 6.0f, pitch.y + 26.0f, 14.0f, 60.0f}, 0.2f, 4, 2.2f, WHITE);
+            DrawRectangleRounded({pitch.x + pitch.width - 8.0f, pitch.y + 26.0f, 14.0f, 60.0f}, 0.2f, 4, ColorAlpha(Palette::RARA_PRIMARY, 0.45f));
+            DrawRectangleRoundedLinesEx({pitch.x + pitch.width - 8.0f, pitch.y + 26.0f, 14.0f, 60.0f}, 0.2f, 4, 2.2f, WHITE);
+            // Bouncing glossy cartoon soccer ball
+            float ballBounce = std::fabs(std::sin(elapsedTime_ * 4.5f)) * 16.0f;
+            Vector2 bPos{ac.x, ac.y + 8.0f - ballBounce};
+            DrawEllipse(static_cast<int>(ac.x), static_cast<int>(ac.y + 34.0f), 20.0f - ballBounce * 0.35f, 7.0f, ColorAlpha(Palette::INK, 0.28f));
+            if (sel) {
+                UIHelper::DrawComicStarburst(bPos, 24.0f, 34.0f, 8, elapsedTime_ * 90.0f,
+                                             ColorAlpha(Palette::UI_GOLD, 0.45f), ColorAlpha(WHITE, 0.30f));
+            }
+            DrawCircleV(bPos, 23.0f, Palette::INK);
+            DrawCircleV(bPos, 20.0f, WHITE);
+            float spin = elapsedTime_ * 65.0f;
+            DrawPoly(bPos, 5, 8.2f, spin, {42, 46, 56, 255});
+            for (int k = 0; k < 5; ++k) {
+                float a = (spin + static_cast<float>(k) * 72.0f) * DEG2RAD;
+                DrawCircleV({bPos.x + std::cos(a) * 15.2f, bPos.y + std::sin(a) * 15.2f}, 4.5f, {42, 46, 56, 255});
+            }
+            DrawCircleV({bPos.x - 6.0f, bPos.y - 7.0f}, 5.0f, ColorAlpha(WHITE, 0.65f));
         }
 
         // Pill badge
-        Rectangle badge{r.x + 26.0f, art.y + art.height + 12.0f, r.width - 52.0f, 24.0f};
+        Rectangle badge{r.x + 18.0f, art.y + art.height + 10.0f, r.width - 36.0f, 24.0f};
         UIHelper::DrawPanel(badge, cards[i].botCol, Palette::INK, 0.45f, 1.6f);
         UIHelper::DrawCenteredOutlinedText(cards[i].badge, static_cast<int>(r.x + r.width * 0.5f),
-                                           static_cast<int>(badge.y + 5.0f), 12, WHITE, Palette::INK, 1);
+                                           static_cast<int>(badge.y + 5.0f), 11, WHITE, Palette::INK, 1);
 
         UIHelper::DrawCenteredOutlinedText(cards[i].title, static_cast<int>(r.x + r.width * 0.5f),
-                                           static_cast<int>(badge.y + 30.0f), 25,
+                                           static_cast<int>(badge.y + 30.0f), 22,
                                            sel ? Palette::UI_GOLD : Color{38, 62, 92, 255}, Palette::INK, sel ? 2 : 1);
 
         UIHelper::DrawCenteredText(cards[i].desc1, static_cast<int>(r.x + r.width * 0.5f),
-                                   static_cast<int>(badge.y + 64.0f), 14, {46, 66, 92, 255});
+                                   static_cast<int>(badge.y + 62.0f), 13, {46, 66, 92, 255});
         UIHelper::DrawCenteredText(cards[i].desc2, static_cast<int>(r.x + r.width * 0.5f),
-                                   static_cast<int>(badge.y + 84.0f), 12, {82, 108, 136, 255});
+                                   static_cast<int>(badge.y + 82.0f), 11, {82, 108, 136, 255});
 
-        Rectangle playBtn{r.x + 42.0f, r.y + r.height - 52.0f, r.width - 84.0f, 40.0f};
+        Rectangle playBtn{r.x + 28.0f, r.y + r.height - 50.0f, r.width - 56.0f, 38.0f};
         UIHelper::DrawMenuButton(playBtn, sel ? "MAIN SEKARANG!" : "PILIH", sel,
                                  sel ? Palette::UI_GREEN : Color{96, 136, 178, 255}, elapsedTime_);
     }
@@ -1220,9 +1267,16 @@ void SportScene::DrawArchery(const InputManager& input) const {
             DrawRing(aimP, ringR - 3.5f, ringR, 0.0f, 360.0f, 28, Palette::INK);
             DrawRing(aimP, ringR - 2.5f, ringR - 0.5f, 0.0f, 360.0f, 28, retCol);
 
-            // Power progress arc around reticle
+            // Power progress arc + helpful subtle wind-drift preview dot while drawing!
             if (a.state == sport::ArcherState::Drawing) {
                 DrawRing(aimP, ringR + 3.0f, ringR + 8.0f, -90.0f, -90.0f + a.drawProgress * 360.0f, 28, Palette::UI_GOLD);
+                float pw = std::clamp(a.drawProgress, 0.25f, 1.0f);
+                float wf = 0.92f - 0.35f * pw;
+                float dr = (1.0f - pw) * 0.14f;
+                Vector2 estP = ProjectArcheryTarget(i, a.aimX + wx * wf, a.aimY + wy * wf + dr);
+                DrawLineEx(aimP, estP, 1.8f, ColorAlpha(Palette::UI_GOLD, 0.55f));
+                DrawCircleV(estP, 5.2f, ColorAlpha(Palette::INK, 0.65f));
+                DrawCircleV(estP, 3.6f, ColorAlpha(Palette::UI_GOLD, 0.88f));
             }
             DrawLineEx({aimP.x - 10.0f, aimP.y}, {aimP.x + 10.0f, aimP.y}, 2.4f, retCol);
             DrawLineEx({aimP.x, aimP.y - 10.0f}, {aimP.x, aimP.y + 10.0f}, 2.4f, retCol);

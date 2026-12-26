@@ -10,7 +10,7 @@
 
 namespace trp {
 
-constexpr int HUB_ATTRACTION_COUNT = 9;
+constexpr int HUB_ATTRACTION_COUNT = 8;
 
 struct AttractionRenderInfo {
     SceneType targetScene = SceneType::AduSapi;
