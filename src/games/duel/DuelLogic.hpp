@@ -229,7 +229,11 @@ struct FighterState {
     float hitFlashTimer = 0.0f;
     float wallSplatTimer = 0.0f;
     float knockdownTimer = 0.0f;
+    float invulnTimer = 0.0f;     // Invulnerability frames (Air Tech, Juggle Flip-Out, Wakeup!)
+    float airborneTime = 0.0f;    // Time spent airborne since launch (unlocks Air Tech!)
     int juggleHitsTaken = 0;
+    bool airTechUsed = false;
+    bool forcedFlipOut = false;   // Anti-infinite juggle cap flip-out (untouchable until landing!)
     bool isCrouching = false;
     bool isGuardActive = false;
 
@@ -253,6 +257,7 @@ enum class DuelEventType {
     HitBlocked,
     WallSplat,
     SidestepEvade,
+    AirTechEscape,
     ChainsawHit,
     RoundEnded,
     MatchEnded

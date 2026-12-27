@@ -691,6 +691,7 @@ void DuelSimulation::Update(float dt, const DuelCommand& p1Cmd, const DuelComman
 
             float impactSpeed = VecLenXZ(f.vel);
             if ((f.state == FighterActionState::HitStun || f.state == FighterActionState::Airborne) &&
+                !f.forcedFlipOut && f.invulnTimer <= 0.0f &&
                 impactSpeed > 2.2f && f.wallSplatTimer <= 0.0f) {
                 f.state = FighterActionState::WallSplat;
                 f.wallSplatTimer = 0.65f;
@@ -798,6 +799,9 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
     auto& f = fighters_[idx];
     const auto& prof = GetProfile(f.fighter);
     f.animTime += dt;
+    if (f.invulnTimer > 0.0f) {
+        f.invulnTimer = std::max(0.0f, f.invulnTimer - dt);
+    }
 
     float forwardInput = (idx == 0) ? cmd.moveX : -cmd.moveX;
     float targetYaw = std::atan2(toOpp.z, toOpp.x);
@@ -820,13 +824,42 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
             f.pos.y = 0.0f;
             f.vel = {0.0f, 0.0f, 0.0f};
             f.juggleHitsTaken = 0;
+            f.airborneTime = 0.0f;
+            f.airTechUsed = false;
+            f.forcedFlipOut = false;
+            f.invulnTimer = std::max(f.invulnTimer, 0.32f);
             f.state = FighterActionState::Idle;
         }
         return;
     }
 
     if (f.state == FighterActionState::Airborne) {
-        f.vel.y -= GRAVITY_3D * dt;
+        f.airborneTime += dt;
+
+        // Active Defender Escape: AIR TECH / UKEMI!
+        // Pressing Up/Sidestep (W/Up/L1), Attack, or Back+Down after brief air hitstun flips safely out of juggles!
+        bool techInput = cmd.sidestepUp || cmd.punchPressed || cmd.kickPressed || cmd.throwPressed ||
+                         (cmd.crouchHeld && forwardInput < -0.25f);
+        if (!f.forcedFlipOut && !f.airTechUsed && (f.airborneTime >= 0.22f || f.juggleHitsTaken >= 1) && techInput) {
+            f.airTechUsed = true;
+            f.forcedFlipOut = true;
+            f.invulnTimer = 0.52f;
+            f.juggleHitsTaken = 0;
+            f.vel.x = -toOpp.x * 5.2f + sidestepAxis.x * 2.0f;
+            f.vel.z = -toOpp.z * 5.2f + sidestepAxis.z * 2.0f;
+            f.vel.y = std::max(f.vel.y, 3.6f);
+
+            DuelEvent ev;
+            ev.type = DuelEventType::AirTechEscape;
+            ev.pos = {f.pos.x, f.pos.y + 0.90f, f.pos.z};
+            ev.actor = f.player;
+            ev.label = "AIR TECH!";
+            frameEvents_.push_back(ev);
+        }
+
+        // Progressive gravity scaling prevents infinite floating juggles!
+        float gravMult = f.forcedFlipOut ? 1.25f : (1.0f + static_cast<float>(f.juggleHitsTaken) * 0.24f);
+        f.vel.y -= GRAVITY_3D * gravMult * dt;
         f.pos.x += f.vel.x * dt;
         f.pos.y += f.vel.y * dt;
         f.pos.z += f.vel.z * dt;
@@ -835,9 +868,21 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         if (f.pos.y <= 0.0f) {
             f.pos.y = 0.0f;
             f.vel = {0.0f, 0.0f, 0.0f};
+            bool teched = f.airTechUsed;
+            bool flipped = f.forcedFlipOut;
             f.juggleHitsTaken = 0;
-            f.state = FighterActionState::Knockdown;
-            f.knockdownTimer = 0.36f;
+            f.airborneTime = 0.0f;
+            f.airTechUsed = false;
+            f.forcedFlipOut = false;
+            if (teched) {
+                // Land right on feet with brief grace frames so player can immediately guard or counter!
+                f.state = FighterActionState::Idle;
+                f.invulnTimer = std::max(f.invulnTimer, 0.25f);
+            } else {
+                f.state = FighterActionState::Knockdown;
+                f.knockdownTimer = flipped ? 0.24f : 0.34f;
+                f.invulnTimer = std::max(f.invulnTimer, flipped ? 0.55f : 0.34f);
+            }
         }
         return;
     }
@@ -846,6 +891,10 @@ void DuelSimulation::UpdateFighter(int idx, float dt, const DuelCommand& cmd, Ve
         f.knockdownTimer -= dt;
         if (f.knockdownTimer <= 0.0f) {
             f.juggleHitsTaken = 0;
+            f.airborneTime = 0.0f;
+            f.airTechUsed = false;
+            f.forcedFlipOut = false;
+            f.invulnTimer = std::max(f.invulnTimer, 0.32f);
             f.state = FighterActionState::Idle;
         }
         return;
@@ -987,7 +1036,7 @@ void DuelSimulation::ResolveAttacks() {
         float hitWindowStart = mv.startup + (atk.moveHitsConnected > 0 ? mv.active * 0.52f : 0.0f);
         if (atk.moveTimer < hitWindowStart || atk.moveTimer > mv.startup + mv.active) continue;
 
-        if (vic.state == FighterActionState::Knockdown) continue;
+        if (vic.state == FighterActionState::Knockdown || vic.invulnTimer > 0.0f || vic.forcedFlipOut) continue;
 
         Vector3 toVic{vic.pos.x - atk.pos.x, 0.0f, vic.pos.z - atk.pos.z};
         float dist = VecLenXZ(toVic);
@@ -1086,23 +1135,37 @@ void DuelSimulation::ApplyCleanHit(int atkIdx, int vicIdx, const MoveDef& mv, bo
     if (atk.comboHits > atk.maxCombo) atk.maxCombo = atk.comboHits;
 
     bool isFirstOfMulti = (mv.multiHit && atk.moveHitsConnected == 1);
+    bool alreadyAirborne = (vic.pos.y > 0.12f || vic.state == FighterActionState::Airborne);
     bool launched = false;
     bool juggled = false;
 
-    if (mv.launchVelY > 0.1f && !isFirstOfMulti) {
+    if (alreadyAirborne) {
+        // NEVER reset juggleHitsTaken when already airborne (fixes infinite re-launch bounce loop!)
+        vic.juggleHitsTaken++;
+        vic.state = FighterActionState::Airborne;
+        juggled = true;
+
+        constexpr int kMaxAirJuggleHits = 3;
+        if (vic.juggleHitsTaken >= kMaxAirJuggleHits) {
+            // Automatic Safe Flip-Out with invulnerability frames so infinite juggling is impossible!
+            vic.forcedFlipOut = true;
+            vic.invulnTimer = 0.72f;
+            float flipKb = std::max(4.6f, mv.pushback * 1.55f);
+            vic.vel = {dir.x * flipKb, 3.4f, dir.z * flipKb};
+        } else {
+            float juggleUp = std::max(2.6f, 4.9f - static_cast<float>(vic.juggleHitsTaken) * 1.1f);
+            float kbScale = 1.15f + static_cast<float>(vic.juggleHitsTaken) * 0.24f;
+            vic.vel = {dir.x * (mv.pushback * kbScale), juggleUp, dir.z * (mv.pushback * kbScale)};
+        }
+    } else if (mv.launchVelY > 0.1f && !isFirstOfMulti) {
         vic.state = FighterActionState::Airborne;
         vic.vel = {dir.x * mv.pushback, mv.launchVelY, dir.z * mv.pushback};
         vic.pos.y = std::max(vic.pos.y, 0.12f);
         vic.juggleHitsTaken = 0;
+        vic.airborneTime = 0.0f;
+        vic.airTechUsed = false;
+        vic.forcedFlipOut = false;
         launched = true;
-    } else if (vic.pos.y > 0.12f || vic.state == FighterActionState::Airborne) {
-        vic.juggleHitsTaken++;
-        float juggleUp = (vic.juggleHitsTaken <= 4)
-            ? std::max(2.2f, 4.8f - static_cast<float>(vic.juggleHitsTaken) * 0.55f)
-            : 1.0f;
-        vic.state = FighterActionState::Airborne;
-        vic.vel = {dir.x * (mv.pushback * 1.08f), juggleUp, dir.z * (mv.pushback * 1.08f)};
-        juggled = true;
     } else {
         vic.state = FighterActionState::HitStun;
         vic.stunTimer = isFirstOfMulti ? 0.22f : ((mv.wallSplat || counterHit) ? 0.34f : 0.24f);

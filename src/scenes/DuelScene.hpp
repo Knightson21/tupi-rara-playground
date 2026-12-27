@@ -70,6 +70,27 @@ private:
         float maxLife = 0.16f;
     };
 
+    struct ShockRing3D {
+        Vector3 pos{0.0f, 1.0f, 0.0f};
+        Vector3 normal{0.0f, 1.0f, 0.0f}; // Axis perpendicular to ring plane!
+        Color color{255, 214, 72, 255};
+        float startRadius = 0.14f;
+        float maxRadius = 1.25f;
+        float tubeWidth = 0.055f;
+        float life = 0.24f;
+        float maxLife = 0.24f;
+    };
+
+    struct ImpactFlash3D {
+        Vector3 pos{0.0f, 1.0f, 0.0f};
+        Color coreColor{WHITE};
+        Color rayColor{255, 214, 72, 255};
+        float maxScale = 0.58f;
+        float rotDeg = 0.0f;
+        float life = 0.14f;
+        float maxLife = 0.14f;
+    };
+
     struct CalloutBanner {
         std::string text;
         Color color{WHITE};
@@ -91,11 +112,14 @@ private:
     void DrawHumanLimb(Vector3 a, Vector3 b, float rA, float rB, Color col) const;
     void DrawOrganicBone(Vector3 a, Vector3 b, float thickness, Color col) const;
     void DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const;
+    void DrawSlimRing3D(Vector3 pos, Vector3 normal, float radius, float tubeWidth, Color col, int segs = 24) const;
 
     void UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager);
     void StartFightWithSelectedFighters();
     void ProcessEvents();
     void SpawnGroundDust(Vector3 pos, int count, float speed, float baseRadius, Color col);
+    void SpawnShockRing(Vector3 pos, Vector3 normal, Color col, float startR, float maxR, float tubeW, float life);
+    void SpawnImpactFlash(Vector3 pos, Color coreCol, Color rayCol, float maxScale, float life);
     void UpdateEndMenu(const InputManager& input, SceneManager& manager);
 
     // 3D Rendering (Chibi 3D Tupi & Rara with 14 Mokujin Fighting Styles!)
@@ -132,6 +156,8 @@ private:
     ParticleSystem particles_;
     std::vector<Spark3D> sparks3d_;
     std::vector<GroundDust3D> dust3d_;
+    std::vector<ShockRing3D> shockRings3d_;
+    std::vector<ImpactFlash3D> flashes3d_;
     mutable std::vector<MotionTrailQuad> trails3d_;
     mutable std::array<Vector3, 8> prevTrailTips_{};
     mutable std::array<Vector3, 8> prevTrailBases_{};
@@ -145,6 +171,7 @@ private:
     Shader defaultShader_{};
     Model sphereModel_{};
     Model cylModel_{};
+    Model taperedLimbModel_{};
     Model boxModel_{};
     Model coneModel_{};
 

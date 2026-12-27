@@ -303,6 +303,92 @@ void TestMokujinModePerRoundRandomization() {
            "Mokujin mode rolls fresh distinct fighting styles at Round 2 start");
 }
 
+void TestAirborneAntiInfiniteAndAirTech() {
+    // 1. Spamming rapid attacks / launchers on an airborne victim MUST cap out at 3 air juggles with Safe Flip-Out!
+    DuelSimulation sim;
+    sim.SetFighterSelection(FighterId::Ryuji, FighterId::Bara);
+    auto& p1 = sim.GetFighterMutable(PlayerId::Tupi);
+    auto& p2 = sim.GetFighterMutable(PlayerId::Rara);
+    p1.pos = {-2.50f, 0.0f, 0.0f};
+    p2.pos = {-1.40f, 0.0f, 0.0f};
+
+    bool sawFlipOutInvuln = false;
+    int maxJuggleCount = 0;
+    int maxComboObserved = 0;
+
+    // Step A: Launch p2 cleanly into the air with Electric Wind Fist (p2 walks in so neutral guard is off)
+    {
+        DuelCommand initLaunch;
+        initLaunch.moveX = 1.0f;
+        initLaunch.punchPressed = true;
+        DuelCommand walkIn;
+        walkIn.moveX = -1.0f;
+        Step(sim, 16, initLaunch, walkIn);
+    }
+
+    // Step B: Relentlessly spam rapid point-blank hits (even cancelling recovery like worst-case infinite loop)
+    for (int f = 0; f < 140; ++f) {
+        if (p2.state == FighterActionState::Airborne) {
+            p1.pos.x = p2.pos.x - 0.96f;
+            p1.pos.z = p2.pos.z;
+            // Cancel recovery right after hit connects to stress-test infinite juggle prevention
+            if (p1.state == FighterActionState::Attacking && p1.moveHitsConnected > 0) {
+                p1.state = FighterActionState::Idle;
+                p1.currentMove = MoveDef{};
+            }
+        }
+        DuelCommand spamHit;
+        spamHit.moveX = 0.0f; // Fast Jab1 to stress-test rapid air juggle loop!
+        spamHit.punchPressed = (p1.state == FighterActionState::Idle);
+        sim.Update(1.0f / 60.0f, spamHit, {});
+
+        maxJuggleCount = std::max(maxJuggleCount, p2.juggleHitsTaken);
+        maxComboObserved = std::max(maxComboObserved, p1.comboHits);
+        if (p2.forcedFlipOut && p2.invulnTimer > 0.1f) {
+            sawFlipOutInvuln = true;
+        }
+        if (sawFlipOutInvuln && p2.state == FighterActionState::Knockdown) {
+            break;
+        }
+    }
+    Expect(sawFlipOutInvuln && maxJuggleCount <= 3 && maxComboObserved <= 4,
+           "Repeated airborne launcher spam caps at 3 air juggles and triggers invulnerable Safe Flip-Out");
+
+    // 2. Pressing Up/Sidestep while airborne triggers active Air Tech (UKEMI) escape & lands cleanly on feet!
+    sim.ResetMatch();
+    sim.SetFighterSelection(FighterId::Ryuji, FighterId::Alina);
+    auto& a1 = sim.GetFighterMutable(PlayerId::Tupi);
+    auto& a2 = sim.GetFighterMutable(PlayerId::Rara);
+    a1.pos = {-0.60f, 0.0f, 0.0f};
+    a2.pos = { 0.60f, 0.0f, 0.0f};
+
+    DuelCommand launch;
+    launch.moveX = 1.0f;
+    launch.punchPressed = true;
+    DuelCommand walkIn;
+    walkIn.moveX = -1.0f;
+    Step(sim, 16, launch, walkIn); // Launch Rara into the air
+
+    bool sawAirTech = false;
+    bool landedStandingWithInvuln = false;
+    for (int f = 0; f < 75; ++f) {
+        DuelCommand techCmd;
+        if (a2.state == FighterActionState::Airborne && a2.airborneTime >= 0.22f && !a2.airTechUsed) {
+            techCmd.sidestepUp = true;
+        }
+        sim.Update(1.0f / 60.0f, {}, techCmd);
+        for (const auto& ev : sim.GetFrameEvents()) {
+            if (ev.type == DuelEventType::AirTechEscape) sawAirTech = true;
+        }
+        if (sawAirTech && a2.pos.y <= 0.01f && a2.state == FighterActionState::Idle && a2.invulnTimer > 0.05f) {
+            landedStandingWithInvuln = true;
+            break;
+        }
+    }
+    Expect(sawAirTech && landedStandingWithInvuln,
+           "Pressing Up/Sidestep while airborne performs Air Tech (UKEMI) and lands safely on feet with grace invuln");
+}
+
 } // namespace
 
 int main() {
@@ -313,6 +399,7 @@ int main() {
     TestSidestepAndBestOfThreeRounds();
     TestArenasAndRageArt();
     TestMokujinModePerRoundRandomization();
+    TestAirborneAntiInfiniteAndAirTech();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
