@@ -6,6 +6,7 @@
 #include "games/duel/DuelPBR.hpp"
 #include "games/duel/DuelAnimation.hpp"
 #include "games/duel/DuelArena.hpp"
+#include "games/duel/DuelGearMesh.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -112,6 +113,10 @@ private:
     void DrawHumanLimb(Vector3 a, Vector3 b, float rA, float rB, Color col) const;
     void DrawOrganicBone(Vector3 a, Vector3 b, float thickness, Color col) const;
     void DrawLitCylinder(Vector3 basePos, float radius, float height, Color col) const;
+    void DrawSculptedModel(const Model& model, Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                           float scale, Color tint = WHITE) const;
+    void DrawSculptedModelEx(const Model& model, Vector3 pos, Vector3 fwd, Vector3 rgt, Vector3 up,
+                             Vector3 scaleXYZ, Color tint = WHITE) const;
     void DrawSlimRing3D(Vector3 pos, Vector3 normal, float radius, float tubeWidth, Color col, int segs = 24) const;
 
     void UpdateCharacterSelect(float dt, const InputManager& input, SceneManager& manager);
@@ -145,7 +150,7 @@ private:
     duel::FighterId inspectFighter_ = duel::FighterId::Ryuji;
     std::array<int, PLAYER_COUNT> selectIndex_{0, 1}; // P1 default: Karate Petir, P2 default: Sayap Jet!
     std::array<bool, PLAYER_COUNT> mokujinMode_{false, false}; // Random fighting style every round (Mokujin!)
-    std::array<bool, PLAYER_COUNT> useWardrobeCostume_{true, true}; // true = Rumah Tupi & Rara outfit/hat, false = Fighting Style uniform!
+    std::array<bool, PLAYER_COUNT> useWardrobeCostume_{false, false}; // false = Fighting Style uniform (default), true = Rumah Tupi & Rara outfit/hat!
     std::array<bool, PLAYER_COUNT> selectReady_{false, false};
     duel::ArenaTheme selectedArena_ = duel::ArenaTheme::DojoTaman;
     float selectLockDelay_ = 0.0f;
@@ -174,6 +179,11 @@ private:
     Model taperedLimbModel_{};
     Model boxModel_{};
     Model coneModel_{};
+    Model tupiHeadModel_{};
+    Model tupiTailModel_{};
+    Model raraHeadModel_{};
+    Model raraEarModel_{};
+    duel::DuelGearModels gear_{};
 
     // Smooth 3D camera state (framed heroically for Chibi 3D Tupi & Rara!)
     Vector3 camPos_{0.0f, 2.15f, 6.2f};

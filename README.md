@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.28.0-gold?style=for-the-badge" alt="Version v2.28.0" />
+  <img src="https://img.shields.io/badge/Version-v2.29.0-gold?style=for-the-badge" alt="Version v2.29.0" />
   <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux-0078D6?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Raylib%205.5%20%2B%20OpenGL%203.3-orange?style=for-the-badge" alt="Engine" />
   <img src="https://img.shields.io/badge/Tests-11%2F11%20CTest%20Passing-2ea44f?style=for-the-badge" alt="Tests" />
@@ -22,9 +22,9 @@
 
 | Platform | Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.28.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.28.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.29.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.29.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
 | **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
-| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.28.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.28.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
+| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.29.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.29.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
 | **Verifikasi SHA256** | **[SHA256SUMS.txt](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/SHA256SUMS.txt)** | Checksum resmi paket Windows & Linux |
 
 > **Zero External Files:** 100% grafik 2D hand-drawn, model 3D PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!
@@ -60,13 +60,13 @@ Dari **Menu Utama**, tekan **MULAI BERMAIN** untuk langsung masuk ke Taman Berma
 3. **Adu Sapi (Versus 5 Jalur):** Adu kekuatan 5 tipe sapi (termasuk *Sapi Roket* & *Sapi Emas*), boost dorongan, dan mode *Sudden Death*.
 4. **Pertahankan Benteng (Co-op Survivor Ala Brotato):** Pilih dari 6 senjata sebelum mulai, kumpulkan EXP, beli upgrade di toko antar-gelombang, bangkitkan teman, dan lawan Boss!
 5. **Kabur dari Labirin (Co-op Puzzle Ala Pico Park — 15 Stage):** Dilengkapi Stage Selection UI, *head-stacking*, kotak dorong, tombol lantai, tuas, kunci, dan target bintang di tiap stage.
-6. **Duel Taman 3D (Versus 3D PBR Chibi):** Tupi si Tupai & Rara si Kelinci 3D ber-shader *PlushFur* & *PatternedCloth* (sinkron 100% dengan kostum Rumah!) bertarung dengan **14 gaya bela diri** + **Mode Mokujin** acak di 3 arena 3D (*Dojo Taman*, *Atap Kastil*, *Pantai Sunset*).
-7. **Gedung Olahraga (Versus Ala Wii Sports — 3 Cabang):**
+6. **Duel Taman 3D (v2.29.0 Overhaul — SDF 3D Sculpt + Biomekanika Tekken + 14 Kostum Berlapis + Aura Elemen!):** Tupi si Tupai & Rara si Kelinci 3D hasil *2D-to-3D SDF Clay Sculpt* ber-shader **Velvet PlushFur PBR** & proporsi **Action-Chibi 1:1.6**, dilengkapi **biomekanika rotasi pinggul-dada-kepala & pelacakan keseimbangan tubuh**, fisika pegas sekunder anti-karet, **14 kostum gaya bela diri berlapis + gear 3D khusus** (Katana, Sayap Cyber 5-bulu, Visor, Sode, Sabuk Rantai Emas), efek kelelahan HP tipis, aura elemen Kombo/Rage, serta **Mode Mokujin** di 3 arena 3D (*Dojo Taman*, *Atap Kastil*, *Pantai Sunset*).
+7. **Gedung Olahraga (Versus Ala Wii Sports — 4 Cabang):**
    - **Tenis Taman:** Duel 2.5D pertama 7 poin dengan *Smash Kilat* & *Lob*.
    - **Boling Ceria:** 2 jalur berjalan bersamaan (tanpa menunggu!), fisika 10 pin berantai, *spin curve*, *Strike* & *Spare*.
    - **Panahan Target:** 5 ronde dengan indikator arah angin, fokus tenang, dan target bergerak di ronde 4–5.
-8. **Bola Taman (Versus Sepak Bola 1v1):** Arcade sepak bola cepat dengan dash, tendangan super, dan power-up lapangan.
-9. **Rumah Tupi & Rara (Lemari Kostum 2D & 3D):** Kustomisasi **11 Topi** (termasuk hadiah rahasia 7 Trofi seperti *Topi Fedora Indy*), **10 Kostum Berlapis**, **7 Aksesoris**, dan **5 Efek Trail** (*Api Tupai* & *Kilau Kelinci*) — tersimpan otomatis di `tupi_rara_save.cfg`.
+   - **Bola Taman:** Arcade sepak bola 1v1 cepat dengan dash, tendangan super, dan power-up lapangan.
+8. **Rumah Tupi & Rara (Lemari Kostum 2D & 3D):** Kustomisasi **11 Topi** (termasuk hadiah rahasia 7 Trofi seperti *Topi Fedora Indy*), **10 Kostum Berlapis**, **7 Aksesoris**, dan **5 Efek Trail** (*Api Tupai* & *Kilau Kelinci*) — tersimpan otomatis di `tupi_rara_save.cfg`.
 
 ---
 

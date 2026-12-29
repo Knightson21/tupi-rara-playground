@@ -31,7 +31,11 @@ bool IsFiniteVec3(Vector3 v) {
 bool IsFinitePose(const FighterPoseParams& p) {
     return std::isfinite(p.heightScale) && std::isfinite(p.extraYaw) &&
            std::isfinite(p.bodyPitch) && std::isfinite(p.bodyRoll) &&
-           std::isfinite(p.torsoTwist) && std::isfinite(p.hipY) &&
+           std::isfinite(p.hipYaw) && std::isfinite(p.torsoTwist) &&
+           std::isfinite(p.headYawBias) && std::isfinite(p.lElbowTuck) &&
+           std::isfinite(p.rElbowTuck) && std::isfinite(p.lFootYaw) &&
+           std::isfinite(p.rFootYaw) && std::isfinite(p.lFootHeelLift) &&
+           std::isfinite(p.rFootHeelLift) && std::isfinite(p.hipY) &&
            std::isfinite(p.hipShiftF) && std::isfinite(p.hipShiftR) &&
            std::isfinite(p.wingSpread) && std::isfinite(p.wingFlapBoost) &&
            IsFiniteVec3(p.lHandOff) && IsFiniteVec3(p.rHandOff) &&
@@ -335,6 +339,123 @@ void TestHitStopSync() {
            "HitStopSync: Active impact pose holds cleanly frozen during hit-stop frames");
 }
 
+void TestNonRubberyPhysicsAndMultiSprings() {
+    FighterState f{};
+    f.player = PlayerId::Rara;
+    f.fighter = FighterId::Alina;
+    f.state = FighterActionState::Airborne;
+
+    // 1. Velocity-driven Launch pitch transitions smoothly without midair sine-wave rubber wobble!
+    f.vel = {0.0f, 6.0f, 0.0f};
+    FighterPoseParams rising = FighterAnimController::EvaluateTargetPose(f, AnimClipId::Launch, 0.10f, 0.0f, false);
+    f.vel = {0.0f, -6.0f, 0.0f};
+    FighterPoseParams falling = FighterAnimController::EvaluateTargetPose(f, AnimClipId::Launch, 0.35f, 0.0f, false);
+    Expect(rising.bodyPitch > falling.bodyPitch && rising.bodyPitch < -0.4f && falling.bodyPitch > -1.4f,
+           "NonRubberyPhysics: Launch pitch tracks vertical velocity smoothly without floppy oscillation");
+
+    // 2. Multi-part springs (ear, tail, ribbon) react to AirTech & Hit impulses and stay strictly clamped!
+    FighterAnimController ctrl;
+    f.state = FighterActionState::Idle;
+    f.vel = {0.0f, 0.0f, 0.0f};
+    ctrl.Reset(f);
+    ctrl.OnHitReceived(true, true, {-1.0f, 1.0f, 0.2f});
+    ctrl.OnAirTechEscape({1.0f, 0.8f, 0.0f});
+
+    bool allBounded = true;
+    for (int i = 0; i < 120; ++i) {
+        ctrl.Update(1.0f / 60.0f, f, 0.0f, false, false, false, false);
+        const auto& p = ctrl.GetCurrentPose();
+        auto vLen = [](Vector3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); };
+        if (vLen(p.earSway) > 0.145f || vLen(p.tailSway) > 0.165f || vLen(p.ribbonSway) > 0.185f ||
+            !IsFiniteVec3(p.earSway) || !IsFiniteVec3(p.tailSway) || !IsFiniteVec3(p.ribbonSway)) {
+            allBounded = false;
+        }
+    }
+    const auto& finalP = ctrl.GetCurrentPose();
+    auto vLen = [](Vector3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); };
+    Expect(allBounded && vLen(finalP.earSway) < 0.01f && vLen(finalP.tailSway) < 0.01f && vLen(finalP.ribbonSway) < 0.01f,
+           "NonRubberyPhysics: Ear, tail, and ribbon springs stay strictly bounded and settle crisply");
+}
+
+void TestCombatBiomechanicsAndBalance() {
+    // 1. RightStraight: strong hip torque, rear heel lift, tight anti-T-pose elbows, natural ~50% head follow
+    {
+        FighterState ryuji{};
+        ryuji.player = PlayerId::Tupi;
+        ryuji.fighter = FighterId::Ryuji;
+        ryuji.state = FighterActionState::Attacking;
+        ryuji.currentMove = DuelSimulation::GetMove(FighterId::Ryuji, MoveId::Jab2); // RightStraight
+        ryuji.moveTimer = ryuji.currentMove.startup + ryuji.currentMove.active * 0.45f;
+
+        FighterPoseParams straight = FighterAnimController::EvaluateTargetPose(ryuji, AnimClipId::Attack, 0.1f, 0.0f, false);
+        bool ok = IsFinitePose(straight) &&
+                  std::fabs(straight.hipYaw) > 0.45f &&
+                  straight.rFootHeelLift > 0.04f &&
+                  straight.lElbowTuck >= 0.80f && straight.rElbowTuck >= 0.75f &&
+                  straight.headYawBias >= 0.40f && straight.headYawBias <= 0.65f;
+        if (!ok) {
+            std::cerr << "  [DIAG RightStraight] hipYaw=" << straight.hipYaw
+                      << " rHeel=" << straight.rFootHeelLift
+                      << " lTuck=" << straight.lElbowTuck
+                      << " rTuck=" << straight.rElbowTuck
+                      << " headBias=" << straight.headYawBias << "\n";
+        }
+        Expect(ok, "Biomechanics: RightStraight drives hip rotation, rear heel pivot, and anti-T-pose elbows");
+    }
+
+    // 2. HighKick (Roundhouse): full hip turn-over, planted left foot pivot, CoM shift onto support foot, tucked guard
+    {
+        FighterState taiga{};
+        taiga.player = PlayerId::Rara;
+        taiga.fighter = FighterId::Taiga;
+        taiga.state = FighterActionState::Attacking;
+        taiga.currentMove = DuelSimulation::GetMove(FighterId::Taiga, MoveId::Kick3); // HighKick
+        taiga.moveTimer = taiga.currentMove.startup + taiga.currentMove.active * 0.45f;
+
+        FighterPoseParams highKick = FighterAnimController::EvaluateTargetPose(taiga, AnimClipId::Attack, 0.1f, 0.0f, false);
+        bool ok = IsFinitePose(highKick) &&
+                  highKick.supportFoot == -1 &&
+                  std::fabs(highKick.hipYaw) > 0.70f &&
+                  std::fabs(highKick.lFootYaw) > 0.75f &&
+                  highKick.hipShiftR < -0.05f &&
+                  highKick.lElbowTuck >= 0.80f && highKick.rElbowTuck >= 0.80f;
+        if (!ok) {
+            std::cerr << "  [DIAG HighKick] support=" << highKick.supportFoot
+                      << " hipYaw=" << highKick.hipYaw
+                      << " lFootYaw=" << highKick.lFootYaw
+                      << " hipShiftR=" << highKick.hipShiftR
+                      << " lTuck=" << highKick.lElbowTuck
+                      << " rTuck=" << highKick.rElbowTuck << "\n";
+        }
+        Expect(ok, "Biomechanics: Roundhouse HighKick pivots support foot, turns hips over, and tracks CoM balance");
+    }
+
+    // 3. FrontKick (Snap/Thrust): anchors on left support foot with automatic CoM shift and counter-lean
+    {
+        FighterState ryuji{};
+        ryuji.player = PlayerId::Tupi;
+        ryuji.fighter = FighterId::Ryuji;
+        ryuji.state = FighterActionState::Attacking;
+        ryuji.currentMove = DuelSimulation::GetMove(FighterId::Ryuji, MoveId::Kick1); // FrontKick
+        ryuji.moveTimer = ryuji.currentMove.startup + ryuji.currentMove.active * 0.45f;
+
+        FighterPoseParams frontKick = FighterAnimController::EvaluateTargetPose(ryuji, AnimClipId::Attack, 0.1f, 0.0f, false);
+        bool ok = IsFinitePose(frontKick) &&
+                  frontKick.supportFoot == -1 &&
+                  frontKick.hipShiftR < -0.04f &&
+                  frontKick.bodyPitch < -0.08f &&
+                  frontKick.lElbowTuck >= 0.78f && frontKick.rElbowTuck >= 0.78f;
+        if (!ok) {
+            std::cerr << "  [DIAG FrontKick] support=" << frontKick.supportFoot
+                      << " hipShiftR=" << frontKick.hipShiftR
+                      << " pitch=" << frontKick.bodyPitch
+                      << " lTuck=" << frontKick.lElbowTuck
+                      << " rTuck=" << frontKick.rElbowTuck << "\n";
+        }
+        Expect(ok, "Biomechanics: FrontKick shifts CoM onto planted leg with counter-lean and tucked guard");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -345,6 +466,8 @@ int main() {
     TestGroundContactAndNoFloating();
     TestSecondaryMotionSprings();
     TestHitStopSync();
+    TestNonRubberyPhysicsAndMultiSprings();
+    TestCombatBiomechanicsAndBalance();
 
     std::cout << "\nDuel Animation Test Summary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

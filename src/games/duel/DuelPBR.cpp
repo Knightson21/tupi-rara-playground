@@ -214,11 +214,17 @@ vec3 EvalDirectionalLight(vec3 N, vec3 T, vec3 B, vec3 V, vec3 L, vec3 radiance,
         direct += mix(albedo, vec3(1.0), 0.30) * radiance * grazing * (0.22 + 0.78 * NdotL) * fabricSheen * 0.24;
     }
 
-    // Stylized Plush Fur: warm velvety peach-fuzz grazing rim!
+    // Stylized Plush Fur (Party Animals / Mario Odyssey velvet): Charlie inverted-Gaussian rim-fuzz + soft warm wrap!
     if (matType == 12 && fabricSheen > 0.001) {
-        float fuzzRim = pow(1.0 - NdotV, 2.35);
-        vec3 fuzzTint = mix(albedo * 1.42, vec3(1.0, 0.96, 0.92), 0.32);
-        direct += fuzzTint * radiance * fuzzRim * (0.30 + 0.70 * NdotL) * fabricSheen * 0.28;
+        float sinTheta = sqrt(max(1.0 - NdotV * NdotV, 0.0));
+        float charlieSheen = pow(sinTheta, 2.2) * (0.45 + 0.55 * (1.0 - NdotV));
+        vec3 fuzzTint = mix(albedo * 1.48, vec3(1.0, 0.95, 0.89), 0.34);
+        // Soft plush wrapped diffuse keeps shadows warm & velvety instead of harsh clay!
+        float rawNL = dot(N, L);
+        float softWrap = clamp((rawNL + 0.42) / 1.42, 0.0, 1.0);
+        vec3 wrapTint = mix(albedo * vec3(1.12, 0.92, 0.86), albedo, 0.45);
+        direct += (wrapTint / PI) * radiance * max(softWrap - NdotL, 0.0) * 0.42;
+        direct += fuzzTint * radiance * charlieSheen * (0.34 + 0.66 * softWrap) * fabricSheen * 0.36;
     }
 
     return direct;
@@ -465,17 +471,21 @@ void main() {
     float edgeRim = pow(1.0 - NdotV, 3.8) * smoothstep(-0.2, 0.65, N.y + 0.35);
     vec3 rimKick = uRimColor * edgeRim * mix(0.06, 0.22, metallic);
     if (uMatType == 12) {
-        float ambientFuzz = pow(1.0 - NdotV, 2.7);
-        rimKick += mix(albedo * 1.45, ambientIrradiance + vec3(0.25), 0.35) * ambientFuzz * sheenOrEmissive * 0.22;
+        float ambientFuzz = pow(1.0 - NdotV, 2.35);
+        float chinAO = smoothstep(-0.85, 0.35, N.y);
+        diffuseIBL *= mix(0.76, 1.04, chinAO);
+        rimKick += mix(albedo * 1.50, ambientIrradiance + vec3(0.28, 0.24, 0.20), 0.36) * ambientFuzz * sheenOrEmissive * 0.28;
     }
 
     vec3 hdrColor = diffuseIBL + specularIBL + Lo + rimKick;
 
-    // Crisp wet cornea specular catchlight on eyes
+    // Dual-layer crisp wet cornea specular catchlight + sky environment glint on eyes
     if (uMatType == 7) {
         vec3 H = normalize(V + keyDir);
-        float glint = pow(max(dot(N, H), 0.0), 160.0) * 2.5;
-        hdrColor += vec3(glint);
+        float glintPrimary = pow(max(dot(N, H), 0.0), 180.0) * 2.8;
+        vec3 Hsky = normalize(V + normalize(vec3(-0.35, 0.90, 0.25)));
+        float glintSky = pow(max(dot(N, Hsky), 0.0), 48.0) * 0.42;
+        hdrColor += vec3(glintPrimary) + uSkyColor * glintSky;
     }
 
     // ACES Filmic Tone Mapping + Gamma Correction

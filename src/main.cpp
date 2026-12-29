@@ -53,6 +53,9 @@ int main(int argc, char** argv) {
     bool duelSunsetDemo = false;
     bool duelShaheenDemo = false;
     bool duelSamuraiDemo = false;
+    bool duelBiomechDemo = false;
+    bool duelBrawlerDemo = false;
+    bool duelKungFuDemo = false;
     int duelInspectFighter = -1;
     bool aduSapiDemo = false;
     bool bolaDemo = false;
@@ -178,11 +181,21 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--duelsamurai") == 0) {
             startScene = trp::SceneType::DuelTaman;
             duelSamuraiDemo = true;
+        } else if (std::strcmp(argv[i], "--duelbiomech") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelBiomechDemo = true;
+        } else if (std::strcmp(argv[i], "--duelbrawler") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelBrawlerDemo = true;
+        } else if (std::strcmp(argv[i], "--duelkungfu") == 0) {
+            startScene = trp::SceneType::DuelTaman;
+            duelKungFuDemo = true;
         } else if (std::strcmp(argv[i], "--inspect") == 0 && i + 1 < argc) {
             startScene = trp::SceneType::DuelTaman;
             const char* who = argv[++i];
-            if (std::strcmp(who, "alina") == 0) duelInspectFighter = 1;
-            else duelInspectFighter = 0;
+            if (std::strcmp(who, "alina") == 0) duelInspectFighter = static_cast<int>(trp::duel::FighterId::Alina);
+            else if (std::strcmp(who, "kenshin") == 0) duelInspectFighter = static_cast<int>(trp::duel::FighterId::Kenshin);
+            else duelInspectFighter = static_cast<int>(trp::duel::FighterId::Ryuji);
         } else if (std::strcmp(argv[i], "--1080p") == 0) {
             initW = 1920;
             initH = 1080;
@@ -259,6 +272,18 @@ int main(int argc, char** argv) {
             duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, false,
                                      trp::duel::FighterId::Kenshin, trp::duel::FighterId::Titan, true,
                                      trp::duel::MoveId::Jab3, trp::duel::MoveId::ForwardKick);
+        } else if (duelBiomechDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, false,
+                                     trp::duel::FighterId::Ryuji, trp::duel::FighterId::Taiga, true,
+                                     trp::duel::MoveId::Jab2, trp::duel::MoveId::Kick3);
+        } else if (duelBrawlerDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::DojoTaman, true,
+                                     trp::duel::FighterId::Bara, trp::duel::FighterId::Leon, true,
+                                     trp::duel::MoveId::ForwardPunch, trp::duel::MoveId::ForwardPunch);
+        } else if (duelKungFuDemo) {
+            duelRaw->QuickStartFight(trp::duel::ArenaTheme::AtapKastil, false,
+                                     trp::duel::FighterId::Meilin, trp::duel::FighterId::Claire, true,
+                                     trp::duel::MoveId::ForwardPunch, trp::duel::MoveId::ForwardKick);
         } else if (duelSunsetDemo) {
             duelRaw->QuickStartFight(trp::duel::ArenaTheme::PantaiSunset, true,
                                      trp::duel::FighterId::Ryuji, trp::duel::FighterId::Alina, true,

@@ -180,6 +180,35 @@ float FighterAnimController::GetCrossfadeDuration(AnimClipId from, AnimClipId to
     return 0.135f;
 }
 
+// Automatic Center-of-Mass (CoM) Body Balance Track:
+// Shifts pelvis directly over the planted support foot and adds proportional counter-lean
+// whenever a single-leg kick extends forward/upward (strict Tekken martial biomechanics!)
+void ApplyBodyBalanceTrack(FighterPoseParams& p) {
+    if (p.supportFoot == 0 || p.hoverLift > 0.08f) return;
+
+    const Vector3& supFoot  = (p.supportFoot < 0) ? p.lFootOff : p.rFootOff;
+    const Vector3& kickFoot = (p.supportFoot < 0) ? p.rFootOff : p.lFootOff;
+
+    float kickHeight = std::max(0.0f, kickFoot.z - 0.14f);
+    float kickFwd    = std::max(0.0f, kickFoot.x - supFoot.x);
+    float balanceW   = Clamp01(kickHeight * 1.15f + kickFwd * 0.45f);
+    if (balanceW < 0.02f) return;
+
+    // 1. Shift pelvis laterally right over the supporting ankle (base of support!)
+    float targetShiftR = supFoot.y * 0.72f;
+    p.hipShiftR = LerpF(p.hipShiftR, targetShiftR, balanceW * 0.82f);
+
+    // 2. Keep fore-aft CoM anchored near support foot rather than falling forward
+    float targetShiftF = supFoot.x * 0.55f + kickFwd * 0.14f;
+    p.hipShiftF = LerpF(p.hipShiftF, targetShiftF, balanceW * 0.48f);
+
+    // 3. Physical counter-balance lean away from high/extended kicking leg
+    float counterPitch = -std::clamp(kickHeight * 0.16f + kickFwd * 0.10f, 0.0f, 0.24f);
+    float counterRoll  = static_cast<float>(p.supportFoot) * std::clamp(kickHeight * 0.20f, 0.0f, 0.24f);
+    p.bodyPitch = std::clamp(p.bodyPitch + counterPitch * 0.50f, -0.68f, 0.55f);
+    p.bodyRoll  = std::clamp(p.bodyRoll  + counterRoll  * 0.55f, -0.58f, 0.58f);
+}
+
 FighterPoseParams FighterAnimController::BlendPoses(const FighterPoseParams& a, const FighterPoseParams& b,
                                                     float lowerAlpha, float upperAlpha) {
     FighterPoseParams r = b;
@@ -187,20 +216,28 @@ FighterPoseParams FighterAnimController::BlendPoses(const FighterPoseParams& a, 
     float ua = Smoothstep01(upperAlpha);
 
     // Lower-body & root grounding blend (prevents foot snapping & sliding!)
-    r.hipY       = LerpF(a.hipY,       b.hipY,       la);
-    r.hipShiftF  = LerpF(a.hipShiftF,  b.hipShiftF,  la);
-    r.hipShiftR  = LerpF(a.hipShiftR,  b.hipShiftR,  la);
-    r.hoverLift  = LerpF(a.hoverLift,  b.hoverLift,  la);
-    r.lFootOff   = LerpV3(a.lFootOff,  b.lFootOff,   la);
-    r.rFootOff   = LerpV3(a.rFootOff,  b.rFootOff,   la);
-    r.extraYaw   = a.extraYaw + WrapAngleDelta(a.extraYaw, b.extraYaw) * la;
+    r.hipY          = LerpF(a.hipY,          b.hipY,          la);
+    r.hipShiftF     = LerpF(a.hipShiftF,     b.hipShiftF,     la);
+    r.hipShiftR     = LerpF(a.hipShiftR,     b.hipShiftR,     la);
+    r.hoverLift     = LerpF(a.hoverLift,     b.hoverLift,     la);
+    r.hipYaw        = LerpF(a.hipYaw,        b.hipYaw,        la);
+    r.lFootYaw      = LerpF(a.lFootYaw,      b.lFootYaw,      la);
+    r.rFootYaw      = LerpF(a.rFootYaw,      b.rFootYaw,      la);
+    r.lFootHeelLift = LerpF(a.lFootHeelLift, b.lFootHeelLift, la);
+    r.rFootHeelLift = LerpF(a.rFootHeelLift, b.rFootHeelLift, la);
+    r.lFootOff      = LerpV3(a.lFootOff,     b.lFootOff,      la);
+    r.rFootOff      = LerpV3(a.rFootOff,     b.rFootOff,      la);
+    r.extraYaw      = a.extraYaw + WrapAngleDelta(a.extraYaw, b.extraYaw) * la;
 
     // Upper-body combat & reaction blend (snappy punches, crisp guard & hit snapback!)
-    r.bodyPitch  = LerpF(a.bodyPitch,  b.bodyPitch,  ua);
-    r.bodyRoll   = LerpF(a.bodyRoll,   b.bodyRoll,   ua);
-    r.torsoTwist = LerpF(a.torsoTwist, b.torsoTwist, ua);
-    r.lHandOff   = LerpV3(a.lHandOff,  b.lHandOff,   ua);
-    r.rHandOff   = LerpV3(a.rHandOff,  b.rHandOff,   ua);
+    r.bodyPitch     = LerpF(a.bodyPitch,     b.bodyPitch,     ua);
+    r.bodyRoll      = LerpF(a.bodyRoll,      b.bodyRoll,      ua);
+    r.torsoTwist    = LerpF(a.torsoTwist,    b.torsoTwist,    ua);
+    r.headYawBias   = LerpF(a.headYawBias,   b.headYawBias,   ua);
+    r.lElbowTuck    = LerpF(a.lElbowTuck,    b.lElbowTuck,    ua);
+    r.rElbowTuck    = LerpF(a.rElbowTuck,    b.rElbowTuck,    ua);
+    r.lHandOff      = LerpV3(a.lHandOff,     b.lHandOff,      ua);
+    r.rHandOff      = LerpV3(a.rHandOff,     b.rHandOff,      ua);
 
     return r;
 }
@@ -223,8 +260,9 @@ void FighterAnimController::Reset(const FighterState& f) {
     lastWalkStepSign_ = 0;
     prevPos_ = f.pos;
     prevYaw_ = f.facingYaw;
-    hairSpring_.Reset();
-    clothSpring_.Reset();
+    earSpring_.Reset();
+    tailSpring_.Reset();
+    ribbonSpring_.Reset();
     wingSpreadCurr_ = 0.84f;
     wingSpreadVel_ = 0.0f;
     frameEvents_.clear();
@@ -249,9 +287,11 @@ void FighterAnimController::SnapToState(const FighterState& f, bool showPreviewC
 }
 
 void FighterAnimController::OnHitReceived(bool heavy, bool launched, Vector3 knockDir) {
-    float mag = launched ? 2.4f : (heavy ? 1.9f : 1.15f);
-    hairSpring_.ApplyImpulse({knockDir.x * mag, 0.55f * mag, knockDir.z * mag});
-    clothSpring_.ApplyImpulse({knockDir.x * mag * 0.85f, 0.35f * mag, knockDir.z * mag * 0.85f});
+    // Crisp capped impulses — snappy cartoon impact snapback without rubbery whip!
+    float mag = launched ? 1.55f : (heavy ? 1.25f : 0.80f);
+    earSpring_.ApplyImpulse({knockDir.x * mag * 0.85f, 0.35f * mag, knockDir.z * mag * 0.85f});
+    tailSpring_.ApplyImpulse({knockDir.x * mag * 0.95f, 0.25f * mag, knockDir.z * mag * 0.95f});
+    ribbonSpring_.ApplyImpulse({knockDir.x * mag, 0.30f * mag, knockDir.z * mag});
     if (heavy && !launched) {
         heavyHitTimer_ = 0.28f;
     }
@@ -260,16 +300,24 @@ void FighterAnimController::OnHitReceived(bool heavy, bool launched, Vector3 kno
 void FighterAnimController::OnGuardHit(bool guardBroken, Vector3 knockDir) {
     guardReactionTimer_ = guardBroken ? 0.32f : 0.16f;
     guardBroken_ = guardBroken;
-    float mag = guardBroken ? 1.6f : 0.85f;
-    hairSpring_.ApplyImpulse({knockDir.x * mag, 0.2f, knockDir.z * mag});
-    clothSpring_.ApplyImpulse({knockDir.x * mag * 0.7f, 0.1f, knockDir.z * mag * 0.7f});
+    float mag = guardBroken ? 1.15f : 0.65f;
+    earSpring_.ApplyImpulse({knockDir.x * mag * 0.75f, 0.14f, knockDir.z * mag * 0.75f});
+    tailSpring_.ApplyImpulse({knockDir.x * mag * 0.80f, 0.10f, knockDir.z * mag * 0.80f});
+    ribbonSpring_.ApplyImpulse({knockDir.x * mag * 0.85f, 0.12f, knockDir.z * mag * 0.85f});
 }
 
 void FighterAnimController::OnGroundSlam() {
     groundImpactTimer_ = 0.22f;
-    hairSpring_.ApplyImpulse({0.0f, 1.5f, 0.0f});
-    clothSpring_.ApplyImpulse({0.0f, 1.2f, 0.0f});
+    earSpring_.ApplyImpulse({0.0f, 0.95f, 0.0f});
+    tailSpring_.ApplyImpulse({0.0f, 0.85f, 0.0f});
+    ribbonSpring_.ApplyImpulse({0.0f, 1.05f, 0.0f});
     frameEvents_.push_back({AnimEventType::GroundSlamImpact, {0.0f, 0.04f, 0.0f}});
+}
+
+void FighterAnimController::OnAirTechEscape(Vector3 flipDir) {
+    earSpring_.ApplyImpulse({-flipDir.x * 1.05f, -0.55f, -flipDir.z * 1.05f});
+    tailSpring_.ApplyImpulse({-flipDir.x * 1.15f, -0.45f, -flipDir.z * 1.15f});
+    ribbonSpring_.ApplyImpulse({-flipDir.x * 1.25f, -0.50f, -flipDir.z * 1.25f});
 }
 
 void FighterAnimController::TriggerTaunt() {
@@ -335,8 +383,9 @@ void FighterAnimController::Update(float dt, const FighterState& f, float roundB
         if (f.state == FighterActionState::Knockdown) {
             OnGroundSlam();
         } else {
-            clothSpring_.ApplyImpulse({0.0f, -0.9f, 0.0f});
-            hairSpring_.ApplyImpulse({0.0f, -0.7f, 0.0f});
+            earSpring_.ApplyImpulse({0.0f, -0.62f, 0.0f});
+            tailSpring_.ApplyImpulse({0.0f, -0.58f, 0.0f});
+            ribbonSpring_.ApplyImpulse({0.0f, -0.72f, 0.0f});
             frameEvents_.push_back({AnimEventType::Footstep, {0.0f, 0.04f, 0.0f}});
         }
     }
@@ -409,7 +458,7 @@ void FighterAnimController::Update(float dt, const FighterState& f, float roundB
         lastWalkStepSign_ = 0;
     }
 
-    // Update critically-damped Secondary Motion Springs driven by real character velocity & rotation!
+    // Update critically-damped Secondary Motion Springs (high damping ratio zeta ~0.82 -> crisp, zero rubber wobble!)
     float safeDt = std::max(dt, 0.001f);
     Vector3 worldVel{
         (f.pos.x - prevPos_.x) / safeDt,
@@ -419,35 +468,45 @@ void FighterAnimController::Update(float dt, const FighterState& f, float roundB
     // Clamp velocity spike on round reset teleports!
     if (std::fabs(worldVel.x) > 18.0f || std::fabs(worldVel.z) > 18.0f) {
         worldVel = {0.0f, 0.0f, 0.0f};
-        hairSpring_.Reset();
-        clothSpring_.Reset();
+        earSpring_.Reset();
+        tailSpring_.Reset();
+        ribbonSpring_.Reset();
     }
     float yawVel = WrapAngleDelta(prevYaw_, f.facingYaw) / safeDt;
     if (std::fabs(yawVel) > 18.0f) yawVel = 0.0f;
 
     Vector3 rgtFlat{-std::sin(f.facingYaw), 0.0f, std::cos(f.facingYaw)};
-    // Hair & cloth lag OPPOSITE to linear velocity + trail behind torso spin!
-    Vector3 hairTarget{
-        -worldVel.x * 0.024f - rgtFlat.x * yawVel * 0.015f,
-        -worldVel.y * 0.018f,
-        -worldVel.z * 0.024f - rgtFlat.z * yawVel * 0.015f
+    // Ears, tail & ribbons trail crisply behind linear acceleration & spin without stretching!
+    Vector3 earTarget{
+        -worldVel.x * 0.018f - rgtFlat.x * yawVel * 0.012f,
+        -worldVel.y * 0.014f,
+        -worldVel.z * 0.018f - rgtFlat.z * yawVel * 0.012f
     };
-    Vector3 clothTarget{
-        -worldVel.x * 0.036f - rgtFlat.x * yawVel * 0.022f,
-        -worldVel.y * 0.024f,
-        -worldVel.z * 0.036f - rgtFlat.z * yawVel * 0.022f
+    Vector3 tailTarget{
+        -worldVel.x * 0.022f - rgtFlat.x * yawVel * 0.020f,
+        -worldVel.y * 0.016f,
+        -worldVel.z * 0.022f - rgtFlat.z * yawVel * 0.020f
+    };
+    Vector3 ribbonTarget{
+        -worldVel.x * 0.030f - rgtFlat.x * yawVel * 0.018f,
+        -worldVel.y * 0.020f,
+        -worldVel.z * 0.030f - rgtFlat.z * yawVel * 0.018f
     };
 
-    hairSpring_.Update(effDt, hairTarget, 115.0f, 19.0f, 0.14f);
-    clothSpring_.Update(effDt, clothTarget, 72.0f, 15.0f, 0.20f);
+    earSpring_.Update(effDt, earTarget, 148.0f, 21.5f, 0.14f);
+    tailSpring_.Update(effDt, tailTarget, 112.0f, 18.5f, 0.16f);
+    ribbonSpring_.Update(effDt, ribbonTarget, 96.0f, 16.5f, 0.18f);
 
     float targetSpread = blendedPose_.wingsFlared ? 1.18f : (0.84f + std::min(std::fabs(worldVel.x) * 0.04f, 0.16f));
     float wingAcc = (targetSpread - wingSpreadCurr_) * 85.0f - wingSpreadVel_ * 16.0f;
     wingSpreadVel_ += wingAcc * std::min(effDt, 0.025f);
     wingSpreadCurr_ = std::clamp(wingSpreadCurr_ + wingSpreadVel_ * std::min(effDt, 0.025f), 0.72f, 1.28f);
 
-    blendedPose_.hairSway      = hairSpring_.value;
-    blendedPose_.clothSway     = clothSpring_.value;
+    blendedPose_.earSway       = earSpring_.value;
+    blendedPose_.tailSway      = tailSpring_.value;
+    blendedPose_.ribbonSway    = ribbonSpring_.value;
+    blendedPose_.hairSway      = earSpring_.value;
+    blendedPose_.clothSway     = ribbonSpring_.value;
     blendedPose_.wingSpread    = wingSpreadCurr_;
     blendedPose_.wingFlapBoost = std::clamp(wingSpreadVel_ * 0.08f, -0.10f, 0.14f);
 
@@ -786,46 +845,50 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
         }
 
         case AnimClipId::Launch: {
-            // Helpless airborne juggle arc with spine arch!
-            p.bodyPitch = -0.92f - std::sin(t * 7.5f) * 0.18f;
-            p.bodyRoll  = std::cos(t * 6.0f) * 0.22f;
-            p.hipY = 0.95f * H;
-            p.lHandOff = {-0.26f, -0.38f, 1.48f};
-            p.rHandOff = {-0.22f,  0.38f, 1.44f};
-            p.lFootOff = {0.34f, -0.18f, 0.44f};
-            p.rFootOff = {0.12f,  0.22f, 0.30f};
+            // Crisp weighted Smash/Tekken parabola driven by actual vertical velocity (ZERO rubbery midair wobble!)
+            float velNorm = std::clamp(f.vel.y / 6.5f, -1.0f, 1.0f);
+            p.bodyPitch = LerpF(-1.26f, -0.58f, velNorm * 0.5f + 0.5f);
+            p.bodyRoll  = 0.08f * (1.0f - std::fabs(velNorm));
+            p.hipY = 0.88f * H;
+            // Compact defensive airborne tuck (natural bent arms & curled knees — never stretched or awkward!)
+            p.lHandOff = {0.14f, -0.28f, 1.02f};
+            p.rHandOff = {0.10f,  0.28f, 0.98f};
+            p.lFootOff = {0.26f, -0.16f, 0.42f};
+            p.rFootOff = {0.16f,  0.18f, 0.32f};
             break;
         }
 
         case AnimClipId::WallSplat: {
-            p.bodyPitch = -0.58f;
+            p.bodyPitch = -0.52f;
             p.hipY = 0.82f * H;
-            p.lHandOff = {-0.18f, -0.42f, 1.42f};
-            p.rHandOff = {-0.18f,  0.42f, 1.38f};
-            p.lFootOff = {0.26f, -0.18f, 0.12f};
-            p.rFootOff = {0.18f,  0.18f, 0.16f};
+            p.lHandOff = {-0.06f, -0.34f, 1.24f};
+            p.rHandOff = {-0.06f,  0.34f, 1.20f};
+            p.lFootOff = {0.24f, -0.18f, 0.12f};
+            p.rFootOff = {0.18f,  0.18f, 0.14f};
             break;
         }
 
         case AnimClipId::GroundImpact: {
-            // Brief ground-slam bounce on impact!
-            float bounce = std::sin(Clamp01(clipTime / 0.20f) * PI);
-            p.bodyPitch = -1.48f;
-            p.hipY = (0.24f + bounce * 0.14f) * H;
-            p.lHandOff = {-0.28f, -0.42f, 0.26f + bounce * 0.18f};
-            p.rHandOff = {-0.28f,  0.42f, 0.26f + bounce * 0.18f};
-            p.lFootOff = {0.58f, -0.18f, 0.16f + bounce * 0.16f};
-            p.rFootOff = {0.54f,  0.18f, 0.16f + bounce * 0.16f};
+            // Crisp damped single thud on mat (weighted impact, zero stretchy limb bounce!)
+            float u = Clamp01(clipTime / 0.20f);
+            float thudBounce = std::sin(u * PI) * (1.0f - u * 0.65f);
+            p.bodyPitch = -1.34f;
+            p.hipY = (0.28f + thudBounce * 0.10f) * H;
+            p.lHandOff = {-0.20f, -0.34f, 0.24f + thudBounce * 0.08f};
+            p.rHandOff = {-0.20f,  0.34f, 0.24f + thudBounce * 0.08f};
+            p.lFootOff = {0.42f, -0.16f, 0.14f + thudBounce * 0.08f};
+            p.rFootOff = {0.38f,  0.16f, 0.14f + thudBounce * 0.08f};
             break;
         }
 
         case AnimClipId::Knockdown: {
-            p.bodyPitch = -1.46f;
-            p.hipY = 0.24f * H;
-            p.lHandOff = {-0.30f, -0.38f, 0.22f};
-            p.rHandOff = {-0.30f,  0.38f, 0.22f};
-            p.lFootOff = {0.58f, -0.16f, 0.12f};
-            p.rFootOff = {0.54f,  0.16f, 0.12f};
+            // Grounded natural lying-on-back pose with softly bent knees & arms resting cleanly on the mat
+            p.bodyPitch = -1.36f;
+            p.hipY = 0.27f * H;
+            p.lHandOff = {-0.22f, -0.32f, 0.20f};
+            p.rHandOff = {-0.22f,  0.32f, 0.20f};
+            p.lFootOff = {0.42f, -0.16f, 0.11f};
+            p.rFootOff = {0.38f,  0.16f, 0.11f};
             break;
         }
 
@@ -911,7 +974,8 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
 
         case AnimClipId::Attack: {
             // -----------------------------------------------------------------
-            // 3. 6-PHASE TEKKEN COMBAT ANIMATIONS (SYNCED 1:1 TO HIT FRAMES!)
+            // 3. 6-PHASE TEKKEN COMBAT ANIMATIONS (STRICT MARTIAL BIOMECHANICS!)
+            //    Ground Pivot -> Pelvis hipYaw -> Chest torsoTwist -> Strike!
             // -----------------------------------------------------------------
             SixPhaseSample s = EvalSixPhaseAttackCurve(f.currentMove, f.moveTimer);
             p.attackPhase = s.phase;
@@ -923,165 +987,258 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
                                 s.phase == AttackTimelinePhase::Contact ||
                                 s.phase == AttackTimelinePhase::FollowThrough);
 
+            // Style-authentic off-hand posture: hikite hip chamber (Karate/TKD/Samurai/KungFu/Dragon) vs tight chin guard (Boxing/Power)!
+            const bool usesHikite = (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga ||
+                                     f.fighter == FighterId::Kenshin || f.fighter == FighterId::Meilin ||
+                                     f.fighter == FighterId::Drago);
+            auto offHandLeft = [&](float pullAmt) -> Vector3 {
+                return usesHikite
+                    ? Vector3{-0.06f - pullAmt * 0.08f, -0.22f, 0.94f}  // Crisp hikite tucked right on left hip!
+                    : Vector3{0.24f, -0.14f, 1.32f};                    // Tight boxing chin-guard!
+            };
+            auto offHandRight = [&](float pullAmt) -> Vector3 {
+                return usesHikite
+                    ? Vector3{-0.06f - pullAmt * 0.08f,  0.22f, 0.94f}  // Crisp hikite tucked right on right hip!
+                    : Vector3{0.22f,  0.14f, 1.32f};                    // Tight boxing chin-guard!
+            };
+
             switch (f.currentMove.anim) {
                 case MoveAnimStyle::LeftJab: {
-                    p.hipShiftF = -w * 0.06f + ext * 0.18f;
-                    p.torsoTwist = -0.20f * w + (0.48f * ext + 0.12f * fol);
-                    p.bodyPitch = 0.10f + 0.08f * ext;
-                    p.lHandOff = {0.32f - w * 0.16f + ext * 0.64f, -0.05f, 1.38f + ext * 0.04f};
-                    p.rHandOff = {0.14f, 0.20f, 1.30f}; // Tight chin-protection rear guard!
+                    // Snappy lead jab: quick hip snap (+hipYaw) -> lead shoulder drive, rear hand locked tight!
+                    p.hipShiftF = -w * 0.05f + ext * 0.16f;
+                    p.hipYaw    = -0.14f * w + (0.34f * ext + 0.08f * fol);
+                    p.torsoTwist = -0.10f * w + (0.28f * ext + 0.06f * fol);
+                    p.bodyPitch = 0.10f + 0.09f * ext;
+                    p.lFootYaw  = 0.18f * ext;
+                    p.rFootYaw  = 0.24f * ext;
+                    p.rFootHeelLift = 0.04f * ext;
+                    p.lElbowTuck = 0.86f;
+                    p.rElbowTuck = 0.94f;
+                    p.lHandOff = {0.30f - w * 0.14f + ext * 0.84f, -0.04f, 1.44f + ext * 0.04f};
+                    p.rHandOff = offHandRight(ext);
+                    p.lFootOff = {0.26f + ext * 0.06f, -0.17f, 0.07f};
+                    p.rFootOff = {-0.24f, 0.19f, 0.07f};
                     p.trailLeftHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::RightStraight: {
+                    // Power cross / Deathfist: rear heel lifts & pivots in -> full pelvis torque (-hipYaw) -> chest whips through!
                     bool isDeathfist = (f.fighter == FighterId::Bara && f.currentMove.damage >= 22.0f);
                     p.fireFist = isDeathfist && (s.phase != AttackTimelinePhase::Recovery);
-                    p.hipShiftF = -w * (isDeathfist ? 0.18f : 0.10f) + ext * (isDeathfist ? 0.44f : 0.26f);
-                    p.hipY = (0.86f - w * 0.06f) * H;
-                    p.torsoTwist = 0.36f * w - (0.72f * ext + 0.18f * fol);
-                    p.bodyPitch = (isDeathfist ? 0.32f : 0.24f) * ext;
-                    p.rHandOff = {0.20f - w * 0.24f + ext * (isDeathfist ? 0.88f : 0.74f), 0.04f, isDeathfist ? 1.24f : 1.36f};
-                    p.lHandOff = {-0.10f, -0.26f, 1.24f};
+                    p.hipShiftF = -w * (isDeathfist ? 0.16f : 0.08f) + ext * (isDeathfist ? 0.42f : 0.26f);
+                    p.hipShiftR = -0.06f * ext;
+                    p.hipY = (0.85f - w * 0.06f - ext * 0.04f) * H;
+                    p.hipYaw    = 0.24f * w - (isDeathfist ? 0.72f : 0.60f) * ext - 0.12f * fol;
+                    p.torsoTwist = 0.18f * w - (isDeathfist ? 0.36f : 0.30f) * ext - 0.08f * fol;
+                    p.bodyPitch = (isDeathfist ? 0.30f : 0.22f) * ext;
+                    p.lFootYaw  = -0.22f * ext;
+                    p.rFootYaw  = -0.58f * ext;
+                    p.rFootHeelLift = 0.08f * ext;
+                    p.lElbowTuck = 0.92f;
+                    p.rElbowTuck = 0.86f;
+                    p.rHandOff = {0.18f - w * 0.22f + ext * (isDeathfist ? 1.12f : 0.98f), 0.02f, isDeathfist ? 1.38f : 1.44f};
+                    p.lHandOff = offHandLeft(ext);
+                    p.lFootOff = {0.30f + ext * 0.08f, -0.18f, 0.07f};
+                    p.rFootOff = {-0.28f, 0.20f, 0.07f};
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::ElectricUppercut: {
-                    // RYUJI SIGNATURE MISHIMA ELECTRIC WIND GOD FIST!
-                    // Deep crouch-dash anticipation -> explosive rising corkscrew lightning uppercut!
+                    // MISHIMA ELECTRIC WIND GOD FIST: deep crouch-dash coil -> explosive hip corkscrew upward!
                     p.electricFist = (s.phase != AttackTimelinePhase::Recovery);
-                    p.hipShiftF = -w * 0.12f + ext * 0.34f;
-                    p.hipY = (0.84f - w * 0.18f + ext * 0.18f) * H;
-                    p.bodyPitch = 0.24f * w - 0.16f * ext;
-                    p.torsoTwist = 0.48f * w - (0.72f * ext + 0.18f * fol);
-                    p.rHandOff = {0.20f - w * 0.16f + ext * 0.62f, 0.18f * w + 0.04f,
-                                  0.82f - w * 0.16f + ext * 1.06f};
-                    p.lHandOff = {-0.10f, -0.28f, 1.14f};
-                    p.lFootOff = {0.36f + ext * 0.10f, -0.18f, 0.07f};
-                    p.rFootOff = {-0.26f, 0.20f, 0.07f + ext * 0.10f};
+                    p.hipShiftF = -w * 0.10f + ext * 0.32f;
+                    p.hipShiftR = -0.06f * ext;
+                    p.hipY = (0.82f - w * 0.18f + ext * 0.16f) * H;
+                    p.hipYaw    = 0.46f * w - (0.62f * ext + 0.14f * fol);
+                    p.torsoTwist = 0.24f * w - (0.34f * ext + 0.08f * fol);
+                    p.bodyPitch = 0.24f * w - 0.14f * ext;
+                    p.bodyRoll  = 0.14f * w - 0.12f * ext;
+                    p.lFootYaw  = -0.26f * ext;
+                    p.rFootYaw  = -0.62f * ext;
+                    p.rFootHeelLift = 0.09f * ext;
+                    p.lElbowTuck = 0.94f;
+                    p.rElbowTuck = 0.90f; // Elbow stays directly underneath rising uppercut fist!
+                    p.rHandOff = {0.20f - w * 0.14f + ext * 0.58f, 0.14f * w + 0.02f,
+                                  0.82f - w * 0.14f + ext * 1.04f};
+                    p.lHandOff = offHandLeft(ext);
+                    p.lFootOff = {0.36f + ext * 0.08f, -0.18f, 0.07f};
+                    p.rFootOff = {-0.26f, 0.20f, 0.07f + ext * 0.06f};
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::UppercutLaunch: {
-                    p.hipShiftF = -w * 0.10f + ext * 0.24f;
-                    p.hipY = (0.80f - w * 0.12f + ext * 0.20f) * H;
+                    p.hipShiftF = -w * 0.08f + ext * 0.24f;
+                    p.hipY = (0.80f - w * 0.12f + ext * 0.18f) * H;
+                    p.hipYaw    = 0.34f * w - (0.50f * ext + 0.10f * fol);
+                    p.torsoTwist = 0.18f * w - (0.28f * ext + 0.06f * fol);
                     p.bodyPitch = 0.18f * w - 0.10f * ext;
-                    p.torsoTwist = 0.38f * w - (0.58f * ext + 0.14f * fol);
-                    p.rHandOff = {0.26f - w * 0.14f + ext * 0.52f, 0.08f, 0.88f - w * 0.12f + ext * 0.94f};
-                    p.lHandOff = {-0.08f, -0.24f, 1.18f};
+                    p.rFootYaw  = -0.48f * ext;
+                    p.rFootHeelLift = 0.07f * ext;
+                    p.lElbowTuck = 0.92f;
+                    p.rElbowTuck = 0.90f;
+                    p.rHandOff = {0.24f - w * 0.14f + ext * 0.50f, 0.04f, 0.86f - w * 0.12f + ext * 0.92f};
+                    p.lHandOff = offHandLeft(ext);
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::SpinBackfist: {
                     p.extraYaw = prog * 2.0f * PI;
-                    p.hipShiftF = -w * 0.08f + ext * 0.22f;
-                    p.torsoTwist = -0.30f * w + (0.68f * ext + 0.18f * fol);
-                    p.rHandOff = {0.28f + ext * 0.56f, 0.16f - fol * 0.18f, 1.36f};
-                    p.lHandOff = {-0.16f, -0.28f, 1.22f};
+                    p.headYawBias = 0.85f;
+                    p.hipShiftF = -w * 0.06f + ext * 0.22f;
+                    p.hipYaw    = -0.20f * w + (0.45f * ext + 0.12f * fol);
+                    p.torsoTwist = -0.14f * w + (0.36f * ext + 0.10f * fol);
+                    p.lElbowTuck = 0.90f;
+                    p.rElbowTuck = 0.42f;
+                    p.rHandOff = {0.28f + ext * 0.56f, 0.12f - fol * 0.16f, 1.34f};
+                    p.lHandOff = offHandLeft(ext);
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::DoublePalmThrust: {
                     p.hipShiftF = -w * 0.14f + ext * 0.28f;
-                    p.bodyPitch = 0.30f * ext;
-                    p.lHandOff = {0.30f - w * 0.20f + ext * 0.56f, -0.14f, 1.32f};
-                    p.rHandOff = {0.30f - w * 0.20f + ext * 0.56f,  0.14f, 1.32f};
+                    p.bodyPitch = 0.26f * ext;
+                    p.rFootHeelLift = 0.06f * ext;
+                    p.lElbowTuck = 0.88f;
+                    p.rElbowTuck = 0.88f;
+                    p.lHandOff = {0.28f - w * 0.20f + ext * 0.58f, -0.12f, 1.30f};
+                    p.rHandOff = {0.28f - w * 0.20f + ext * 0.58f,  0.12f, 1.30f};
                     p.trailLeftHand = trailActive;
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::FrontKick: {
-                    p.hipShiftF = -w * 0.08f + ext * 0.18f;
-                    p.bodyPitch = -0.20f * ext;
-                    p.rFootOff = {0.14f - w * 0.10f + ext * 0.78f, 0.06f, 0.22f + w * 0.24f + ext * 0.88f};
-                    p.lFootOff = {-0.14f, -0.16f, 0.07f};
-                    p.lHandOff = {0.26f, -0.24f, 1.32f};
-                    p.rHandOff = {0.04f,  0.30f, 1.16f};
+                    // Mae Geri: planted left foot pivots outward (-0.38 rad), pelvis shifts onto left leg, knee chambers then snaps!
+                    p.supportFoot = -1;
+                    p.lFootYaw  = -0.38f * std::max(w, ext);
+                    p.hipYaw    = 0.16f * w - (0.34f * ext + 0.08f * fol);
+                    p.torsoTwist = 0.12f * ext; // Slight upper-body counter-balance keeps chest squared & balanced!
+                    p.bodyPitch = -0.14f * ext;
+                    p.bodyRoll  = -0.10f * ext;
+                    p.lElbowTuck = 0.90f;
+                    p.rElbowTuck = 0.90f;
+                    p.rFootOff = {0.18f - w * 0.04f + ext * 0.78f, 0.04f, 0.26f + w * 0.36f + ext * 0.84f};
+                    p.lFootOff = {-0.12f, -0.16f, 0.07f};
+                    // Tight martial guard during front kick (ZERO T-pose!)
+                    p.lHandOff = {0.26f, -0.16f, 1.28f};
+                    p.rHandOff = {0.14f,  0.18f, 1.18f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::HighKick: {
-                    // High Whipping Roundhouse Kick with hip turn & follow-through!
-                    p.hipShiftF = ext * 0.18f;
-                    p.bodyPitch = -0.32f * ext;
-                    p.bodyRoll = -0.28f * ext;
-                    p.torsoTwist = 0.30f * w - (0.72f * ext + 0.20f * fol);
-                    p.rFootOff = {0.18f + ext * 0.72f, 0.08f - ext * 0.16f, 0.28f + w * 0.28f + ext * 1.24f};
-                    p.lFootOff = {-0.14f, -0.16f, 0.07f};
-                    p.lHandOff = {0.16f, -0.32f, 1.26f};
-                    p.rHandOff = {-0.14f, 0.32f, 1.16f};
+                    // Tekken Roundhouse (Mawashi Geri):
+                    // Left support foot pivots -62 deg -> pelvis turns over -54 deg (hipYaw = -0.94!) -> CoM counter-lean!
+                    p.supportFoot = -1;
+                    p.lFootYaw  = -1.08f * std::max(w * 0.65f, ext);
+                    p.hipYaw    = 0.20f * w - (0.94f * ext + 0.16f * fol);
+                    p.torsoTwist = 0.24f * ext; // Counter-torque keeps guard facing opponent while hips turn over!
+                    p.bodyPitch = -0.22f * ext;
+                    p.bodyRoll  = -0.34f * ext;
+                    p.lElbowTuck = 0.92f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.20f + ext * 0.74f, 0.08f - ext * 0.18f, 0.30f + w * 0.38f + ext * 1.20f};
+                    p.lFootOff = {-0.12f, -0.16f, 0.07f};
+                    // Compact diagonal counter-balance guard (left guards ribs/chin, right drops tight by hip!)
+                    p.lHandOff = {0.22f, -0.16f, 1.26f};
+                    p.rHandOff = {0.06f,  0.22f, 0.96f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::SpinHeelKick: {
                     float arc = std::sin(prog * PI);
                     p.extraYaw = prog * 2.0f * PI;
-                    p.hipY = (0.94f + arc * 0.32f) * H;
-                    p.bodyPitch = -0.26f * ext;
-                    p.rFootOff = {0.22f + ext * 0.74f, 0.10f, 0.38f + ext * 1.14f};
-                    p.lFootOff = {-0.16f, -0.18f, 0.22f + arc * 0.26f};
+                    p.headYawBias = 0.88f;
+                    p.hipYaw = -0.45f * ext;
+                    p.hipY = (0.92f + arc * 0.30f) * H;
+                    p.bodyPitch = -0.24f * ext;
+                    p.bodyRoll  = -0.20f * ext;
+                    p.lElbowTuck = 0.90f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.22f + ext * 0.74f, 0.08f, 0.38f + ext * 1.12f};
+                    p.lFootOff = {-0.16f, -0.16f, 0.20f + arc * 0.24f};
+                    p.lHandOff = {0.18f, -0.18f, 1.24f};
+                    p.rHandOff = {0.08f,  0.20f, 1.06f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::LowSweepKick: {
-                    // RYUJI SIGNATURE MISHIMA HELL SWEEP! Low spinning sweep with planted support hand!
+                    // MISHIMA HELL SWEEP: low spinning pivot on left foot/hand, hip drives low shin whip!
                     p.extraYaw = (f.fighter == FighterId::Ryuji) ? (prog * 1.85f * PI) : (prog * 1.35f * PI);
-                    p.hipY = 0.45f * H;
-                    p.bodyPitch = 0.30f;
-                    p.rFootOff = {0.26f + ext * 0.74f, 0.12f, 0.11f};
-                    p.lFootOff = {-0.20f, -0.22f, 0.07f};
-                    p.lHandOff = {0.14f, -0.32f, 0.34f};
-                    p.rHandOff = {-0.16f, 0.30f, 0.62f};
+                    p.headYawBias = 0.82f;
+                    p.hipY = 0.46f * H;
+                    p.hipYaw = -0.55f * ext;
+                    p.bodyPitch = 0.28f;
+                    p.lElbowTuck = 0.82f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.26f + ext * 0.74f, 0.10f, 0.11f};
+                    p.lFootOff = {-0.18f, -0.20f, 0.07f};
+                    p.lHandOff = {0.14f, -0.26f, 0.34f};
+                    p.rHandOff = {0.04f,  0.22f, 0.74f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::ShoulderRam: {
                     p.hipShiftF = -w * 0.14f + ext * 0.34f;
-                    p.bodyPitch = 0.42f * ext;
-                    p.torsoTwist = -0.30f * w + 0.62f * ext;
-                    p.lHandOff = {0.44f + ext * 0.28f, -0.14f, 1.18f};
-                    p.rHandOff = {-0.12f, 0.34f, 1.06f};
+                    p.hipYaw    = -0.22f * w + 0.44f * ext;
+                    p.torsoTwist = -0.14f * w + 0.32f * ext;
+                    p.bodyPitch = 0.38f * ext;
+                    p.rFootYaw  = 0.38f * ext;
+                    p.rFootHeelLift = 0.08f * ext;
+                    p.lElbowTuck = 0.94f;
+                    p.rElbowTuck = 0.94f;
+                    p.lHandOff = {0.34f + ext * 0.22f, -0.14f, 1.16f};
+                    p.rHandOff = {0.04f,  0.22f, 1.04f};
                     p.trailLeftHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::OverheadSlam: {
                     p.hipShiftF = -w * 0.08f + ext * 0.24f;
-                    p.bodyPitch = -0.20f * w + 0.36f * ext;
-                    p.lHandOff = {0.32f + ext * 0.46f, -0.14f, 1.86f + w * 0.14f - ext * 0.92f};
-                    p.rHandOff = {0.32f + ext * 0.46f,  0.14f, 1.86f + w * 0.14f - ext * 0.92f};
+                    p.bodyPitch = -0.20f * w + 0.34f * ext;
+                    p.lElbowTuck = 0.82f;
+                    p.rElbowTuck = 0.82f;
+                    p.lHandOff = {0.32f + ext * 0.44f, -0.14f, 1.82f + w * 0.14f - ext * 0.90f};
+                    p.rHandOff = {0.32f + ext * 0.44f,  0.14f, 1.82f + w * 0.14f - ext * 0.90f};
                     p.trailLeftHand = trailActive;
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::ThrowSlam: {
                     p.hipShiftF = ext * 0.24f;
+                    p.hipYaw = -0.45f * ext;
+                    p.torsoTwist = -0.24f * ext;
                     p.bodyPitch = 0.28f * ext;
-                    p.lHandOff = {0.42f + ext * 0.38f, -0.20f, 1.34f + ext * 0.22f - fol * 0.32f};
-                    p.rHandOff = {0.42f + ext * 0.38f,  0.20f, 1.34f + ext * 0.22f - fol * 0.32f};
+                    p.lElbowTuck = 0.86f;
+                    p.rElbowTuck = 0.86f;
+                    p.lHandOff = {0.42f + ext * 0.36f, -0.18f, 1.32f + ext * 0.20f - fol * 0.32f};
+                    p.rHandOff = {0.42f + ext * 0.36f,  0.18f, 1.32f + ext * 0.20f - fol * 0.32f};
                     break;
                 }
                 case MoveAnimStyle::DualSawSlash: {
                     p.chainsawsActive = true;
                     p.wingsFlared = true;
                     p.hipShiftF = -w * 0.10f + ext * 0.26f;
-                    p.torsoTwist = -0.32f * w + (0.48f * ext + 0.16f * fol);
-                    p.bodyPitch = 0.22f * ext;
-                    p.lHandOff = {0.32f - w * 0.16f + ext * 0.48f, -0.22f + ext * 0.14f, 1.30f};
-                    p.rHandOff = {0.32f - w * 0.16f + ext * 0.48f,  0.22f - ext * 0.14f, 1.24f};
+                    p.hipYaw    = -0.22f * w + (0.34f * ext + 0.10f * fol);
+                    p.torsoTwist = -0.18f * w + (0.30f * ext + 0.08f * fol);
+                    p.bodyPitch = 0.20f * ext;
+                    p.lElbowTuck = 0.82f;
+                    p.rElbowTuck = 0.82f;
+                    p.lHandOff = {0.32f - w * 0.16f + ext * 0.48f, -0.20f + ext * 0.12f, 1.28f};
+                    p.rHandOff = {0.32f - w * 0.16f + ext * 0.48f,  0.20f - ext * 0.12f, 1.24f};
                     p.trailLeftHand = trailActive;
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::ChainsawRush: {
-                    // ALINA DESTRUCTIVE FORM: Twin Forearm Energy Chainsaws + Flared Booster Wings!
                     p.chainsawsActive = true;
                     p.wingsFlared = true;
                     p.hoverLift = 0.14f + ext * 0.08f;
                     p.hipShiftF = -w * 0.10f + ext * 0.36f;
                     p.hipY = 0.96f * H + p.hoverLift;
-                    p.bodyPitch = -0.12f * w + 0.30f * ext;
+                    p.bodyPitch = -0.10f * w + 0.28f * ext;
+                    p.lElbowTuck = 0.84f;
+                    p.rElbowTuck = 0.84f;
                     float sawCross = std::sin(prog * PI * 3.0f) * 0.12f;
-                    p.lHandOff = {0.36f - w * 0.14f + ext * 0.54f, -0.18f + sawCross, 1.26f + sawCross * 0.35f};
-                    p.rHandOff = {0.36f - w * 0.14f + ext * 0.54f,  0.18f - sawCross, 1.22f - sawCross * 0.35f};
+                    p.lHandOff = {0.36f - w * 0.14f + ext * 0.54f, -0.16f + sawCross, 1.26f + sawCross * 0.35f};
+                    p.rHandOff = {0.36f - w * 0.14f + ext * 0.54f,  0.16f - sawCross, 1.22f - sawCross * 0.35f};
                     p.lFootOff = {-0.14f, -0.14f, 0.18f};
                     p.rFootOff = {-0.28f,  0.14f, 0.24f};
                     p.trailLeftHand = trailActive;
@@ -1089,42 +1246,54 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
                     break;
                 }
                 case MoveAnimStyle::FlyingWingKick: {
-                    // ALINA ROCKET-WING AERIAL BOOSTER KICK!
                     p.wingsFlared = true;
                     float arc = std::sin(prog * PI);
                     p.hoverLift = 0.16f + arc * 0.42f;
                     p.hipShiftF = -w * 0.12f + ext * 0.32f;
                     p.hipY = 0.96f * H + p.hoverLift;
-                    p.bodyPitch = -0.52f * ext;
-                    p.rFootOff = {0.28f + ext * 0.74f, 0.06f, 0.62f + arc * 0.58f};
-                    p.lFootOff = {-0.22f, -0.16f, 0.38f + arc * 0.42f};
-                    p.lHandOff = {-0.22f, -0.36f, 1.38f + arc * 0.34f};
-                    p.rHandOff = {-0.22f,  0.36f, 1.38f + arc * 0.34f};
+                    p.hipYaw = -0.45f * ext;
+                    p.bodyPitch = -0.44f * ext;
+                    p.bodyRoll  = -0.18f * ext;
+                    p.lElbowTuck = 0.84f;
+                    p.rElbowTuck = 0.84f;
+                    p.rFootOff = {0.28f + ext * 0.74f, 0.04f, 0.62f + arc * 0.56f};
+                    p.lFootOff = {-0.22f, -0.16f, 0.38f + arc * 0.40f};
+                    p.lHandOff = {0.10f, -0.24f, 1.28f + arc * 0.26f};
+                    p.rHandOff = {-0.06f, 0.24f, 1.18f + arc * 0.24f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::ThrusterSlide: {
                     p.wingsFlared = true;
                     p.hipShiftF = ext * 0.30f;
-                    p.hipY = 0.42f * H;
-                    p.bodyPitch = -0.54f * ext;
-                    p.rFootOff = {0.34f + ext * 0.72f, 0.08f, 0.12f};
+                    p.hipY = 0.44f * H;
+                    p.hipYaw = -0.35f * ext;
+                    p.bodyPitch = -0.50f * ext;
+                    p.lElbowTuck = 0.84f;
+                    p.rElbowTuck = 0.84f;
+                    p.rFootOff = {0.34f + ext * 0.70f, 0.06f, 0.12f};
                     p.lFootOff = {-0.12f, -0.18f, 0.10f};
-                    p.lHandOff = {-0.20f, -0.32f, 0.66f};
-                    p.rHandOff = {-0.20f,  0.32f, 0.66f};
+                    p.lHandOff = {-0.08f, -0.24f, 0.66f};
+                    p.rHandOff = {-0.08f,  0.24f, 0.66f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::WeaveHook: {
+                    // Slip & Hook: deep knee weave -> explosive hip whip + horizontal hook elbow (rElbowTuck = 0.30)!
                     float dip = std::sin(prog * PI);
-                    p.hipShiftF = -w * 0.14f + ext * 0.28f;
-                    p.hipY = (0.86f - w * 0.14f) * H;
-                    p.hipShiftR = -0.18f * dip;
-                    p.bodyRoll = -0.28f * w + 0.22f * ext;
-                    p.bodyPitch = 0.26f * ext;
-                    p.torsoTwist = 0.42f * w - (0.68f * ext + 0.18f * fol);
-                    p.rHandOff = {0.30f + ext * 0.58f, 0.26f * w - ext * 0.22f, 1.32f};
-                    p.lHandOff = {0.24f, -0.16f, 1.36f};
+                    p.hipShiftF = -w * 0.12f + ext * 0.26f;
+                    p.hipY = (0.85f - w * 0.14f) * H;
+                    p.hipShiftR = -0.16f * dip;
+                    p.hipYaw    = 0.34f * w - (0.64f * ext + 0.14f * fol);
+                    p.torsoTwist = 0.22f * w - (0.36f * ext + 0.10f * fol);
+                    p.bodyRoll  = -0.22f * w + 0.18f * ext;
+                    p.bodyPitch = 0.22f * ext;
+                    p.rFootYaw  = -0.52f * ext;
+                    p.rFootHeelLift = 0.08f * ext;
+                    p.lElbowTuck = 0.94f;
+                    p.rElbowTuck = 0.30f; // Authentic bent horizontal boxing hook!
+                    p.rHandOff = {0.32f + ext * 0.56f, 0.22f * w - ext * 0.24f, 1.32f};
+                    p.lHandOff = offHandLeft(ext);
                     p.trailRightHand = trailActive;
                     break;
                 }
@@ -1133,9 +1302,10 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
                     p.hipY = (0.86f + arc * 0.36f) * H;
                     p.bodyRoll = arc * 2.15f;
                     p.extraYaw = prog * PI;
+                    p.headYawBias = 0.85f;
                     p.lHandOff = {0.06f, -0.24f, std::max(0.08f, 1.15f - arc * 1.05f)};
-                    p.rHandOff = {0.16f,  0.34f, 0.95f - arc * 0.45f};
-                    p.rFootOff = {0.22f + ext * 0.76f, 0.12f, 0.22f + arc * 1.42f};
+                    p.rHandOff = {0.16f,  0.30f, 0.95f - arc * 0.45f};
+                    p.rFootOff = {0.22f + ext * 0.76f, 0.10f, 0.22f + arc * 1.42f};
                     p.lFootOff = {-0.12f, -0.18f, 0.18f + arc * 0.90f};
                     p.trailRightFoot = trailActive;
                     break;
@@ -1145,50 +1315,68 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
                     if (prof.hasWingsAndChainsaws) p.wingsFlared = true;
                     p.hipY = (0.94f + arc * 0.54f) * H;
                     p.bodyPitch = -arc * 2.1f;
+                    p.lElbowTuck = 0.88f;
+                    p.rElbowTuck = 0.88f;
                     p.rFootOff = {0.18f + ext * 0.72f, 0.08f, 0.35f + arc * 1.40f};
                     p.lFootOff = {-0.14f, -0.14f, 0.25f + arc * 1.10f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::DesertSlide: {
-                    p.hipShiftF = ext * 0.42f;
-                    p.hipY = 0.36f * H;
-                    p.bodyPitch = -0.68f * ext;
-                    p.rFootOff = {0.40f + ext * 0.62f, 0.08f, 0.11f};
+                    p.hipShiftF = ext * 0.40f;
+                    p.hipY = 0.38f * H;
+                    p.hipYaw = -0.40f * ext;
+                    p.bodyPitch = -0.64f * ext;
+                    p.lElbowTuck = 0.84f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.40f + ext * 0.62f, 0.06f, 0.11f};
                     p.lFootOff = {-0.22f, -0.18f, 0.14f};
-                    p.lHandOff = {-0.26f, -0.30f, 0.32f};
-                    p.rHandOff = {0.16f,  0.26f, 0.58f};
+                    p.lHandOff = {-0.20f, -0.26f, 0.32f};
+                    p.rHandOff = {0.14f,  0.22f, 0.62f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::HopkickLaunch: {
+                    // Shaheen/Tekken Hopkick: rising knee launch with hip turn-over & tight guard!
                     float arc = std::sin(prog * PI);
-                    p.hipShiftF = ext * 0.24f;
-                    p.hipY = (0.94f + arc * 0.40f) * H;
-                    p.bodyPitch = -0.28f * ext;
-                    p.rFootOff = {0.30f + ext * 0.66f, 0.04f, 0.56f + arc * 0.86f};
-                    p.lFootOff = {-0.14f, -0.16f, 0.24f + arc * 0.34f};
-                    p.lHandOff = {0.18f, -0.32f, 1.38f + arc * 0.26f};
-                    p.rHandOff = {-0.12f, 0.32f, 1.26f + arc * 0.26f};
+                    p.supportFoot = (arc < 0.25f) ? -1 : 0;
+                    p.lFootYaw = -0.45f * ext;
+                    p.hipShiftF = ext * 0.22f;
+                    p.hipY = (0.92f + arc * 0.38f) * H;
+                    p.hipYaw = -0.52f * ext;
+                    p.torsoTwist = 0.18f * ext;
+                    p.bodyPitch = -0.24f * ext;
+                    p.bodyRoll  = -0.16f * ext;
+                    p.lElbowTuck = 0.90f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.30f + ext * 0.66f, 0.04f, 0.56f + arc * 0.84f};
+                    p.lFootOff = {-0.14f, -0.16f, 0.22f + arc * 0.32f};
+                    p.lHandOff = {0.20f, -0.20f, 1.32f + arc * 0.22f};
+                    p.rHandOff = {0.06f,  0.20f, 1.18f + arc * 0.22f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::MysticClaw: {
-                    p.hipShiftF = -w * 0.12f + ext * 0.34f;
-                    p.hipY = 0.72f * H;
-                    p.bodyPitch = 0.36f;
-                    p.torsoTwist = 0.44f * w - 0.82f * ext;
-                    p.rHandOff = {0.34f + ext * 0.74f, 0.10f - ext * 0.22f, 1.18f + ext * 0.22f};
-                    p.lHandOff = {-0.10f, -0.34f, 0.92f};
+                    p.hipShiftF = -w * 0.12f + ext * 0.32f;
+                    p.hipY = 0.74f * H;
+                    p.hipYaw    = 0.34f * w - (0.58f * ext + 0.10f * fol);
+                    p.torsoTwist = 0.22f * w - (0.36f * ext + 0.08f * fol);
+                    p.bodyPitch = 0.32f;
+                    p.rFootYaw  = -0.48f * ext;
+                    p.rFootHeelLift = 0.07f * ext;
+                    p.lElbowTuck = 0.86f;
+                    p.rElbowTuck = 0.78f;
+                    p.rHandOff = {0.34f + ext * 0.70f, 0.06f - ext * 0.18f, 1.18f + ext * 0.20f};
+                    p.lHandOff = {-0.04f, -0.24f, 1.00f};
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::SpiderCrawl: {
-                    p.hipShiftF = ext * 0.36f;
-                    p.hipY = 0.40f * H;
-                    p.bodyPitch = 0.78f;
-                    p.bodyRoll = std::sin(prog * PI * 2.0f) * 0.24f;
-                    p.lHandOff = {0.42f + ext * 0.32f, -0.24f, 0.18f};
+                    p.hipShiftF = ext * 0.34f;
+                    p.hipY = 0.42f * H;
+                    p.bodyPitch = 0.76f;
+                    p.bodyRoll = std::sin(prog * PI * 2.0f) * 0.22f;
+                    p.lHandOff = {0.42f + ext * 0.32f, -0.22f, 0.18f};
                     p.rHandOff = {0.44f + ext * 0.54f,  0.20f, 0.24f};
                     p.lFootOff = {-0.30f, -0.24f, 0.07f};
                     p.rFootOff = {-0.20f,  0.24f, 0.12f};
@@ -1196,60 +1384,83 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
                     break;
                 }
                 case MoveAnimStyle::KatanaSlash: {
-                    p.hipShiftF = -w * 0.12f + ext * 0.28f;
-                    p.torsoTwist = 0.54f * w - (0.94f * ext + 0.18f * fol);
-                    p.bodyPitch = 0.20f * ext;
-                    p.rHandOff = {0.32f + ext * 0.62f, 0.34f * w - ext * 0.36f, 1.44f - ext * 0.34f};
-                    p.lHandOff = {0.08f, -0.26f, 1.22f};
+                    // Iaido / Kenjutsu Slash: front foot plants, hips whip through (-hipYaw), left hand anchors scabbard/hip!
+                    p.hipShiftF = -w * 0.10f + ext * 0.28f;
+                    p.hipYaw    = 0.40f * w - (0.64f * ext + 0.14f * fol);
+                    p.torsoTwist = 0.26f * w - (0.42f * ext + 0.10f * fol);
+                    p.bodyPitch = 0.18f * ext;
+                    p.lFootYaw  = -0.24f * ext;
+                    p.rFootYaw  = -0.54f * ext;
+                    p.rFootHeelLift = 0.08f * ext;
+                    p.lElbowTuck = 0.92f;
+                    p.rElbowTuck = 0.74f;
+                    p.rHandOff = {0.32f + ext * 0.60f, 0.28f * w - ext * 0.30f, 1.42f - ext * 0.30f};
+                    p.lHandOff = {-0.04f, -0.24f, 0.96f}; // Left hand stays anchored near hip Saya!
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::BladeSpin: {
                     float arc = std::sin(prog * PI);
                     p.extraYaw = prog * 4.0f * PI;
+                    p.headYawBias = 0.92f;
                     p.hipY = (0.96f + arc * 0.36f) * H;
-                    p.rHandOff = {0.26f, 0.34f, 1.62f + arc * 0.36f};
-                    p.lHandOff = {-0.26f, -0.34f, 1.38f + arc * 0.36f};
-                    p.lFootOff = {0.08f, -0.16f, 0.24f + arc * 0.42f};
-                    p.rFootOff = {-0.12f, 0.16f, 0.28f + arc * 0.42f};
+                    p.lElbowTuck = 0.86f;
+                    p.rElbowTuck = 0.72f;
+                    p.rHandOff = {0.26f, 0.28f, 1.58f + arc * 0.34f};
+                    p.lHandOff = {-0.14f, -0.26f, 1.24f + arc * 0.32f};
+                    p.lFootOff = {0.08f, -0.16f, 0.24f + arc * 0.40f};
+                    p.rFootOff = {-0.12f, 0.16f, 0.28f + arc * 0.40f};
                     p.trailRightHand = true;
                     break;
                 }
                 case MoveAnimStyle::SupermanPunch: {
                     float arc = std::sin(prog * PI);
-                    p.hipShiftF = -w * 0.10f + ext * 0.36f;
-                    p.hipY = (0.96f + arc * 0.32f) * H;
-                    p.bodyPitch = 0.40f * ext;
-                    p.torsoTwist = 0.36f * w - 0.56f * ext;
-                    p.rHandOff = {0.42f + ext * 0.54f, 0.04f, 1.38f + arc * 0.22f};
-                    p.lHandOff = {-0.18f, -0.32f, 1.18f + arc * 0.18f};
-                    p.rFootOff = {-0.38f, 0.18f, 0.28f + arc * 0.32f};
-                    p.lFootOff = {0.06f, -0.18f, 0.18f + arc * 0.24f};
+                    p.hipShiftF = -w * 0.10f + ext * 0.34f;
+                    p.hipY = (0.94f + arc * 0.30f) * H;
+                    p.hipYaw    = 0.26f * w - 0.56f * ext;
+                    p.torsoTwist = 0.16f * w - 0.32f * ext;
+                    p.bodyPitch = 0.34f * ext;
+                    p.lElbowTuck = 0.92f;
+                    p.rElbowTuck = 0.86f;
+                    p.rHandOff = {0.42f + ext * 0.54f, 0.04f, 1.36f + arc * 0.20f};
+                    p.lHandOff = offHandLeft(ext);
+                    p.rFootOff = {-0.38f, 0.18f, 0.28f + arc * 0.30f};
+                    p.lFootOff = {0.06f, -0.18f, 0.18f + arc * 0.22f};
                     p.trailRightHand = trailActive;
                     break;
                 }
                 case MoveAnimStyle::DropKick: {
                     float arc = std::sin(prog * PI);
-                    p.hipShiftF = ext * 0.30f;
-                    p.hipY = (0.98f + arc * 0.38f) * H;
-                    p.bodyPitch = -1.14f * ext;
-                    p.lFootOff = {0.40f + ext * 0.62f, -0.12f, 0.85f + arc * 0.38f};
-                    p.rFootOff = {0.40f + ext * 0.62f,  0.12f, 0.85f + arc * 0.38f};
-                    p.lHandOff = {-0.36f, -0.32f, 0.92f + arc * 0.20f};
-                    p.rHandOff = {-0.36f,  0.32f, 0.92f + arc * 0.20f};
+                    p.hipShiftF = ext * 0.28f;
+                    p.hipY = (0.96f + arc * 0.36f) * H;
+                    p.bodyPitch = -1.06f * ext;
+                    p.lElbowTuck = 0.86f;
+                    p.rElbowTuck = 0.86f;
+                    p.lFootOff = {0.38f + ext * 0.60f, -0.12f, 0.84f + arc * 0.36f};
+                    p.rFootOff = {0.38f + ext * 0.60f,  0.12f, 0.84f + arc * 0.36f};
+                    p.lHandOff = {-0.18f, -0.26f, 0.96f + arc * 0.18f};
+                    p.rHandOff = {-0.18f,  0.26f, 0.96f + arc * 0.18f};
                     p.trailLeftFoot = trailActive;
                     p.trailRightFoot = trailActive;
                     break;
                 }
                 case MoveAnimStyle::MatterhornKick: {
+                    // Lili/Savate high vertical crescent kick anchored over pivoted left leg!
                     float arc = std::sin(prog * PI);
-                    p.hipShiftF = ext * 0.18f;
-                    p.hipY = (0.84f + arc * 0.34f) * H;
-                    p.bodyPitch = -0.36f * ext;
-                    p.rFootOff = {0.28f + ext * 0.56f, 0.06f, 0.34f + ext * 1.56f};
-                    p.lFootOff = {-0.14f, -0.14f, 0.07f + arc * 0.16f};
-                    p.lHandOff = {0.14f, -0.28f, 0.72f};
-                    p.rHandOff = {-0.16f, 0.32f, 1.32f};
+                    p.supportFoot = -1;
+                    p.lFootYaw = -0.68f * ext;
+                    p.hipShiftF = ext * 0.14f;
+                    p.hipY = (0.84f + arc * 0.28f) * H;
+                    p.hipYaw = -0.64f * ext;
+                    p.torsoTwist = 0.22f * ext;
+                    p.bodyPitch = -0.32f * ext;
+                    p.bodyRoll  = -0.24f * ext;
+                    p.lElbowTuck = 0.90f;
+                    p.rElbowTuck = 0.88f;
+                    p.rFootOff = {0.26f + ext * 0.56f, 0.04f, 0.34f + ext * 1.48f};
+                    p.lFootOff = {-0.12f, -0.14f, 0.07f};
+                    p.lHandOff = {0.16f, -0.18f, 0.94f};
+                    p.rHandOff = {0.06f,  0.20f, 1.24f};
                     p.trailRightFoot = trailActive;
                     break;
                 }
@@ -1269,6 +1480,7 @@ FighterPoseParams FighterAnimController::EvaluateTargetPose(const FighterState& 
         }
     }
 
+    ApplyBodyBalanceTrack(p);
     return p;
 }
 

@@ -73,14 +73,29 @@ struct FighterPoseParams {
     bool isFemale = false;
 
     float extraYaw = 0.0f;
+    float hipYaw = 0.0f;        // Pelvis horizontal rotation (kinetic chain root: hips lead chest!)
     float bodyPitch = 0.0f;
     float bodyRoll = 0.0f;
-    float torsoTwist = 0.0f;
+    float torsoTwist = 0.0f;    // Chest twist layered on top of hipYaw
+    float headYawBias = 0.50f;  // Natural ~50% head follow relative to total chest yaw (eyes still track opponent!)
     float hoverLift = 0.0f;
 
     float hipY = 0.92f;
     float hipShiftF = 0.0f;
     float hipShiftR = 0.0f;
+
+    // Anti-T-pose elbow-down pole controls [0=wide hook, 1=tight rib/chin tuck]
+    float lElbowTuck = 0.78f;
+    float rElbowTuck = 0.78f;
+
+    // Grounded support-foot pivot yaw (radians) & rear heel weight-transfer lift
+    float lFootYaw = 0.0f;
+    float rFootYaw = 0.0f;
+    float lFootHeelLift = 0.0f;
+    float rFootHeelLift = 0.0f;
+
+    // CoM Body Balance Track support leg: -1 = left foot planted, +1 = right foot planted, 0 = neutral/airborne
+    int supportFoot = 0;
 
     // Local effector targets: {forward, right, height_from_origin}
     Vector3 lHandOff{0.34f, -0.22f, 1.30f};
@@ -88,9 +103,12 @@ struct FighterPoseParams {
     Vector3 lFootOff{0.18f, -0.17f, 0.07f};
     Vector3 rFootOff{-0.22f, 0.19f, 0.07f};
 
-    // Secondary motion spring outputs (world space offset)
+    // Secondary motion spring outputs (strictly clamped angular-inertia drivers — zero rubber stretching!)
     Vector3 clothSway{0.0f, 0.0f, 0.0f};
     Vector3 hairSway{0.0f, 0.0f, 0.0f};
+    Vector3 earSway{0.0f, 0.0f, 0.0f};
+    Vector3 tailSway{0.0f, 0.0f, 0.0f};
+    Vector3 ribbonSway{0.0f, 0.0f, 0.0f};
     float wingSpread = 0.84f;
     float wingFlapBoost = 0.0f;
 
@@ -140,6 +158,7 @@ public:
     void OnHitReceived(bool heavy, bool launched, Vector3 knockDir);
     void OnGuardHit(bool guardBroken, Vector3 knockDir);
     void OnGroundSlam();
+    void OnAirTechEscape(Vector3 flipDir);
     void TriggerTaunt();
 
     // Advance crossfade blending, layered upper/lower transitions, and secondary motion springs.
@@ -193,11 +212,12 @@ private:
     bool wasInActiveAttack_ = false;
     int lastWalkStepSign_ = 0;
 
-    // Momentum tracking for velocity-driven secondary motion springs
+    // Momentum tracking for critically-damped non-stretching angular secondary motion springs
     Vector3 prevPos_{0.0f, 0.0f, 0.0f};
     float prevYaw_ = 0.0f;
-    SpringVec3 hairSpring_{};
-    SpringVec3 clothSpring_{};
+    SpringVec3 earSpring_{};
+    SpringVec3 tailSpring_{};
+    SpringVec3 ribbonSpring_{};
     float wingSpreadCurr_ = 0.84f;
     float wingSpreadVel_ = 0.0f;
 
