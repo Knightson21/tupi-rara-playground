@@ -229,6 +229,73 @@ void TestRocketGoldenAndSuddenDeath() {
            "Sudden Death doubles cow spawn rate (0.5x cooldown)");
 }
 
+void TestStampedeUltiLaunch() {
+    AduSapiSimulation sim(77);
+    // Even if normal Boost is on cooldown, 100% Stampede charge triggers Super Stampede!
+    sim.GetPlayerMutable(PlayerId::Tupi).boostCooldown = 5.0f;
+    sim.GetPlayerMutable(PlayerId::Tupi).stampedeCharge = 100.0f;
+    sim.GetPlayerMutable(PlayerId::Tupi).selectedLane = 2;
+
+    bool triggered = sim.TryActivateBoost(PlayerId::Tupi);
+    Expect(triggered, "100% Stampede triggers via TryActivateBoost even while normal Boost is on cooldown");
+    const auto& p = sim.GetPlayer(PlayerId::Tupi);
+    Expect(p.stampedeCharge < 0.01f && p.stampedesUsed == 1 && p.boostTimer > 0.0f,
+           "Stampede consumes 100% charge, increments counter, and activates Boost");
+
+    int tupiCows = 0;
+    int largeCount = 0;
+    int laneMask = 0;
+    for (const auto& c : sim.GetCows()) {
+        if (c.owner == PlayerId::Tupi) {
+            tupiCows++;
+            if (c.type == CowType::Large) largeCount++;
+            laneMask |= (1 << c.lane);
+        }
+    }
+    int distinctLanes = 0;
+    for (int l = 0; l < LANE_COUNT; ++l) {
+        if (laneMask & (1 << l)) distinctLanes++;
+    }
+    Expect(tupiCows == 3 && distinctLanes == 3 && largeCount == 1,
+           "Super Stampede launches 3 cows (1 Large + 2 Medium) across 3 distinct lanes");
+
+    bool sawEvent = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == SimEventType::StampedeTriggered && ev.actor == PlayerId::Tupi) sawEvent = true;
+    }
+    Expect(sawEvent, "Super Stampede emits SimEventType::StampedeTriggered");
+}
+
+void TestRodeoMudPatchHazard() {
+    AduSapiSimulation sim1(88);
+    sim1.SpawnMudDirect(1, 560.0f, 12.0f);
+    int mudSmallId   = sim1.SpawnCowDirect(PlayerId::Tupi, CowType::Small, 1, 510.0f);
+    int clearSmallId = sim1.SpawnCowDirect(PlayerId::Tupi, CowType::Small, 0, 510.0f);
+
+    const CowEntity* ms = FindCow(sim1, mudSmallId);
+    Expect(ms && sim1.IsCowSlowedByMud(*ms), "Small cow inside MudPatch is flagged as slowed by mud");
+
+    StepSeconds(sim1, 0.5f);
+    ms = FindCow(sim1, mudSmallId);
+    const CowEntity* cs = FindCow(sim1, clearSmallId);
+    Expect(ms && cs && (ms->x - 510.0f) < (cs->x - 510.0f) * 0.72f,
+           "Small cow inside MudPatch moves significantly slower than Small cow on dry grass");
+
+    AduSapiSimulation sim2(89);
+    sim2.SpawnMudDirect(1, 560.0f, 12.0f);
+    int mudLargeId   = sim2.SpawnCowDirect(PlayerId::Rara, CowType::Large, 1, 610.0f);
+    int clearLargeId = sim2.SpawnCowDirect(PlayerId::Rara, CowType::Large, 2, 610.0f);
+
+    const CowEntity* ml = FindCow(sim2, mudLargeId);
+    Expect(ml && !sim2.IsCowSlowedByMud(*ml), "Large cow ignores MudPatch and powers through at full speed");
+
+    StepSeconds(sim2, 0.5f);
+    ml = FindCow(sim2, mudLargeId);
+    const CowEntity* cl = FindCow(sim2, clearLargeId);
+    Expect(ml && cl && std::fabs((610.0f - ml->x) - (610.0f - cl->x)) < 1.5f,
+           "Large cow inside MudPatch moves at the exact same speed as on dry grass");
+}
+
 } // namespace
 
 int main() {
@@ -241,6 +308,8 @@ int main() {
     TestPushedDefenderEjectedWithoutSelfDamage();
     TestNoOverlapInvariant();
     TestRocketGoldenAndSuddenDeath();
+    TestStampedeUltiLaunch();
+    TestRodeoMudPatchHazard();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

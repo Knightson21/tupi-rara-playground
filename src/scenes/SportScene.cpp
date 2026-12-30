@@ -3,6 +3,7 @@
 #include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/UIHelper.hpp"
@@ -187,6 +188,9 @@ void SportScene::Reset() {
     bannerTimer_ = 0.0f;
     activeBanner_.clear();
     screenShake_ = 0.0f;
+    matchSlowMoTimer_ = 0.0f;
+    pendingMatchOver_ = false;
+    bowlingStrikeStreak_ = {0, 0};
     matchWinner_ = -1;
     resultRecorded_ = false;
 }
@@ -224,6 +228,9 @@ void SportScene::StartSelectedSport(sport::SportEventType eventType) {
     phase_ = SportPhase::Playing;
     matchWinner_ = -1;
     resultRecorded_ = false;
+    matchSlowMoTimer_ = 0.0f;
+    pendingMatchOver_ = false;
+    bowlingStrikeStreak_ = {0, 0};
     matchOverSelection_ = 0;
     particles_.Clear();
     bannerTimer_ = 0.0f;
@@ -334,12 +341,13 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
                 break;
             case sport::SportSfxEvent::Smash:
                 AudioManager::PlaySfx(SfxType::FightHitHeavy);
-                screenShake_ = 7.0f;
+                screenShake_ = 7.5f;
                 activeBanner_ = ev.callout;
                 activeBannerColor_ = Palette::UI_GOLD;
-                bannerTimer_ = 1.05f;
-                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 22, 80.0f, 260.0f, 4.0f, 8.5f, 0.45f, ParticleShape::Star);
-                particles_.EmitRing(burstPos, Palette::UI_GOLD, 12.0f, 68.0f, 0.32f);
+                bannerTimer_ = 1.15f;
+                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 26, 85.0f, 275.0f, 4.0f, 8.8f, 0.48f, ParticleShape::Star);
+                particles_.EmitRing(burstPos, Palette::UI_GOLD, 12.0f, 76.0f, 0.34f);
+                particles_.EmitRing(burstPos, pCol, 8.0f, 54.0f, 0.26f);
                 break;
             case sport::SportSfxEvent::Bounce:
                 AudioManager::PlaySfx(SfxType::SpringBounce);
@@ -359,16 +367,33 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
                 AudioManager::PlaySfx(SfxType::FightHitLight);
                 particles_.EmitBurst(burstPos, WHITE, 8, 40.0f, 140.0f, 2.8f, 5.5f, 0.35f, ParticleShape::Circle);
                 break;
-            case sport::SportSfxEvent::Strike:
+            case sport::SportSfxEvent::Strike: {
                 AudioManager::PlaySfx(SfxType::LevelClear);
-                screenShake_ = 8.0f;
-                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 28, 70.0f, 240.0f, 4.5f, 9.0f, 0.65f, ParticleShape::Star);
+                screenShake_ = 8.5f;
+                int streak = 1;
+                if (ev.player == 0 || ev.player == 1) {
+                    bowlingStrikeStreak_[ev.player]++;
+                    streak = bowlingStrikeStreak_[ev.player];
+                }
+                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 28 + streak * 6, 70.0f, 250.0f, 4.5f, 9.5f, 0.68f, ParticleShape::Star);
+                particles_.EmitRing(burstPos, pCol, 12.0f, 74.0f, 0.38f);
+                if (streak >= 2) {
+                    particles_.EmitBurst(burstPos, {255, 118, 34, 255}, 18, 80.0f, 260.0f, 4.0f, 8.5f, 0.62f, ParticleShape::Circle);
+                    char sb[48];
+                    std::snprintf(sb, sizeof(sb), streak >= 3 ? "TURKEY STRIKE x%d!!" : "STRIKE BERANTAI x%d!!", streak);
+                    activeBanner_ = sb;
+                    activeBannerColor_ = Palette::UI_GOLD;
+                    bannerTimer_ = 1.6f;
+                }
                 break;
+            }
             case sport::SportSfxEvent::Spare:
+                if (ev.player == 0 || ev.player == 1) bowlingStrikeStreak_[ev.player] = 0;
                 AudioManager::PlaySfx(SfxType::KeyChime);
                 particles_.EmitBurst(burstPos, Palette::UI_GREEN, 20, 60.0f, 200.0f, 4.0f, 8.0f, 0.55f, ParticleShape::Star);
                 break;
             case sport::SportSfxEvent::Gutter:
+                if (ev.player == 0 || ev.player == 1) bowlingStrikeStreak_[ev.player] = 0;
                 AudioManager::PlaySfx(SfxType::HazardBuzz);
                 break;
             case sport::SportSfxEvent::BowDraw:
@@ -379,14 +404,18 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
                 break;
             case sport::SportSfxEvent::Bullseye:
                 AudioManager::PlaySfx(SfxType::LevelClear);
-                screenShake_ = 6.0f;
-                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 26, 70.0f, 230.0f, 4.5f, 9.0f, 0.6f, ParticleShape::Star);
-                particles_.EmitRing(burstPos, Palette::UI_GOLD, 10.0f, 72.0f, 0.36f);
+                screenShake_ = 6.5f;
+                activeBanner_ = "BULLSEYE CRITICAL +10!!";
+                activeBannerColor_ = Palette::UI_GOLD;
+                bannerTimer_ = 1.45f;
+                particles_.EmitBurst(burstPos, Palette::UI_GOLD, 30, 75.0f, 250.0f, 4.5f, 9.5f, 0.65f, ParticleShape::Star);
+                particles_.EmitRing(burstPos, Palette::UI_GOLD, 10.0f, 84.0f, 0.40f);
                 break;
             case sport::SportSfxEvent::MatchWin:
                 AudioManager::PlaySfx(SfxType::MatchVictory);
                 matchWinner_ = ev.player;
-                phase_ = SportPhase::MatchOver;
+                matchSlowMoTimer_ = 0.72f;
+                pendingMatchOver_ = true;
                 matchOverSelection_ = 0;
                 inputGuard_ = 0.45f;
                 if (!resultRecorded_) {
@@ -395,6 +424,8 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
                         manager.RecordSportWin(PlayerId::Tupi);
                     } else if (matchWinner_ == 1) {
                         manager.RecordSportWin(PlayerId::Rara);
+                    } else {
+                        SaveManager::AddPlaygroundStars(10);
                     }
                     const auto& st = manager.GetStats();
                     statTupiWins_ = st.sportTupiWins + st.bolaTupiWins;
@@ -409,6 +440,16 @@ void SportScene::ProcessSportEvents(const std::vector<sport::SportEvent>& events
 }
 
 void SportScene::UpdatePlaying(float dt, const InputManager& input, SceneManager& manager) {
+    // Dramatic Match-Point Slow-Mo finish before MatchOver modal opens!
+    if (pendingMatchOver_) {
+        matchSlowMoTimer_ = std::max(0.0f, matchSlowMoTimer_ - dt);
+        if (matchSlowMoTimer_ <= 0.0f) {
+            pendingMatchOver_ = false;
+            phase_ = SportPhase::MatchOver;
+        }
+        return;
+    }
+
     // Top-left clickable "Ganti Cabang" pill to return cleanly to the Sports Hall lobby
     Rectangle lobbyBtn{18.0f, 14.0f, 166.0f, 36.0f};
     if (inputGuard_ <= 0.0f && input.IsMouseClicked(lobbyBtn)) {
@@ -445,11 +486,11 @@ void SportScene::UpdateMatchOver(float dt, const InputManager& input, SceneManag
         matchOverSelection_ = (matchOverSelection_ + 1) % 3;
     }
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 290.0f, 148.0f, 580.0f, 424.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 310.0f, 88.0f, 620.0f, 544.0f};
     const Rectangle btns[3] = {
-        {modal.x + 64.0f, modal.y + 216.0f, modal.width - 128.0f, 52.0f},
-        {modal.x + 64.0f, modal.y + 280.0f, modal.width - 128.0f, 52.0f},
-        {modal.x + 64.0f, modal.y + 344.0f, modal.width - 128.0f, 52.0f}
+        {modal.x + 84.0f, modal.y + 332.0f, modal.width - 168.0f, 50.0f},
+        {modal.x + 84.0f, modal.y + 394.0f, modal.width - 168.0f, 50.0f},
+        {modal.x + 84.0f, modal.y + 456.0f, modal.width - 168.0f, 50.0f}
     };
 
     bool clicked = false;
@@ -555,6 +596,25 @@ void SportScene::Draw(const InputManager& input) const {
     }
 
     particles_.Draw();
+
+    if (bannerTimer_ > 0.0f && !activeBanner_.empty() && selectedSport_ != sport::SportEventType::Tennis && !pendingMatchOver_) {
+        Rectangle ban{SCREEN_WIDTH * 0.5f - 240.0f, 108.0f, 480.0f, 48.0f};
+        UIHelper::DrawPanel(ban, ColorAlpha(Palette::UI_PANEL, 0.94f), activeBannerColor_, 0.45f, 2.8f);
+        UIHelper::DrawCenteredOutlinedText(activeBanner_.c_str(), SCREEN_WIDTH / 2, static_cast<int>(ban.y + 11.0f),
+                                           23, activeBannerColor_, Palette::INK, 2);
+    }
+
+    if (pendingMatchOver_ && matchSlowMoTimer_ > 0.0f) {
+        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(Palette::INK, 0.20f));
+        Color winCol = (matchWinner_ == 0) ? Palette::TUPI_PRIMARY
+                     : ((matchWinner_ == 1) ? Palette::RARA_PRIMARY : Palette::UI_GOLD);
+        UIHelper::DrawCenteredOutlinedText("MATCH POINT!!", SCREEN_WIDTH / 2,
+                                           static_cast<int>(SCREEN_HEIGHT * 0.42f), 56, Palette::UI_GOLD, Palette::INK, 3);
+        const char* sub = (matchWinner_ == 0) ? "TUPI MEMENANGKAN PERTANDINGAN!"
+                        : ((matchWinner_ == 1) ? "RARA MEMENANGKAN PERTANDINGAN!" : "SKOR SERI YANG SENGIT!");
+        UIHelper::DrawCenteredOutlinedText(sub, SCREEN_WIDTH / 2,
+                                           static_cast<int>(SCREEN_HEIGHT * 0.53f), 26, winCol, Palette::INK, 2);
+    }
 
     if (phase_ == SportPhase::MatchOver) {
         DrawMatchOver(input);
@@ -962,7 +1022,12 @@ void SportScene::DrawTennis(const InputManager& input) const {
 
     UIHelper::DrawCenteredOutlinedText("TENIS TAMAN", SCREEN_WIDTH / 2, static_cast<int>(sb.y + 10.0f), 16, {38, 126, 212, 255}, Palette::INK, 1);
     UIHelper::DrawCenteredText(mid, SCREEN_WIDTH / 2, static_cast<int>(sb.y + 34.0f), 15, {54, 78, 108, 255});
-    UIHelper::DrawCenteredText("Target 7 Poin (Selisih 2)", SCREEN_WIDTH / 2, static_cast<int>(sb.y + 51.0f), 11, {96, 118, 144, 255});
+    bool isMatchPoint = (players[0].score >= 6 || players[1].score >= 6);
+    if (isMatchPoint) {
+        UIHelper::DrawCenteredOutlinedText("MATCH POINT!", SCREEN_WIDTH / 2, static_cast<int>(sb.y + 50.0f), 12, Palette::UI_GOLD, Palette::INK, 1);
+    } else {
+        UIHelper::DrawCenteredText("Target 7 Poin (Selisih 2)", SCREEN_WIDTH / 2, static_cast<int>(sb.y + 51.0f), 11, {96, 118, 144, 255});
+    }
 
     // Dynamic Wii Callout Banner (SMASH KILAT! / POIN TUPI!)
     if ((bannerTimer_ > 0.0f || tennis_.GetPointPauseTimer() > 0.0f) && !activeBanner_.empty()) {
@@ -1295,10 +1360,19 @@ void SportScene::DrawArchery(const InputManager& input) const {
                 float pw = std::clamp(a.drawProgress, 0.25f, 1.0f);
                 float wf = 0.92f - 0.35f * pw;
                 float dr = (1.0f - pw) * 0.14f;
-                Vector2 estP = ProjectArcheryTarget(i, a.aimX + wx * wf, a.aimY + wy * wf + dr);
+                float estX = a.aimX + wx * wf;
+                float estY = a.aimY + wy * wf + dr;
+                Vector2 estP = ProjectArcheryTarget(i, estX, estY);
+                bool bullseyeLock = (estX * estX + estY * estY <= 0.16f * 0.16f);
                 DrawLineEx(aimP, estP, 1.8f, ColorAlpha(Palette::UI_GOLD, 0.55f));
                 DrawCircleV(estP, 5.2f, ColorAlpha(Palette::INK, 0.65f));
-                DrawCircleV(estP, 3.6f, ColorAlpha(Palette::UI_GOLD, 0.88f));
+                DrawCircleV(estP, 3.6f, ColorAlpha(bullseyeLock ? Palette::UI_GREEN : Palette::UI_GOLD, 0.92f));
+                if (bullseyeLock) {
+                    float bp = 1.0f + 0.15f * std::sin(elapsedTime_ * 14.0f);
+                    DrawRing(estP, 9.0f * bp, 12.5f * bp, 0.0f, 360.0f, 20, Palette::UI_GOLD);
+                    UIHelper::DrawCenteredOutlinedText("CRITICAL +10!", static_cast<int>(estP.x),
+                                                       static_cast<int>(estP.y - 24.0f), 11, Palette::UI_GOLD, Palette::INK, 1);
+                }
             }
             DrawLineEx({aimP.x - 10.0f, aimP.y}, {aimP.x + 10.0f, aimP.y}, 2.4f, retCol);
             DrawLineEx({aimP.x, aimP.y - 10.0f}, {aimP.x, aimP.y + 10.0f}, 2.4f, retCol);
@@ -1363,7 +1437,7 @@ void SportScene::DrawMatchOver(const InputManager& input) const {
     (void)input;
     DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(BLACK, 0.66f));
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 290.0f, 148.0f, 580.0f, 424.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 310.0f, 88.0f, 620.0f, 544.0f};
     UIHelper::DrawWoodBanner({modal.x - 6.0f, modal.y - 6.0f, modal.width + 12.0f, modal.height + 12.0f}, 0.10f);
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, Palette::UI_GOLD, 0.10f, 3.2f);
 
@@ -1378,10 +1452,10 @@ void SportScene::DrawMatchOver(const InputManager& input) const {
 
     if (matchWinner_ == 0 || matchWinner_ == 1) {
         CharacterRenderer::DrawPortrait((matchWinner_ == 0) ? PlayerId::Tupi : PlayerId::Rara,
-                                        {SCREEN_WIDTH * 0.5f, modal.y + 114.0f}, 36.0f);
+                                        {SCREEN_WIDTH * 0.5f, modal.y + 112.0f}, 36.0f);
     } else {
-        CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 48.0f, modal.y + 114.0f}, 30.0f);
-        CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 48.0f, modal.y + 114.0f}, 30.0f);
+        CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 48.0f, modal.y + 112.0f}, 30.0f);
+        CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 48.0f, modal.y + 112.0f}, 30.0f);
     }
 
     char scoreLine[96];
@@ -1398,12 +1472,25 @@ void SportScene::DrawMatchOver(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText(scoreLine, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 168.0f),
                                        17, Palette::UI_GOLD, Palette::INK, 1);
 
-    const char* labels[3] = {"MAIN LAGI", "PILIH OLAHRAGA LAIN", "KEMBALI KE TAMAN"};
+    // Persistent 2P Rivalry Scoreboard + Shared Bintang Taman Reward Pill!
+    const auto& save = SaveManager::Get();
+    char rivalBuf[64], starBuf[64];
+    std::snprintf(rivalBuf, sizeof(rivalBuf), "TUPI %d  -  %d RARA", statTupiWins_, statRaraWins_);
+    int earned = (matchWinner_ == -1) ? 10 : 15;
+    std::snprintf(starBuf, sizeof(starBuf), "+%d BINTANG! (Total: %d)", earned, save.playgroundStars);
+    UIHelper::DrawStatPill({modal.x + 28.0f, modal.y + 216.0f, 276.0f, 48.0f}, "RIVALITAS OLAHRAGA", rivalBuf, titleCol);
+    UIHelper::DrawStatPill({modal.x + 316.0f, modal.y + 216.0f, 276.0f, 48.0f}, "HADIAH BINTANG TAMAN", starBuf, Palette::UI_GOLD);
+
+    const char* labels[3] = {"MAIN LAGI (REMATCH)", "PILIH OLAHRAGA LAIN", "KEMBALI KE TAMAN"};
     const Color accents[3] = {Palette::UI_GREEN, {66, 178, 248, 255}, Palette::TUPI_PRIMARY};
     for (int i = 0; i < 3; ++i) {
-        Rectangle b{modal.x + 64.0f, modal.y + 216.0f + static_cast<float>(i) * 64.0f, modal.width - 128.0f, 52.0f};
+        Rectangle b{modal.x + 84.0f, modal.y + 332.0f + static_cast<float>(i) * 62.0f, modal.width - 168.0f, 50.0f};
         UIHelper::DrawMenuButton(b, labels[i], matchOverSelection_ == i, accents[i], elapsedTime_);
     }
+
+    UIHelper::DrawCenteredText("Atas/Bawah: Pilih   |   A / F / K / Enter: Konfirmasi",
+                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + modal.height - 24.0f),
+                               13, Palette::UI_MUTED);
 }
 
 } // namespace trp

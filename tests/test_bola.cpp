@@ -120,6 +120,76 @@ void TestFieldPowerUps() {
            "Picking up IceFreeze freezes the opponent without affecting collector");
 }
 
+void TestSuperShotUlti() {
+    BolaSimulation sim;
+    sim.ResetMatch();
+
+    auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+    tupi.pos = {FIELD_CENTER_X - 40.0f, FIELD_CENTER_Y + 40.0f};
+    tupi.facing = {1.0f, 0.0f};
+    tupi.superMeter = 100.0f;
+    sim.GetBallMutable().pos = {FIELD_CENTER_X, FIELD_CENTER_Y + 40.0f};
+
+    BolaCommand kick;
+    kick.move = {1.0f, -0.5f};
+    kick.kickPressed = true;
+    sim.Update(1.0f / 60.0f, kick, {});
+
+    bool sawSuper = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == BolaEventType::SuperShotFired && ev.actor == PlayerId::Tupi) sawSuper = true;
+    }
+    const auto& ball = sim.GetBall();
+    float spd = std::sqrt(ball.vel.x * ball.vel.x + ball.vel.y * ball.vel.y);
+    Expect(sawSuper && sim.GetPlayer(PlayerId::Tupi).superMeter < 0.01f &&
+           sim.GetPlayer(PlayerId::Tupi).superShotsUsed == 1,
+           "100% Super Meter launches SuperShotFired event and consumes meter");
+    Expect(spd > KICK_SPEED * 1.25f && ball.superShotTimer > 0.8f,
+           "Super Shot launches ball dramatically faster than normal Power Kick with active superShotTimer");
+}
+
+void TestMagnetAndGoalShieldPowerUps() {
+    BolaSimulation sim;
+    sim.ResetMatch();
+
+    // 1. MagnetBall pulls nearby stationary ball toward collector
+    auto& tupi = sim.GetPlayerMutable(PlayerId::Tupi);
+    tupi.pos = {FIELD_CENTER_X - 120.0f, FIELD_CENTER_Y};
+    tupi.facing = {1.0f, 0.0f};
+    sim.GetBallMutable().pos = {FIELD_CENTER_X, FIELD_CENTER_Y};
+    sim.GetBallMutable().vel = {0.0f, 0.0f};
+
+    sim.SpawnPowerUpDirect(PowerUpType::MagnetBall, tupi.pos);
+    sim.Update(1.0f / 60.0f, {}, {});
+    Expect(sim.GetPlayer(PlayerId::Tupi).magnetTimer > 5.0f,
+           "Picking up MagnetBall activates magnetTimer on collector");
+    for (int i = 0; i < 12; ++i) sim.Update(1.0f / 60.0f, {}, {});
+    Expect(sim.GetBall().pos.x < FIELD_CENTER_X - 4.0f,
+           "MagnetBall pulls nearby ball toward Tupi");
+
+    // 2. GoalShield bounces incoming shot right back away from Rara's goal!
+    BolaSimulation sim2;
+    sim2.ResetMatch();
+    auto& rara = sim2.GetPlayerMutable(PlayerId::Rara);
+    sim2.SpawnPowerUpDirect(PowerUpType::GoalShield, rara.pos);
+    sim2.Update(1.0f / 60.0f, {}, {});
+    Expect(sim2.GetPlayer(PlayerId::Rara).shieldTimer > 7.0f,
+           "Picking up GoalShield activates moving shield in front of collector's goal");
+
+    Vector2 sp = sim2.GetGoalShieldPos(PlayerId::Rara);
+    sim2.GetBallMutable().pos = {sp.x - 24.0f, sp.y};
+    sim2.GetBallMutable().vel = {600.0f, 0.0f};
+    bool blocked = false;
+    for (int i = 0; i < 10; ++i) {
+        sim2.Update(1.0f / 60.0f, {}, {});
+        for (const auto& ev : sim2.GetFrameEvents()) {
+            if (ev.type == BolaEventType::ShieldBlocked && ev.actor == PlayerId::Rara) blocked = true;
+        }
+    }
+    Expect(blocked && sim2.GetBall().vel.x < -200.0f && sim2.GetScore(PlayerId::Tupi) == 0,
+           "GoalShield blocks incoming shot, reflects ball left, and prevents goal");
+}
+
 } // namespace
 
 int main() {
@@ -127,6 +197,8 @@ int main() {
     TestFiveGoalsWinsMatch();
     TestGoldenGoalTiebreaker();
     TestFieldPowerUps();
+    TestSuperShotUlti();
+    TestMagnetAndGoalShieldPowerUps();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

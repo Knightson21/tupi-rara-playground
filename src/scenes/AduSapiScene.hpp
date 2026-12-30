@@ -2,6 +2,7 @@
 
 #include "core/Constants.hpp"
 #include "core/ParticleSystem.hpp"
+#include "core/PlayerBot.hpp"
 #include "core/Scene.hpp"
 #include "games/adusapi/AduSapiLogic.hpp"
 #include "raylib.h"
@@ -40,6 +41,8 @@ private:
     void UpdateVictoryMenu(const InputManager& input, SceneManager& manager);
 
     void DrawArena() const;
+    void DrawStadiumCrowdRow(float yBase, int count, int seedOffset, bool upperRow) const;
+    void DrawBarnInterior(bool isLeft, Color bgTint, float boostTimer) const;
     void DrawCow(const adusapi::CowEntity& cow, bool boosted) const;
     void DrawMiniCowIcon(Vector2 center, adusapi::CowType type, PlayerId owner, float scale) const;
     void DrawClashBadges() const;
@@ -50,6 +53,7 @@ private:
     void DrawVictoryOverlay() const;
 
     adusapi::AduSapiSimulation sim_;
+    bot::AduSapiBot p2Bot_;
     ParticleSystem particles_;
     std::vector<FloatingText> floatingTexts_;
 
@@ -62,10 +66,16 @@ private:
     float elapsedTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
+    float hitStopTimer_ = 0.0f;
+    float finishSlowMoTimer_ = 0.0f;
+    float stampedeBannerTimer_ = 0.0f;
+    PlayerId stampedeBannerActor_ = PlayerId::Tupi;
+    float crowdExcitementTimer_ = 0.0f;
+    float hoofDustTimer_ = 0.0f;
     float clashSparkTimer_ = 0.0f;
     float suddenDeathBannerTimer_ = 0.0f;
     float confettiTimer_ = 0.0f;
-    float endInputGuard_ = 0.0f;
+    float endInputGuard_ = 0.45f;
     bool resultRecorded_ = false;
     int victorySelection_ = 0; // 0 = Main Lagi, 1 = Kembali ke Playground
 };

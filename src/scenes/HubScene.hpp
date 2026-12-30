@@ -24,6 +24,10 @@ public:
 
     bool SupportsPause() const override { return false; }
 
+    // Visual QA helpers
+    void QuickSetGoldenHour();
+    void QuickOpenTrophyModal();
+
 private:
     struct HubPlayer {
         PlayerId id = PlayerId::Tupi;
@@ -79,6 +83,7 @@ private:
     float trophyReact_ = 0.0f;
 
     float elapsedTime_ = 0.0f;
+    float daylightPhase_ = 0.22f; // Gentle looping 90s cycle: Pagi -> Siang -> Sore Emas
     float ambientTimer_ = 0.0f;
     float inputGuard_ = 0.0f;
     bool zoneTriggered_ = false;

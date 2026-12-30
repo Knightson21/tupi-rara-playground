@@ -43,6 +43,10 @@ struct SaveData {
     uint32_t zombieAdventureClearedHigh = 0;  // Levels 33..50 (bits 0..17)
     uint32_t zombieSurvivalClearedMask = 0;   // Survival modes 0..10 (bits 0..10)
     std::array<int, 11> zombieSurvivalBestFlags{};
+
+    // Shared 2P Bintang Taman (Playground Stars) progression & Rumah shop unlocks
+    int playgroundStars = 0;
+    uint32_t shopUnlockedMask = 0;
 };
 
 namespace SaveManager {
@@ -60,6 +64,11 @@ void ResetAll(const char* filePath = DEFAULT_SAVE_FILE);
 void ApplyToCustomizationStore();
 void SyncCustomizationAndSave(const char* filePath = DEFAULT_SAVE_FILE);
 void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath = DEFAULT_SAVE_FILE);
+
+// Shared 2P Bintang Taman helpers
+void AddPlaygroundStars(int amount, const char* filePath = DEFAULT_SAVE_FILE);
+bool SpendPlaygroundStars(int cost, uint32_t shopBit, const char* filePath = DEFAULT_SAVE_FILE);
+bool IsShopItemUnlocked(uint32_t shopBit);
 
 // Kebun Zombie 50-Adventure & 11-Survival progress helpers
 bool IsZombieAdventureCleared(int level1To50);

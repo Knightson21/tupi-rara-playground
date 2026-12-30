@@ -13,6 +13,8 @@ const char* GetPowerUpName(PowerUpType type) {
         case PowerUpType::GiantBall:  return "BOLA RAKSASA!";
         case PowerUpType::TurboBoots: return "SEPATU TURBO!";
         case PowerUpType::IceFreeze:  return "BEKU ES!";
+        case PowerUpType::MagnetBall: return "MAGNET BOLA!";
+        case PowerUpType::GoalShield: return "PERISAI GAWANG!";
     }
     return "POWER UP!";
 }
@@ -79,6 +81,14 @@ void BolaSimulation::SpawnPowerUpDirect(PowerUpType type, Vector2 pos) {
     frameEvents_.push_back(ev);
 }
 
+Vector2 BolaSimulation::GetGoalShieldPos(PlayerId id) const {
+    const auto& p = players_[static_cast<int>(id)];
+    float x = (id == PlayerId::Tupi) ? (FIELD_LEFT + 18.0f) : (FIELD_RIGHT - 18.0f);
+    float travel = GOAL_HALF_HEIGHT - SHIELD_HALF_HEIGHT - 6.0f;
+    float y = FIELD_CENTER_Y + std::sin(p.shieldPhase) * travel;
+    return {x, y};
+}
+
 void BolaSimulation::Update(float dt, const BolaCommand& p1Cmd, const BolaCommand& p2Cmd) {
     frameEvents_.clear();
 
@@ -129,7 +139,7 @@ void BolaSimulation::UpdatePowerUps(float dt) {
     if (!fieldPowerUp_.active) {
         powerUpSpawnTimer_ -= dt;
         if (powerUpSpawnTimer_ <= 0.0f) {
-            PowerUpType t = static_cast<PowerUpType>(NextRand() % 3);
+            PowerUpType t = static_cast<PowerUpType>(NextRand() % 5);
             float yOff = static_cast<float>(static_cast<int>(NextRand() % 260) - 130);
             float xOff = static_cast<float>(static_cast<int>(NextRand() % 180) - 90);
             SpawnPowerUpDirect(t, {FIELD_CENTER_X + xOff, FIELD_CENTER_Y + yOff});
@@ -157,7 +167,14 @@ void BolaSimulation::UpdatePowerUps(float dt) {
             } else if (collected == PowerUpType::IceFreeze) {
                 players_[1 - i].freezeTimer = 3.2f;
                 players_[1 - i].dashTimer = 0.0f;
+            } else if (collected == PowerUpType::MagnetBall) {
+                p.magnetTimer = 5.5f;
+            } else if (collected == PowerUpType::GoalShield) {
+                p.shieldTimer = 7.5f;
+                p.shieldPhase = 0.0f;
             }
+
+            p.superMeter = std::min(100.0f, p.superMeter + 12.0f);
 
             BolaEvent ev;
             ev.type = BolaEventType::PowerUpCollected;
@@ -176,6 +193,12 @@ void BolaSimulation::UpdatePlayer(int idx, float dt, const BolaCommand& cmd) {
     p.kickFlash = std::max(0.0f, p.kickFlash - dt);
     p.turboTimer = std::max(0.0f, p.turboTimer - dt);
     p.freezeTimer = std::max(0.0f, p.freezeTimer - dt);
+    p.magnetTimer = std::max(0.0f, p.magnetTimer - dt);
+    p.touchChargeCd = std::max(0.0f, p.touchChargeCd - dt);
+    if (p.shieldTimer > 0.0f) {
+        p.shieldTimer = std::max(0.0f, p.shieldTimer - dt);
+        p.shieldPhase += dt * 3.1f;
+    }
 
     float dashRate = (p.turboTimer > 0.0f) ? 2.0f : 1.0f;
     p.dashCooldown = std::max(0.0f, p.dashCooldown - dt * dashRate);
@@ -196,6 +219,7 @@ void BolaSimulation::UpdatePlayer(int idx, float dt, const BolaCommand& cmd) {
         p.dashTimer = DASH_DURATION;
         p.dashCooldown = DASH_COOLDOWN;
         p.dashDir = (mag > 0.08f) ? moveDir : p.facing;
+        p.superMeter = std::min(100.0f, p.superMeter + 10.0f);
         BolaEvent ev;
         ev.type = BolaEventType::PlayerDashed;
         ev.pos = p.pos;
@@ -227,7 +251,7 @@ void BolaSimulation::UpdatePlayer(int idx, float dt, const BolaCommand& cmd) {
     p.pos.x = std::clamp(p.pos.x, FIELD_LEFT + PLAYER_RADIUS, FIELD_RIGHT - PLAYER_RADIUS);
     p.pos.y = std::clamp(p.pos.y, FIELD_TOP + PLAYER_RADIUS, FIELD_BOTTOM - PLAYER_RADIUS);
 
-    // Action 1: Power Kick when close to ball
+    // Action 1: Power Kick (or blazing curved MEGA TENDANGAN when Super Meter == 100%!)
     float ballR = GetCurrentBallRadius();
     float kickReach = KICK_RANGE + (ballR - BALL_RADIUS);
     if (cmd.kickPressed && p.kickCooldown <= 0.0f && p.freezeTimer <= 0.0f) {
@@ -250,15 +274,40 @@ void BolaSimulation::UpdatePlayer(int idx, float dt, const BolaCommand& cmd) {
                 }
             }
 
-            ball_.vel = {dir.x * KICK_SPEED, dir.y * KICK_SPEED};
-            ball_.powerGlow = 0.65f;
-            ball_.lastTouch = p.id;
+            bool isSuper = (p.superMeter >= 100.0f);
+            if (isSuper) {
+                p.superMeter = 0.0f;
+                p.superShotsUsed++;
+                ball_.vel = {dir.x * SUPER_KICK_SPEED, dir.y * SUPER_KICK_SPEED};
+                ball_.powerGlow = 1.15f;
+                ball_.superShotTimer = 0.95f;
+                // Gentle banana-kick curve bending toward center goal mouth!
+                float targetCurve = (FIELD_CENTER_Y - ball_.pos.y) * 1.45f;
+                if (std::fabs(moveDir.y) > 0.2f) {
+                    targetCurve = moveDir.y * 360.0f;
+                }
+                ball_.curveAccelY = std::clamp(targetCurve, -380.0f, 380.0f);
+                ball_.lastTouch = p.id;
 
-            BolaEvent ev;
-            ev.type = BolaEventType::BallKicked;
-            ev.pos = ball_.pos;
-            ev.actor = p.id;
-            frameEvents_.push_back(ev);
+                BolaEvent ev;
+                ev.type = BolaEventType::SuperShotFired;
+                ev.pos = ball_.pos;
+                ev.actor = p.id;
+                frameEvents_.push_back(ev);
+            } else {
+                p.superMeter = std::min(100.0f, p.superMeter + 14.0f);
+                ball_.vel = {dir.x * KICK_SPEED, dir.y * KICK_SPEED};
+                ball_.powerGlow = 0.65f;
+                ball_.superShotTimer = 0.0f;
+                ball_.curveAccelY = 0.0f;
+                ball_.lastTouch = p.id;
+
+                BolaEvent ev;
+                ev.type = BolaEventType::BallKicked;
+                ev.pos = ball_.pos;
+                ev.actor = p.id;
+                frameEvents_.push_back(ev);
+            }
         }
     }
 }
@@ -280,12 +329,37 @@ void BolaSimulation::ResolvePlayerSeparation() {
 }
 
 void BolaSimulation::UpdateBall(float dt) {
-    ball_.powerGlow = std::max(0.0f, ball_.powerGlow - dt * 1.4f);
+    ball_.powerGlow = std::max(0.0f, ball_.powerGlow - dt * 1.35f);
+    if (ball_.superShotTimer > 0.0f) {
+        ball_.superShotTimer = std::max(0.0f, ball_.superShotTimer - dt);
+        ball_.vel.y += ball_.curveAccelY * dt;
+        ball_.curveAccelY *= std::max(0.0f, 1.0f - dt * 1.8f);
+    }
 
     float ballR = GetCurrentBallRadius();
+
+    // Magnet Ball power-up smoothly attracts ball toward carrier's front dribbling zone
+    if (ball_.superShotTimer <= 0.0f) {
+        for (int i = 0; i < PLAYER_COUNT; ++i) {
+            const auto& p = players_[i];
+            if (p.magnetTimer <= 0.0f || p.freezeTimer > 0.0f) continue;
+            Vector2 target{p.pos.x + p.facing.x * 26.0f, p.pos.y + p.facing.y * 26.0f};
+            float dx = target.x - ball_.pos.x;
+            float dy = target.y - ball_.pos.y;
+            float dist = std::sqrt(dx * dx + dy * dy);
+            if (dist > 8.0f && dist < 245.0f) {
+                float pull = (1.0f - dist / 245.0f) * 860.0f + 260.0f;
+                ball_.vel.x += (dx / dist) * pull * dt;
+                ball_.vel.y += (dy / dist) * pull * dt;
+            }
+        }
+    }
+
     float minDist = PLAYER_RADIUS + ballR;
     for (int i = 0; i < PLAYER_COUNT; ++i) {
-        const auto& p = players_[i];
+        auto& p = players_[i];
+        // Do not let the kicker's own body cancel/intercept the ball during the instant of kick release!
+        if (p.kickFlash > 0.12f && ball_.lastTouch == p.id) continue;
         float dx = ball_.pos.x - p.pos.x;
         float dy = ball_.pos.y - p.pos.y;
         float dist = std::sqrt(dx * dx + dy * dy);
@@ -301,7 +375,14 @@ void BolaSimulation::UpdateBall(float dt) {
                 ball_.vel.x = p.vel.x * 0.65f + nx * pushStrength;
                 ball_.vel.y = p.vel.y * 0.65f + ny * pushStrength;
             }
+            if (ball_.lastTouch != p.id) {
+                ball_.superShotTimer = 0.0f;
+            }
             ball_.lastTouch = p.id;
+            if (p.touchChargeCd <= 0.0f) {
+                p.superMeter = std::min(100.0f, p.superMeter + (p.dashTimer > 0.0f ? 10.0f : 6.0f));
+                p.touchChargeCd = 0.35f;
+            }
             if (p.dashTimer > 0.0f) {
                 ball_.powerGlow = 0.45f;
             }
@@ -312,9 +393,9 @@ void BolaSimulation::UpdateBall(float dt) {
     ball_.pos.y += ball_.vel.y * dt;
 
     float speed = std::sqrt(ball_.vel.x * ball_.vel.x + ball_.vel.y * ball_.vel.y);
-    ball_.spinAngle += speed * dt * 0.8f;
+    ball_.spinAngle += speed * dt * (ball_.superShotTimer > 0.0f ? 1.45f : 0.8f);
 
-    float drag = std::pow(0.42f, dt);
+    float drag = std::pow(ball_.superShotTimer > 0.0f ? 0.62f : 0.42f, dt);
     ball_.vel.x *= drag;
     ball_.vel.y *= drag;
 
@@ -324,6 +405,32 @@ void BolaSimulation::UpdateBall(float dt) {
     } else if (ball_.pos.y + ballR > FIELD_BOTTOM) {
         ball_.pos.y = FIELD_BOTTOM - ballR;
         ball_.vel.y = -std::fabs(ball_.vel.y) * 0.85f;
+    }
+
+    // Perisai Gawang (Goal Shield) active blocker bounces incoming shots back into field!
+    for (int i = 0; i < PLAYER_COUNT; ++i) {
+        const auto& p = players_[i];
+        if (p.shieldTimer <= 0.0f) continue;
+        Vector2 sp = GetGoalShieldPos(p.id);
+        float nearX = std::clamp(ball_.pos.x, sp.x - SHIELD_HALF_WIDTH, sp.x + SHIELD_HALF_WIDTH);
+        float nearY = std::clamp(ball_.pos.y, sp.y - SHIELD_HALF_HEIGHT, sp.y + SHIELD_HALF_HEIGHT);
+        float dx = ball_.pos.x - nearX;
+        float dy = ball_.pos.y - nearY;
+        if (dx * dx + dy * dy < ballR * ballR) {
+            float pushDir = (p.id == PlayerId::Tupi) ? 1.0f : -1.0f;
+            ball_.pos.x = sp.x + pushDir * (SHIELD_HALF_WIDTH + ballR + 2.0f);
+            float reboundSpd = std::max(440.0f, std::fabs(ball_.vel.x) * 1.05f);
+            ball_.vel.x = pushDir * reboundSpd;
+            ball_.vel.y += (ball_.pos.y - sp.y) * 3.5f;
+            ball_.superShotTimer = 0.0f;
+            ball_.powerGlow = 0.55f;
+
+            BolaEvent ev;
+            ev.type = BolaEventType::ShieldBlocked;
+            ev.pos = {sp.x, ball_.pos.y};
+            ev.actor = p.id;
+            frameEvents_.push_back(ev);
+        }
     }
 
     bool inGoalMouthY = (ball_.pos.y > GOAL_TOP + ballR * 0.25f) &&
@@ -357,6 +464,10 @@ void BolaSimulation::UpdateBall(float dt) {
 void BolaSimulation::ScoreGoal(PlayerId scorer) {
     scores_[static_cast<int>(scorer)]++;
     lastScorer_ = scorer;
+
+    // Comeback Super Meter charge for the player who conceded!
+    int concededIdx = 1 - static_cast<int>(scorer);
+    players_[concededIdx].superMeter = std::min(100.0f, players_[concededIdx].superMeter + 25.0f);
 
     BolaEvent ev;
     ev.type = BolaEventType::GoalScored;

@@ -2,10 +2,12 @@
 
 #include "core/AudioManager.hpp"
 #include "core/Constants.hpp"
+#include "core/PlayerBot.hpp"
 #include "core/SaveManager.hpp"
 #include "graphics/UIHelper.hpp"
 #include "raylib.h"
 #include <algorithm>
+#include <string>
 
 namespace trp {
 
@@ -83,11 +85,22 @@ void SceneManager::Update(float dt, const InputManager& input) {
         }
     }
 
+    bot::SmartDropInController::UpdateToast(dt);
+    if (IsKeyPressed(KEY_F2)) {
+        bot::SmartDropInController::CycleP2Mode();
+        AudioManager::PlaySfx(SfxType::UiConfirm);
+    }
+
     // Handle Pause toggle & Pause menu in mini-games
     if (paused_) {
         pauseAnimTime_ += dt;
         UpdatePauseMenu(input);
         return;
+    }
+
+    if (currentType_ != SceneType::MainMenu &&
+        bot::SmartDropInController::TryAutoTakeover(input.GetState(PlayerId::Rara))) {
+        AudioManager::PlaySfx(SfxType::LevelUp);
     }
 
     if (currentScene_->CanPauseNow() && input.IsAnyPausePressed()) {
@@ -107,11 +120,15 @@ void SceneManager::RecordAduSapiWin(PlayerId winner) {
     } else {
         stats_.aduSapiRaraWins++;
     }
+    lastStarsEarned_ = 15;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordBentengWin() {
     stats_.bentengWins++;
+    lastStarsEarned_ = 25;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
@@ -120,6 +137,8 @@ void SceneManager::RecordLabirinClear(float clearTimeSeconds) {
     if (stats_.labirinBestTime <= 0.0f || clearTimeSeconds < stats_.labirinBestTime) {
         stats_.labirinBestTime = clearTimeSeconds;
     }
+    lastStarsEarned_ = 20;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
@@ -129,6 +148,8 @@ void SceneManager::RecordDuelWin(PlayerId winner) {
     } else {
         stats_.duelRaraWins++;
     }
+    lastStarsEarned_ = 15;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
@@ -138,17 +159,23 @@ void SceneManager::RecordBolaWin(PlayerId winner) {
     } else {
         stats_.bolaRaraWins++;
     }
+    lastStarsEarned_ = 15;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordZombieWin() {
     stats_.zombieWins++;
+    lastStarsEarned_ = 25;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
 void SceneManager::RecordZombieEndlessBest(int flagsSurvived) {
     if (flagsSurvived > stats_.zombieEndlessBestFlag) {
         stats_.zombieEndlessBestFlag = flagsSurvived;
+        lastStarsEarned_ = std::max(10, flagsSurvived * 5);
+        SaveManager::AddPlaygroundStars(lastStarsEarned_);
         SaveManager::SyncStatsAndSave(stats_);
     }
 }
@@ -159,6 +186,8 @@ void SceneManager::RecordSportWin(PlayerId winner) {
     } else {
         stats_.sportRaraWins++;
     }
+    lastStarsEarned_ = 15;
+    SaveManager::AddPlaygroundStars(lastStarsEarned_);
     SaveManager::SyncStatsAndSave(stats_);
 }
 
@@ -232,6 +261,21 @@ void SceneManager::Draw(const InputManager& input) const {
 
     if (paused_) {
         DrawPauseMenu();
+    }
+
+    // Subtle notification toast (e.g. if hidden F2 dev test toggle is pressed)
+    const auto& toast = bot::SmartDropInController::GetToast();
+    if (toast.timer > 0.0f && !toast.text.empty()) {
+        float alpha = std::clamp(toast.timer * 1.8f, 0.0f, 1.0f);
+        int textW = UIHelper::MeasureTextSmooth(toast.text.c_str(), 18);
+        float w = static_cast<float>(std::max(320, textW + 56));
+        float h = 42.0f;
+        float slideY = (1.0f - std::min(1.0f, (toast.maxTimer - toast.timer) * 6.0f)) * -24.0f;
+        Rectangle box{(SCREEN_WIDTH - w) * 0.5f, 14.0f + slideY, w, h};
+        DrawRectangleRounded(box, 0.42f, 10, ColorAlpha({24, 32, 48, 255}, 0.94f * alpha));
+        DrawRectangleRoundedLinesEx(box, 0.42f, 10, 2.6f, ColorAlpha(toast.accent, alpha));
+        UIHelper::DrawCenteredOutlinedText(toast.text.c_str(), SCREEN_WIDTH / 2, static_cast<int>(box.y + 11.0f),
+                                           18, ColorAlpha(WHITE, alpha), ColorAlpha(Palette::INK, alpha), 2);
     }
 
     if (fadeAlpha_ > 0.001f) {

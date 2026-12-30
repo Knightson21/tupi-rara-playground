@@ -79,9 +79,19 @@ struct PlayerMatchState {
     float spawnCooldown = 0.0f;
     float boostTimer = 0.0f;
     float boostCooldown = 0.0f;
+    float stampedeCharge = 0.0f; // 0..100: at 100%, Action 2 unleashes 3-Lane Super Stampede!
     float hurtFlash = 0.0f;
     int cowsSent = 0;
     int damageDealt = 0;
+    int stampedesUsed = 0;
+};
+
+struct MudPatch {
+    bool active = false;
+    int lane = 2;
+    float x = (LANE_LEFT_X + LANE_RIGHT_X) * 0.5f;
+    float halfWidth = 68.0f;
+    float timer = 0.0f;
 };
 
 enum class SimEventType {
@@ -89,6 +99,8 @@ enum class SimEventType {
     GoalBreached,
     CowEjected,
     BoostActivated,
+    StampedeTriggered,
+    MudSpawned,
     SuddenDeathStarted
 };
 
@@ -113,8 +125,10 @@ public:
     bool TrySpawnCow(PlayerId player);
     bool TryActivateBoost(PlayerId player);
 
-    // Direct cow injection helper (also useful for deterministic physics tests)
+    // Direct cow & hazard injection helpers (also useful for deterministic physics tests)
     int SpawnCowDirect(PlayerId owner, CowType type, int lane, float x);
+    void SpawnMudDirect(int lane, float x, float duration = 14.0f);
+    bool IsCowSlowedByMud(const CowEntity& cow) const;
 
     // Advance simulation by dt seconds
     void Update(float dt);
@@ -125,6 +139,7 @@ public:
     const std::vector<CowEntity>& GetCows() const { return cows_; }
     const std::vector<ClashInfo>& GetActiveClashes() const { return activeClashes_; }
     const std::vector<SimEvent>& GetFrameEvents() const { return frameEvents_; }
+    const MudPatch& GetMudPatch() const { return mudPatch_; }
 
     bool IsGameOver() const { return gameOver_; }
     PlayerId GetWinner() const { return winner_; }
@@ -145,6 +160,8 @@ private:
     std::vector<CowEntity> cows_;
     std::vector<ClashInfo> activeClashes_;
     std::vector<SimEvent> frameEvents_;
+    MudPatch mudPatch_{};
+    float mudSpawnTimer_ = 14.0f;
 
     int nextCowId_ = 1;
     uint32_t rngState_ = 0x12345678u;

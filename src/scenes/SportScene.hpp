@@ -5,6 +5,7 @@
 #include "core/Scene.hpp"
 #include "games/sport/SportLogic.hpp"
 #include "raylib.h"
+#include <array>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,9 @@ private:
     std::string activeBanner_;
     Color activeBannerColor_{255, 224, 92, 255};
     float screenShake_ = 0.0f;
+    float matchSlowMoTimer_ = 0.0f;
+    bool pendingMatchOver_ = false;
+    std::array<int, 2> bowlingStrikeStreak_{0, 0};
 
     int matchWinner_ = -1; // 0 = Tupi, 1 = Rara, -1 = Tie
     bool resultRecorded_ = false;

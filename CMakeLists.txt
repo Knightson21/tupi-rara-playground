@@ -30,6 +30,7 @@ set(SOURCES
     src/core/SaveManager.cpp
     src/core/SceneManager.cpp
     src/core/SettingsManager.cpp
+    src/core/PlayerBot.cpp
     src/core/ParticleSystem.cpp
     src/graphics/CharacterRenderer.cpp
     src/graphics/CowRenderer.cpp
@@ -249,4 +250,19 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_adventure PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME LegoAdventureTests COMMAND test_adventure)
+
+    add_executable(test_player_bot
+        tests/test_player_bot.cpp
+        src/core/PlayerBot.cpp
+        src/core/SettingsManager.cpp
+        src/games/adusapi/AduSapiLogic.cpp
+    )
+    target_include_directories(test_player_bot PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_player_bot PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME PlayerBotTests COMMAND test_player_bot)
 endif()

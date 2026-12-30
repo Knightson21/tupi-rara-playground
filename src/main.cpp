@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
     int duelInspectFighter = -1;
     bool aduSapiDemo = false;
     bool bolaDemo = false;
+    bool rumahDemo = false;
     bool zombieDemo = false;
     bool zombieEndlessDemo = false;
     bool zombieAdvMenuDemo = false;
@@ -72,6 +73,8 @@ int main(int argc, char** argv) {
     int labirinQuickLevel = -1;
     int bentengQuickWave = -1;
     bool bentengQuickShop = false;
+    bool hubGolden = false;
+    bool hubTrophy = false;
     int sportQuickDemo = -1;
     int legoQuickStage = -1; // -1 none, 0..4 stage, 99 map
     bool legoBossShowcase = false;
@@ -80,6 +83,12 @@ int main(int argc, char** argv) {
             screenshotPath = argv[++i];
         } else if (std::strcmp(argv[i], "--hub") == 0) {
             startScene = trp::SceneType::Hub;
+        } else if (std::strcmp(argv[i], "--hubgolden") == 0) {
+            startScene = trp::SceneType::Hub;
+            hubGolden = true;
+        } else if (std::strcmp(argv[i], "--hubtrophy") == 0) {
+            startScene = trp::SceneType::Hub;
+            hubTrophy = true;
         } else if (std::strcmp(argv[i], "--legomap") == 0) {
             startScene = trp::SceneType::GerbangPetualangan;
             legoQuickStage = 99;
@@ -154,6 +163,9 @@ int main(int argc, char** argv) {
             zombieVfxDemo = true;
         } else if (std::strcmp(argv[i], "--rumah") == 0) {
             startScene = trp::SceneType::RumahKostum;
+        } else if (std::strcmp(argv[i], "--rumahdemo") == 0) {
+            startScene = trp::SceneType::RumahKostum;
+            rumahDemo = true;
         } else if (std::strcmp(argv[i], "--benteng") == 0) {
             startScene = trp::SceneType::PertahankanBenteng;
         } else if (std::strcmp(argv[i], "--bentengwave") == 0 && i + 1 < argc) {
@@ -245,22 +257,37 @@ int main(int argc, char** argv) {
         trp::SportScene* sportRaw = sportScenePtr.get();
         auto advScenePtr = std::make_unique<trp::AdventureScene>();
         trp::AdventureScene* advRaw = advScenePtr.get();
+        auto rumahScenePtr = std::make_unique<trp::RumahScene>();
+        trp::RumahScene* rumahRaw = rumahScenePtr.get();
+        rumahRaw->SetTurntableRenderer(duelRaw);
+
+        auto hubScenePtr = std::make_unique<trp::HubScene>();
+        trp::HubScene* hubRaw = hubScenePtr.get();
 
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
-        sceneManager.RegisterScene(trp::SceneType::Hub, std::make_unique<trp::HubScene>());
+        sceneManager.RegisterScene(trp::SceneType::Hub, std::move(hubScenePtr));
         sceneManager.RegisterScene(trp::SceneType::AduSapi, std::move(aduSapiScenePtr));
         sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::move(bentengScenePtr));
         sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::move(labirinScenePtr));
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::move(bolaScenePtr));
-        sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::make_unique<trp::RumahScene>());
+        sceneManager.RegisterScene(trp::SceneType::RumahKostum, std::move(rumahScenePtr));
         sceneManager.RegisterScene(trp::SceneType::KebunZombie, std::move(zombieScenePtr));
         sceneManager.RegisterScene(trp::SceneType::GedungOlahraga, std::move(sportScenePtr));
         sceneManager.RegisterScene(trp::SceneType::GerbangPetualangan, std::move(advScenePtr));
 
         sceneManager.SetInitialScene(startScene);
+        if (hubGolden) {
+            hubRaw->QuickSetGoldenHour();
+        }
+        if (hubTrophy) {
+            hubRaw->QuickOpenTrophyModal();
+        }
         if (aduSapiDemo) {
             aduSapiRaw->QuickShowcaseDemo();
+        }
+        if (rumahDemo) {
+            rumahRaw->QuickShowcaseDemo();
         }
         if (duelInspectFighter >= 0) {
             duelRaw->QuickStartInspect(static_cast<trp::duel::FighterId>(duelInspectFighter));

@@ -2,7 +2,9 @@
 
 #include "core/AudioManager.hpp"
 #include "core/InputManager.hpp"
+#include "core/SaveManager.hpp"
 #include "core/SceneManager.hpp"
+#include "core/SettingsManager.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/CowRenderer.hpp"
 #include "graphics/UIHelper.hpp"
@@ -41,6 +43,7 @@ void AduSapiScene::OnEnter(SceneManager& manager) {
 
 void AduSapiScene::Reset() {
     sim_.Reset(0);
+    p2Bot_.Reset(static_cast<uint32_t>(GetRandomValue(1, 999999)));
     particles_.Clear();
     floatingTexts_.clear();
 
@@ -54,6 +57,12 @@ void AduSapiScene::Reset() {
     elapsedTime_ = 0.0f;
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
+    hitStopTimer_ = 0.0f;
+    finishSlowMoTimer_ = 0.0f;
+    stampedeBannerTimer_ = 0.0f;
+    stampedeBannerActor_ = PlayerId::Tupi;
+    crowdExcitementTimer_ = 0.65f;
+    hoofDustTimer_ = 0.0f;
     clashSparkTimer_ = 0.0f;
     suddenDeathBannerTimer_ = 0.0f;
     confettiTimer_ = 0.0f;
@@ -67,21 +76,34 @@ void AduSapiScene::QuickShowcaseDemo() {
     sim_.SetMatchTime(SUDDEN_DEATH_TIME + 0.5f);
     sim_.GetPlayerMutable(PlayerId::Tupi).currentCow = CowType::Rocket;
     sim_.GetPlayerMutable(PlayerId::Tupi).nextCow = CowType::Golden;
+    sim_.GetPlayerMutable(PlayerId::Tupi).stampedeCharge = 100.0f;
     sim_.GetPlayerMutable(PlayerId::Rara).currentCow = CowType::Golden;
     sim_.GetPlayerMutable(PlayerId::Rara).nextCow = CowType::Rocket;
+    sim_.GetPlayerMutable(PlayerId::Rara).stampedeCharge = 76.0f;
+    sim_.GetPlayerMutable(PlayerId::Tupi).boostTimer = 2.4f;
+    sim_.SpawnMudDirect(1, 610.0f, 14.0f);
 
     sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Rocket, 0, 380.0f);
     sim_.SpawnCowDirect(PlayerId::Rara, CowType::Medium, 0, 820.0f);
+    sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Small, 1, 590.0f);
     sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Golden, 2, 580.0f);
     sim_.SpawnCowDirect(PlayerId::Rara, CowType::Large, 2, 665.0f);
     sim_.SpawnCowDirect(PlayerId::Rara, CowType::Rocket, 4, 860.0f);
     sim_.SpawnCowDirect(PlayerId::Tupi, CowType::Small, 4, 340.0f);
     suddenDeathBannerTimer_ = 2.6f;
+    crowdExcitementTimer_ = 2.6f;
 }
 
 void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& manager) {
-    elapsedTime_ += dt;
-    particles_.Update(dt);
+    // Dramatic finish slow-mo right before displaying the Victory Overlay!
+    float simDt = dt;
+    if (finishSlowMoTimer_ > 0.0f) {
+        finishSlowMoTimer_ = std::max(0.0f, finishSlowMoTimer_ - dt);
+        simDt = dt * 0.25f;
+    }
+
+    elapsedTime_ += simDt;
+    particles_.Update(simDt);
 
     if (shakeTimer_ > 0.0f) {
         shakeTimer_ = std::max(0.0f, shakeTimer_ - dt);
@@ -89,13 +111,19 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
     if (suddenDeathBannerTimer_ > 0.0f) {
         suddenDeathBannerTimer_ = std::max(0.0f, suddenDeathBannerTimer_ - dt);
     }
+    if (stampedeBannerTimer_ > 0.0f) {
+        stampedeBannerTimer_ = std::max(0.0f, stampedeBannerTimer_ - dt);
+    }
+    if (crowdExcitementTimer_ > 0.0f) {
+        crowdExcitementTimer_ = std::max(0.0f, crowdExcitementTimer_ - dt);
+    }
 
     // Update floating texts
     for (auto& ft : floatingTexts_) {
         ft.life -= dt;
-        ft.pos.x += ft.vel.x * dt;
-        ft.pos.y += ft.vel.y * dt;
-        ft.vel.y *= std::pow(0.92f, dt * 60.0f);
+        ft.pos.x += ft.vel.x * simDt;
+        ft.pos.y += ft.vel.y * simDt;
+        ft.vel.y *= std::pow(0.92f, simDt * 60.0f);
     }
     floatingTexts_.erase(
         std::remove_if(floatingTexts_.begin(), floatingTexts_.end(),
@@ -113,7 +141,9 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
             manager.RecordAduSapiWin(sim_.GetWinner());
             AudioManager::PlaySfx(SfxType::MatchVictory);
             resultRecorded_ = true;
+            finishSlowMoTimer_ = 0.85f;
             endInputGuard_ = 0.45f;
+            crowdExcitementTimer_ = 6.0f;
         }
         // Celebratory confetti
         confettiTimer_ -= dt;
@@ -124,6 +154,9 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
             particles_.EmitBurst(pos, col, 6, 40.0f, 160.0f, 4.0f, 7.0f, 1.1f, ParticleShape::Square);
             confettiTimer_ = 0.22f;
         }
+        if (finishSlowMoTimer_ > 0.0f) {
+            return;
+        }
         if (endInputGuard_ > 0.0f) {
             endInputGuard_ = std::max(0.0f, endInputGuard_ - dt);
             return;
@@ -132,32 +165,51 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
         return;
     }
 
-    // Handle player controls (both Gamepad and Keyboard fallback via InputManager)
+    // Crisp micro hit-stop on heavy impacts (keeps animations punchy without feeling laggy!)
+    if (hitStopTimer_ > 0.0f) {
+        hitStopTimer_ = std::max(0.0f, hitStopTimer_ - dt);
+        return;
+    }
+
+    // Pure 2P Couch Controls (with hidden F2 dev-testing bot fallback if manually toggled)
+    const bool p2UseAi = SettingsManager::Get().p2AiEnabled;
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         PlayerId pid = static_cast<PlayerId>(i);
-        const PlayerInputState& pIn = input.GetState(pid);
-
-        if (pIn.upPressed) {
-            sim_.MoveLaneSelection(pid, -1);
-        }
-        if (pIn.downPressed) {
-            sim_.MoveLaneSelection(pid, +1);
-        }
-        if (pIn.action1Pressed) {
-            if (sim_.TrySpawnCow(pid)) {
+        if (i == 1 && p2UseAi) {
+            bot::AduSapiBotAction botAct = p2Bot_.Update(dt, sim_, SettingsManager::Get().aiDifficulty);
+            if (botAct.laneMoveDelta != 0) {
+                sim_.MoveLaneSelection(pid, botAct.laneMoveDelta);
+            }
+            if (botAct.spawnCow && sim_.TrySpawnCow(pid)) {
                 charHop_[i] = 16.0f;
             }
-        }
-        if (pIn.action2Pressed) {
-            if (sim_.TryActivateBoost(pid)) {
+            if (botAct.activateBoost && sim_.TryActivateBoost(pid)) {
                 charEmoteTimer_[i] = 1.0f;
+            }
+        } else {
+            const PlayerInputState& pIn = input.GetState(pid);
+            if (pIn.upPressed) {
+                sim_.MoveLaneSelection(pid, -1);
+            }
+            if (pIn.downPressed) {
+                sim_.MoveLaneSelection(pid, +1);
+            }
+            if (pIn.action1Pressed) {
+                if (sim_.TrySpawnCow(pid)) {
+                    charHop_[i] = 16.0f;
+                }
+            }
+            if (pIn.action2Pressed) {
+                if (sim_.TryActivateBoost(pid)) {
+                    charEmoteTimer_[i] = 1.0f;
+                }
             }
         }
 
         // Animate side character smoothly to selected lane
         float targetY = AduSapiSimulation::GetLaneCenterY(sim_.GetPlayer(pid).selectedLane) + 18.0f;
         charDisplayY_[i] += (targetY - charDisplayY_[i]) * std::min(1.0f, dt * 16.0f);
-        charAnimPhase_[i] += dt * 1.4f;
+        charAnimPhase_[i] += dt * 1.6f;
         charEmoteTimer_[i] = std::max(0.0f, charEmoteTimer_[i] - dt);
         charHop_[i] = std::max(0.0f, charHop_[i] - dt * 95.0f);
     }
@@ -165,22 +217,29 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
     sim_.Update(dt);
     ProcessSimEvents();
 
-    // Trail particles for Sapi Roket & Sapi Emas
-    if (std::fmod(elapsedTime_, 0.08f) < dt) {
+    // Dynamic hoof dust / mud splashes for running cows + Rocket flame & Golden star trails!
+    hoofDustTimer_ -= dt;
+    if (hoofDustTimer_ <= 0.0f) {
         for (const auto& cow : sim_.GetCows()) {
             float laneY = AduSapiSimulation::GetLaneCenterY(cow.lane);
             float dir = (cow.owner == PlayerId::Tupi) ? 1.0f : -1.0f;
+            if (!cow.isClashing && std::fabs(cow.velX) > 45.0f) {
+                bool inMud = sim_.IsCowSlowedByMud(cow);
+                Color puffCol = inMud ? Color{118, 78, 42, 215} : Color{232, 212, 174, 150};
+                particles_.EmitDust({cow.x - dir * cow.halfWidth * 0.65f, laneY + 24.0f}, puffCol, inMud ? 2 : 1);
+            }
             if (cow.type == CowType::Rocket) {
                 particles_.EmitBurst({cow.x - dir * cow.halfWidth, laneY - 2.0f},
-                                     {255, 146, 48, 255}, 2, 20.0f, 70.0f, 3.0f, 5.5f, 0.22f, ParticleShape::Circle);
+                                     {255, 146, 48, 255}, 3, 25.0f, 85.0f, 3.0f, 6.0f, 0.24f, ParticleShape::Circle);
             } else if (cow.type == CowType::Golden) {
                 particles_.EmitBurst({cow.x, laneY - 12.0f},
-                                     Palette::UI_GOLD, 2, 18.0f, 55.0f, 2.5f, 5.0f, 0.35f, ParticleShape::Star);
+                                     Palette::UI_GOLD, 2, 18.0f, 55.0f, 2.5f, 5.5f, 0.38f, ParticleShape::Star);
             }
         }
+        hoofDustTimer_ = 0.075f;
     }
 
-    // Emit clash dust/sparks on active pushing collisions
+    // Emit clash dust/sparks & shockwave rings on active pushing collisions
     clashSparkTimer_ -= dt;
     if (clashSparkTimer_ <= 0.0f && !sim_.GetActiveClashes().empty()) {
         for (const auto& clash : sim_.GetActiveClashes()) {
@@ -188,8 +247,12 @@ void AduSapiScene::Update(float dt, const InputManager& input, SceneManager& man
             Color sparkCol = (clash.pushDir > 0) ? Palette::TUPI_PRIMARY
                            : (clash.pushDir < 0) ? Palette::RARA_PRIMARY
                                                  : Palette::UI_GOLD;
-            particles_.EmitBurst(p, sparkCol, 3, 35.0f, 110.0f, 2.5f, 5.0f, 0.30f, ParticleShape::Star);
-            particles_.EmitDust({p.x, p.y + 18.0f}, {226, 206, 174, 180}, 2);
+            particles_.EmitBurst(p, sparkCol, 4, 42.0f, 128.0f, 2.5f, 5.5f, 0.30f, ParticleShape::Star);
+            particles_.EmitDust({p.x, p.y + 18.0f}, {226, 206, 174, 185}, 2);
+            if (clash.tupiEffectiveWeight + clash.raraEffectiveWeight >= 5) {
+                particles_.EmitRing(p, ColorAlpha(sparkCol, 0.85f), 8.0f, 38.0f, 0.24f);
+                crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 0.65f);
+            }
         }
         AudioManager::PlaySfx(SfxType::CowClash);
         clashSparkTimer_ = 0.11f;
@@ -204,7 +267,7 @@ void AduSapiScene::ProcessSimEvents() {
 
         switch (ev.type) {
             case SimEventType::CowSpawned:
-                particles_.EmitDust({ev.x, laneY + 14.0f}, {244, 232, 204, 210}, 5);
+                particles_.EmitDust({ev.x, laneY + 14.0f}, {244, 232, 204, 215}, 6);
                 if (ev.cowType == CowType::Small) {
                     AudioManager::PlaySfx(SfxType::CowMooSmall);
                 } else if (ev.cowType == CowType::Medium) {
@@ -213,14 +276,15 @@ void AduSapiScene::ProcessSimEvents() {
                     AudioManager::PlaySfx(SfxType::PlayerDash);
                 } else if (ev.cowType == CowType::Golden) {
                     AudioManager::PlaySfx(SfxType::LevelUp);
+                    crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 1.2f);
                 } else {
                     AudioManager::PlaySfx(SfxType::CowMooLarge);
                 }
                 break;
 
             case SimEventType::GoalBreached: {
-                particles_.EmitBurst({ev.x, laneY}, actorCol, 18, 60.0f, 230.0f, 4.0f, 8.5f, 0.55f, ParticleShape::Star);
-                particles_.EmitRing({ev.x, laneY}, Palette::UI_RED, 10.0f, 64.0f, 0.4f);
+                particles_.EmitBurst({ev.x, laneY}, actorCol, 22, 70.0f, 250.0f, 4.0f, 9.0f, 0.58f, ParticleShape::Star);
+                particles_.EmitRing({ev.x, laneY}, Palette::UI_RED, 12.0f, 76.0f, 0.42f);
                 AudioManager::PlaySfx(SfxType::BarnImpact);
 
                 FloatingText ft;
@@ -228,24 +292,28 @@ void AduSapiScene::ProcessSimEvents() {
                 ft.vel = {0.0f, -72.0f};
                 ft.text = "-" + std::to_string(ev.value) + " HP!";
                 ft.color = Palette::UI_RED;
-                ft.fontSize = (ev.value >= 30) ? 30 : 24;
-                ft.maxLife = 1.0f;
+                ft.fontSize = (ev.value >= 30) ? 32 : 25;
+                ft.maxLife = 1.05f;
                 ft.life = ft.maxLife;
                 floatingTexts_.push_back(ft);
 
-                shakeTimer_ = (ev.value >= 30) ? 0.32f : 0.20f;
-                shakeIntensity_ = (ev.value >= 30) ? 9.0f : 5.5f;
+                shakeTimer_ = (ev.value >= 30) ? 0.34f : 0.22f;
+                shakeIntensity_ = (ev.value >= 30) ? 10.0f : 6.0f;
+                if (ev.value >= 20) {
+                    hitStopTimer_ = 0.045f;
+                }
+                crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 1.85f);
                 break;
             }
 
             case SimEventType::CowEjected:
-                particles_.EmitDust({ev.x, laneY}, {235, 224, 198, 220}, 8);
+                particles_.EmitDust({ev.x, laneY}, {235, 224, 198, 225}, 9);
                 AudioManager::PlaySfx(SfxType::Hop);
                 break;
 
             case SimEventType::BoostActivated: {
-                particles_.EmitBurst({ev.x, laneY}, Palette::UI_GOLD, 22, 65.0f, 210.0f, 4.0f, 8.0f, 0.6f, ParticleShape::Star);
-                particles_.EmitRing({ev.x, laneY}, Palette::UI_GOLD, 12.0f, 72.0f, 0.45f);
+                particles_.EmitBurst({ev.x, laneY}, Palette::UI_GOLD, 24, 70.0f, 220.0f, 4.0f, 8.5f, 0.62f, ParticleShape::Star);
+                particles_.EmitRing({ev.x, laneY}, Palette::UI_GOLD, 12.0f, 78.0f, 0.46f);
                 AudioManager::PlaySfx(SfxType::CowBoost);
 
                 FloatingText ft;
@@ -257,13 +325,38 @@ void AduSapiScene::ProcessSimEvents() {
                 ft.maxLife = 1.1f;
                 ft.life = ft.maxLife;
                 floatingTexts_.push_back(ft);
+                crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 1.6f);
                 break;
             }
 
+            case SimEventType::StampedeTriggered: {
+                for (int k = -1; k <= 1; ++k) {
+                    int ln = std::clamp(ev.lane + k, 0, LANE_COUNT - 1);
+                    float ly = AduSapiSimulation::GetLaneCenterY(ln);
+                    particles_.EmitBurst({ev.x, ly}, Palette::UI_GOLD, 18, 75.0f, 240.0f, 4.5f, 9.0f, 0.65f, ParticleShape::Star);
+                    particles_.EmitRing({ev.x, ly}, actorCol, 14.0f, 88.0f, 0.48f);
+                }
+                AudioManager::PlaySfx(SfxType::FightBell);
+                AudioManager::PlaySfx(SfxType::CowBoost);
+                stampedeBannerTimer_ = 2.0f;
+                stampedeBannerActor_ = ev.actor;
+                shakeTimer_ = 0.34f;
+                shakeIntensity_ = 8.5f;
+                hitStopTimer_ = 0.055f;
+                crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 2.8f);
+                break;
+            }
+
+            case SimEventType::MudSpawned:
+                particles_.EmitDust({ev.x, laneY}, {122, 82, 46, 225}, 14);
+                AudioManager::PlaySfx(SfxType::Hop);
+                break;
+
             case SimEventType::SuddenDeathStarted:
                 suddenDeathBannerTimer_ = 3.2f;
-                shakeTimer_ = 0.26f;
-                shakeIntensity_ = 6.5f;
+                shakeTimer_ = 0.28f;
+                shakeIntensity_ = 7.0f;
+                crowdExcitementTimer_ = std::max(crowdExcitementTimer_, 3.0f);
                 AudioManager::PlaySfx(SfxType::FightBell);
                 break;
         }
@@ -277,10 +370,10 @@ void AduSapiScene::UpdateVictoryMenu(const InputManager& input, SceneManager& ma
         victorySelection_ = 1 - victorySelection_;
     }
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 310.0f, 108.0f, 620.0f, 504.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 82.0f, 640.0f, 562.0f};
     bool clicked = false;
     for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 96.0f, 418.0f + i * 68.0f, modal.width - 192.0f, 52.0f};
+        Rectangle btn{modal.x + 100.0f, 474.0f + i * 64.0f, modal.width - 200.0f, 50.0f};
         if (input.IsMouseMoved() && input.IsMouseHovered(btn)) victorySelection_ = i;
         if (input.IsMouseClicked(btn)) {
             victorySelection_ = i;
@@ -336,6 +429,21 @@ void AduSapiScene::Draw(const InputManager& input) const {
 
     DrawHUD(input);
 
+    if (stampedeBannerTimer_ > 0.0f && !sim_.IsGameOver()) {
+        float a = std::min(1.0f, stampedeBannerTimer_ * 1.8f);
+        bool tupiUlt = (stampedeBannerActor_ == PlayerId::Tupi);
+        Color actorCol = tupiUlt ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
+        const char* ultTitle = tupiUlt ? "TUPI SUPER STAMPEDE!!" : "RARA SUPER STAMPEDE!!";
+        Rectangle ultBox{SCREEN_WIDTH * 0.5f - 260.0f, LANE_TOP_Y + 76.0f, 520.0f, 56.0f};
+        DrawRectangleRounded(ultBox, 0.28f, 8, ColorAlpha({44, 28, 14, 255}, 0.94f * a));
+        DrawRectangleRoundedLinesEx(ultBox, 0.28f, 8, 3.2f, ColorAlpha(Palette::UI_GOLD, a));
+        UIHelper::DrawCenteredOutlinedText(ultTitle, SCREEN_WIDTH / 2,
+                                           static_cast<int>(ultBox.y + 8.0f), 24, ColorAlpha(actorCol, a),
+                                           ColorAlpha(Palette::INK, a), 2);
+        UIHelper::DrawCenteredText("3 Sapi Menerjang Sekaligus + Boost Dorong Aktif!",
+                                   SCREEN_WIDTH / 2, static_cast<int>(ultBox.y + 35.0f), 13, ColorAlpha(Palette::UI_GOLD, a));
+    }
+
     if (suddenDeathBannerTimer_ > 0.0f && !sim_.IsGameOver()) {
         float a = std::min(1.0f, suddenDeathBannerTimer_ * 1.5f);
         Rectangle sdBox{SCREEN_WIDTH * 0.5f - 250.0f, LANE_TOP_Y + 12.0f, 500.0f, 58.0f};
@@ -348,136 +456,399 @@ void AduSapiScene::Draw(const InputManager& input) const {
                                    SCREEN_WIDTH / 2, static_cast<int>(sdBox.y + 34.0f), 13, ColorAlpha(Palette::UI_GOLD, a));
     }
 
-    if (sim_.IsGameOver()) {
+    if (sim_.IsGameOver() && finishSlowMoTimer_ > 0.0f) {
+        // Dramatic finish slow-motion impact splash before Victory modal pops in
+        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha(Palette::INK, 0.22f));
+        Color winCol = (sim_.GetWinner() == PlayerId::Tupi) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
+        UIHelper::DrawCenteredOutlinedText("KANDANG JEBOL!!", SCREEN_WIDTH / 2,
+                                           static_cast<int>(SCREEN_HEIGHT * 0.44f), 54, Palette::UI_GOLD, Palette::INK, 3);
+        UIHelper::DrawCenteredOutlinedText(sim_.GetWinner() == PlayerId::Tupi ? "TUPI JUARA RODEO!" : "RARA JUARA RODEO!",
+                                           SCREEN_WIDTH / 2, static_cast<int>(SCREEN_HEIGHT * 0.54f), 28, winCol, Palette::INK, 2);
+    } else if (sim_.IsGameOver()) {
         DrawVictoryOverlay();
+    }
+}
+
+void AduSapiScene::DrawStadiumCrowdRow(float yBase, int count, int seedOffset, bool upperRow) const {
+    const float startX = LANE_LEFT_X + 18.0f;
+    const float spanW  = (LANE_RIGHT_X - LANE_LEFT_X) - 36.0f;
+    const float hype   = std::clamp(crowdExcitementTimer_, 0.0f, 1.0f);
+    const Color shirtPalette[6] = {
+        {246, 114, 62, 255}, {244, 108, 166, 255}, {74, 186, 246, 255},
+        {96, 212, 116, 255}, {252, 206, 64, 255},  {178, 116, 244, 255}
+    };
+    const Color furPalette[4] = {
+        {246, 178, 116, 255}, {254, 216, 232, 255},
+        {248, 224, 146, 255}, {198, 152, 118, 255}
+    };
+
+    for (int i = 0; i < count; ++i) {
+        int h = (i * 37 + seedOffset * 13) & 255;
+        float t = (count > 1) ? static_cast<float>(i) / static_cast<float>(count - 1) : 0.5f;
+        float cx = startX + t * spanW + static_cast<float>((h % 7) - 3) * 1.4f;
+        float bounceSpeed = 3.6f + static_cast<float>(h % 5) * 0.65f + hype * 6.5f;
+        float bounceAmp   = (1.4f + hype * 4.8f);
+        float bob = std::fabs(std::sin(elapsedTime_ * bounceSpeed + static_cast<float>(i) * 0.9f)) * bounceAmp;
+        float cy  = yBase - bob;
+
+        Color shirt = shirtPalette[h % 6];
+        Color fur   = furPalette[(h >> 3) % 4];
+        bool isBunny = ((h % 3) == 0);
+
+        // Little torso peeking over bleacher rail
+        DrawEllipse(static_cast<int>(cx), static_cast<int>(cy + 9.0f), 9.0f, 7.0f, Palette::INK);
+        DrawEllipse(static_cast<int>(cx), static_cast<int>(cy + 9.0f), 7.5f, 5.5f, shirt);
+
+        // Cartoon animal ears
+        if (isBunny) {
+            DrawEllipse(static_cast<int>(cx - 3.5f), static_cast<int>(cy - 8.5f), 2.8f, 6.2f, Palette::INK);
+            DrawEllipse(static_cast<int>(cx + 3.5f), static_cast<int>(cy - 8.5f), 2.8f, 6.2f, Palette::INK);
+            DrawEllipse(static_cast<int>(cx - 3.5f), static_cast<int>(cy - 8.5f), 1.8f, 4.8f, fur);
+            DrawEllipse(static_cast<int>(cx + 3.5f), static_cast<int>(cy - 8.5f), 1.8f, 4.8f, fur);
+        } else {
+            DrawCircleV({cx - 5.2f, cy - 5.0f}, 3.6f, Palette::INK);
+            DrawCircleV({cx + 5.2f, cy - 5.0f}, 3.6f, Palette::INK);
+            DrawCircleV({cx - 5.2f, cy - 5.0f}, 2.4f, fur);
+            DrawCircleV({cx + 5.2f, cy - 5.0f}, 2.4f, fur);
+        }
+
+        // Cute head & dot eyes
+        DrawCircleV({cx, cy}, 7.0f, Palette::INK);
+        DrawCircleV({cx, cy}, 5.6f, fur);
+        float eyeOffY = upperRow ? 0.8f : -0.8f;
+        DrawCircleV({cx - 2.2f, cy + eyeOffY}, 1.15f, Palette::INK);
+        DrawCircleV({cx + 2.2f, cy + eyeOffY}, 1.15f, Palette::INK);
+
+        // Waving cheering pom-poms / little pennant during hype!
+        if (hype > 0.15f && ((i + seedOffset) % 2 == 0)) {
+            float wave = std::sin(elapsedTime_ * 14.0f + static_cast<float>(i)) * 3.0f;
+            Color pomCol = (i % 4 == 0) ? Palette::UI_GOLD : ((i % 2 == 0) ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY);
+            DrawCircleV({cx + 8.5f, cy - 3.5f + wave}, 3.6f, Palette::INK);
+            DrawCircleV({cx + 8.5f, cy - 3.5f + wave}, 2.5f, pomCol);
+        }
+    }
+}
+
+void AduSapiScene::DrawBarnInterior(bool isLeft, Color bgTint, float boostTimer) const {
+    const float arenaH = LANE_COUNT * LANE_HEIGHT;
+    const float x0 = isLeft ? 0.0f : LANE_RIGHT_X;
+    const float w  = isLeft ? LANE_LEFT_X : (SCREEN_WIDTH - LANE_RIGHT_X);
+
+    // Warm hand-painted wooden barn floor planks
+    Color plankA = isLeft ? Color{144, 96, 56, 255} : Color{138, 86, 102, 255};
+    Color plankB = isLeft ? Color{130, 84, 48, 255} : Color{122, 74, 90, 255};
+    if (bgTint.r > 180 && bgTint.g < 100) {
+        plankA = ColorLerp(plankA, Palette::UI_RED, 0.45f);
+        plankB = ColorLerp(plankB, Palette::UI_RED, 0.45f);
+    }
+
+    const int plankCount = 15;
+    float plankH = arenaH / static_cast<float>(plankCount);
+    for (int i = 0; i < plankCount; ++i) {
+        float py = LANE_TOP_Y + i * plankH;
+        DrawRectangle(static_cast<int>(x0), static_cast<int>(py),
+                      static_cast<int>(w), static_cast<int>(plankH + 1.0f),
+                      (i % 2 == 0) ? plankA : plankB);
+        DrawLineEx({x0, py}, {x0 + w, py}, 1.5f, ColorAlpha(Palette::INK, 0.24f));
+        // Subtle nail rivets on wood planks
+        float nailX = isLeft ? (x0 + w - 18.0f) : (x0 + 18.0f);
+        DrawCircleV({nailX, py + plankH * 0.5f}, 1.6f, ColorAlpha(Palette::INK, 0.35f));
+    }
+
+    // Outer shingled barn roof overhang strip (gives warm 2.5D storybook depth!)
+    float roofW = 34.0f;
+    float roofX = isLeft ? 0.0f : (SCREEN_WIDTH - roofW);
+    Color roofBase = isLeft ? Color{178, 62, 42, 255} : Color{186, 62, 118, 255};
+    Color roofHi   = isLeft ? Color{216, 92, 62, 255} : Color{226, 94, 152, 255};
+    DrawRectangle(static_cast<int>(roofX), static_cast<int>(LANE_TOP_Y),
+                  static_cast<int>(roofW), static_cast<int>(arenaH), roofBase);
+    for (float sy = LANE_TOP_Y; sy < LANE_TOP_Y + arenaH; sy += 24.0f) {
+        DrawRectangle(static_cast<int>(roofX + (isLeft ? 0.0f : 6.0f)), static_cast<int>(sy),
+                      static_cast<int>(roofW - 6.0f), 11, roofHi);
+        DrawLineEx({roofX, sy}, {roofX + roofW, sy}, 2.0f, ColorAlpha(Palette::INK, 0.40f));
+    }
+    // Roof overhang cast shadow onto barn wood floor
+    float shX = isLeft ? roofW : (SCREEN_WIDTH - roofW - 14.0f);
+    DrawRectangleGradientH(static_cast<int>(shX), static_cast<int>(LANE_TOP_Y), 14, static_cast<int>(arenaH),
+                           ColorAlpha(Palette::INK, isLeft ? 0.34f : 0.0f),
+                           ColorAlpha(Palette::INK, isLeft ? 0.0f : 0.34f));
+
+    // Golden Hay Bales tucked cleanly into top & bottom corners of the barn!
+    auto drawHayBale = [](Vector2 pos) {
+        Rectangle r{pos.x - 24.0f, pos.y - 14.0f, 48.0f, 28.0f};
+        DrawEllipse(static_cast<int>(pos.x), static_cast<int>(pos.y + 13.0f), 25.0f, 6.0f, ColorAlpha(Palette::INK, 0.26f));
+        DrawRectangleRounded(r, 0.28f, 6, {236, 188, 72, 255});
+        DrawRectangleRounded({r.x + 3.0f, r.y + 3.0f, r.width - 6.0f, 9.0f}, 0.25f, 4, {252, 218, 114, 255});
+        DrawRectangleRoundedLinesEx(r, 0.28f, 6, 2.2f, Palette::INK);
+        // Twine straps tying the hay bale
+        DrawLineEx({pos.x - 10.0f, r.y + 2.0f}, {pos.x - 10.0f, r.y + r.height - 2.0f}, 2.4f, {158, 92, 42, 255});
+        DrawLineEx({pos.x + 10.0f, r.y + 2.0f}, {pos.x + 10.0f, r.y + r.height - 2.0f}, 2.4f, {158, 92, 42, 255});
+    };
+    float hayX = isLeft ? 74.0f : (SCREEN_WIDTH - 74.0f);
+    drawHayBale({hayX, LANE_TOP_Y + 26.0f});
+    drawHayBale({hayX, LANE_TOP_Y + arenaH - 26.0f});
+
+    // Subtle lane divider grooves inside barn
+    for (int i = 1; i < LANE_COUNT; ++i) {
+        float ly = LANE_TOP_Y + i * LANE_HEIGHT;
+        DrawLineEx({x0 + (isLeft ? roofW : 0.0f), ly},
+                   {x0 + w - (isLeft ? 0.0f : roofW), ly},
+                   2.0f, ColorAlpha(Palette::INK, 0.18f));
+    }
+
+    // Golden rodeo glow border while Boost is active!
+    if (boostTimer > 0.0f) {
+        float pulse = 0.48f + 0.36f * std::sin(elapsedTime_ * 16.0f);
+        Rectangle glowRect{x0 + 4.0f, LANE_TOP_Y + 4.0f, w - 8.0f, arenaH - 8.0f};
+        DrawRectangleRoundedLinesEx(glowRect, 0.06f, 6, 5.5f, ColorAlpha(Palette::UI_GOLD, pulse));
     }
 }
 
 void AduSapiScene::DrawArena() const {
     const float arenaH = LANE_COUNT * LANE_HEIGHT;
     const float arenaW = LANE_RIGHT_X - LANE_LEFT_X;
+    const bool isSD = sim_.IsSuddenDeath();
 
-    // Sky/top backdrop behind HUD
-    DrawRectangle(0, 0, SCREEN_WIDTH, static_cast<int>(LANE_TOP_Y), {36, 52, 68, 255});
-    // Bottom backdrop behind footer
-    DrawRectangle(0, static_cast<int>(LANE_TOP_Y + arenaH), SCREEN_WIDTH,
-                  SCREEN_HEIGHT - static_cast<int>(LANE_TOP_Y + arenaH), {32, 42, 54, 255});
+    // 1. Warm Sunlit Storybook Sky & Stadium Backdrop behind HUD + Lower Bleacher Deck!
+    Color skyTop = isSD ? Color{68, 28, 44, 255} : Color{86, 152, 214, 255};
+    Color skyBot = isSD ? Color{134, 52, 46, 255} : Color{162, 212, 242, 255};
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, static_cast<int>(LANE_TOP_Y), skyTop, skyBot);
 
-    // Left (Tupi) and Right (Rara) barn pads
+    // Upper wooden bleacher deck just beneath the top HUD (y = 140..166)
+    DrawRectangle(static_cast<int>(LANE_LEFT_X - 10), 140, static_cast<int>(arenaW + 20), 26, {108, 70, 42, 255});
+    DrawLineEx({LANE_LEFT_X - 10.0f, 148.0f}, {LANE_RIGHT_X + 10.0f, 148.0f}, 2.0f, ColorAlpha(Palette::WOOD_LIGHT, 0.6f));
+    DrawStadiumCrowdRow(157.0f, 19, 1, true);
+
+    // Lower wooden bleacher deck between lane 4 bottom and footer (y = 646..720)
+    DrawRectangleGradientV(0, static_cast<int>(LANE_TOP_Y + arenaH), SCREEN_WIDTH,
+                           SCREEN_HEIGHT - static_cast<int>(LANE_TOP_Y + arenaH),
+                           {118, 76, 46, 255}, {68, 44, 28, 255});
+    DrawStadiumCrowdRow(LANE_TOP_Y + arenaH + 14.0f, 17, 7, false);
+
+    // 2. Hand-Painted 2.5D Barns on Left (Tupi) and Right (Rara)
     const auto& tupi = sim_.GetPlayer(PlayerId::Tupi);
     const auto& rara = sim_.GetPlayer(PlayerId::Rara);
+    Color tupiTint = (tupi.hurtFlash > 0.05f) ? Palette::UI_RED : WHITE;
+    Color raraTint = (rara.hurtFlash > 0.05f) ? Palette::UI_RED : WHITE;
+    DrawBarnInterior(true,  tupiTint, tupi.boostTimer);
+    DrawBarnInterior(false, raraTint, rara.boostTimer);
 
-    Color tupiBarnBg = (tupi.hurtFlash > 0.05f)
-        ? ColorLerp({76, 54, 42, 255}, Palette::UI_RED, tupi.hurtFlash * 0.7f)
-        : Color{76, 54, 42, 255};
-    Color raraBarnBg = (rara.hurtFlash > 0.05f)
-        ? ColorLerp({74, 46, 66, 255}, Palette::UI_RED, rara.hurtFlash * 0.7f)
-        : Color{74, 46, 66, 255};
-
-    DrawRectangle(0, static_cast<int>(LANE_TOP_Y), static_cast<int>(LANE_LEFT_X), static_cast<int>(arenaH), tupiBarnBg);
-    DrawRectangle(static_cast<int>(LANE_RIGHT_X), static_cast<int>(LANE_TOP_Y),
-                  SCREEN_WIDTH - static_cast<int>(LANE_RIGHT_X), static_cast<int>(arenaH), raraBarnBg);
-
-    // Subtle wooden plank lines inside barns
-    for (int i = 0; i < LANE_COUNT; ++i) {
-        float y = LANE_TOP_Y + i * LANE_HEIGHT;
-        DrawLineEx({0.0f, y}, {LANE_LEFT_X, y}, 2.0f, ColorAlpha(BLACK, 0.2f));
-        DrawLineEx({LANE_RIGHT_X, y}, {static_cast<float>(SCREEN_WIDTH), y}, 2.0f, ColorAlpha(BLACK, 0.2f));
-    }
-
-    // 5 Horizontal Pasture Lanes
+    // 3. Lush 5-Lane Sunlit Rodeo Pasture
     for (int lane = 0; lane < LANE_COUNT; ++lane) {
         float y = LANE_TOP_Y + lane * LANE_HEIGHT;
-        Color grassA = (lane % 2 == 0) ? Color{118, 196, 102, 255} : Color{106, 184, 92, 255};
-        Color grassB = (lane % 2 == 0) ? Color{110, 188, 96, 255} : Color{98, 176, 86, 255};
+        Color grassA = (lane % 2 == 0) ? Color{118, 204, 88, 255} : Color{104, 190, 78, 255};
+        Color grassB = (lane % 2 == 0) ? Color{108, 194, 80, 255} : Color{94, 180, 70, 255};
+        if (isSD) {
+            grassA = ColorLerp(grassA, {168, 134, 72, 255}, 0.22f);
+            grassB = ColorLerp(grassB, {154, 120, 62, 255}, 0.22f);
+        }
 
         DrawRectangle(static_cast<int>(LANE_LEFT_X), static_cast<int>(y),
                       static_cast<int>(arenaW), static_cast<int>(LANE_HEIGHT), grassA);
 
-        // Subtle mowed vertical turf stripes
-        constexpr int stripeW = 92;
+        // Crisp mowed vertical stadium turf stripes
+        constexpr int stripeW = 90;
         for (int sx = static_cast<int>(LANE_LEFT_X); sx < static_cast<int>(LANE_RIGHT_X); sx += stripeW * 2) {
             int w = std::min(stripeW, static_cast<int>(LANE_RIGHT_X) - sx);
             DrawRectangle(sx, static_cast<int>(y), w, static_cast<int>(LANE_HEIGHT), grassB);
         }
 
-        // Dirt hooves track down center of lane
-        DrawRectangle(static_cast<int>(LANE_LEFT_X), static_cast<int>(y + LANE_HEIGHT * 0.34f),
-                      static_cast<int>(arenaW), static_cast<int>(LANE_HEIGHT * 0.32f),
-                      ColorAlpha(Palette::PATH_BASE, 0.28f));
+        // Soft cast shadow beneath upper wooden fence rail (instant 2.5D depth!)
+        DrawRectangleGradientV(static_cast<int>(LANE_LEFT_X), static_cast<int>(y),
+                               static_cast<int>(arenaW), 11,
+                               ColorAlpha(Palette::INK, 0.20f), ColorAlpha(Palette::INK, 0.0f));
 
-        // Selected lane highlights for Tupi & Rara
+        // Soft organic golden-dirt hoof runway down center of each lane
+        DrawRectangle(static_cast<int>(LANE_LEFT_X), static_cast<int>(y + LANE_HEIGHT * 0.30f),
+                      static_cast<int>(arenaW), static_cast<int>(LANE_HEIGHT * 0.40f),
+                      ColorAlpha({224, 188, 132, 255}, 0.32f));
+        DrawRectangle(static_cast<int>(LANE_LEFT_X), static_cast<int>(y + LANE_HEIGHT * 0.39f),
+                      static_cast<int>(arenaW), static_cast<int>(LANE_HEIGHT * 0.22f),
+                      ColorAlpha({210, 168, 112, 255}, 0.28f));
+
+        // Little storybook grass blades & tiny clover flowers near rails
+        for (int g = 0; g < 6; ++g) {
+            float gx = LANE_LEFT_X + 68.0f + static_cast<float>(g) * 152.0f + static_cast<float>((lane * 29) % 34);
+            float gy = y + 14.0f + ((g % 2 == 0) ? 0.0f : LANE_HEIGHT - 26.0f);
+            DrawLineEx({gx, gy}, {gx - 3.0f, gy - 6.0f}, 1.8f, {64, 138, 48, 210});
+            DrawLineEx({gx, gy}, {gx + 3.0f, gy - 5.5f}, 1.8f, {74, 152, 54, 210});
+            if ((g + lane) % 3 == 0) {
+                DrawCircleV({gx + 5.0f, gy - 3.0f}, 2.4f, (lane % 2 == 0) ? Color{255, 242, 138, 220} : Color{255, 198, 224, 220});
+            }
+        }
+
+        // Active lane selection highlights & animated launch chevrons for Tupi & Rara
         if (tupi.selectedLane == lane) {
             DrawRectangleGradientH(static_cast<int>(LANE_LEFT_X), static_cast<int>(y + 4),
-                                   240, static_cast<int>(LANE_HEIGHT - 8),
-                                   ColorAlpha(Palette::TUPI_PRIMARY, 0.34f), ColorAlpha(Palette::TUPI_PRIMARY, 0.0f));
-            // Arrow indicator on Tupi's gate
+                                   250, static_cast<int>(LANE_HEIGHT - 8),
+                                   ColorAlpha(Palette::TUPI_PRIMARY, 0.38f), ColorAlpha(Palette::TUPI_PRIMARY, 0.0f));
             float cy = y + LANE_HEIGHT * 0.5f;
-            float pulse = std::sin(elapsedTime_ * 8.0f) * 3.5f;
-            DrawTriangle({LANE_LEFT_X + 26.0f + pulse, cy},
-                         {LANE_LEFT_X + 6.0f + pulse, cy - 14.0f},
-                         {LANE_LEFT_X + 6.0f + pulse, cy + 14.0f}, Palette::TUPI_PRIMARY);
+            float pulse = std::sin(elapsedTime_ * 8.5f) * 3.8f;
+            DrawTriangle({LANE_LEFT_X + 30.0f + pulse, cy},
+                         {LANE_LEFT_X + 8.0f + pulse, cy - 15.0f},
+                         {LANE_LEFT_X + 8.0f + pulse, cy + 15.0f}, Palette::INK);
+            DrawTriangle({LANE_LEFT_X + 27.0f + pulse, cy},
+                         {LANE_LEFT_X + 10.0f + pulse, cy - 12.0f},
+                         {LANE_LEFT_X + 10.0f + pulse, cy + 12.0f}, Palette::TUPI_PRIMARY);
         }
         if (rara.selectedLane == lane) {
-            DrawRectangleGradientH(static_cast<int>(LANE_RIGHT_X - 240), static_cast<int>(y + 4),
-                                   240, static_cast<int>(LANE_HEIGHT - 8),
-                                   ColorAlpha(Palette::RARA_PRIMARY, 0.0f), ColorAlpha(Palette::RARA_PRIMARY, 0.34f));
+            DrawRectangleGradientH(static_cast<int>(LANE_RIGHT_X - 250), static_cast<int>(y + 4),
+                                   250, static_cast<int>(LANE_HEIGHT - 8),
+                                   ColorAlpha(Palette::RARA_PRIMARY, 0.0f), ColorAlpha(Palette::RARA_PRIMARY, 0.38f));
             float cy = y + LANE_HEIGHT * 0.5f;
-            float pulse = std::sin(elapsedTime_ * 8.0f) * 3.5f;
-            DrawTriangle({LANE_RIGHT_X - 26.0f - pulse, cy},
-                         {LANE_RIGHT_X - 6.0f - pulse, cy + 14.0f},
-                         {LANE_RIGHT_X - 6.0f - pulse, cy - 14.0f}, Palette::RARA_PRIMARY);
+            float pulse = std::sin(elapsedTime_ * 8.5f) * 3.8f;
+            DrawTriangle({LANE_RIGHT_X - 30.0f - pulse, cy},
+                         {LANE_RIGHT_X - 8.0f - pulse, cy + 15.0f},
+                         {LANE_RIGHT_X - 8.0f - pulse, cy - 15.0f}, Palette::INK);
+            DrawTriangle({LANE_RIGHT_X - 27.0f - pulse, cy},
+                         {LANE_RIGHT_X - 10.0f - pulse, cy + 12.0f},
+                         {LANE_RIGHT_X - 10.0f - pulse, cy - 12.0f}, Palette::RARA_PRIMARY);
         }
 
-        // Lane number markers subtly near edges
+        // Crisp wooden lane number plaques
         char laneNum[8];
         std::snprintf(laneNum, sizeof(laneNum), "%d", lane + 1);
-        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_LEFT_X + 8), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
-        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_RIGHT_X - 18), static_cast<int>(y + 8), 14, ColorAlpha(WHITE, 0.45f));
+        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_LEFT_X + 9), static_cast<int>(y + 9), 14, ColorAlpha(WHITE, 0.62f));
+        UIHelper::DrawTextSmooth(laneNum, static_cast<int>(LANE_RIGHT_X - 19), static_cast<int>(y + 9), 14, ColorAlpha(WHITE, 0.62f));
     }
 
-    // Midfield dashed line
+    // 4. Midfield Chalk Line & Storybook Rodeo Star Medallion!
     float midX = (LANE_LEFT_X + LANE_RIGHT_X) * 0.5f;
-    for (float y = LANE_TOP_Y + 6.0f; y < LANE_TOP_Y + arenaH - 6.0f; y += 22.0f) {
-        DrawRectangle(static_cast<int>(midX - 2), static_cast<int>(y), 4, 12, ColorAlpha(WHITE, 0.35f));
+    float midY = LANE_TOP_Y + arenaH * 0.5f;
+    DrawCircleV({midX, midY}, 56.0f, ColorAlpha(WHITE, 0.14f));
+    DrawRing({midX, midY}, 50.0f, 55.0f, 0.0f, 360.0f, 32, ColorAlpha(WHITE, 0.30f));
+    UIHelper::DrawComicStarburst({midX, midY}, 14.0f, 32.0f, 5, -18.0f,
+                                 ColorAlpha(Palette::UI_GOLD, 0.24f), ColorAlpha(WHITE, 0.32f));
+    for (float y = LANE_TOP_Y + 8.0f; y < LANE_TOP_Y + arenaH - 8.0f; y += 22.0f) {
+        DrawRectangle(static_cast<int>(midX - 2), static_cast<int>(y), 4, 12, ColorAlpha(WHITE, 0.42f));
     }
 
-    // Wooden fence rails separating all 5 lanes + top/bottom borders
+    // 4b. Dynamic Rodeo Mud Patch Hazard (slows Small/Medium cows, Large/Rocket/Golden power through!)
+    const MudPatch& mud = sim_.GetMudPatch();
+    if (mud.active && mud.lane >= 0 && mud.lane < LANE_COUNT) {
+        float mudY = AduSapiSimulation::GetLaneCenterY(mud.lane) + 4.0f;
+        float fade = std::clamp(mud.timer / 1.5f, 0.0f, 1.0f);
+        float rx = mud.halfWidth;
+        float ry = LANE_HEIGHT * 0.37f;
+
+        // Organic layered mud puddles with wet specular sheen
+        DrawEllipse(static_cast<int>(mud.x), static_cast<int>(mudY + 3.0f),
+                    rx + 6.0f, ry + 4.0f, ColorAlpha({56, 36, 20, 255}, 0.85f * fade));
+        DrawEllipse(static_cast<int>(mud.x - rx * 0.42f), static_cast<int>(mudY - 4.0f),
+                    rx * 0.56f, ry * 0.82f, ColorAlpha({88, 56, 30, 255}, 0.92f * fade));
+        DrawEllipse(static_cast<int>(mud.x + rx * 0.38f), static_cast<int>(mudY + 4.0f),
+                    rx * 0.58f, ry * 0.84f, ColorAlpha({88, 56, 30, 255}, 0.92f * fade));
+        DrawEllipse(static_cast<int>(mud.x), static_cast<int>(mudY),
+                    rx * 0.92f, ry * 0.88f, ColorAlpha({104, 68, 36, 255}, 0.94f * fade));
+        DrawEllipse(static_cast<int>(mud.x - rx * 0.18f), static_cast<int>(mudY - ry * 0.25f),
+                    rx * 0.46f, ry * 0.34f, ColorAlpha({148, 104, 60, 255}, 0.65f * fade));
+
+        // Animated mud bubbles / wet ripples
+        for (int b = 0; b < 3; ++b) {
+            float phase = std::fmod(elapsedTime_ * 1.4f + b * 0.37f, 1.0f);
+            float bx = mud.x + (b - 1) * (rx * 0.45f);
+            float by = mudY + ((b % 2 == 0) ? -5.0f : 6.0f);
+            float br = 3.0f + phase * 7.5f;
+            DrawRing({bx, by}, br - 1.2f, br, 0.0f, 360.0f, 14,
+                     ColorAlpha({178, 134, 86, 255}, (1.0f - phase) * 0.72f * fade));
+        }
+
+        // Crisp readable hazard tag tucked along top edge of mud puddle
+        UIHelper::DrawCenteredOutlinedText("LUMPUR!", static_cast<int>(mud.x),
+                                           static_cast<int>(mudY - ry - 4.0f), 11,
+                                           ColorAlpha({255, 226, 152, 255}, fade),
+                                           ColorAlpha(Palette::INK, fade), 1);
+    }
+
+    // 5. Sudden Death Volumetric Golden-Crimson Stadium Floodlight Beams!
+    if (isSD) {
+        float sweep = std::sin(elapsedTime_ * 2.2f) * 85.0f;
+        DrawTriangle({LANE_LEFT_X + 60.0f, LANE_TOP_Y},
+                     {LANE_LEFT_X + 180.0f + sweep, LANE_TOP_Y + arenaH},
+                     {LANE_LEFT_X + 340.0f + sweep, LANE_TOP_Y + arenaH},
+                     ColorAlpha(Palette::UI_GOLD, 0.075f));
+        DrawTriangle({LANE_RIGHT_X - 60.0f, LANE_TOP_Y},
+                     {LANE_RIGHT_X - 340.0f - sweep, LANE_TOP_Y + arenaH},
+                     {LANE_RIGHT_X - 180.0f - sweep, LANE_TOP_Y + arenaH},
+                     ColorAlpha(Palette::UI_RED, 0.075f));
+    }
+
+    // 6. 3D-Beveled Wooden Rodeo Fence Rails + Rounded Posts with Iron Studs!
     for (int i = 0; i <= LANE_COUNT; ++i) {
         float y = LANE_TOP_Y + i * LANE_HEIGHT;
-        float thickness = (i == 0 || i == LANE_COUNT) ? 8.0f : 5.0f;
+        float thickness = (i == 0 || i == LANE_COUNT) ? 10.0f : 6.0f;
+        DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(y - thickness * 0.5f + 2.0f),
+                      static_cast<int>(arenaW + 12), static_cast<int>(thickness), ColorAlpha(Palette::INK, 0.35f));
         DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(y - thickness * 0.5f),
                       static_cast<int>(arenaW + 12), static_cast<int>(thickness), Palette::WOOD_DARK);
-        DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(y - thickness * 0.5f),
-                      static_cast<int>(arenaW + 12), static_cast<int>(thickness * 0.55f), Palette::WOOD_LIGHT);
+        DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(y - thickness * 0.5f + 1.0f),
+                      static_cast<int>(arenaW + 12), static_cast<int>(thickness * 0.52f), Palette::WOOD_LIGHT);
 
-        // Fence posts
         for (float px = LANE_LEFT_X; px <= LANE_RIGHT_X + 1.0f; px += 113.0f) {
-            DrawRectangle(static_cast<int>(px - 3), static_cast<int>(y - 6), 6, 12, Palette::WOOD_DARK);
+            float postR = (i == 0 || i == LANE_COUNT) ? 6.5f : 4.6f;
+            DrawCircleV({px, y}, postR + 1.4f, Palette::INK);
+            DrawCircleV({px, y}, postR, Palette::WOOD_MID);
+            DrawCircleV({px - 1.2f, y - 1.2f}, postR * 0.45f, {226, 174, 114, 255});
         }
     }
 
-    // Goal lines (Barn gates)
-    DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(LANE_TOP_Y), 8, static_cast<int>(arenaH), Palette::TUPI_PRIMARY);
-    DrawRectangle(static_cast<int>(LANE_RIGHT_X - 2), static_cast<int>(LANE_TOP_Y), 8, static_cast<int>(arenaH), Palette::RARA_PRIMARY);
+    // 7. Festive Swaying Rodeo Bunting Flags along the Top Arena Fence!
+    const Color flagCols[5] = {
+        Palette::TUPI_PRIMARY, Palette::UI_GOLD, Palette::RARA_PRIMARY,
+        Palette::TUPI_ACCENT,  Palette::UI_GREEN
+    };
+    const int flagCount = 24;
+    float flagStep = arenaW / static_cast<float>(flagCount);
+    for (int f = 0; f < flagCount; ++f) {
+        float fx0 = LANE_LEFT_X + f * flagStep;
+        float fx1 = fx0 + flagStep;
+        float fxMid = (fx0 + fx1) * 0.5f;
+        float sway = std::sin(elapsedTime_ * 3.8f + static_cast<float>(f) * 0.65f) * 2.2f;
+        DrawTriangle({fx0 + 3.0f, LANE_TOP_Y + 3.0f},
+                     {fxMid + sway, LANE_TOP_Y + 14.0f},
+                     {fx1 - 3.0f, LANE_TOP_Y + 3.0f},
+                     flagCols[f % 5]);
+        DrawLineEx({fx0 + 3.0f, LANE_TOP_Y + 3.0f}, {fxMid + sway, LANE_TOP_Y + 14.0f}, 1.3f, ColorAlpha(Palette::INK, 0.55f));
+        DrawLineEx({fx1 - 3.0f, LANE_TOP_Y + 3.0f}, {fxMid + sway, LANE_TOP_Y + 14.0f}, 1.3f, ColorAlpha(Palette::INK, 0.55f));
+    }
 
-    // Boost border glow along barn if player is currently boosting
-    if (tupi.boostTimer > 0.0f) {
-        float pulse = 0.45f + 0.35f * std::sin(elapsedTime_ * 16.0f);
-        DrawRectangleLinesEx({4.0f, LANE_TOP_Y + 4.0f, LANE_LEFT_X - 10.0f, arenaH - 8.0f}, 5.0f, ColorAlpha(Palette::UI_GOLD, pulse));
-    }
-    if (rara.boostTimer > 0.0f) {
-        float pulse = 0.45f + 0.35f * std::sin(elapsedTime_ * 16.0f);
-        DrawRectangleLinesEx({LANE_RIGHT_X + 6.0f, LANE_TOP_Y + 4.0f, SCREEN_WIDTH - LANE_RIGHT_X - 10.0f, arenaH - 8.0f}, 5.0f, ColorAlpha(Palette::UI_GOLD, pulse));
-    }
+    // 8. Heavy Iron-Banded Barn Goal Gates (with cast ground shadow onto pasture!)
+    DrawRectangleGradientH(static_cast<int>(LANE_LEFT_X + 2), static_cast<int>(LANE_TOP_Y), 14, static_cast<int>(arenaH),
+                           ColorAlpha(Palette::INK, 0.28f), ColorAlpha(Palette::INK, 0.0f));
+    DrawRectangleGradientH(static_cast<int>(LANE_RIGHT_X - 16), static_cast<int>(LANE_TOP_Y), 14, static_cast<int>(arenaH),
+                           ColorAlpha(Palette::INK, 0.0f), ColorAlpha(Palette::INK, 0.28f));
+
+    DrawRectangle(static_cast<int>(LANE_LEFT_X - 8), static_cast<int>(LANE_TOP_Y), 11, static_cast<int>(arenaH), Palette::INK);
+    DrawRectangle(static_cast<int>(LANE_LEFT_X - 6), static_cast<int>(LANE_TOP_Y + 2), 7, static_cast<int>(arenaH - 4), Palette::TUPI_PRIMARY);
+    DrawRectangle(static_cast<int>(LANE_RIGHT_X - 3), static_cast<int>(LANE_TOP_Y), 11, static_cast<int>(arenaH), Palette::INK);
+    DrawRectangle(static_cast<int>(LANE_RIGHT_X - 1), static_cast<int>(LANE_TOP_Y + 2), 7, static_cast<int>(arenaH - 4), Palette::RARA_PRIMARY);
 }
 
 void AduSapiScene::DrawCow(const CowEntity& cow, bool boosted) const {
     const bool isTupi = (cow.owner == PlayerId::Tupi);
+    const float dir = isTupi ? 1.0f : -1.0f;
+    const Vector2 cowPos{cow.x, AduSapiSimulation::GetLaneCenterY(cow.lane) + 5.0f};
+
+    // Dynamic comic speed-lines for Sapi Roket & glowing aura ring for Sapi Emas!
+    if (cow.type == CowType::Rocket && !cow.isClashing) {
+        for (int s = 0; s < 3; ++s) {
+            float oy = -14.0f + s * 11.0f;
+            float len = 24.0f + 12.0f * std::sin(elapsedTime_ * 24.0f + s * 1.9f);
+            Vector2 p0{cowPos.x - dir * (cow.halfWidth + 4.0f), cowPos.y + oy};
+            Vector2 p1{p0.x - dir * len, p0.y};
+            DrawLineEx(p0, p1, 3.0f, ColorAlpha({255, 212, 92, 255}, 0.85f));
+            DrawLineEx(p0, {p0.x - dir * len * 0.55f, p0.y}, 1.8f, ColorAlpha(WHITE, 0.90f));
+        }
+    } else if (cow.type == CowType::Golden) {
+        float pulse = 1.0f + 0.08f * std::sin(elapsedTime_ * 9.0f + cow.id);
+        DrawEllipse(static_cast<int>(cowPos.x), static_cast<int>(cowPos.y + 4.0f),
+                    cow.halfWidth * 1.18f * pulse, 28.0f * pulse, ColorAlpha(Palette::UI_GOLD, 0.22f));
+    }
+
     CowDrawParams params{};
-    params.pos = {cow.x, AduSapiSimulation::GetLaneCenterY(cow.lane) + 5.0f};
+    params.pos = cowPos;
     params.halfWidth = cow.halfWidth;
-    params.dir = isTupi ? 1.0f : -1.0f;
+    params.dir = dir;
     params.sizeClass = MapCowTypeToClass(cow.type);
     params.teamPrimary = isTupi ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     params.teamAccent  = isTupi ? Palette::TUPI_ACCENT : Palette::RARA_ACCENT;
@@ -536,9 +907,18 @@ void AduSapiScene::DrawClashBadges() const {
 }
 
 void AduSapiScene::DrawSideCharacters() const {
-    // Tupi on the left barn side
+    auto drawRodeoPedestal = [](Vector2 pos, Color teamCol) {
+        DrawEllipse(static_cast<int>(pos.x), static_cast<int>(pos.y + 8.0f), 36.0f, 13.0f, ColorAlpha(Palette::INK, 0.34f));
+        DrawEllipse(static_cast<int>(pos.x), static_cast<int>(pos.y + 4.0f), 33.0f, 11.0f, Palette::WOOD_DARK);
+        DrawEllipse(static_cast<int>(pos.x), static_cast<int>(pos.y + 1.0f), 30.0f, 9.5f, Palette::WOOD_LIGHT);
+        DrawEllipseLines(static_cast<int>(pos.x), static_cast<int>(pos.y + 1.0f), 30.0f, 9.5f, teamCol);
+    };
+
+    // Tupi on the left barn rodeo cheer platform
+    Vector2 tupiBase{104.0f, charDisplayY_[0]};
+    drawRodeoPedestal(tupiBase, Palette::TUPI_PRIMARY);
     CharacterVisualState tupiVS;
-    tupiVS.pos = {94.0f, charDisplayY_[0]};
+    tupiVS.pos = tupiBase;
     tupiVS.facing = {1.0f, 0.0f};
     tupiVS.walkPhase = charAnimPhase_[0];
     tupiVS.hopHeight = charHop_[0];
@@ -547,9 +927,11 @@ void AduSapiScene::DrawSideCharacters() const {
     tupiVS.showNameTag = false;
     CharacterRenderer::DrawCharacter(PlayerId::Tupi, tupiVS);
 
-    // Rara on the right barn side
+    // Rara on the right barn rodeo cheer platform
+    Vector2 raraBase{SCREEN_WIDTH - 104.0f, charDisplayY_[1]};
+    drawRodeoPedestal(raraBase, Palette::RARA_PRIMARY);
     CharacterVisualState raraVS;
-    raraVS.pos = {SCREEN_WIDTH - 94.0f, charDisplayY_[1]};
+    raraVS.pos = raraBase;
     raraVS.facing = {-1.0f, 0.0f};
     raraVS.walkPhase = charAnimPhase_[1];
     raraVS.hopHeight = charHop_[1];
@@ -561,44 +943,44 @@ void AduSapiScene::DrawSideCharacters() const {
 
 void AduSapiScene::DrawHUD(const InputManager& input) const {
     // Top player HUD panels
-    DrawPlayerHUD(PlayerId::Tupi, {14.0f, 10.0f, 526.0f, 142.0f}, false);
-    DrawPlayerHUD(PlayerId::Rara, {SCREEN_WIDTH - 540.0f, 10.0f, 526.0f, 142.0f}, true);
+    DrawPlayerHUD(PlayerId::Tupi, {14.0f, 8.0f, 526.0f, 134.0f}, false);
+    DrawPlayerHUD(PlayerId::Rara, {SCREEN_WIDTH - 540.0f, 8.0f, 526.0f, 134.0f}, true);
 
-    // Center title & match timer
-    Rectangle centerBox{556.0f, 12.0f, 168.0f, 136.0f};
+    // Center title & match timer (carved rodeo wood-and-gold plaque!)
+    Rectangle centerBox{556.0f, 8.0f, 168.0f, 132.0f};
     bool isSD = sim_.IsSuddenDeath();
-    UIHelper::DrawPanel(centerBox, isSD ? Color{64, 22, 30, 245} : Palette::UI_PANEL,
-                        isSD ? Palette::UI_RED : ColorAlpha(Palette::UI_GOLD, 0.75f), 0.18f, isSD ? 2.8f : 2.0f);
-    UIHelper::DrawCenteredTextShadow("ADU SAPI", SCREEN_WIDTH / 2, 22, 23, Palette::UI_GOLD);
+    UIHelper::DrawPanel(centerBox, isSD ? Color{68, 22, 30, 246} : Color{44, 34, 28, 244},
+                        isSD ? Palette::UI_RED : Palette::UI_GOLD, 0.18f, isSD ? 2.8f : 2.4f);
+    UIHelper::DrawCenteredOutlinedText("ADU SAPI", SCREEN_WIDTH / 2, 16, 23, Palette::UI_GOLD, Palette::INK, 2);
     if (isSD) {
-        UIHelper::DrawCenteredText("SUDDEN DEATH 2x!", SCREEN_WIDTH / 2, 49, 13, Palette::UI_RED);
+        UIHelper::DrawCenteredText("SUDDEN DEATH 2x!", SCREEN_WIDTH / 2, 44, 13, Palette::UI_RED);
     } else {
-        UIHelper::DrawCenteredText("5 JALUR", SCREEN_WIDTH / 2, 50, 13, Palette::UI_MUTED);
+        UIHelper::DrawCenteredText("STADION RODEO", SCREEN_WIDTH / 2, 44, 12, Palette::TUPI_SECONDARY);
     }
 
     int totalSec = static_cast<int>(sim_.GetMatchTime());
     char timerBuf[16];
     std::snprintf(timerBuf, sizeof(timerBuf), "%02d:%02d", totalSec / 60, totalSec % 60);
-    UIHelper::DrawCenteredText(timerBuf, SCREEN_WIDTH / 2, 72, 28, isSD ? Palette::UI_GOLD : WHITE);
+    UIHelper::DrawCenteredOutlinedText(timerBuf, SCREEN_WIDTH / 2, 66, 28, isSD ? Palette::UI_GOLD : WHITE, Palette::INK, 2);
 
-    UIHelper::DrawCenteredText("Start/Esc: Jeda", SCREEN_WIDTH / 2, 118, 12, Palette::UI_MUTED);
+    UIHelper::DrawCenteredText("2P COUCH | Esc: Jeda", SCREEN_WIDTH / 2, 112, 11, Palette::UI_MUTED);
 
-    // Bottom controls strip
+    // Bottom controls strip (Pure 2-Player Local Couch controls)
     const auto& p1 = input.GetState(PlayerId::Tupi);
     const auto& p2 = input.GetState(PlayerId::Rara);
-    Rectangle footer{14.0f, SCREEN_HEIGHT - 56.0f, SCREEN_WIDTH - 28.0f, 44.0f};
-    UIHelper::DrawPanel(footer, Palette::UI_PANEL, Palette::UI_BORDER, 0.35f, 1.5f);
+    Rectangle footer{14.0f, SCREEN_HEIGHT - 48.0f, SCREEN_WIDTH - 28.0f, 40.0f};
+    UIHelper::DrawPanel(footer, Color{34, 28, 24, 242}, ColorAlpha(Palette::UI_GOLD, 0.72f), 0.35f, 1.8f);
 
     std::string p1Hint = p1.gamepadConnected
-        ? ("P1 TUPI " + p1.controllerTag + ": D-Pad/Analog Jalur | [X] Kirim Sapi | [Kotak] Boost")
-        : "P1 TUPI [KB]: W/S Jalur | F Kirim Sapi | G Boost (+3 Bobot)";
+        ? ("P1 TUPI " + p1.controllerTag + ": D-Pad Jalur | [X] Kirim | [Kotak] Boost/Stampede")
+        : "P1 TUPI [KB]: W/S Jalur | F Kirim Sapi | G Boost / Stampede";
     std::string p2Hint = p2.gamepadConnected
-        ? ("P2 RARA " + p2.controllerTag + ": D-Pad/Analog Jalur | [X] Kirim Sapi | [Kotak] Boost")
-        : "P2 RARA [KB]: Atas/Bawah Jalur | K Kirim Sapi | L Boost (+3 Bobot)";
+        ? ("P2 RARA " + p2.controllerTag + ": D-Pad Jalur | [X] Kirim | [Kotak] Boost/Stampede")
+        : "P2 RARA [KB]: Atas/Bawah Jalur | K Kirim Sapi | L Boost / Stampede";
 
-    UIHelper::DrawTextSmooth(p1Hint.c_str(), 32, SCREEN_HEIGHT - 42, 14, Palette::TUPI_SECONDARY);
-    int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
-    UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 32 - p2W, SCREEN_HEIGHT - 42, 14, Palette::RARA_SECONDARY);
+    UIHelper::DrawTextSmooth(p1Hint.c_str(), 30, SCREEN_HEIGHT - 35, 13, Palette::TUPI_SECONDARY);
+    int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 13);
+    UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 30 - p2W, SCREEN_HEIGHT - 35, 13, Palette::RARA_SECONDARY);
 }
 
 void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRight) const {
@@ -609,19 +991,19 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
     const Color lightAccent = isTupi ? Palette::TUPI_SECONDARY : Palette::RARA_SECONDARY;
 
     Color panelBorder = (p.hurtFlash > 0.1f) ? Palette::UI_RED : accent;
-    UIHelper::DrawPanel(area, Palette::UI_PANEL, panelBorder, 0.14f, 2.5f);
+    UIHelper::DrawPanel(area, Color{32, 34, 46, 242}, panelBorder, 0.14f, 2.5f);
 
-    // 1. Top row: Name + HP Bar
-    float hpBarW = 340.0f;
+    // 1. Top row: Symmetric Name + HP Bar for both couch players
+    const float hpBarW = 340.0f;
     float hpBarX = alignRight ? (area.x + 14.0f) : (area.x + area.width - hpBarW - 14.0f);
-    Rectangle hpRect{hpBarX, area.y + 12.0f, hpBarW, 28.0f};
+    Rectangle hpRect{hpBarX, area.y + 10.0f, hpBarW, 26.0f};
 
     const char* pTitle = isTupi ? "P1 TUPI" : "P2 RARA";
     if (!alignRight) {
-        UIHelper::DrawTextSmooth(pTitle, static_cast<int>(area.x + 16), static_cast<int>(area.y + 15), 22, accent);
+        UIHelper::DrawOutlinedText(pTitle, static_cast<int>(area.x + 16), static_cast<int>(area.y + 12), 21, accent, Palette::INK, 2);
     } else {
-        int tw = UIHelper::MeasureTextSmooth(pTitle, 22);
-        UIHelper::DrawTextSmooth(pTitle, static_cast<int>(area.x + area.width - tw - 16), static_cast<int>(area.y + 15), 22, accent);
+        int tw = UIHelper::MeasureTextSmooth(pTitle, 21);
+        UIHelper::DrawOutlinedText(pTitle, static_cast<int>(area.x + area.width - tw - 14), static_cast<int>(area.y + 12), 21, accent, Palette::INK, 2);
     }
 
     char hpBuf[32];
@@ -630,9 +1012,9 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
     UIHelper::DrawProgressBar(hpRect, displayHp_[idx] / static_cast<float>(MAX_HP),
                               hpCol, {20, 26, 36, 230}, WHITE, hpBuf);
 
-    // 2. Bottom row: Current Cow + Next Cow + Boost Cooldown
-    float rowY = area.y + 50.0f;
-    float rowH = 82.0f;
+    // 2. Bottom row: Current Cow + Next Cow + Boost & Stampede Ulti Box
+    float rowY = area.y + 44.0f;
+    float rowH = 80.0f;
 
     const CowSpec& curSpec = GetCowSpec(p.currentCow);
     const CowSpec& nxtSpec = GetCowSpec(p.nextCow);
@@ -673,36 +1055,52 @@ void AduSapiScene::DrawPlayerHUD(PlayerId player, Rectangle area, bool alignRigh
     UIHelper::DrawCenteredText(nxtBuf, static_cast<int>(nxtBox.x + nxtBox.width * 0.5f),
                                static_cast<int>(nxtBox.y + 64), 12, Palette::UI_TEXT);
 
-    // Boost Box
+    // Boost + Super Stampede Ulti Box
+    bool stampedeReady = (p.stampedeCharge >= 100.0f);
     bool boostActive = (p.boostTimer > 0.0f);
     bool boostReady = (p.boostCooldown <= 0.0f);
-    Color boostBorder = boostActive ? Palette::UI_GOLD : (boostReady ? Palette::UI_GREEN : Palette::UI_BORDER);
-    UIHelper::DrawPanel(boostBox, boostActive ? Color{78, 62, 24, 235} : Palette::UI_PANEL_LIGHT, boostBorder, 0.18f, 2.0f);
+    float pulse = 0.5f + 0.5f * std::sin(elapsedTime_ * 9.0f);
 
-    UIHelper::DrawCenteredText("BOOST DORONG", static_cast<int>(boostBox.x + boostBox.width * 0.5f),
-                               static_cast<int>(boostBox.y + 8), 11, boostActive ? Palette::UI_GOLD : Palette::UI_MUTED);
+    Color boxBg = stampedeReady
+        ? Color{static_cast<unsigned char>(92 + static_cast<int>(pulse * 26)),
+                static_cast<unsigned char>(64 + static_cast<int>(pulse * 18)), 16, 244}
+        : (boostActive ? Color{78, 62, 24, 235} : Palette::UI_PANEL_LIGHT);
+    Color boxBorder = stampedeReady ? Palette::UI_GOLD
+                    : (boostActive ? Palette::UI_GOLD : (boostReady ? Palette::UI_GREEN : Palette::UI_BORDER));
+    UIHelper::DrawPanel(boostBox, boxBg, boxBorder, 0.18f, stampedeReady ? 2.8f : 2.0f);
 
-    Rectangle boostBar{boostBox.x + 10.0f, boostBox.y + 46.0f, boostBox.width - 20.0f, 22.0f};
-    if (boostActive) {
-        char buf[24];
-        std::snprintf(buf, sizeof(buf), "AKTIF %.1fs", p.boostTimer);
-        UIHelper::DrawCenteredText("+3 BOBOT!", static_cast<int>(boostBox.x + boostBox.width * 0.5f),
-                                   static_cast<int>(boostBox.y + 24), 15, Palette::UI_GOLD);
-        UIHelper::DrawProgressBar(boostBar, p.boostTimer / BOOST_DURATION, Palette::UI_GOLD,
-                                  {24, 28, 38, 220}, WHITE, buf);
-    } else if (boostReady) {
-        UIHelper::DrawCenteredText("SIAP!", static_cast<int>(boostBox.x + boostBox.width * 0.5f),
-                                   static_cast<int>(boostBox.y + 24), 16, Palette::UI_GREEN);
-        UIHelper::DrawProgressBar(boostBar, 1.0f, Palette::UI_GREEN,
-                                  {24, 28, 38, 220}, WHITE, "AKSI 2");
+    int boxCx = static_cast<int>(boostBox.x + boostBox.width * 0.5f);
+    if (stampedeReady) {
+        UIHelper::DrawCenteredOutlinedText("STAMPEDE SIAP!", boxCx, static_cast<int>(boostBox.y + 7), 12, Palette::UI_GOLD, Palette::INK, 1);
+        UIHelper::DrawCenteredOutlinedText("3 JALUR!", boxCx, static_cast<int>(boostBox.y + 25), 18, WHITE, Palette::INK, 2);
+        Rectangle ultBar{boostBox.x + 10.0f, boostBox.y + 51.0f, boostBox.width - 20.0f, 20.0f};
+        UIHelper::DrawProgressBar(ultBar, 1.0f, Palette::UI_GOLD, {28, 20, 12, 230}, WHITE, "TEKAN AKSI 2!");
     } else {
-        char buf[24];
-        std::snprintf(buf, sizeof(buf), "%.1fs", p.boostCooldown);
-        UIHelper::DrawCenteredText("COOLDOWN", static_cast<int>(boostBox.x + boostBox.width * 0.5f),
-                                   static_cast<int>(boostBox.y + 25), 13, Palette::UI_MUTED);
-        float pct = 1.0f - (p.boostCooldown / BOOST_COOLDOWN);
-        UIHelper::DrawProgressBar(boostBar, pct, Palette::UI_AMBER,
-                                  {24, 28, 38, 220}, ColorAlpha(WHITE, 0.4f), buf);
+        UIHelper::DrawCenteredText("BOOST & ULTI", boxCx, static_cast<int>(boostBox.y + 5), 10,
+                                   boostActive ? Palette::UI_GOLD : Palette::UI_MUTED);
+        Rectangle boostBar{boostBox.x + 10.0f, boostBox.y + 22.0f, boostBox.width - 20.0f, 18.0f};
+        if (boostActive) {
+            char buf[24];
+            std::snprintf(buf, sizeof(buf), "+3 AKTIF %.1fs", p.boostTimer);
+            UIHelper::DrawProgressBar(boostBar, p.boostTimer / BOOST_DURATION, Palette::UI_GOLD,
+                                      {24, 28, 38, 220}, WHITE, buf);
+        } else if (boostReady) {
+            UIHelper::DrawProgressBar(boostBar, 1.0f, Palette::UI_GREEN,
+                                      {24, 28, 38, 220}, WHITE, "BOOST SIAP!");
+        } else {
+            char buf[24];
+            std::snprintf(buf, sizeof(buf), "CD %.1fs", p.boostCooldown);
+            float pct = 1.0f - (p.boostCooldown / BOOST_COOLDOWN);
+            UIHelper::DrawProgressBar(boostBar, pct, Palette::UI_AMBER,
+                                      {24, 28, 38, 220}, ColorAlpha(WHITE, 0.45f), buf);
+        }
+
+        // Super Stampede Ulti charge bar at bottom of Boost Box
+        char ultBuf[28];
+        std::snprintf(ultBuf, sizeof(ultBuf), "STAMPEDE %d%%", static_cast<int>(p.stampedeCharge));
+        Rectangle ultBar{boostBox.x + 10.0f, boostBox.y + 49.0f, boostBox.width - 20.0f, 20.0f};
+        UIHelper::DrawProgressBar(ultBar, p.stampedeCharge / 100.0f, accent,
+                                  {20, 22, 32, 230}, Palette::UI_GOLD, ultBuf);
     }
 }
 
@@ -726,27 +1124,27 @@ void AduSapiScene::DrawVictoryOverlay() const {
     Color winColor = tupiWon ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY;
     const char* title = tupiWon ? "TUPI MENANG!" : "RARA MENANG!";
 
-    Rectangle modal{SCREEN_WIDTH * 0.5f - 310.0f, 108.0f, 620.0f, 504.0f};
+    Rectangle modal{SCREEN_WIDTH * 0.5f - 320.0f, 82.0f, 640.0f, 562.0f};
     UIHelper::DrawPanel(modal, Palette::UI_PANEL, winColor, 0.10f, 3.5f);
 
-    UIHelper::DrawTrophyIcon({modal.x + 68.0f, 160.0f}, 1.35f, Palette::UI_GOLD);
-    UIHelper::DrawTrophyIcon({modal.x + modal.width - 68.0f, 160.0f}, 1.35f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + 68.0f, 134.0f}, 1.35f, Palette::UI_GOLD);
+    UIHelper::DrawTrophyIcon({modal.x + modal.width - 68.0f, 134.0f}, 1.35f, Palette::UI_GOLD);
 
-    UIHelper::DrawCenteredTextShadow(title, SCREEN_WIDTH / 2, 136, 44, winColor);
-    UIHelper::DrawCenteredText("Juara Adu Sapi 5 Jalur!", SCREEN_WIDTH / 2, 186, 18, Palette::UI_GOLD);
+    UIHelper::DrawCenteredTextShadow(title, SCREEN_WIDTH / 2, 108, 44, winColor);
+    UIHelper::DrawCenteredText("Juara Adu Sapi Stadion Rodeo!", SCREEN_WIDTH / 2, 158, 17, Palette::UI_GOLD);
 
     // Winner character celebrating
     CharacterVisualState winChar;
-    winChar.pos = {SCREEN_WIDTH * 0.5f, 306.0f};
+    winChar.pos = {SCREEN_WIDTH * 0.5f, 272.0f};
     winChar.facing = {0.0f, 1.0f};
     winChar.walkPhase = elapsedTime_ * 1.4f;
     winChar.hopHeight = std::fabs(std::sin(elapsedTime_ * 6.0f)) * 18.0f;
     winChar.emoteTimer = 1.0f;
-    winChar.scale = 1.42f;
+    winChar.scale = 1.36f;
     winChar.showNameTag = false;
     CharacterRenderer::DrawCharacter(winner, winChar);
 
-    // Crisp stat pills
+    // Crisp match stat pills
     const auto& p1 = sim_.GetPlayer(PlayerId::Tupi);
     const auto& p2 = sim_.GetPlayer(PlayerId::Rara);
     char p1Val[32], p2Val[32], timeVal[32];
@@ -755,18 +1153,28 @@ void AduSapiScene::DrawVictoryOverlay() const {
     int secs = static_cast<int>(sim_.GetMatchTime());
     std::snprintf(timeVal, sizeof(timeVal), "%02d:%02d", secs / 60, secs % 60);
 
-    UIHelper::DrawStatPill({modal.x + 28.0f, 344.0f, 198.0f, 48.0f}, "P1 TUPI", p1Val, Palette::TUPI_PRIMARY);
-    UIHelper::DrawStatPill({modal.x + 236.0f, 344.0f, 148.0f, 48.0f}, "DURASI", timeVal, Palette::UI_GOLD);
-    UIHelper::DrawStatPill({modal.x + 394.0f, 344.0f, 198.0f, 48.0f}, "P2 RARA", p2Val, Palette::RARA_PRIMARY);
+    UIHelper::DrawStatPill({modal.x + 26.0f, 312.0f, 206.0f, 46.0f}, "P1 TUPI", p1Val, Palette::TUPI_PRIMARY);
+    UIHelper::DrawStatPill({modal.x + 242.0f, 312.0f, 156.0f, 46.0f}, "DURASI", timeVal, Palette::UI_GOLD);
+    UIHelper::DrawStatPill({modal.x + 408.0f, 312.0f, 206.0f, 46.0f}, "P2 RARA", p2Val, Palette::RARA_PRIMARY);
+
+    // Persistent 2P Rivalry Scoreboard + Shared Bintang Taman Reward Pill!
+    const auto& save = SaveManager::Get();
+    char rivalBuf[64], starBuf[64];
+    std::snprintf(rivalBuf, sizeof(rivalBuf), "TUPI %d  -  %d RARA",
+                  save.stats.aduSapiTupiWins, save.stats.aduSapiRaraWins);
+    std::snprintf(starBuf, sizeof(starBuf), "+15 BINTANG! (Total: %d)", save.playgroundStars);
+
+    UIHelper::DrawStatPill({modal.x + 26.0f, 370.0f, 314.0f, 48.0f}, "RIVALITAS ADU SAPI", rivalBuf, winColor);
+    UIHelper::DrawStatPill({modal.x + 350.0f, 370.0f, 264.0f, 48.0f}, "HADIAH BINTANG TAMAN", starBuf, Palette::UI_GOLD);
 
     const char* options[2] = {"Main Lagi (Rematch)", "Kembali ke Playground"};
     for (int i = 0; i < 2; ++i) {
-        Rectangle btn{modal.x + 96.0f, 418.0f + i * 68.0f, modal.width - 192.0f, 52.0f};
+        Rectangle btn{modal.x + 100.0f, 474.0f + i * 64.0f, modal.width - 200.0f, 50.0f};
         UIHelper::DrawMenuButton(btn, options[i], i == victorySelection_, winColor, elapsedTime_);
     }
 
     UIHelper::DrawCenteredText("Atas/Bawah: Pilih   |   A / F / K / Enter: Konfirmasi",
-                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + modal.height - 26.0f),
+                               SCREEN_WIDTH / 2, static_cast<int>(modal.y + modal.height - 24.0f),
                                13, Palette::UI_MUTED);
 }
 

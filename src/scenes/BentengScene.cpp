@@ -92,6 +92,7 @@ void BentengScene::Reset() {
     visualTime_ = 0.0f;
     shakeTimer_ = 0.0f;
     shakeIntensity_ = 0.0f;
+    bossSlowMoTimer_ = 0.0f;
     confettiTimer_ = 0.0f;
     menuInputGuard_ = 0.22f;
     endInputGuard_ = 0.45f;
@@ -99,6 +100,7 @@ void BentengScene::Reset() {
     waveBannerTitle_.clear();
     waveBannerSub_.clear();
     resultRecorded_ = false;
+    lastStarsEarned_ = 0;
     prevPhase_ = MatchPhase::WeaponSelect;
     endSelection_ = 0;
 }
@@ -119,6 +121,11 @@ void BentengScene::QuickStartWave(int wave) {
     p2.materials = 29;
 
     sim_.JumpToWave(wave);
+    // Position Tupi & Rara within Buddy Link range & showcase Kombo Berdua ready!
+    p1.pos = {FORTRESS_POS.x - 94.0f, FORTRESS_POS.y + 42.0f};
+    p2.pos = {FORTRESS_POS.x + 94.0f, FORTRESS_POS.y + 42.0f};
+    sim_.SetBuddyComboMeter(wave >= TARGET_WAVES ? BUDDY_COMBO_MAX : 72.0f);
+
     // Spawn extra enemies around arena so live combat looks immediately lively
     sim_.SpawnEnemyDirect(EnemyType::Swarm, {300.0f, 260.0f});
     sim_.SpawnEnemyDirect(EnemyType::Raider, {960.0f, 250.0f});
@@ -133,7 +140,7 @@ void BentengScene::QuickStartWave(int wave) {
     waveBannerTimer_ = 2.4f;
     if (wave == TARGET_WAVES) {
         waveBannerTitle_ = "WAVE 6 - BOS RAJA KEPUNG!";
-        waveBannerSub_ = "Kalahkan Boss atau bertahan hingga waktu habis!";
+        waveBannerSub_ = "Kalahkan Boss & gunakan KOMBO BERDUA (G/L)!";
         waveBannerColor_ = Palette::UI_RED;
     } else {
         waveBannerTitle_ = "WAVE " + std::to_string(wave) + " / " + std::to_string(TARGET_WAVES);
@@ -176,6 +183,11 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
     if (waveBannerTimer_ > 0.0f) {
         waveBannerTimer_ = std::max(0.0f, waveBannerTimer_ - dt);
     }
+    float simDt = dt;
+    if (bossSlowMoTimer_ > 0.0f) {
+        bossSlowMoTimer_ = std::max(0.0f, bossSlowMoTimer_ - dt);
+        simDt = dt * 0.28f;
+    }
 
     // Detect phase transitions for input guards, banners & audio
     if (sim_.GetPhase() != prevPhase_) {
@@ -194,7 +206,7 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
                 AudioManager::PlaySfx(SfxType::AttractionEnter);
             } else {
                 waveBannerTitle_ = "WAVE " + std::to_string(w) + " / " + std::to_string(TARGET_WAVES);
-                waveBannerSub_ = (w == 3) ? "Waspada! Musuh Penembak Spitter muncul!" : "Auto-Attack aktif! Kumpulkan Material hijau!";
+                waveBannerSub_ = (w == 3) ? "Waspada! Musuh Penembak Spitter muncul!" : "Auto-Attack aktif! Dekat rekan = Ikatan Sahabat!";
                 waveBannerColor_ = Palette::UI_GOLD;
                 AudioManager::PlaySfx(SfxType::AttractionEnter);
             }
@@ -227,8 +239,10 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
         if (!resultRecorded_) {
             if (sim_.GetPhase() == MatchPhase::Victory) {
                 manager.RecordBentengWin();
+                lastStarsEarned_ = manager.GetLastStarsEarned();
                 AudioManager::PlaySfx(SfxType::MatchVictory);
             } else {
+                lastStarsEarned_ = 0;
                 AudioManager::PlaySfx(SfxType::HazardBuzz);
             }
             resultRecorded_ = true;
@@ -297,6 +311,7 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
         cmd.move = s.move;
         cmd.dashPressed = s.action1Pressed;
         cmd.repairHeld = s.action2Down;
+        cmd.comboPressed = s.action2Pressed;
         cmd.leftPressed = s.leftPressed;
         cmd.rightPressed = s.rightPressed;
         cmd.upPressed = s.upPressed;
@@ -307,7 +322,7 @@ void BentengScene::Update(float dt, const InputManager& input, SceneManager& man
     };
 
     MatchPhase phaseBefore = sim_.GetPhase();
-    sim_.Update(dt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
+    sim_.Update(simDt, makeCmd(PlayerId::Tupi), makeCmd(PlayerId::Rara));
 
     if (phaseBefore == MatchPhase::WeaponSelect) {
         if (sim_.GetHero(PlayerId::Tupi).weaponSelectCursor != prevW0 ||
@@ -474,9 +489,11 @@ void BentengScene::ProcessSimEvents() {
                 int cnt = (ev.enemyType == EnemyType::Boss) ? 40 : (ev.enemyType == EnemyType::Brute ? 18 : 10);
                 particles_.EmitBurst(ev.pos, col, cnt, 45.0f, 220.0f, 3.0f, 7.5f, 0.55f, ParticleShape::Circle);
                 if (ev.enemyType == EnemyType::Boss) {
-                    particles_.EmitRing(ev.pos, Palette::UI_GOLD, 20.0f, 180.0f, 0.7f);
-                    shakeTimer_ = 0.35f;
-                    shakeIntensity_ = 10.0f;
+                    particles_.EmitRing(ev.pos, Palette::UI_GOLD, 20.0f, 195.0f, 0.75f);
+                    particles_.EmitRing(ev.pos, Palette::RARA_PRIMARY, 14.0f, 145.0f, 0.55f);
+                    shakeTimer_ = 0.42f;
+                    shakeIntensity_ = 11.0f;
+                    bossSlowMoTimer_ = 0.85f;
                     AudioManager::PlaySfx(SfxType::MatchVictory);
                 } else {
                     AudioManager::PlaySfx(SfxType::EnemyPop);
@@ -523,15 +540,15 @@ void BentengScene::ProcessSimEvents() {
             }
 
             case SimEventType::PlayerRevived: {
-                particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 20, 60.0f, 200.0f, 4.0f, 8.0f, 0.6f, ParticleShape::Star);
-                particles_.EmitRing(ev.pos, Palette::UI_GREEN, 10.0f, 64.0f, 0.45f);
+                particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 24, 60.0f, 220.0f, 4.0f, 8.5f, 0.65f, ParticleShape::Star);
+                particles_.EmitRing(ev.pos, Palette::UI_GREEN, 12.0f, 130.0f, 0.50f);
                 AudioManager::PlaySfx(SfxType::ReviveChime);
                 FloatingText ft;
                 ft.pos = {ev.pos.x, ev.pos.y - 44.0f};
-                ft.text = "BANGKIT!";
+                ft.text = "BANGKIT! (+35 KOMBO)";
                 ft.color = Palette::UI_GREEN;
-                ft.fontSize = 22;
-                ft.maxLife = 1.0f;
+                ft.fontSize = 20;
+                ft.maxLife = 1.1f;
                 ft.life = ft.maxLife;
                 floatingTexts_.push_back(ft);
                 break;
@@ -600,6 +617,25 @@ void BentengScene::ProcessSimEvents() {
             case SimEventType::WeaponMerged:
                 AudioManager::PlaySfx(SfxType::LevelUp);
                 break;
+
+            case SimEventType::BuddyComboTriggered: {
+                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 24.0f, BUDDY_NOVA_RADIUS, 0.65f);
+                particles_.EmitRing(ev.pos, Palette::RARA_PRIMARY, 18.0f, BUDDY_NOVA_RADIUS * 0.78f, 0.50f);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 34, 80.0f, 320.0f, 4.5f, 9.5f, 0.75f, ParticleShape::Star);
+                particles_.EmitBurst(ev.pos, Palette::TUPI_PRIMARY, 20, 70.0f, 260.0f, 4.0f, 8.0f, 0.65f, ParticleShape::Star);
+                AudioManager::PlaySfx(SfxType::LevelUp);
+                shakeTimer_ = 0.36f;
+                shakeIntensity_ = 9.5f;
+                FloatingText ft;
+                ft.pos = {ev.pos.x, ev.pos.y - 46.0f};
+                ft.text = "KOMBO BERDUA! NOVA SAHABAT!";
+                ft.color = Palette::UI_GOLD;
+                ft.fontSize = 24;
+                ft.maxLife = 1.45f;
+                ft.life = ft.maxLife;
+                floatingTexts_.push_back(ft);
+                break;
+            }
         }
     }
 }
@@ -701,36 +737,123 @@ void BentengScene::Draw(const InputManager& input) const {
 
 void BentengScene::DrawArena() const {
     Rectangle arena{ARENA_LEFT, ARENA_TOP, ARENA_RIGHT - ARENA_LEFT, ARENA_BOTTOM - ARENA_TOP};
-    DrawRectangleRec(arena, {66, 118, 78, 255});
+
+    // 1. Hand-painted 2.5D storybook castle meadow gradient + soft organic moss patches
+    DrawRectangleGradientV(static_cast<int>(arena.x), static_cast<int>(arena.y),
+                           static_cast<int>(arena.width), static_cast<int>(arena.height),
+                           {68, 122, 76, 255}, {52, 102, 64, 255});
 
     constexpr int tile = 64;
     for (int y = static_cast<int>(ARENA_TOP); y < static_cast<int>(ARENA_BOTTOM); y += tile) {
         for (int x = static_cast<int>(ARENA_LEFT); x < static_cast<int>(ARENA_RIGHT); x += tile) {
-            if (((x / tile) + (y / tile)) % 2 == 0) {
+            int tx = x / tile;
+            int ty = y / tile;
+            if ((tx + ty) % 2 == 0) {
                 int w = std::min(tile, static_cast<int>(ARENA_RIGHT) - x);
                 int h = std::min(tile, static_cast<int>(ARENA_BOTTOM) - y);
-                DrawRectangle(x, y, w, h, {74, 128, 84, 255});
+                DrawRectangle(x, y, w, h, ColorAlpha({84, 144, 88, 255}, 0.36f));
+            }
+            // Subtle grass blades & pebble accents in courtyard meadow
+            if (((tx * 13 + ty * 7) % 5) == 0 && x > ARENA_LEFT + 40 && x < ARENA_RIGHT - 40) {
+                float gx = static_cast<float>(x + 22);
+                float gy = static_cast<float>(y + 34);
+                float sway = std::sin(visualTime_ * 2.2f + gx * 0.04f) * 1.8f;
+                DrawLineEx({gx, gy}, {gx - 4.0f + sway, gy - 8.0f}, 2.0f, ColorAlpha({126, 198, 104, 255}, 0.45f));
+                DrawLineEx({gx, gy}, {gx + 3.5f + sway, gy - 7.0f}, 2.0f, ColorAlpha({104, 174, 88, 255}, 0.45f));
             }
         }
     }
 
-    // Cardinal stone road approaches
-    Color roadCol = {144, 138, 122, 110};
-    DrawRectangle(static_cast<int>(FORTRESS_POS.x - 30), static_cast<int>(ARENA_TOP), 60, static_cast<int>(arena.height), roadCol);
-    DrawRectangle(static_cast<int>(ARENA_LEFT), static_cast<int>(FORTRESS_POS.y - 30), static_cast<int>(arena.width), 60, roadCol);
-
-    // Central stone courtyard circle
-    DrawCircleV(FORTRESS_POS, REPAIR_RADIUS, ColorAlpha({178, 174, 158, 255}, 0.28f));
-    DrawCircleLinesV(FORTRESS_POS, REPAIR_RADIUS, ColorAlpha(WHITE, 0.22f));
-
-    if (sim_.GetFortressHp() < sim_.GetFortressMaxHp()) {
-        bool anyRepairing = sim_.GetHero(PlayerId::Tupi).isRepairing || sim_.GetHero(PlayerId::Rara).isRepairing;
-        float pulse = 0.35f + 0.25f * std::sin(visualTime_ * (anyRepairing ? 10.0f : 4.0f));
-        Color ringCol = anyRepairing ? Palette::UI_GREEN : ColorAlpha(Palette::UI_GOLD, 0.7f);
-        DrawRing(FORTRESS_POS, REPAIR_RADIUS - 3.0f, REPAIR_RADIUS, 0.0f, 360.0f, 48, ColorAlpha(ringCol, pulse));
+    // 2. Cardinal Hand-Painted Castle Cobblestone Roads with Curbstone Borders!
+    Color roadBorder = {92, 88, 80, 210};
+    Color roadFill   = {148, 142, 128, 185};
+    Color flagLight  = {174, 168, 152, 140};
+    // Vertical stone causeway
+    DrawRectangle(static_cast<int>(FORTRESS_POS.x - 35), static_cast<int>(ARENA_TOP), 70, static_cast<int>(arena.height), roadBorder);
+    DrawRectangle(static_cast<int>(FORTRESS_POS.x - 30), static_cast<int>(ARENA_TOP), 60, static_cast<int>(arena.height), roadFill);
+    // Horizontal stone causeway
+    DrawRectangle(static_cast<int>(ARENA_LEFT), static_cast<int>(FORTRESS_POS.y - 35), static_cast<int>(arena.width), 70, roadBorder);
+    DrawRectangle(static_cast<int>(ARENA_LEFT), static_cast<int>(FORTRESS_POS.y - 30), static_cast<int>(arena.width), 60, roadFill);
+    // Individual flagstone slabs along cardinal causeways
+    for (int y = static_cast<int>(ARENA_TOP) + 12; y < static_cast<int>(ARENA_BOTTOM) - 12; y += 34) {
+        if (std::fabs(static_cast<float>(y) - FORTRESS_POS.y) < REPAIR_RADIUS - 8.0f) continue;
+        DrawRectangleRounded({FORTRESS_POS.x - 24.0f, static_cast<float>(y), 21.0f, 24.0f}, 0.22f, 4, flagLight);
+        DrawRectangleRounded({FORTRESS_POS.x + 3.0f, static_cast<float>(y + 8), 21.0f, 22.0f}, 0.22f, 4, flagLight);
+    }
+    for (int x = static_cast<int>(ARENA_LEFT) + 16; x < static_cast<int>(ARENA_RIGHT) - 16; x += 38) {
+        if (std::fabs(static_cast<float>(x) - FORTRESS_POS.x) < REPAIR_RADIUS - 8.0f) continue;
+        DrawRectangleRounded({static_cast<float>(x), FORTRESS_POS.y - 24.0f, 28.0f, 20.0f}, 0.22f, 4, flagLight);
+        DrawRectangleRounded({static_cast<float>(x + 10), FORTRESS_POS.y + 3.0f, 26.0f, 20.0f}, 0.22f, 4, flagLight);
     }
 
-    DrawRectangleLinesEx(arena, 4.0f, {52, 68, 84, 255});
+    // 3. Central Stone Courtyard Circle & Glowing Carved Protective Rune Circle!
+    DrawCircleV({FORTRESS_POS.x + 3.0f, FORTRESS_POS.y + 5.0f}, REPAIR_RADIUS + 6.0f, ColorAlpha(Palette::INK, 0.22f));
+    DrawCircleV(FORTRESS_POS, REPAIR_RADIUS + 4.0f, {108, 106, 98, 220});
+    DrawCircleV(FORTRESS_POS, REPAIR_RADIUS, {164, 160, 146, 215});
+    DrawCircleV(FORTRESS_POS, REPAIR_RADIUS - 14.0f, {146, 144, 134, 180});
+
+    // Rotating glowing magical protective rune ring around the Fortress!
+    bool anyRepairing = sim_.GetHero(PlayerId::Tupi).isRepairing || sim_.GetHero(PlayerId::Rara).isRepairing;
+    bool fortDamaged = sim_.GetFortressHp() < sim_.GetFortressMaxHp();
+    float runePulse = 0.42f + 0.28f * std::sin(visualTime_ * (anyRepairing ? 10.0f : 3.2f));
+    Color runeCol = anyRepairing ? Palette::UI_GREEN : (fortDamaged ? Palette::UI_GOLD : Color{96, 204, 255, 255});
+    DrawRing(FORTRESS_POS, REPAIR_RADIUS - 10.0f, REPAIR_RADIUS - 7.0f, 0.0f, 360.0f, 48, ColorAlpha(runeCol, runePulse * 0.65f));
+    for (int k = 0; k < 12; ++k) {
+        float ang = visualTime_ * 0.35f + static_cast<float>(k) * (2.0f * PI / 12.0f);
+        Vector2 rp{FORTRESS_POS.x + std::cos(ang) * (REPAIR_RADIUS - 8.5f),
+                   FORTRESS_POS.y + std::sin(ang) * (REPAIR_RADIUS - 8.5f)};
+        DrawCircleV(rp, 4.2f, ColorAlpha(runeCol, runePulse * 0.90f));
+    }
+    if (fortDamaged) {
+        DrawRing(FORTRESS_POS, REPAIR_RADIUS - 3.5f, REPAIR_RADIUS, 0.0f, 360.0f, 48, ColorAlpha(runeCol, runePulse));
+    }
+
+    // 4. Expanding Golden-Pink Nova Sahabat Shockwave Flash!
+    if (sim_.GetBuddyNovaFlash() > 0.01f) {
+        float fl = sim_.GetBuddyNovaFlash();
+        float expand = 1.0f - fl;
+        Vector2 nc = sim_.GetBuddyNovaPos();
+        float curR = 42.0f + expand * BUDDY_NOVA_RADIUS;
+        DrawCircleGradient(static_cast<int>(nc.x), static_cast<int>(nc.y), curR,
+                           ColorAlpha(Palette::UI_GOLD, 0.28f * fl), ColorAlpha(Palette::RARA_PRIMARY, 0.0f));
+        DrawRing(nc, std::max(0.0f, curR - 14.0f), curR, 0.0f, 360.0f, 48, ColorAlpha(Palette::UI_GOLD, 0.85f * fl));
+        DrawRing(nc, std::max(0.0f, curR * 0.78f - 8.0f), curR * 0.78f, 0.0f, 360.0f, 48, ColorAlpha(Palette::RARA_PRIMARY, 0.75f * fl));
+    }
+
+    // 5. 2.5D Beveled Castle Stone Parapet Perimeter & Battlement Merlons
+    DrawRectangleLinesEx({arena.x - 4.0f, arena.y - 4.0f, arena.width + 8.0f, arena.height + 8.0f}, 9.0f, {78, 92, 112, 255});
+    DrawRectangleLinesEx(arena, 3.0f, Palette::INK);
+    for (float bx = ARENA_LEFT + 28.0f; bx < ARENA_RIGHT - 36.0f; bx += 56.0f) {
+        DrawRectangleRounded({bx, ARENA_TOP - 6.0f, 26.0f, 10.0f}, 0.25f, 4, {122, 138, 160, 255});
+        DrawRectangleRoundedLinesEx({bx, ARENA_TOP - 6.0f, 26.0f, 10.0f}, 0.25f, 4, 1.6f, Palette::INK);
+        DrawRectangleRounded({bx, ARENA_BOTTOM - 4.0f, 26.0f, 10.0f}, 0.25f, 4, {122, 138, 160, 255});
+        DrawRectangleRoundedLinesEx({bx, ARENA_BOTTOM - 4.0f, 26.0f, 10.0f}, 0.25f, 4, 1.6f, Palette::INK);
+    }
+
+    // 6. Four Flickering Corner Wall Braziers / Torches casting warm golden courtyard light pools!
+    const Vector2 torchPos[4] = {
+        {ARENA_LEFT + 26.0f,  ARENA_TOP + 26.0f},
+        {ARENA_RIGHT - 26.0f, ARENA_TOP + 26.0f},
+        {ARENA_LEFT + 26.0f,  ARENA_BOTTOM - 26.0f},
+        {ARENA_RIGHT - 26.0f, ARENA_BOTTOM - 26.0f}
+    };
+    for (int i = 0; i < 4; ++i) {
+        Vector2 tp = torchPos[i];
+        float flk = 0.90f + 0.12f * std::sin(visualTime_ * 13.0f + i * 1.9f);
+        // Warm radial torch light glow across the courtyard corners
+        DrawCircleGradient(static_cast<int>(tp.x), static_cast<int>(tp.y), 118.0f * flk,
+                           ColorAlpha({255, 184, 72, 255}, 0.24f), ColorAlpha({255, 140, 42, 255}, 0.0f));
+        // Iron brazier bowl & stone pedestal
+        DrawCircleV({tp.x + 2.0f, tp.y + 4.0f}, 16.0f, ColorAlpha(Palette::INK, 0.35f));
+        DrawCircleV(tp, 14.5f, Palette::INK);
+        DrawCircleV(tp, 11.8f, {74, 82, 98, 255});
+        DrawCircleV(tp, 8.2f, {168, 52, 24, 255});
+        // Animated flickering flame tongue
+        float tipOff = std::sin(visualTime_ * 16.0f + i * 2.3f) * 2.5f;
+        DrawCircleV({tp.x + tipOff * 0.4f, tp.y - 2.0f}, 7.2f * flk, {255, 132, 34, 255});
+        DrawCircleV({tp.x + tipOff * 0.7f, tp.y - 4.0f}, 4.5f * flk, Palette::UI_GOLD);
+        DrawCircleV({tp.x, tp.y - 4.5f}, 2.2f, WHITE);
+    }
 }
 
 void BentengScene::DrawFortress() const {
@@ -1110,8 +1233,44 @@ void BentengScene::DrawHeroWeapons(const HeroState& h) const {
 }
 
 void BentengScene::DrawHeroes() const {
+    const auto& p1 = sim_.GetHero(PlayerId::Tupi);
+    const auto& p2 = sim_.GetHero(PlayerId::Rara);
+
+    // 1. Glowing 2P Ikatan Sahabat (Buddy Link +15% Attack Speed!) energy tether between Tupi & Rara!
+    if (sim_.IsBuddyLinkActive()) {
+        Vector2 a{p1.pos.x, p1.pos.y - 16.0f};
+        Vector2 b{p2.pos.x, p2.pos.y - 16.0f};
+        float pulse = 0.65f + 0.35f * std::sin(visualTime_ * 7.5f);
+        Color linkCol = sim_.IsBuddyComboReady() ? Palette::UI_GOLD : Color{255, 168, 214, 255};
+        DrawLineEx(a, b, 9.0f * pulse, ColorAlpha(linkCol, 0.22f));
+        DrawLineEx(a, b, 3.6f, ColorAlpha(linkCol, 0.72f));
+        DrawLineEx(a, b, 1.6f, ColorAlpha(WHITE, 0.85f));
+
+        // Animated energy spark gliding back and forth along the Buddy Link!
+        float u = 0.5f + 0.42f * std::sin(visualTime_ * 4.5f);
+        Vector2 sp{a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u};
+        DrawCircleV(sp, 5.2f, ColorAlpha(Palette::UI_GOLD, 0.85f));
+        DrawCircleV(sp, 2.6f, WHITE);
+
+        Vector2 mid{(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f - 18.0f};
+        float dxF = mid.x - FORTRESS_POS.x;
+        float dyF = mid.y - FORTRESS_POS.y;
+        if (dxF * dxF + dyF * dyF < (FORTRESS_RADIUS + 46.0f) * (FORTRESS_RADIUS + 46.0f)) {
+            mid.y = FORTRESS_POS.y + FORTRESS_RADIUS + 36.0f;
+        }
+        if (sim_.IsBuddyComboReady()) {
+            UIHelper::DrawCenteredOutlinedText("KOMBO BERDUA SIAP! (G/L)",
+                                               static_cast<int>(mid.x), static_cast<int>(mid.y),
+                                               12, Palette::UI_GOLD, Palette::INK, 1);
+        } else {
+            UIHelper::DrawCenteredOutlinedText("IKATAN SAHABAT +15%",
+                                               static_cast<int>(mid.x), static_cast<int>(mid.y),
+                                               11, Color{255, 224, 240, 255}, Palette::INK, 1);
+        }
+    }
+
     std::array<PlayerId, 2> order = {PlayerId::Tupi, PlayerId::Rara};
-    if (sim_.GetHero(PlayerId::Tupi).pos.y > sim_.GetHero(PlayerId::Rara).pos.y) {
+    if (p1.pos.y > p2.pos.y) {
         order = {PlayerId::Rara, PlayerId::Tupi};
     }
 
@@ -1125,9 +1284,19 @@ void BentengScene::DrawHeroes() const {
         }
 
         if (h.downed) {
-            float pulse = 0.5f + 0.5f * std::sin(visualTime_ * 8.0f);
-            DrawRing(h.pos, REVIVE_RADIUS - 3.0f, REVIVE_RADIUS, 0.0f, 360.0f, 40,
-                     ColorAlpha(h.beingRevived ? Palette::UI_GREEN : Palette::UI_RED, 0.35f + 0.3f * pulse));
+            float pulse = 0.5f + 0.5f * std::sin(visualTime_ * 9.0f);
+            Color ringCol = h.beingRevived ? Palette::UI_GREEN : Palette::UI_RED;
+            DrawCircleGradient(static_cast<int>(h.pos.x), static_cast<int>(h.pos.y), REVIVE_RADIUS,
+                               ColorAlpha(ringCol, 0.16f + 0.10f * pulse), ColorAlpha(ringCol, 0.0f));
+            DrawRing(h.pos, REVIVE_RADIUS - 4.0f, REVIVE_RADIUS, 0.0f, 360.0f, 44,
+                     ColorAlpha(ringCol, 0.48f + 0.36f * pulse));
+            // Bouncing golden rescue beacon arrow above downed buddy!
+            float bob = std::sin(visualTime_ * 10.0f) * 5.0f;
+            Vector2 arrowTip{h.pos.x, h.pos.y - 78.0f + bob};
+            DrawTriangle({arrowTip.x, arrowTip.y},
+                         {arrowTip.x + 11.0f, arrowTip.y - 14.0f},
+                         {arrowTip.x - 11.0f, arrowTip.y - 14.0f},
+                         h.beingRevived ? Palette::UI_GREEN : Palette::UI_GOLD);
         }
 
         bool blinkSkip = (!h.downed && h.invulnTimer > 0.0f && h.dashTimer <= 0.0f &&
@@ -1151,14 +1320,14 @@ void BentengScene::DrawHeroes() const {
 
         if (h.downed) {
             if (h.reviveProgress > 0.01f) {
-                Rectangle rBar{h.pos.x - 48.0f, h.pos.y - 68.0f, 96.0f, 16.0f};
-                char buf[24];
-                std::snprintf(buf, sizeof(buf), "REVIVE %.1fs", std::max(0.0f, REVIVE_DURATION - h.reviveProgress));
+                Rectangle rBar{h.pos.x - 54.0f, h.pos.y - 68.0f, 108.0f, 17.0f};
+                char buf[28];
+                std::snprintf(buf, sizeof(buf), "BANTU %.1fs", std::max(0.0f, REVIVE_DURATION - h.reviveProgress));
                 UIHelper::DrawProgressBar(rBar, h.reviveProgress / REVIVE_DURATION,
                                           Palette::UI_GREEN, Palette::UI_PANEL, WHITE, buf);
             } else {
-                UIHelper::DrawCenteredTextShadow("TUMBANG! TOLONG!", static_cast<int>(h.pos.x),
-                                                 static_cast<int>(h.pos.y - 68.0f), 14, Palette::UI_RED);
+                UIHelper::DrawCenteredOutlinedText("TOLONG! (Aksi 2: Cepat)", static_cast<int>(h.pos.x),
+                                                   static_cast<int>(h.pos.y - 68.0f), 13, Palette::UI_RED, Palette::INK, 1);
             }
         } else {
             float hpPct = std::clamp(h.hp / std::max(1.0f, h.maxHp), 0.0f, 1.0f);
@@ -1306,12 +1475,28 @@ void BentengScene::DrawHUD(const InputManager& input) const {
     UIHelper::DrawCenteredOutlinedText(timeBuf, SCREEN_WIDTH / 2 + 84, 8, 30,
                                        (remSec <= 6) ? Palette::UI_AMBER : WHITE, Palette::INK, 2);
 
-    Rectangle expBar{SCREEN_WIDTH * 0.5f - 224.0f, 48.0f, 448.0f, 22.0f};
-    char expTxt[48];
-    std::snprintf(expTxt, sizeof(expTxt), "TIM LEVEL %d   |   EXP %d / %d",
+    // Split center bar cleanly into Team EXP (left) + 2P Kombo Berdua Nova Sahabat (right)!
+    Rectangle expBar{SCREEN_WIDTH * 0.5f - 224.0f, 48.0f, 214.0f, 22.0f};
+    char expTxt[36];
+    std::snprintf(expTxt, sizeof(expTxt), "LVL %d | EXP %d/%d",
                   sim_.GetTeamLevel(), sim_.GetTeamExp(), sim_.GetExpToNextLevel());
     float expPct = static_cast<float>(sim_.GetTeamExp()) / static_cast<float>(std::max(1, sim_.GetExpToNextLevel()));
     UIHelper::DrawProgressBar(expBar, expPct, {86, 206, 255, 255}, {18, 24, 34, 235}, WHITE, expTxt);
+
+    Rectangle comboBar{SCREEN_WIDTH * 0.5f + 2.0f, 48.0f, 222.0f, 22.0f};
+    float comboPct = sim_.GetBuddyComboMeter() / BUDDY_COMBO_MAX;
+    bool comboReady = sim_.IsBuddyComboReady();
+    Color comboFill = comboReady
+        ? ColorLerp(Palette::UI_GOLD, Palette::RARA_PRIMARY, 0.5f + 0.5f * std::sin(visualTime_ * 9.0f))
+        : Color{246, 128, 184, 255};
+    char comboTxt[36];
+    if (comboReady) {
+        std::snprintf(comboTxt, sizeof(comboTxt), "KOMBO SIAP! (G/L)");
+    } else {
+        std::snprintf(comboTxt, sizeof(comboTxt), "KOMBO 2P %d%%", static_cast<int>(std::round(sim_.GetBuddyComboMeter())));
+    }
+    UIHelper::DrawProgressBar(comboBar, comboPct, comboFill, {26, 20, 38, 238},
+                              comboReady ? Palette::UI_GOLD : WHITE, comboTxt);
 
     // Bottom footer controls bar
     DrawRectangle(0, static_cast<int>(ARENA_BOTTOM), SCREEN_WIDTH,
@@ -1319,16 +1504,16 @@ void BentengScene::DrawHUD(const InputManager& input) const {
     const auto& p1 = input.GetState(PlayerId::Tupi);
     const auto& p2 = input.GetState(PlayerId::Rara);
     std::string p1Hint = p1.gamepadConnected
-        ? ("P1 " + p1.controllerTag + ": Gerak | [X]: Dash | [Kotak] (dekat Benteng): Repair")
-        : "P1 [KB]: WASD Gerak | F: Dash | G (dekat Benteng): Repair";
+        ? ("P1 " + p1.controllerTag + ": Gerak | [X]: Dash | [Kotak]: Repair / Kombo 2P")
+        : "P1 [KB]: WASD Gerak | F: Dash | G: Repair / Kombo 2P / Bantu Cepat";
     std::string p2Hint = p2.gamepadConnected
-        ? ("P2 " + p2.controllerTag + ": Gerak | [X]: Dash | [Kotak] (dekat Benteng): Repair")
-        : "P2 [KB]: Panah Gerak | K: Dash | L (dekat Benteng): Repair";
+        ? ("P2 " + p2.controllerTag + ": Gerak | [X]: Dash | [Kotak]: Repair / Kombo 2P")
+        : "P2 [KB]: Panah Gerak | K: Dash | L: Repair / Kombo 2P / Bantu Cepat";
 
     UIHelper::DrawTextSmooth(p1Hint.c_str(), 22, SCREEN_HEIGHT - 44, 14, Palette::TUPI_SECONDARY);
     int p2W = UIHelper::MeasureTextSmooth(p2Hint.c_str(), 14);
     UIHelper::DrawTextSmooth(p2Hint.c_str(), SCREEN_WIDTH - 22 - p2W, SCREEN_HEIGHT - 44, 14, Palette::RARA_SECONDARY);
-    UIHelper::DrawCenteredText("4 Slot Senjata Auto-Attack | Kumpulkan Material hijau untuk Toko Antar-Wave | START/Esc: Jeda",
+    UIHelper::DrawCenteredText("Dekat Rekan = Ikatan Sahabat (+15% SPD) | Kombo 100% + G/L = Nova Sahabat! | START/Esc: Jeda",
                                SCREEN_WIDTH / 2, SCREEN_HEIGHT - 22, 13, Palette::UI_MUTED);
 }
 
@@ -1685,9 +1870,17 @@ void BentengScene::DrawEndOverlay(const InputManager& input) const {
         UIHelper::DrawCenteredText(reason, SCREEN_WIDTH / 2, static_cast<int>(modal.y + 68.0f), 15, Palette::UI_TEXT);
     }
 
-    // Portraits
-    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 118.0f, modal.y + 148.0f}, 36.0f);
-    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 118.0f, modal.y + 148.0f}, 36.0f);
+    // Portraits + Bintang Taman reward badge on Victory!
+    CharacterRenderer::DrawPortrait(PlayerId::Tupi, {SCREEN_WIDTH * 0.5f - 148.0f, modal.y + 146.0f}, 34.0f);
+    CharacterRenderer::DrawPortrait(PlayerId::Rara, {SCREEN_WIDTH * 0.5f + 148.0f, modal.y + 146.0f}, 34.0f);
+    if (isVictory && lastStarsEarned_ > 0) {
+        Rectangle starPill{SCREEN_WIDTH * 0.5f - 102.0f, modal.y + 126.0f, 204.0f, 38.0f};
+        UIHelper::DrawGlossyRect(starPill, {248, 198, 56, 255}, {204, 134, 24, 255}, WHITE, 0.45f, 2.2f);
+        char starBuf[40];
+        std::snprintf(starBuf, sizeof(starBuf), "+%d BINTANG TAMAN!", lastStarsEarned_);
+        UIHelper::DrawCenteredOutlinedText(starBuf, SCREEN_WIDTH / 2, static_cast<int>(starPill.y + 10.0f),
+                                           15, WHITE, Palette::INK, 1);
+    }
 
     // Match Stats Box
     Rectangle statBox{modal.x + 42.0f, modal.y + 200.0f, modal.width - 84.0f, 94.0f};

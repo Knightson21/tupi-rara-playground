@@ -121,6 +121,45 @@ int main() {
     Check(SaveManager::Get().stats.aduSapiTupiWins == 0 && SaveManager::Get().stats.labirinBestTime == 0.0f,
           "Negative stats clamped to 0");
 
+    // 5. Shared 2P Bintang Taman currency & Wardrobe shop unlock persistence
+    SaveManager::GetMutable() = SaveData{};
+    SaveManager::AddPlaygroundStars(35, tmpPath);
+    Check(SaveManager::Get().playgroundStars == 35, "AddPlaygroundStars increments Bintang Taman");
+    Check(!SaveManager::SpendPlaygroundStars(50, 1u << 2, tmpPath),
+          "SpendPlaygroundStars rejects purchase when stars are insufficient");
+    Check(!SaveManager::IsShopItemUnlocked(1u << 2), "Failed purchase leaves shop item locked");
+    Check(SaveManager::SpendPlaygroundStars(25, 1u << 2, tmpPath),
+          "SpendPlaygroundStars succeeds when stars are sufficient");
+    Check(SaveManager::Get().playgroundStars == 10 && SaveManager::IsShopItemUnlocked(1u << 2),
+          "Successful purchase deducts stars and sets shopUnlockedMask bit");
+
+    // Reload from disk to verify Bintang Taman & shopUnlockedMask round-trip
+    SaveManager::GetMutable() = SaveData{};
+    Check(SaveManager::Load(tmpPath), "Reload save file with Bintang Taman and shop unlocks");
+    Check(SaveManager::Get().playgroundStars == 10 && SaveManager::IsShopItemUnlocked(1u << 2),
+          "Bintang Taman balance and shopUnlockedMask persist across Save/Load");
+
+    // 6. Buying CowHorns via Bintang Taman unlocks and persists even with 0 trophies!
+    SaveManager::GetMutable() = SaveData{};
+    CustomizationStore::ResetAll();
+    uint32_t cowBit = CustomizationStore::GetHeadwearShopBit(HeadwearType::CowHorns);
+    int cowCost = CustomizationStore::GetHeadwearStarCost(HeadwearType::CowHorns);
+    SaveManager::AddPlaygroundStars(cowCost, tmpPath);
+    Check(!CustomizationStore::IsHeadwearUnlocked(HeadwearType::CowHorns, 0u, SaveManager::Get().shopUnlockedMask),
+          "CowHorns starts locked before Star Shop purchase");
+    Check(SaveManager::SpendPlaygroundStars(cowCost, cowBit, tmpPath),
+          "Purchasing CowHorns with Bintang Taman succeeds");
+    Check(CustomizationStore::IsHeadwearUnlocked(HeadwearType::CowHorns, 0u, SaveManager::Get().shopUnlockedMask),
+          "CowHorns unlocks immediately via shopUnlockedMask with 0 trophies");
+    CustomizationStore::GetMutable(PlayerId::Tupi).headwear = HeadwearType::CowHorns;
+    SaveManager::SyncCustomizationAndSave(tmpPath);
+    CustomizationStore::ResetAll();
+    SaveManager::GetMutable() = SaveData{};
+    SaveManager::Load(tmpPath);
+    SaveManager::ApplyToCustomizationStore();
+    Check(CustomizationStore::Get(PlayerId::Tupi).headwear == HeadwearType::CowHorns,
+          "Shop-bought CowHorns stays equipped across Save/Load with 0 trophies");
+
     std::remove(tmpPath);
     std::cout << "\nSummary: " << gPassed << " passed, " << gFailed << " failed.\n";
     return (gFailed == 0) ? 0 : 1;

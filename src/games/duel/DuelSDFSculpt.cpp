@@ -110,7 +110,7 @@ float ComputeSDFCavityAO(const SDFFunc& sdf, Vec3 p, Vec3 n) {
         float delta = std::max(0.0f, expected - actual);
         occ += (delta / expected) * kWeights[i];
     }
-    return Clamp01(1.0f - occ * 1.38f);
+    return Clamp01(1.0f - occ * 0.38f);
 }
 
 Mesh BuildSurfaceNetsMesh(const SculptConfig& cfg, const SDFFunc& sdf, const PaintFunc& paint) {
@@ -368,86 +368,75 @@ Mesh SculptTupiHeadMesh() {
     cfg.ny = 58;
     cfg.nz = 58;
     cfg.taubinPasses = 3;
-    cfg.aoShadowTint = {0.72f, 0.46f, 0.34f}; // Warm cinnamon-peach crevices!
+    cfg.aoShadowTint = {0.92f, 0.76f, 0.68f}; // Ultra-clean warm peach-cream shade (zero muddy blotches!)
 
     auto sdf = [](Vec3 p) -> float {
         Vec3 ps{p.x, p.y, std::fabs(p.z)}; // Bilateral symmetry!
 
-        // 1. Primary Form: Tapered Upper Cranium + Plump Flared Lower Squirrel Cheeks!
-        float cranium = SdEllipsoid(p, {-0.015f, 0.045f, 0.0f}, {0.268f, 0.262f, 0.278f});
-        float cheek   = SdEllipsoid(ps, {0.045f, -0.088f, 0.148f}, {0.215f, 0.168f, 0.212f});
-        float head    = SMin(cranium, cheek, 0.12f);
+        // 1. Adorable Plump Mochi-Round Anime Chibi Squirrel Head!
+        float cranium = SdEllipsoid(p, {0.00f, 0.032f, 0.0f}, {0.278f, 0.268f, 0.292f});
+        float cheek   = SdEllipsoid(ps, {0.048f, -0.072f, 0.142f}, {0.222f, 0.168f, 0.212f});
+        float head    = SMin(cranium, cheek, 0.14f);
 
-        // Cute subtle squirrel cheek-fur tufts peeking out on the outer cheek silhouette (from 2D art!)
-        float tuft1 = SdTaperedCapsule(ps, {0.01f, -0.082f, 0.265f}, {0.00f, -0.105f, 0.372f}, 0.056f, 0.018f);
-        float tuft2 = SdTaperedCapsule(ps, {0.01f, -0.125f, 0.245f}, {0.01f, -0.155f, 0.342f}, 0.048f, 0.016f);
-        head = SMin(head, tuft1, 0.045f);
-        head = SMin(head, tuft2, 0.042f);
+        // Cute soft squirrel cheek-fur tufts on outer silhouette
+        float tuft1 = SdTaperedCapsule(ps, {0.01f, -0.078f, 0.272f}, {0.00f, -0.098f, 0.362f}, 0.052f, 0.018f);
+        float tuft2 = SdTaperedCapsule(ps, {0.01f, -0.118f, 0.252f}, {0.01f, -0.142f, 0.335f}, 0.044f, 0.016f);
+        head = SMin(head, tuft1, 0.048f);
+        head = SMin(head, tuft2, 0.044f);
 
-        // 2. Sculpted Seamless Snout Bridge & Warm Chin Tuck (no glued-on white ball!)
-        float snout = SdEllipsoid(p, {0.228f, -0.072f, 0.0f}, {0.138f, 0.098f, 0.142f});
-        float noseBridge = SdTaperedCapsule(p, {0.195f, 0.015f, 0.0f}, {0.295f, -0.048f, 0.0f}, 0.068f, 0.052f);
-        float chin  = SdEllipsoid(p, {0.155f, -0.168f, 0.0f}, {0.120f, 0.074f, 0.118f});
-        head = SMin(head, snout, 0.085f);
-        head = SMin(head, noseBridge, 0.060f);
-        head = SMin(head, chin, 0.065f);
+        // 2. Gentle Soft Rounded Chibi Muzzle & Chin (NO protruding rodent snout, NO carved sockets or mouth hole!)
+        float snout = SdEllipsoid(p, {0.195f, -0.068f, 0.0f}, {0.115f, 0.088f, 0.132f});
+        float chin  = SdEllipsoid(p, {0.130f, -0.145f, 0.0f}, {0.125f, 0.078f, 0.128f});
+        head = SMin(head, snout, 0.095f);
+        head = SMin(head, chin, 0.085f);
 
-        // Soft forehead fur crest (3 gentle storybook locks!)
-        float lockC = SdTaperedCapsule(p, {0.07f, 0.245f, 0.0f}, {0.12f, 0.348f, 0.0f}, 0.056f, 0.022f);
-        float lockS = SdTaperedCapsule(ps, {0.06f, 0.238f, 0.055f}, {0.10f, 0.322f, 0.082f}, 0.046f, 0.018f);
-        head = SMin(head, lockC, 0.040f);
+        // Cute soft forehead fur tufts
+        float lockC = SdTaperedCapsule(p, {0.06f, 0.242f, 0.0f}, {0.10f, 0.332f, 0.0f}, 0.052f, 0.020f);
+        float lockS = SdTaperedCapsule(ps, {0.05f, 0.236f, 0.052f}, {0.09f, 0.308f, 0.078f}, 0.044f, 0.018f);
+        head = SMin(head, lockC, 0.042f);
         head = SMin(head, lockS, 0.038f);
 
-        // 3. Sculpted Plump Rounded Squirrel Ears blended seamlessly into skull (distinctly shorter/rounder than Rara!)
-        float earOuter = SdTaperedCapsule(ps, {-0.01f, 0.195f, 0.195f}, {0.005f, 0.352f, 0.272f}, 0.116f, 0.092f);
-        head = SMin(head, earOuter, 0.055f);
+        // 3. Plump Rounded Squirrel Ears seamlessly blended into crown
+        float earOuter = SdTaperedCapsule(ps, {-0.01f, 0.195f, 0.195f}, {0.005f, 0.352f, 0.272f}, 0.118f, 0.092f);
+        head = SMin(head, earOuter, 0.058f);
 
-        // 4. Subtractive Clay Carving (smax): Concave Inner Ear Cups, Recessed Eye Sockets & Soft Smile Dimple!
+        // Keep ONLY the soft concave inner ear cup (ZERO face sockets or mouth holes!)
         float earHollow = SdTaperedCapsule(ps, {0.072f, 0.232f, 0.215f}, {0.076f, 0.342f, 0.272f}, 0.072f, 0.054f);
-        head = SSub(head, earHollow, 0.026f);
-
-        // Gently recessed eye sockets so eyes nestle naturally inside the face planes
-        float eyeSocket = SdEllipsoid(ps, {0.268f, 0.020f, 0.116f}, {0.078f, 0.082f, 0.078f});
-        head = SSub(head, eyeSocket, 0.038f);
-
-        // Subtle sculpted smile dimple under the snout so the 3D smile & buck tooth sit crisply!
-        float mouthDimple = SdEllipsoid(p, {0.348f, -0.115f, 0.0f}, {0.042f, 0.044f, 0.068f});
-        head = SSub(head, mouthDimple, 0.022f);
+        head = SSub(head, earHollow, 0.028f);
 
         return head;
     };
 
     auto paint = [](Vec3 p, Vec3 n) -> Vec3 {
         Vec3 ps{p.x, p.y, std::fabs(p.z)};
-        // Authentic 2D Storybook Squirrel Palette (from itch_cover_squirrel_art!)
-        const Vec3 furRich   {0.855f, 0.482f, 0.188f}; // Warm caramel-chestnut squirrel fur
-        const Vec3 furCrown  {0.765f, 0.395f, 0.145f}; // Deeper toasted chestnut on top/ear tips
-        const Vec3 faceCream {0.992f, 0.922f, 0.824f}; // Soft warm cream heart-shaped lower face mask
-        const Vec3 cheekBlush{0.968f, 0.560f, 0.485f}; // Warm coral-peach cheek blush
-        const Vec3 earInner  {0.965f, 0.725f, 0.590f}; // Warm apricot-peach concave inner ear
+        // Bright Storybook 2D Squirrel Palette matching Tupi's 2D sprites!
+        const Vec3 furRich   {0.930f, 0.545f, 0.215f}; // Warm sunny orange-caramel squirrel fur
+        const Vec3 furCrown  {0.855f, 0.455f, 0.165f}; // Slightly richer caramel on crown/ear tips
+        const Vec3 faceCream {0.996f, 0.945f, 0.858f}; // Spotless warm cream heart-shaped face mask
+        const Vec3 cheekBlush{0.992f, 0.560f, 0.520f}; // Cute bright peach-pink anime cheek blush
+        const Vec3 earInner  {0.985f, 0.765f, 0.625f}; // Warm apricot-peach inner ear
 
-        // Soft top-to-bottom natural fur gradient
-        float crownMix = Smoothstep(0.10f, 0.34f, p.y);
-        Vec3 col = Lerp3(furRich, furCrown, crownMix * 0.55f);
+        float crownMix = Smoothstep(0.12f, 0.34f, p.y);
+        Vec3 col = Lerp3(furRich, furCrown, crownMix * 0.42f);
 
-        // 2D-Faithful Heart-Shaped Cream Face Mask (covers lower cheeks, chin, snout, and arches softly around eyes!)
-        float fwdMask = Smoothstep(0.08f, 0.20f, p.x);
-        float eyeArchLobe = std::sqrt((ps.z - 0.105f) * (ps.z - 0.105f) * 1.15f +
-                                      (p.y - 0.020f) * (p.y - 0.020f) * 1.35f);
-        float lowerFaceLobe = std::sqrt((ps.z * 0.72f) * (ps.z * 0.72f) +
-                                        (p.y + 0.105f) * (p.y + 0.105f) * 1.15f);
-        float maskDist = std::min(eyeArchLobe - 0.142f, lowerFaceLobe - 0.195f);
-        float heartMask = fwdMask * (1.0f - Smoothstep(-0.028f, 0.028f, maskDist));
+        // 2D-Faithful Heart-Shaped Cream Face Mask framing eyes & plump cheeks
+        float fwdMask = Smoothstep(0.06f, 0.18f, p.x);
+        float eyeArchLobe = std::sqrt((ps.z - 0.108f) * (ps.z - 0.108f) * 1.10f +
+                                      (p.y - 0.015f) * (p.y - 0.015f) * 1.25f);
+        float lowerFaceLobe = std::sqrt((ps.z * 0.68f) * (ps.z * 0.68f) +
+                                        (p.y + 0.095f) * (p.y + 0.095f) * 1.10f);
+        float maskDist = std::min(eyeArchLobe - 0.155f, lowerFaceLobe - 0.210f);
+        float heartMask = fwdMask * (1.0f - Smoothstep(-0.020f, 0.020f, maskDist));
         col = Lerp3(col, faceCream, heartMask);
 
-        // Soft warm cheek blush ovals sitting clearly on the plump lower front cheeks!
-        float blushD = std::sqrt((p.x - 0.215f) * (p.x - 0.215f) * 1.3f +
-                                 (p.y + 0.082f) * (p.y + 0.082f) * 2.3f +
-                                 (ps.z - 0.198f) * (ps.z - 0.198f) * 1.7f);
-        float blushMask = 1.0f - Smoothstep(0.042f, 0.105f, blushD);
-        col = Lerp3(col, cheekBlush, blushMask * 0.68f);
+        // Cute anime rosy cheek blush ovals right under the outer eyes!
+        float blushD = std::sqrt((p.x - 0.240f) * (p.x - 0.240f) * 1.1f +
+                                 (p.y + 0.068f) * (p.y + 0.068f) * 2.2f +
+                                 (ps.z - 0.172f) * (ps.z - 0.172f) * 1.5f);
+        float blushMask = 1.0f - Smoothstep(0.036f, 0.098f, blushD);
+        col = Lerp3(col, cheekBlush, blushMask * 0.88f);
 
-        // Concave inner ear peach paint (only on front-facing concave cup!)
+        // Concave inner ear peach paint
         float earRegion = Smoothstep(0.19f, 0.26f, p.y) * Smoothstep(0.16f, 0.22f, ps.z);
         float earFront = Smoothstep(0.15f, 0.55f, n.x) * Smoothstep(-0.01f, 0.045f, p.x);
         float earCupDist = SdTaperedCapsule(ps, {0.072f, 0.232f, 0.215f}, {0.076f, 0.342f, 0.272f}, 0.072f, 0.054f);
@@ -532,34 +521,27 @@ Mesh SculptRaraHeadMesh() {
     cfg.ny = 52;
     cfg.nz = 54;
     cfg.taubinPasses = 3;
-    cfg.aoShadowTint = {0.86f, 0.62f, 0.72f}; // Warm rose-lavender crevices (never gray!)
+    cfg.aoShadowTint = {0.96f, 0.76f, 0.86f}; // Spotless luminous sakura-pink shade (never grey!)
 
     auto sdf = [](Vec3 p) -> float {
         Vec3 ps{p.x, p.y, std::fabs(p.z)};
 
-        // 1. Primary Form: Soft Rounded Bunny Cranium + Plump Marshmallow Lower Cheeks!
-        float cranium = SdEllipsoid(p, {-0.012f, 0.040f, 0.0f}, {0.262f, 0.258f, 0.272f});
-        float cheek   = SdEllipsoid(ps, {0.048f, -0.088f, 0.140f}, {0.208f, 0.162f, 0.202f});
-        float head    = SMin(cranium, cheek, 0.12f);
+        // 1. Adorable Plump Mochi-Round Anime Chibi Bunny Head (ZERO carved sockets or mouth hole!)
+        float cranium = SdEllipsoid(p, {0.00f, 0.032f, 0.0f}, {0.272f, 0.264f, 0.284f});
+        float cheek   = SdEllipsoid(ps, {0.048f, -0.072f, 0.138f}, {0.214f, 0.164f, 0.206f});
+        float head    = SMin(cranium, cheek, 0.14f);
 
-        // Delicate short bunny muzzle & soft rounded chin
-        float snout = SdEllipsoid(p, {0.215f, -0.078f, 0.0f}, {0.118f, 0.088f, 0.122f});
-        float chin  = SdEllipsoid(p, {0.145f, -0.165f, 0.0f}, {0.112f, 0.068f, 0.110f});
-        head = SMin(head, snout, 0.082f);
-        head = SMin(head, chin, 0.065f);
+        // Delicate tiny rounded bunny muzzle & soft mochi chin
+        float snout = SdEllipsoid(p, {0.185f, -0.072f, 0.0f}, {0.108f, 0.082f, 0.122f});
+        float chin  = SdEllipsoid(p, {0.125f, -0.144f, 0.0f}, {0.120f, 0.074f, 0.122f});
+        head = SMin(head, snout, 0.095f);
+        head = SMin(head, chin, 0.085f);
 
-        // Cute double curled forehead tuft right under Rara's mint bow (from 2D art!)
-        float curl1 = SdTaperedCapsule(p, {0.155f, 0.215f, -0.025f}, {0.210f, 0.282f, 0.025f}, 0.044f, 0.020f);
-        float curl2 = SdTaperedCapsule(p, {0.148f, 0.210f,  0.032f}, {0.195f, 0.265f, 0.068f}, 0.036f, 0.016f);
+        // Cute double curled forehead tuft right under Rara's mint bow
+        float curl1 = SdTaperedCapsule(p, {0.155f, 0.215f, -0.025f}, {0.205f, 0.276f, 0.022f}, 0.042f, 0.018f);
+        float curl2 = SdTaperedCapsule(p, {0.148f, 0.210f,  0.032f}, {0.190f, 0.260f, 0.064f}, 0.034f, 0.016f);
         head = SMin(head, curl1, 0.032f);
         head = SMin(head, curl2, 0.030f);
-
-        // 2. Subtractive Clay Carving: Soft Recessed Orbital Eye Sockets & Cute Smile Dimple!
-        float eyeSocket = SdEllipsoid(ps, {0.258f, 0.015f, 0.118f}, {0.078f, 0.082f, 0.078f});
-        head = SSub(head, eyeSocket, 0.038f);
-
-        float mouthDimple = SdEllipsoid(p, {0.322f, -0.118f, 0.0f}, {0.038f, 0.042f, 0.062f});
-        head = SSub(head, mouthDimple, 0.020f);
 
         return head;
     };
@@ -567,26 +549,26 @@ Mesh SculptRaraHeadMesh() {
     auto paint = [](Vec3 p, Vec3 n) -> Vec3 {
         (void)n;
         Vec3 ps{p.x, p.y, std::fabs(p.z)};
-        // Authentic 2D Storybook Rara Palette: Soft Marshmallow Blush-Pink (not neon!)
-        const Vec3 furPastel {0.992f, 0.858f, 0.912f}; // Soft shell-pink marshmallow fur
-        const Vec3 furTop    {0.976f, 0.790f, 0.868f}; // Slightly warmer pastel pink at crown/back
-        const Vec3 snoutCream{0.998f, 0.945f, 0.965f}; // Delicate ivory-pink soft muzzle highlight
-        const Vec3 cheekBlush{0.968f, 0.525f, 0.665f}; // Rosy strawberry cheek blush ovals!
+        // Authentic 2D Storybook Rara Palette: Luminous Sakura Strawberry-Pink Bunny!
+        const Vec3 furPastel {0.996f, 0.802f, 0.876f}; // Warm sakura pastel pink matching 2D Rara icon!
+        const Vec3 furTop    {0.978f, 0.728f, 0.832f}; // Soft rose pink at crown/back
+        const Vec3 snoutCream{0.998f, 0.942f, 0.966f}; // Spotless creamy pink muzzle highlight
+        const Vec3 cheekBlush{0.992f, 0.445f, 0.635f}; // Cute bright strawberry anime cheek blush ovals!
 
-        float topMix = Smoothstep(0.06f, 0.30f, p.y) * 0.5f + Smoothstep(0.12f, -0.22f, p.x) * 0.5f;
-        Vec3 col = Lerp3(furPastel, furTop, Clamp01(topMix) * 0.55f);
+        float topMix = Smoothstep(0.08f, 0.30f, p.y) * 0.5f + Smoothstep(0.12f, -0.22f, p.x) * 0.5f;
+        Vec3 col = Lerp3(furPastel, furTop, Clamp01(topMix) * 0.42f);
 
-        // Soft luminous muzzle & lower face transition
-        float snoutD = Len(Vec3{p.x - 0.245f, (p.y + 0.082f) * 1.15f, p.z * 0.95f});
-        float snoutMask = 1.0f - Smoothstep(0.06f, 0.165f, snoutD);
-        col = Lerp3(col, snoutCream, snoutMask * 0.85f);
+        // Soft luminous muzzle & lower face highlight
+        float snoutD = Len(Vec3{p.x - 0.245f, (p.y + 0.075f) * 1.15f, p.z * 0.95f});
+        float snoutMask = 1.0f - Smoothstep(0.055f, 0.155f, snoutD);
+        col = Lerp3(col, snoutCream, snoutMask * 0.72f);
 
-        // Adorable rosy blush ovals clearly visible on plump lower front cheeks!
-        float blushD = std::sqrt((p.x - 0.205f) * (p.x - 0.205f) * 1.3f +
-                                 (p.y + 0.075f) * (p.y + 0.075f) * 2.3f +
-                                 (ps.z - 0.194f) * (ps.z - 0.194f) * 1.7f);
-        float blushMask = 1.0f - Smoothstep(0.042f, 0.102f, blushD);
-        col = Lerp3(col, cheekBlush, blushMask * 0.74f);
+        // Adorable rosy blush ovals clearly visible right under Rara's outer eyes!
+        float blushD = std::sqrt((p.x - 0.232f) * (p.x - 0.232f) * 1.1f +
+                                 (p.y + 0.064f) * (p.y + 0.064f) * 2.2f +
+                                 (ps.z - 0.168f) * (ps.z - 0.168f) * 1.5f);
+        float blushMask = 1.0f - Smoothstep(0.036f, 0.096f, blushD);
+        col = Lerp3(col, cheekBlush, blushMask * 0.90f);
 
         return col;
     };
@@ -607,7 +589,7 @@ Mesh SculptRaraEarMesh() {
     cfg.ny = 52;
     cfg.nz = 32;
     cfg.taubinPasses = 3;
-    cfg.aoShadowTint = {0.86f, 0.58f, 0.70f};
+    cfg.aoShadowTint = {0.88f, 0.58f, 0.72f};
 
     auto sdf = [](Vec3 p) -> float {
         // Gentle S-curved outer bunny ear silhouette (wider in the middle, soft rounded tip!)
@@ -635,9 +617,9 @@ Mesh SculptRaraEarMesh() {
     };
 
     auto paint = [](Vec3 p, Vec3 n) -> Vec3 {
-        const Vec3 furPastel{0.992f, 0.858f, 0.912f};
-        const Vec3 furTip   {0.968f, 0.768f, 0.855f};
-        const Vec3 innerPink{0.968f, 0.628f, 0.758f}; // Warm petal-pink inside the carved ear scoop!
+        const Vec3 furPastel{0.996f, 0.802f, 0.876f};
+        const Vec3 furTip   {0.968f, 0.708f, 0.822f};
+        const Vec3 innerPink{0.978f, 0.545f, 0.710f}; // Warm petal-pink inside the carved ear scoop!
 
         Vec3 col = Lerp3(furPastel, furTip, Smoothstep(0.26f, 0.48f, p.y) * 0.65f);
 

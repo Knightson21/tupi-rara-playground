@@ -298,26 +298,22 @@ void main() {
             N = normalize(N0 + T * (s1 * 0.12));
             albedo *= (0.86 + 0.20 * (s0 * 0.5 + 0.5));
         } else if (uMatType == 12) {
-            // PlushFur: velvety soft directional fur micro-grain (ZERO cross-hatch grid!)
-            float f0 = ValueNoise2D(vec2(uv.x * 34.0, uv.y * 54.0));
-            float f1 = ValueNoise2D(vec2(uv.x * 72.0, uv.y * 110.0));
-            float fRight = ValueNoise2D(vec2(uv.x * 34.0 + 0.12, uv.y * 54.0));
-            float fUp    = ValueNoise2D(vec2(uv.x * 34.0, uv.y * 54.0 + 0.12));
-            N = normalize(N0 + T * ((fRight - f0) * 0.045) + B * ((fUp - f0) * 0.055));
-            albedo *= (0.945 + 0.075 * f0 + 0.030 * f1);
-            roughness = clamp(roughness + (f1 - 0.5) * 0.08, 0.68, 0.94);
+            // Clean Matte Velvet Anime Chibi fur (spotless cheeks, ultra-soft subtle micro-softness!)
+            float f0 = ValueNoise2D(vec2(uv.x * 26.0, uv.y * 42.0));
+            albedo *= (0.985 + 0.025 * f0);
+            roughness = 0.88;
         } else if (uMatType == 13) {
             // PatternedCloth: UV-anchored tailored clothing fabrics & stitched patterns!
             int pat = int(floor(rawParamZ + 0.5));
             float knit = ValueNoise2D(uv * 42.0);
-            albedo *= (0.95 + 0.08 * knit);
+            albedo *= (0.97 + 0.04 * knit);
             if (pat == 1) {
                 // Horizontal Sailor Stripes (Pole-free horizontal navy & white bands!)
                 float band = fract(fragPos.y * 9.5);
                 float stripe = smoothstep(0.42, 0.48, band) * (1.0 - smoothstep(0.84, 0.90, band));
                 vec3 navy = vec3(0.03, 0.16, 0.54);
                 albedo = mix(albedo, navy, stripe);
-                N = normalize(N0 + vec3(0.0, (stripe - 0.5) * 0.04, 0.0));
+                N = normalize(N0 + vec3(0.0, (stripe - 0.5) * 0.03, 0.0));
             } else if (pat == 2) {
                 // Vertical Captain Jersey Stripes (Pole-free radial vertical team stripes!)
                 float az = atan(N0.z, N0.x) / (2.0 * PI) + 0.5;
@@ -329,29 +325,28 @@ void main() {
                 float ang = uv.x * 16.0 * 2.0 * PI;
                 float pleat = sin(ang);
                 float pleatSlope = cos(ang);
-                N = normalize(N0 + T * (pleatSlope * 0.24));
-                albedo *= (0.85 + 0.18 * (pleat * 0.5 + 0.5));
-                roughness = clamp(roughness + (0.5 - pleat * 0.5) * 0.08, 0.68, 0.94);
+                N = normalize(N0 + T * (pleatSlope * 0.18));
+                albedo *= (0.90 + 0.12 * (pleat * 0.5 + 0.5));
+                roughness = 0.84;
             } else if (pat == 4) {
                 // Cozy Quilted Winter Parka (Pole-free horizontal puffy baffles + seam crease!)
                 float bPhase = fragPos.y * 12.0 * 2.0 * PI;
                 float puff = sin(bPhase);
                 float puffSlope = cos(bPhase);
                 float seam = smoothstep(-0.95, -0.68, puff);
-                N = normalize(N0 + vec3(0.0, puffSlope * 0.18, 0.0));
-                albedo *= mix(0.78, 1.04, seam);
-                roughness = clamp(roughness - 0.08 * seam, 0.56, 0.90);
+                N = normalize(N0 + vec3(0.0, puffSlope * 0.14, 0.0));
+                albedo *= mix(0.84, 1.03, seam);
+                roughness = 0.78;
             } else if (pat == 5) {
                 // Woven Denim / Explorer Canvas (Fine diagonal twill + rugged micro-grain!)
                 float twill = sin((uv.x * 84.0 + uv.y * 84.0) * PI);
                 float grain = ValueNoise2D(uv * 52.0);
-                N = normalize(N0 + T * (twill * 0.06) + B * ((grain - 0.5) * 0.08));
-                albedo *= (0.90 + 0.14 * grain + 0.035 * twill);
-                roughness = clamp(roughness + (grain - 0.5) * 0.10, 0.72, 0.96);
+                N = normalize(N0 + T * (twill * 0.04) + B * ((grain - 0.5) * 0.05));
+                albedo *= (0.94 + 0.08 * grain + 0.025 * twill);
+                roughness = 0.86;
             } else {
-                // CottonKnit (pat == 0): Soft everyday cartoon cotton with subtle stitched edge sheen
-                float fine = ValueNoise2D(uv * 64.0);
-                N = normalize(N0 + T * ((fine - 0.5) * 0.04) + B * ((knit - 0.5) * 0.04));
+                // CottonKnit (pat == 0): Crisp clean anime cotton
+                roughness = 0.85;
             }
         }
     }
@@ -430,10 +425,10 @@ void main() {
     if (uMatType == 1) {
         F0 = vec3(0.028); // Physically accurate human skin dielectric reflectance (prevents plastic shine!)
     } else if (uMatType == 12) {
-        F0 = vec3(0.020); // Matte velvet plush fur dielectric (zero plastic shine!)
+        F0 = vec3(0.015); // Pure matte velvet plush fur (zero plastic glare!)
     } else if (uMatType == 7) {
-        F0 = vec3(0.06);
-        roughness = 0.06;
+        F0 = vec3(0.04);
+        roughness = 0.22;
     } else if (uMatType == 10) {
         F0 = vec3(0.022); // Water dielectric IOR 1.33!
     }
@@ -441,51 +436,72 @@ void main() {
     vec3 keyDir = normalize(uKeyDir);
     vec3 rimDir = normalize(uRimDir);
 
-    // 1. Key Light + Opposing Cinematic Rim Light
-    vec3 Lo = EvalDirectionalLight(N, T, B, V, keyDir, uKeyColor, albedo, roughness, metallic, sssStrength, sheenOrEmissive, uMatType, F0);
-    Lo += EvalDirectionalLight(N, T, B, V, rimDir, uRimColor, albedo, roughness, metallic, sssStrength * 0.5, sheenOrEmissive, uMatType, F0);
+    vec3 hdrColor;
 
-    // 2. Dynamic Combat Impact Point Light
-    if (uImpactIntensity > 0.01) {
-        vec3 toLight = uImpactPos - fragPos;
-        float dist = length(toLight);
-        vec3 L = toLight / max(dist, 0.001);
-        float atten = 1.0 / (1.0 + 0.35 * dist + 0.28 * dist * dist);
-        vec3 impactRad = uImpactColor * (uImpactIntensity * atten);
-        Lo += EvalDirectionalLight(N, T, B, V, L, impactRad, albedo, roughness, metallic, sssStrength * 0.7, sheenOrEmissive, uMatType, F0);
-    }
+    // ANIME CHIBI 2-TONE CEL-SHADING + THIN WARM DARK-BROWN TOON INK OUTLINE
+    // Applied cleanly to PlushFur (12) and PatternedCloth (13) so Tupi & Rara match their 2D storybook sprites!
+    if (uMatType == 12 || uMatType == 13) {
+        float nlKey = dot(N, keyDir);
+        // Crisp yet anti-aliased 2-tone anime shadow terminator
+        float celBand = smoothstep(0.04, 0.16, nlKey);
+        // Warm rosy-peach cel shadow tint (NEVER muddy grey!)
+        vec3 shadowCol = albedo * vec3(0.76, 0.65, 0.70);
+        vec3 litCol    = albedo * (vec3(0.96, 0.94, 0.91) + clamp(uKeyColor, 0.0, 2.2) * 0.16);
+        hdrColor = mix(shadowCol, litCol, celBand);
 
-    // 3. Hemisphere Sky-Ground IBL Diffuse + Specular Environment Probe
-    vec3 F_ibl = FresnelSchlickRoughness(NdotV, F0, roughness);
-    vec3 kD_ibl = (vec3(1.0) - F_ibl) * (1.0 - metallic);
-    float hemi = N.y * 0.5 + 0.5;
-    vec3 ambientIrradiance = mix(uGroundColor, uSkyColor, hemi);
-    vec3 diffuseIBL = ambientIrradiance * albedo * kD_ibl;
+        // Subtle crisp anime rim highlight on back-lit edge
+        float rawNV = max(dot(N0, V), 0.0);
+        float animeRim = smoothstep(0.62, 0.74, 1.0 - rawNV) * smoothstep(-0.15, 0.45, dot(N0, rimDir) + 0.35);
+        hdrColor += mix(albedo * 0.55, vec3(1.0, 0.95, 0.88), 0.45) * animeRim * 0.32;
 
-    vec3 R = reflect(-V, N);
-    vec3 envSpec = EvalEnvironmentIBL(R, uSkyColor, uGroundColor, keyDir, uKeyColor, roughness);
-    float iblSpecScale = (uMatType == 1 || uMatType == 2 || uMatType == 12 || uMatType == 13) ? 0.24 : 1.0;
-    vec3 specularIBL = envSpec * F_ibl * mix(0.88, 0.14, roughness * roughness) * iblSpecScale;
+        // Dynamic impact flash glow still responds during Duel hits!
+        if (uImpactIntensity > 0.01) {
+            vec3 toLight = uImpactPos - fragPos;
+            float dist = length(toLight);
+            float atten = 1.0 / (1.0 + 0.40 * dist + 0.32 * dist * dist);
+            hdrColor += albedo * uImpactColor * (uImpactIntensity * atten * 0.22);
+        }
 
-    // Subtle controlled silhouette rim (warm velvety peach-fuzz on PlushFur!)
-    float edgeRim = pow(1.0 - NdotV, 3.8) * smoothstep(-0.2, 0.65, N.y + 0.35);
-    vec3 rimKick = uRimColor * edgeRim * mix(0.06, 0.22, metallic);
-    if (uMatType == 12) {
-        float ambientFuzz = pow(1.0 - NdotV, 2.35);
-        float chinAO = smoothstep(-0.85, 0.35, N.y);
-        diffuseIBL *= mix(0.76, 1.04, chinAO);
-        rimKick += mix(albedo * 1.50, ambientIrradiance + vec3(0.28, 0.24, 0.20), 0.36) * ambientFuzz * sheenOrEmissive * 0.28;
-    }
-
-    vec3 hdrColor = diffuseIBL + specularIBL + Lo + rimKick;
-
-    // Dual-layer crisp wet cornea specular catchlight + sky environment glint on eyes
-    if (uMatType == 7) {
+        // Thin Warm Espresso-Brown Toon Silhouette Ink Outline (matches 2D Palette::INK!)
+        float inkEdge = 1.0 - smoothstep(0.18, 0.29, rawNV);
+        vec3 warmInkLinear = vec3(0.055, 0.024, 0.016);
+        hdrColor = mix(hdrColor, warmInkLinear, inkEdge * 0.84);
+    } else if (uMatType == 7) {
+        // Crisp Anime Chibi Eyes: rich velvety flat-lit espresso/berry color with subtle soft top shine (no creepy glassy bulge!)
+        float nlEye = dot(N, keyDir) * 0.5 + 0.5;
+        hdrColor = albedo * mix(0.86, 1.12, nlEye);
         vec3 H = normalize(V + keyDir);
-        float glintPrimary = pow(max(dot(N, H), 0.0), 180.0) * 2.8;
-        vec3 Hsky = normalize(V + normalize(vec3(-0.35, 0.90, 0.25)));
-        float glintSky = pow(max(dot(N, Hsky), 0.0), 48.0) * 0.42;
-        hdrColor += vec3(glintPrimary) + uSkyColor * glintSky;
+        float softGlint = pow(max(dot(N, H), 0.0), 96.0) * 0.45;
+        hdrColor += vec3(softGlint);
+    } else {
+        // Standard AAA PBR path for Arenas, Wood, Stone, Metal, Leather, Water & Foliage
+        vec3 Lo = EvalDirectionalLight(N, T, B, V, keyDir, uKeyColor, albedo, roughness, metallic, sssStrength, sheenOrEmissive, uMatType, F0);
+        Lo += EvalDirectionalLight(N, T, B, V, rimDir, uRimColor, albedo, roughness, metallic, sssStrength * 0.5, sheenOrEmissive, uMatType, F0);
+
+        if (uImpactIntensity > 0.01) {
+            vec3 toLight = uImpactPos - fragPos;
+            float dist = length(toLight);
+            vec3 L = toLight / max(dist, 0.001);
+            float atten = 1.0 / (1.0 + 0.35 * dist + 0.28 * dist * dist);
+            vec3 impactRad = uImpactColor * (uImpactIntensity * atten);
+            Lo += EvalDirectionalLight(N, T, B, V, L, impactRad, albedo, roughness, metallic, sssStrength * 0.7, sheenOrEmissive, uMatType, F0);
+        }
+
+        vec3 F_ibl = FresnelSchlickRoughness(NdotV, F0, roughness);
+        vec3 kD_ibl = (vec3(1.0) - F_ibl) * (1.0 - metallic);
+        float hemi = N.y * 0.5 + 0.5;
+        vec3 ambientIrradiance = mix(uGroundColor, uSkyColor, hemi);
+        vec3 diffuseIBL = ambientIrradiance * albedo * kD_ibl;
+
+        vec3 R = reflect(-V, N);
+        vec3 envSpec = EvalEnvironmentIBL(R, uSkyColor, uGroundColor, keyDir, uKeyColor, roughness);
+        float iblSpecScale = (uMatType == 1 || uMatType == 2) ? 0.24 : 1.0;
+        vec3 specularIBL = envSpec * F_ibl * mix(0.88, 0.14, roughness * roughness) * iblSpecScale;
+
+        float edgeRim = pow(1.0 - NdotV, 3.8) * smoothstep(-0.2, 0.65, N.y + 0.35);
+        vec3 rimKick = uRimColor * edgeRim * mix(0.06, 0.22, metallic);
+
+        hdrColor = diffuseIBL + specularIBL + Lo + rimKick;
     }
 
     // ACES Filmic Tone Mapping + Gamma Correction

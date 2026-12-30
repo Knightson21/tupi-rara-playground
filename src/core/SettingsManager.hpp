@@ -7,6 +7,12 @@ enum class AnimationQuality : int {
     High = 1
 };
 
+enum class AiDifficulty : int {
+    Easy = 0,
+    Normal = 1,
+    Pro = 2
+};
+
 struct GameSettings {
     float masterVolume = 0.80f;
     float musicVolume = 0.55f;
@@ -15,6 +21,8 @@ struct GameSettings {
     bool sfxEnabled = true;
     bool fullscreen = false;
     AnimationQuality animQuality = AnimationQuality::High;
+    bool p2AiEnabled = false;
+    AiDifficulty aiDifficulty = AiDifficulty::Normal;
 };
 
 namespace SettingsManager {

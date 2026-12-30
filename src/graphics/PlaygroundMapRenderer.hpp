@@ -39,21 +39,33 @@ public:
 
     void BuildLayout(Rectangle playBounds);
 
-    // Pond collision helper so players glide smoothly around the west lily pond
+    // Pond & central fountain collision helpers so players glide smoothly around water features
     Vector2 GetPondCenter() const { return pondCenter_; }
     float GetPondCollisionRadiusX() const { return 44.0f; }
     float GetPondCollisionRadiusY() const { return 28.0f; }
 
-    // Layer 0 + Layer 1 + Layer 2: Meadow terrain, pond, merged curved paths, central plaza, attraction ground aprons, ground props
-    void DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const;
+    Vector2 GetFountainCenter() const { return plazaCenter_; }
+    float GetFountainCollisionRadiusX() const { return 30.0f; }
+    float GetFountainCollisionRadiusY() const { return 22.0f; }
 
-    // Layer 3: Depth-sorted (Y-sorted) attractions, environmental structures, trees, benches, lamps, bushes, AND Tupi & Rara
+    // Compute smooth golden-hour factor (0 = bright morning/noon, 1 = peak golden sunset) from daylightPhase [0..1)
+    static float ComputeGoldenHourFactor(float daylightPhase);
+    static const char* GetTimeOfDayLabel(float daylightPhase);
+
+    // Layer 0 + Layer 1 + Layer 2: Meadow terrain, pond, merged curved paths, central plaza, attraction ground aprons, ground props
+    void DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
+                            float time, float daylightPhase = 0.25f) const;
+
+    // Layer 3: Depth-sorted (Y-sorted) attractions, fountain, trees, benches, lamps, bushes, AND Tupi & Rara
     void DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                           const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
-                          float time) const;
+                          float time, float daylightPhase = 0.25f) const;
 
-    // Layer 4: Subtle fluttering butterflies & drifting sunlit atmosphere accents (drawn above canopies)
-    void DrawAmbientLife(float time) const;
+    // Layer 4: Subtle fluttering butterflies, sakura petals & golden fireflies (drawn above canopies)
+    void DrawAmbientLife(float time, float daylightPhase = 0.25f) const;
+
+    // Layer 4.5: Gentle daylight / golden-hour sunbeams & warm lantern light blooms
+    void DrawAtmosphericOverlay(float time, float daylightPhase = 0.25f) const;
 
     // Layer 5: Grounded wooden attraction plaques & smooth proximity interaction prompts
     void DrawAttractionSignboards(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const;
@@ -176,6 +188,7 @@ private:
     enum class SortKind {
         Attraction,
         Player,
+        Fountain,
         Tree,
         Bush,
         Bench,
@@ -201,10 +214,11 @@ private:
     void BuildPerimeterFence();
 
     // Ground & path render helpers
-    void DrawMeadowBase(float time) const;
+    void DrawMeadowBase(float time, float daylightPhase) const;
     void DrawLilyPond(float time) const;
     void DrawMergedPathNetwork() const;
     void DrawCentralPlaza(float time) const;
+    void DrawCentralFountain(float time, float golden) const;
     void DrawPicnicGlade() const;
     void DrawPerimeterFenceRails() const;
     void DrawAttractionGroundApron(const AttractionRenderInfo& attr, float time) const;
@@ -215,7 +229,7 @@ private:
     void DrawFlowerPatch(const FlowerPatch& patch, float time) const;
     void DrawRock(const RockProp& rock) const;
     void DrawBench(const BenchProp& bench) const;
-    void DrawStreetLamp(const LampProp& lamp, float time) const;
+    void DrawStreetLamp(const LampProp& lamp, float time, float golden) const;
     void DrawWoodenSignpost(const SignpostProp& post) const;
     void DrawPinwheel(const PinwheelProp& pw, float time) const;
     void DrawCattailCluster(Vector2 pos, float time) const;

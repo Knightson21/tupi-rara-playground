@@ -71,6 +71,7 @@ private:
     float visualTime_ = 0.0f;
     float shakeTimer_ = 0.0f;
     float shakeIntensity_ = 0.0f;
+    float bossSlowMoTimer_ = 0.0f;
     float confettiTimer_ = 0.0f;
     float menuInputGuard_ = 0.0f;
     float endInputGuard_ = 0.0f;
@@ -79,6 +80,7 @@ private:
     std::string waveBannerSub_;
     Color waveBannerColor_ = Palette::UI_GOLD;
     bool resultRecorded_ = false;
+    int lastStarsEarned_ = 0;
     benteng::MatchPhase prevPhase_ = benteng::MatchPhase::WeaponSelect;
     int endSelection_ = 0;
 };

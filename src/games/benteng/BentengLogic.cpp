@@ -176,6 +176,11 @@ void BentengSimulation::ResetToWeaponSelect(uint32_t rngSeed) {
     fortressHurtFlash_ = 0.0f;
     repairEventTimer_ = 0.0f;
 
+    buddyComboMeter_ = 0.0f;
+    buddyLinkActive_ = false;
+    buddyNovaFlash_ = 0.0f;
+    buddyNovaPos_ = FORTRESS_POS;
+
     teamLevel_ = 1;
     teamExp_ = 0;
     expToNextLevel_ = 10;
@@ -526,6 +531,10 @@ void BentengSimulation::SetFortressHp(float hp) {
     fortressHp_ = std::clamp(hp, 0.0f, fortressMaxHp_);
 }
 
+void BentengSimulation::SetBuddyComboMeter(float value) {
+    buddyComboMeter_ = std::clamp(value, 0.0f, BUDDY_COMBO_MAX);
+}
+
 const EnemyEntity* BentengSimulation::GetActiveBoss() const {
     for (const auto& e : enemies_) {
         if (e.type == EnemyType::Boss) return &e;
@@ -537,6 +546,7 @@ void BentengSimulation::Update(float dt, const HeroCommand& p1Cmd, const HeroCom
     frameEvents_.clear();
     std::array<HeroCommand, PLAYER_COUNT> cmds = {p1Cmd, p2Cmd};
     fortressHurtFlash_ = std::max(0.0f, fortressHurtFlash_ - dt * 3.0f);
+    buddyNovaFlash_ = std::max(0.0f, buddyNovaFlash_ - dt * 1.65f);
 
     if (phase_ == MatchPhase::WeaponSelect) {
         UpdateWeaponSelect(cmds);
@@ -639,11 +649,29 @@ void BentengSimulation::UpdatePlaying(float dt, const std::array<HeroCommand, PL
                        [](const MeleeSlashEffect& s) { return s.life <= 0.0f; }),
         meleeSlashes_.end());
 
+    // 2P Buddy Link synergy: fighting together within 240px boosts fire rate + charges Kombo Berdua!
+    buddyLinkActive_ = (!heroes_[0].downed && !heroes_[1].downed &&
+                        VecDistSq(heroes_[0].pos, heroes_[1].pos) <= BUDDY_LINK_RADIUS * BUDDY_LINK_RADIUS);
+    if (buddyLinkActive_) {
+        buddyComboMeter_ = std::min(BUDDY_COMBO_MAX, buddyComboMeter_ + dt * 3.5f);
+    }
+
+    // Trigger 2P Kombo Berdua ("Nova Sahabat") when meter is 100% and either alive hero presses Action 2!
+    if (IsBuddyComboReady()) {
+        for (int i = 0; i < PLAYER_COUNT; ++i) {
+            bool repairingDamagedFort = heroes_[i].nearFortress && fortressHp_ < fortressMaxHp_;
+            if (cmds[i].comboPressed && !repairingDamagedFort) {
+                TriggerBuddyCombo(static_cast<PlayerId>(i));
+                break;
+            }
+        }
+    }
+
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         UpdateHero(heroes_[i], cmds[i], dt);
     }
 
-    UpdateRevives(dt);
+    UpdateRevives(dt, cmds);
 
     if (autoSpawnEnabled_) {
         UpdateWaveSpawner(dt);
@@ -828,7 +856,8 @@ void BentengSimulation::FireWeaponSlot(HeroState& hero, WeaponSlot& slot, const 
     float aimAngle = std::atan2(target.pos.y - slot.worldPos.y, target.pos.x - slot.worldPos.x);
     slot.aimAngle = aimAngle;
     slot.swingAnim = 1.0f;
-    slot.cooldown = std::max(0.10f, (prof.baseCooldown * TierCooldownMult(slot.tier)) / hero.attackSpeedMult);
+    float linkBonus = buddyLinkActive_ ? 1.15f : 1.0f;
+    slot.cooldown = std::max(0.10f, (prof.baseCooldown * TierCooldownMult(slot.tier)) / (hero.attackSpeedMult * linkBonus));
 
     if (prof.isMelee) {
         // Brotato Melee Crescent Slash + optional FortHammer Shockwave!
@@ -934,6 +963,9 @@ void BentengSimulation::HandleEnemyKilled(const EnemyEntity& e, PlayerId killer)
     totalKills_++;
     heroes_[static_cast<int>(killer)].kills++;
 
+    float comboGain = (e.type == EnemyType::Boss) ? 25.0f : (e.type == EnemyType::Brute ? 14.0f : 6.0f);
+    buddyComboMeter_ = std::min(BUDDY_COMBO_MAX, buddyComboMeter_ + comboGain);
+
     if (e.type == EnemyType::Boss) {
         // Boss explodes into a shower of 8 juicy material gems!
         for (int k = 0; k < 8; ++k) {
@@ -952,10 +984,11 @@ void BentengSimulation::HandleEnemyKilled(const EnemyEntity& e, PlayerId killer)
     frameEvents_.push_back(killEv);
 }
 
-void BentengSimulation::UpdateRevives(float dt) {
+void BentengSimulation::UpdateRevives(float dt, const std::array<HeroCommand, PLAYER_COUNT>& cmds) {
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         HeroState& target = heroes_[i];
         HeroState& helper = heroes_[1 - i];
+        const HeroCommand& helperCmd = cmds[1 - i];
         target.beingRevived = false;
 
         if (!target.downed) {
@@ -965,13 +998,29 @@ void BentengSimulation::UpdateRevives(float dt) {
 
         if (!helper.downed && VecDistSq(target.pos, helper.pos) <= REVIVE_RADIUS * REVIVE_RADIUS) {
             target.beingRevived = true;
-            target.reviveProgress += dt;
+            // Holding Action 2 boosts rescue speed by +55% for clutch couch co-op saves!
+            float rescueMult = helperCmd.repairHeld ? 1.55f : 1.0f;
+            target.reviveProgress += dt * rescueMult;
             if (target.reviveProgress >= REVIVE_DURATION) {
                 target.downed = false;
                 target.reviveProgress = 0.0f;
                 target.beingRevived = false;
-                target.hp = target.maxHp * 0.65f;
-                target.invulnTimer = 1.8f;
+                target.hp = target.maxHp * 0.72f;
+                target.invulnTimer = 2.0f;
+                buddyComboMeter_ = std::min(BUDDY_COMBO_MAX, buddyComboMeter_ + 35.0f);
+
+                // Protective rescue shockwave pushes nearby enemies away so partner rises safely!
+                for (auto& e : enemies_) {
+                    Vector2 away{e.pos.x - target.pos.x, e.pos.y - target.pos.y};
+                    float dist = VecLen(away);
+                    if (dist < 135.0f) {
+                        Vector2 dir = (dist > 0.01f) ? Vector2{away.x / dist, away.y / dist} : Vector2{1.0f, 0.0f};
+                        float push = (e.type == EnemyType::Boss) ? 28.0f : 92.0f;
+                        e.pos.x = std::clamp(e.pos.x + dir.x * push, ARENA_LEFT + e.radius, ARENA_RIGHT - e.radius);
+                        e.pos.y = std::clamp(e.pos.y + dir.y * push, ARENA_TOP + e.radius, ARENA_BOTTOM - e.radius);
+                        e.hitFlash = 0.7f;
+                    }
+                }
 
                 SimEvent ev;
                 ev.type = SimEventType::PlayerRevived;
@@ -980,9 +1029,76 @@ void BentengSimulation::UpdateRevives(float dt) {
                 frameEvents_.push_back(ev);
             }
         } else {
-            target.reviveProgress = std::max(0.0f, target.reviveProgress - dt * 0.8f);
+            target.reviveProgress = std::max(0.0f, target.reviveProgress - dt * 0.65f);
         }
     }
+}
+
+void BentengSimulation::TriggerBuddyCombo(PlayerId actor) {
+    if (!IsBuddyComboReady()) return;
+
+    buddyComboMeter_ = 0.0f;
+    buddyNovaFlash_ = 1.0f;
+    buddyNovaPos_ = {
+        (heroes_[0].pos.x + heroes_[1].pos.x) * 0.5f,
+        (heroes_[0].pos.y + heroes_[1].pos.y) * 0.5f
+    };
+
+    // Heal both heroes & restore Fortress HP!
+    for (auto& h : heroes_) {
+        if (!h.downed) {
+            h.hp = std::min(h.maxHp, h.hp + 25.0f);
+            h.invulnTimer = std::max(h.invulnTimer, 0.75f);
+        }
+    }
+    fortressHp_ = std::min(fortressMaxHp_, fortressHp_ + 30.0f);
+
+    // Massive golden-pink Nova Sahabat shockwave damages & knocks back all enemies in range!
+    float teamLvlMult = 1.0f + 0.12f * static_cast<float>(teamLevel_ - 1);
+    float dmg = BUDDY_NOVA_DAMAGE * teamLvlMult;
+    std::vector<int> killedIds;
+    for (auto& e : enemies_) {
+        Vector2 away{e.pos.x - buddyNovaPos_.x, e.pos.y - buddyNovaPos_.y};
+        float dist = VecLen(away);
+        if (dist <= BUDDY_NOVA_RADIUS + e.radius) {
+            e.hp -= dmg;
+            e.hitFlash = 1.0f;
+            Vector2 dir = (dist > 0.01f) ? Vector2{away.x / dist, away.y / dist} : Vector2{1.0f, 0.0f};
+            float push = (e.type == EnemyType::Boss) ? 38.0f : 115.0f;
+            e.pos.x = std::clamp(e.pos.x + dir.x * push, ARENA_LEFT + e.radius, ARENA_RIGHT - e.radius);
+            e.pos.y = std::clamp(e.pos.y + dir.y * push, ARENA_TOP + e.radius, ARENA_BOTTOM - e.radius);
+            if (e.hp <= 0.0f) {
+                killedIds.push_back(e.id);
+            }
+        }
+    }
+
+    // Clear enemy projectiles inside Nova radius!
+    enemyProjectiles_.erase(
+        std::remove_if(enemyProjectiles_.begin(), enemyProjectiles_.end(),
+                       [&](const EnemyProjectile& ep) {
+                           return VecDistSq(ep.pos, buddyNovaPos_) <= BUDDY_NOVA_RADIUS * BUDDY_NOVA_RADIUS;
+                       }),
+        enemyProjectiles_.end());
+
+    for (int kid : killedIds) {
+        auto it = std::find_if(enemies_.begin(), enemies_.end(),
+                               [kid](const EnemyEntity& e) { return e.id == kid; });
+        if (it != enemies_.end()) {
+            EnemyEntity copy = *it;
+            enemies_.erase(it);
+            HandleEnemyKilled(copy, actor);
+        }
+    }
+    // Keep Nova kills from immediately self-refilling the just-spent combo meter
+    buddyComboMeter_ = 0.0f;
+
+    SimEvent ev;
+    ev.type = SimEventType::BuddyComboTriggered;
+    ev.pos = buddyNovaPos_;
+    ev.actor = actor;
+    ev.value = static_cast<int>(std::round(dmg));
+    frameEvents_.push_back(ev);
 }
 
 void BentengSimulation::UpdateWaveSpawner(float dt) {
@@ -1417,6 +1533,7 @@ void BentengSimulation::UpdateMaterialGems(float dt) {
                 h.materials += std::max(1, static_cast<int>(std::round(rawVal * h.materialBonusMult)));
             }
             teamExp_ += rawVal;
+            buddyComboMeter_ = std::min(BUDDY_COMBO_MAX, buddyComboMeter_ + 2.0f);
 
             SimEvent ev;
             ev.type = SimEventType::MaterialCollected;

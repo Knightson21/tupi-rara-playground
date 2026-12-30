@@ -29,7 +29,10 @@ constexpr float DASH_DURATION = 0.22f;
 constexpr float DASH_COOLDOWN = 1.6f;
 constexpr float KICK_RANGE = 76.0f;
 constexpr float KICK_SPEED = 740.0f;
+constexpr float SUPER_KICK_SPEED = 1040.0f;
 constexpr float KICK_COOLDOWN = 0.35f;
+constexpr float SHIELD_HALF_HEIGHT = 38.0f;
+constexpr float SHIELD_HALF_WIDTH = 9.0f;
 
 constexpr float MATCH_DURATION = 90.0f;
 constexpr int GOALS_TO_WIN = 5;
@@ -38,7 +41,9 @@ constexpr float POWERUP_RADIUS = 24.0f;
 enum class PowerUpType : int {
     GiantBall = 0,  // Bola Raksasa (1.8x radius for 8s!)
     TurboBoots = 1, // Sepatu Turbo (+45% speed & 2x dash recharge for 7s!)
-    IceFreeze = 2   // Beku Es (Freezes opponent in ice cube for 3.2s!)
+    IceFreeze = 2,  // Beku Es (Freezes opponent in ice cube for 3.2s!)
+    MagnetBall = 3, // Magnet Bola (Gently pulls ball toward player for 5.5s!)
+    GoalShield = 4  // Perisai Gawang (Moving mini shield protecting own goal for 7.5s!)
 };
 
 const char* GetPowerUpName(PowerUpType type);
@@ -52,7 +57,7 @@ struct FieldPowerUp {
 
 struct BolaCommand {
     Vector2 move{0.0f, 0.0f};
-    bool kickPressed = false; // Action 1: Power Kick
+    bool kickPressed = false; // Action 1: Power Kick (or Super Shot when meter == 100%)
     bool dashPressed = false; // Action 2: Sprint Dash / Tackle
 };
 
@@ -70,10 +75,17 @@ struct SoccerPlayer {
 
     float turboTimer = 0.0f;
     float freezeTimer = 0.0f;
+    float magnetTimer = 0.0f;
+    float shieldTimer = 0.0f;
+    float shieldPhase = 0.0f;
+
+    float superMeter = 0.0f;       // 0..100: at 100%, next Kick launches flaming curved Super Shot!
+    float touchChargeCd = 0.0f;
 
     float walkPhase = 0.0f;
     bool isMoving = false;
     int kicks = 0;
+    int superShotsUsed = 0;
 };
 
 struct SoccerBall {
@@ -81,16 +93,20 @@ struct SoccerBall {
     Vector2 vel{0.0f, 0.0f};
     float spinAngle = 0.0f;
     float powerGlow = 0.0f;
+    float superShotTimer = 0.0f;
+    float curveAccelY = 0.0f;
     PlayerId lastTouch = PlayerId::Tupi;
 };
 
 enum class BolaEventType {
     BallKicked,
+    SuperShotFired,
     PlayerDashed,
     GoalScored,
     MatchEnded,
     PowerUpSpawned,
-    PowerUpCollected
+    PowerUpCollected,
+    ShieldBlocked
 };
 
 struct BolaEvent {
@@ -109,6 +125,7 @@ public:
     void Update(float dt, const BolaCommand& p1Cmd, const BolaCommand& p2Cmd);
 
     void SpawnPowerUpDirect(PowerUpType type, Vector2 pos);
+    Vector2 GetGoalShieldPos(PlayerId id) const;
 
     const SoccerPlayer& GetPlayer(PlayerId id) const;
     SoccerPlayer& GetPlayerMutable(PlayerId id);

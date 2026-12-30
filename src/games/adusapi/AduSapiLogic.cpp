@@ -54,6 +54,8 @@ void AduSapiSimulation::Reset(uint32_t rngSeed) {
     cows_.clear();
     activeClashes_.clear();
     frameEvents_.clear();
+    mudPatch_ = MudPatch{};
+    mudSpawnTimer_ = 14.0f;
     nextCowId_ = 1;
     matchTime_ = 0.0f;
     suddenDeath_ = false;
@@ -116,6 +118,7 @@ bool AduSapiSimulation::TrySpawnCow(PlayerId player) {
     SpawnCowDirect(player, p.currentCow, lane, spawnX);
     p.cowsSent++;
     p.spawnCooldown = GetCurrentSpawnCooldownMax();
+    p.stampedeCharge = std::min(100.0f, p.stampedeCharge + 14.0f);
 
     // Advance queue
     p.currentCow = p.nextCow;
@@ -149,9 +152,60 @@ int AduSapiSimulation::SpawnCowDirect(PlayerId owner, CowType type, int lane, fl
     return cow.id;
 }
 
+void AduSapiSimulation::SpawnMudDirect(int lane, float x, float duration) {
+    mudPatch_.active = true;
+    mudPatch_.lane = std::clamp(lane, 0, LANE_COUNT - 1);
+    mudPatch_.x = std::clamp(x, LANE_LEFT_X + 160.0f, LANE_RIGHT_X - 160.0f);
+    mudPatch_.halfWidth = 68.0f;
+    mudPatch_.timer = duration;
+
+    SimEvent ev;
+    ev.type = SimEventType::MudSpawned;
+    ev.lane = mudPatch_.lane;
+    ev.x = mudPatch_.x;
+    frameEvents_.push_back(ev);
+}
+
+bool AduSapiSimulation::IsCowSlowedByMud(const CowEntity& cow) const {
+    if (!mudPatch_.active || cow.lane != mudPatch_.lane) return false;
+    if (cow.type == CowType::Large || cow.type == CowType::Rocket || cow.type == CowType::Golden) {
+        return false; // Heavy, Rocket & Golden cows power straight through rodeo mud!
+    }
+    return std::fabs(cow.x - mudPatch_.x) <= (mudPatch_.halfWidth + cow.halfWidth * 0.45f);
+}
+
 bool AduSapiSimulation::TryActivateBoost(PlayerId player) {
     if (gameOver_) return false;
     auto& p = players_[static_cast<int>(player)];
+
+    // SUPER STAMPEDE ULTI: when Stampede meter is 100%, unleash 3 cows across 3 lanes + Boost!
+    if (p.stampedeCharge >= 100.0f) {
+        p.stampedeCharge = 0.0f;
+        p.boostTimer = BOOST_DURATION;
+        p.boostCooldown = BOOST_COOLDOWN;
+        p.stampedesUsed++;
+
+        bool isTupi = (player == PlayerId::Tupi);
+        int centerLane = std::clamp(p.selectedLane, 1, LANE_COUNT - 2);
+        const CowType waveTypes[3] = {CowType::Medium, CowType::Large, CowType::Medium};
+        for (int k = 0; k < 3; ++k) {
+            int ln = centerLane - 1 + k;
+            const CowSpec& sp = GetCowSpec(waveTypes[k]);
+            float sx = isTupi ? (LANE_LEFT_X + sp.halfWidth + 6.0f)
+                              : (LANE_RIGHT_X - sp.halfWidth - 6.0f);
+            SpawnCowDirect(player, waveTypes[k], ln, sx);
+            p.cowsSent++;
+        }
+
+        SimEvent ev;
+        ev.type = SimEventType::StampedeTriggered;
+        ev.actor = player;
+        ev.lane = centerLane;
+        ev.x = isTupi ? (LANE_LEFT_X + 20.0f) : (LANE_RIGHT_X - 20.0f);
+        frameEvents_.push_back(ev);
+        return true;
+    }
+
     if (p.boostCooldown > 0.0f) return false;
 
     p.boostTimer = BOOST_DURATION;
@@ -187,6 +241,23 @@ void AduSapiSimulation::Update(float dt) {
         frameEvents_.push_back(sd);
     }
 
+    // Dynamic Rodeo Mud Hazard lifecycle (keeps 5-lane strategy fresh!)
+    if (mudPatch_.active) {
+        mudPatch_.timer -= dt;
+        if (mudPatch_.timer <= 0.0f) {
+            mudPatch_.active = false;
+            mudSpawnTimer_ = 16.0f;
+        }
+    } else {
+        mudSpawnTimer_ -= dt;
+        if (mudSpawnTimer_ <= 0.0f) {
+            int lane = static_cast<int>(XorShift32(rngState_) % static_cast<uint32_t>(LANE_COUNT));
+            float t = static_cast<float>(XorShift32(rngState_) % 100u) / 100.0f;
+            float mx = (LANE_LEFT_X + 230.0f) + t * ((LANE_RIGHT_X - LANE_LEFT_X) - 460.0f);
+            SpawnMudDirect(lane, mx, 14.0f);
+        }
+    }
+
     float boostCdRate = suddenDeath_ ? 1.5f : 1.0f;
     for (auto& p : players_) {
         p.spawnCooldown = std::max(0.0f, p.spawnCooldown - dt);
@@ -204,6 +275,13 @@ void AduSapiSimulation::Update(float dt) {
         if (gameOver_) {
             break;
         }
+    }
+
+    // Active clashes charge both players' Stampede Ulti meter!
+    if (!activeClashes_.empty()) {
+        float gain = 12.0f * dt * static_cast<float>(std::min<size_t>(activeClashes_.size(), 2));
+        players_[0].stampedeCharge = std::min(100.0f, players_[0].stampedeCharge + gain);
+        players_[1].stampedeCharge = std::min(100.0f, players_[1].stampedeCharge + gain);
     }
 }
 
@@ -277,7 +355,8 @@ void AduSapiSimulation::SimulateLane(int lane, float subDt) {
             float limitSpeed = 10000.0f;
             for (size_t k = end + 1; k-- > start; ) {
                 CowEntity& c = cows_[idx[k]];
-                float speed = std::min(c.baseSpeed * mult, limitSpeed);
+                float mudMult = IsCowSlowedByMud(c) ? 0.56f : 1.0f;
+                float speed = std::min(c.baseSpeed * mult * mudMult, limitSpeed);
                 limitSpeed = speed;
                 c.velX = +speed;
                 c.x += c.velX * subDt;
@@ -291,7 +370,8 @@ void AduSapiSimulation::SimulateLane(int lane, float subDt) {
             float limitSpeed = 10000.0f;
             for (size_t k = start; k <= end; ++k) {
                 CowEntity& c = cows_[idx[k]];
-                float speed = std::min(c.baseSpeed * mult, limitSpeed);
+                float mudMult = IsCowSlowedByMud(c) ? 0.56f : 1.0f;
+                float speed = std::min(c.baseSpeed * mult * mudMult, limitSpeed);
                 limitSpeed = speed;
                 c.velX = -speed;
                 c.x += c.velX * subDt;
@@ -406,6 +486,7 @@ void AduSapiSimulation::CheckLaneBoundaries() {
                 auto& rara = players_[1];
                 rara.hp = std::max(0, rara.hp - c.damage);
                 rara.hurtFlash = 1.0f;
+                rara.stampedeCharge = std::min(100.0f, rara.stampedeCharge + 18.0f);
                 tupi.damageDealt += c.damage;
 
                 SimEvent ev;
@@ -446,6 +527,7 @@ void AduSapiSimulation::CheckLaneBoundaries() {
                 auto& rara = players_[1];
                 tupi.hp = std::max(0, tupi.hp - c.damage);
                 tupi.hurtFlash = 1.0f;
+                tupi.stampedeCharge = std::min(100.0f, tupi.stampedeCharge + 18.0f);
                 rara.damageDealt += c.damage;
 
                 SimEvent ev;

@@ -528,14 +528,44 @@ void PlaygroundMapRenderer::BuildPerimeterFence() {
     }
 }
 
-void PlaygroundMapRenderer::DrawMeadowBase(float time) const {
-    // Rich storybook sunny park meadow base gradient
-    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, {118, 208, 84, 255}, {92, 182, 68, 255});
+float PlaygroundMapRenderer::ComputeGoldenHourFactor(float daylightPhase) {
+    float p = std::fmod(daylightPhase, 1.0f);
+    if (p < 0.0f) p += 1.0f;
+    // 0.00..0.32 = Pagi Cerah, 0.32..0.62 = Siang Hangat, 0.62..0.92 = Sore Keemasan, 0.92..1.0 = fade back to Pagi
+    if (p < 0.52f) return 0.0f;
+    if (p < 0.72f) {
+        float t = (p - 0.52f) / 0.20f;
+        return t * t * (3.0f - 2.0f * t);
+    }
+    if (p < 0.88f) return 1.0f;
+    float t = (p - 0.88f) / 0.12f;
+    return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+
+const char* PlaygroundMapRenderer::GetTimeOfDayLabel(float daylightPhase) {
+    float p = std::fmod(daylightPhase, 1.0f);
+    if (p < 0.0f) p += 1.0f;
+    if (p < 0.32f || p >= 0.94f) return "Pagi Cerah";
+    if (p < 0.60f) return "Siang Hangat";
+    return "Sore Emas";
+}
+
+void PlaygroundMapRenderer::DrawMeadowBase(float time, float daylightPhase) const {
+    float golden = ComputeGoldenHourFactor(daylightPhase);
+    float morning = (daylightPhase < 0.32f) ? (1.0f - daylightPhase / 0.32f) : 0.0f;
+
+    // Rich storybook meadow gradient shifting gently from fresh Pagi -> lush Siang -> warm Sore Emas
+    Color topDay = ColorLerp({118, 208, 84, 255}, {126, 214, 108, 255}, morning * 0.45f);
+    Color botDay = ColorLerp({92, 182, 68, 255},  {96, 190, 86, 255},  morning * 0.45f);
+    Color topCol = ColorLerp(topDay, {146, 174, 72, 255}, golden * 0.62f);
+    Color botCol = ColorLerp(botDay, {112, 146, 58, 255}, golden * 0.62f);
+    DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, topCol, botCol);
 
     // Soft painterly rolling park background hills
-    DrawEllipse(300, 40, 400.0f, 88.0f, ColorAlpha({88, 178, 68, 255}, 0.55f));
-    DrawEllipse(980, 38, 410.0f, 92.0f, ColorAlpha({84, 174, 66, 255}, 0.55f));
-    DrawEllipse(640, 710, 680.0f, 95.0f, ColorAlpha({74, 158, 58, 255}, 0.45f));
+    Color hillCol = ColorLerp({88, 178, 68, 255}, {118, 142, 56, 255}, golden * 0.55f);
+    DrawEllipse(300, 40, 400.0f, 88.0f, ColorAlpha(hillCol, 0.55f));
+    DrawEllipse(980, 38, 410.0f, 92.0f, ColorAlpha(hillCol, 0.55f));
+    DrawEllipse(640, 710, 680.0f, 95.0f, ColorAlpha(ColorBrightness(hillCol, -0.14f), 0.48f));
 
     // Organic grass variation patches
     for (const auto& gp : grassPatches_) {
@@ -547,8 +577,8 @@ void PlaygroundMapRenderer::DrawMeadowBase(float time) const {
         const auto& gt = grassTufts_[i];
         float sway = std::sin(time * 2.2f + gt.phase) * 2.0f * gt.scale;
         float h = 10.0f * gt.scale;
-        Color bladeDark = {66, 154, 58, 255};
-        Color bladeLight = {138, 222, 92, 255};
+        Color bladeDark = ColorLerp({66, 154, 58, 255}, {84, 126, 46, 255}, golden * 0.5f);
+        Color bladeLight = ColorLerp({138, 222, 92, 255}, {198, 206, 94, 255}, golden * 0.55f);
         DrawLineEx(gt.pos, {gt.pos.x - 5.2f * gt.scale + sway, gt.pos.y - h * 0.82f}, 2.4f, bladeDark);
         DrawLineEx(gt.pos, {gt.pos.x + sway * 1.15f, gt.pos.y - h * 1.12f}, 2.4f, bladeDark);
         DrawLineEx(gt.pos, {gt.pos.x + 5.2f * gt.scale + sway, gt.pos.y - h * 0.78f}, 2.2f, bladeLight);
@@ -670,6 +700,71 @@ void PlaygroundMapRenderer::DrawCentralPlaza(float time) const {
     DrawRectangleLinesEx({hx + 10.0f, hy - 4.0f, 10.0f, 8.5f}, 1.5f, chalk);
     DrawRectangleLinesEx({hx + 10.0f, hy + 4.5f, 10.0f, 8.5f}, 1.5f, chalk);
     DrawRectangleLinesEx({hx + 20.0f, hy, 10.0f, 8.5f}, 1.5f, chalk);
+}
+
+void PlaygroundMapRenderer::DrawCentralFountain(float time, float golden) const {
+    Vector2 c = plazaCenter_;
+    // Soft cast shadow & carved marble basin
+    DrawSoftShadow(c.x + 2.0f, c.y + 6.0f, 34.0f, 21.0f, 0.28f);
+    DrawOutlinedEllipse(c.x, c.y + 2.0f, 29.0f, 18.0f, {176, 178, 186, 255}, 2.4f);
+    DrawOutlinedEllipse(c.x, c.y - 3.5f, 28.0f, 17.0f, {226, 224, 216, 255}, 2.4f);
+
+    // Shimmering azure fountain pool (reflects golden sunset warmth at Sore Emas!)
+    Color waterDeep = ColorLerp({48, 174, 218, 255}, {74, 152, 198, 255}, golden * 0.55f);
+    Color waterMid  = ColorLerp({92, 214, 244, 255}, {252, 206, 146, 255}, golden * 0.45f);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y - 3.0f), 23.0f, 13.0f, waterDeep);
+    DrawEllipse(static_cast<int>(c.x - 2.0f), static_cast<int>(c.y - 4.5f), 17.0f, 9.0f, ColorAlpha(waterMid, 0.72f));
+
+    // Expanding animated concentric water ripples
+    for (int rIdx = 0; rIdx < 2; ++rIdx) {
+        float phase = std::fmod(time * 0.95f + rIdx * 0.5f, 1.0f);
+        float rx = 6.0f + phase * 16.5f;
+        float ry = rx * 0.56f;
+        DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y - 3.0f),
+                         rx, ry, ColorAlpha(WHITE, (1.0f - phase) * 0.65f));
+    }
+
+    // Tiered carved stone pedestal & golden star finial
+    DrawRectangleRounded({c.x - 6.0f, c.y - 24.0f, 12.0f, 20.0f}, 0.35f, 4, {212, 208, 198, 255});
+    DrawRectangleRoundedLinesEx({c.x - 6.0f, c.y - 24.0f, 12.0f, 20.0f}, 0.35f, 4, 2.0f, Palette::INK);
+    DrawOutlinedEllipse(c.x, c.y - 21.0f, 14.0f, 7.2f, {236, 232, 222, 255}, 2.2f);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y - 22.0f), 10.5f, 4.8f, waterMid);
+
+    // Upper brass-gold spout crown
+    DrawRectangleRounded({c.x - 3.5f, c.y - 32.0f, 7.0f, 11.0f}, 0.4f, 4, Palette::UI_GOLD);
+    DrawRectangleRoundedLinesEx({c.x - 3.5f, c.y - 32.0f, 7.0f, 11.0f}, 0.4f, 4, 1.6f, Palette::INK);
+    UIHelper::DrawComicStarburst({c.x, c.y - 34.0f}, 3.0f, 6.2f, 5, time * 24.0f, Palette::UI_GOLD, Palette::INK);
+
+    // Sparkling twin parabolic water jets + animated glistening droplets
+    for (int side = -1; side <= 1; side += 2) {
+        float s = static_cast<float>(side);
+        Vector2 prev{c.x, c.y - 33.0f};
+        for (int step = 1; step <= 6; ++step) {
+            float u = static_cast<float>(step) / 6.0f;
+            float wave = std::sin(time * 9.0f + u * 5.0f + s) * 0.9f;
+            Vector2 pt{
+                c.x + s * u * 16.5f,
+                (c.y - 33.0f) - std::sin(u * PI) * 11.5f + u * 29.0f + wave
+            };
+            DrawLineEx(prev, pt, 3.0f - u * 0.8f, ColorAlpha({188, 242, 255, 255}, 0.85f));
+            DrawLineEx(prev, pt, 1.4f, ColorAlpha(WHITE, 0.85f));
+            prev = pt;
+        }
+        // Moving sparkle droplet along each arc
+        float dPhase = std::fmod(time * 1.8f + (side < 0 ? 0.0f : 0.45f), 1.0f);
+        Vector2 drop{
+            c.x + s * dPhase * 17.0f,
+            (c.y - 33.0f) - std::sin(dPhase * PI) * 12.0f + dPhase * 29.0f
+        };
+        DrawCircleV(drop, 2.3f, WHITE);
+        // Tiny foam splash where jet lands in lower pool
+        float spR = 2.2f + 1.4f * std::fabs(std::sin(time * 8.0f + s));
+        DrawCircleV({c.x + s * 16.5f, c.y - 3.5f}, spR, ColorAlpha(WHITE, 0.72f));
+    }
+    // Center vertical bubbling plume
+    float plumeH = 8.0f + std::sin(time * 11.0f) * 2.2f;
+    DrawLineEx({c.x, c.y - 34.0f}, {c.x, c.y - 34.0f - plumeH}, 3.0f, ColorAlpha({198, 246, 255, 255}, 0.85f));
+    DrawCircleV({c.x, c.y - 35.0f - plumeH}, 2.8f, WHITE);
 }
 
 void PlaygroundMapRenderer::DrawPicnicGlade() const {
@@ -911,8 +1006,9 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
     }
 }
 
-void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const {
-    DrawMeadowBase(time);
+void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
+                                               float time, float daylightPhase) const {
+    DrawMeadowBase(time, daylightPhase);
     DrawLilyPond(time);
     DrawMergedPathNetwork();
     DrawCentralPlaza(time);
@@ -1083,9 +1179,15 @@ void PlaygroundMapRenderer::DrawBench(const BenchProp& bench) const {
     DrawLineEx({p.x + halfW - 1.0f, p.y - 14.0f}, {p.x + halfW - 1.0f, p.y - 2.0f}, 3.0f, Palette::INK);
 }
 
-void PlaygroundMapRenderer::DrawStreetLamp(const LampProp& lamp, float time) const {
+void PlaygroundMapRenderer::DrawStreetLamp(const LampProp& lamp, float time, float golden) const {
     Vector2 p = lamp.pos;
     DrawSoftShadow(p.x + 2.0f, p.y + 2.0f, 10.0f, 5.0f, 0.24f);
+    // Warm golden ground pool when park lanterns ignite at golden hour!
+    if (golden > 0.05f) {
+        float gPulse = 0.85f + 0.15f * std::sin(time * 3.2f + p.x * 0.03f);
+        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y + 2.0f),
+                    32.0f * gPulse, 17.0f * gPulse, ColorAlpha({255, 204, 96, 255}, 0.26f * golden));
+    }
     DrawOutlinedEllipse(p.x, p.y, 7.5f, 4.5f, {146, 156, 168, 255}, 1.8f);
 
     DrawLineEx({p.x, p.y - 1.0f}, {p.x, p.y - 34.0f}, 5.2f, Palette::INK);
@@ -1094,9 +1196,12 @@ void PlaygroundMapRenderer::DrawStreetLamp(const LampProp& lamp, float time) con
 
     Vector2 bulb{p.x, p.y - 38.0f};
     float pulse = 0.5f + 0.5f * std::sin(time * 2.8f + p.x * 0.04f);
-    DrawCircleV(bulb, 13.5f + pulse * 2.0f, ColorAlpha({255, 224, 118, 255}, 0.18f + pulse * 0.08f));
-    DrawOutlinedCircle(bulb, 5.6f, {255, 238, 152, 255}, 1.8f);
-    DrawCircleV({bulb.x - 1.4f, bulb.y - 1.4f}, 2.0f, WHITE);
+    float haloR = 13.5f + pulse * 2.0f + golden * 22.0f;
+    float haloA = 0.18f + pulse * 0.08f + golden * 0.28f;
+    DrawCircleGradient(static_cast<int>(bulb.x), static_cast<int>(bulb.y), haloR,
+                       ColorAlpha({255, 218, 108, 255}, haloA), ColorAlpha({255, 180, 68, 255}, 0.0f));
+    DrawOutlinedCircle(bulb, 5.6f, ColorLerp({255, 238, 152, 255}, {255, 248, 202, 255}, golden), 1.8f);
+    DrawCircleV({bulb.x - 1.4f, bulb.y - 1.4f}, 2.2f, WHITE);
 
     Vector2 capTop{bulb.x, bulb.y - 9.5f};
     DrawSafeTriangle(capTop, {bulb.x - 7.5f, bulb.y - 4.0f}, {bulb.x + 7.5f, bulb.y - 4.0f}, {68, 76, 92, 255});
@@ -1978,7 +2083,8 @@ void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& 
 
 void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                                              const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
-                                             float time) const {
+                                             float time, float daylightPhase) const {
+    const float golden = ComputeGoldenHourFactor(daylightPhase);
     sortBuffer_.clear();
 
     for (int i = 0; i < static_cast<int>(attractions.size()); ++i) {
@@ -1987,6 +2093,7 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         sortBuffer_.push_back({players[i].visual.pos.y, SortKind::Player, i});
     }
+    sortBuffer_.push_back({plazaCenter_.y + 6.0f, SortKind::Fountain, 0});
     for (int i = 0; i < static_cast<int>(trees_.size()); ++i) {
         sortBuffer_.push_back({trees_[i].pos.y, SortKind::Tree, i});
     }
@@ -2019,10 +2126,11 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
         switch (item.kind) {
             case SortKind::Attraction: DrawAttractionStructure(attractions[item.index], time); break;
             case SortKind::Player:     CharacterRenderer::DrawCharacter(players[item.index].id, players[item.index].visual); break;
+            case SortKind::Fountain:   DrawCentralFountain(time, golden); break;
             case SortKind::Tree:       DrawTree(trees_[item.index], time); break;
             case SortKind::Bush:       DrawBush(bushes_[item.index], time); break;
             case SortKind::Bench:      DrawBench(benches_[item.index]); break;
-            case SortKind::Lamp:       DrawStreetLamp(lamps_[item.index], time); break;
+            case SortKind::Lamp:       DrawStreetLamp(lamps_[item.index], time, golden); break;
             case SortKind::Signpost:   DrawWoodenSignpost(signposts_[item.index]); break;
             case SortKind::Pinwheel:   DrawPinwheel(pinwheels_[item.index], time); break;
             case SortKind::FencePost:  DrawFencePostItem(fencePosts_[item.index]); break;
@@ -2031,7 +2139,10 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
     }
 }
 
-void PlaygroundMapRenderer::DrawAmbientLife(float time) const {
+void PlaygroundMapRenderer::DrawAmbientLife(float time, float daylightPhase) const {
+    const float golden = ComputeGoldenHourFactor(daylightPhase);
+
+    // 1. Fluttering cartoon butterflies
     for (const auto& bf : butterflies_) {
         float t = time * bf.speed + bf.phase;
         Vector2 pos{
@@ -2043,6 +2154,62 @@ void PlaygroundMapRenderer::DrawAmbientLife(float time) const {
         DrawEllipse(static_cast<int>(pos.x - w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, bf.wingColor);
         DrawEllipse(static_cast<int>(pos.x + w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, bf.wingColor);
         DrawLineEx({pos.x, pos.y - 2.5f}, {pos.x, pos.y + 2.5f}, 1.6f, Palette::INK);
+    }
+
+    // 2. Drifting cherry-blossom petals riding a gentle park breeze
+    for (int i = 0; i < 14; ++i) {
+        float seed = static_cast<float>(i) * 97.3f;
+        float px = std::fmod(seed * 13.7f + time * (16.0f + (i % 4) * 4.5f), static_cast<float>(SCREEN_WIDTH + 40)) - 20.0f;
+        float py = 86.0f + std::fmod(seed * 7.1f + time * (9.5f + (i % 3) * 3.0f), 540.0f);
+        float sway = std::sin(time * 2.4f + seed) * 10.0f;
+        Color petalCol = (i % 3 == 0) ? Color{255, 224, 238, 210} : Color{255, 182, 212, 195};
+        DrawEllipse(static_cast<int>(px + sway), static_cast<int>(py), 4.2f, 2.3f, petalCol);
+    }
+
+    // 3. Magical warm golden fireflies emerging softly during Sore Emas!
+    if (golden > 0.15f) {
+        for (int i = 0; i < 18; ++i) {
+            float seed = static_cast<float>(i) * 41.7f;
+            float fx = 90.0f + std::fmod(seed * 31.3f, static_cast<float>(SCREEN_WIDTH - 180));
+            float fy = 120.0f + std::fmod(seed * 19.7f, 460.0f);
+            fx += std::sin(time * 1.3f + seed) * 26.0f;
+            fy += std::cos(time * 1.7f + seed * 0.7f) * 18.0f;
+            float blink = 0.35f + 0.65f * std::fabs(std::sin(time * 3.1f + seed));
+            float alpha = golden * blink;
+            DrawCircleGradient(static_cast<int>(fx), static_cast<int>(fy), 11.0f,
+                               ColorAlpha({255, 232, 122, 255}, 0.42f * alpha), ColorAlpha(Palette::UI_GOLD, 0.0f));
+            DrawCircleV({fx, fy}, 2.4f, ColorAlpha({255, 250, 210, 255}, alpha));
+        }
+    }
+}
+
+void PlaygroundMapRenderer::DrawAtmosphericOverlay(float time, float daylightPhase) const {
+    const float golden = ComputeGoldenHourFactor(daylightPhase);
+
+    // Subtle sunlit diagonal sunbeams streaming across the park canopy
+    float beamAlpha = 0.045f + golden * 0.055f;
+    Color beamCol = ColorLerp({255, 250, 215, 255}, {255, 198, 108, 255}, golden);
+    for (int i = 0; i < 4; ++i) {
+        float drift = std::sin(time * 0.35f + i * 1.4f) * 18.0f;
+        float x0 = 150.0f + i * 305.0f + drift;
+        DrawTriangle({x0, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
+                     {x0 + 85.0f, 0.0f}, ColorAlpha(beamCol, beamAlpha));
+        DrawTriangle({x0 + 85.0f, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
+                     {x0 - 25.0f, static_cast<float>(SCREEN_HEIGHT)}, ColorAlpha(beamCol, beamAlpha));
+    }
+
+    // Gentle golden-hour atmospheric warmth glaze & glowing park lantern halo pass!
+    if (golden > 0.02f) {
+        DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
+                               ColorAlpha({255, 154, 72, 255}, 0.14f * golden),
+                               ColorAlpha({124, 62, 102, 255}, 0.12f * golden));
+        for (const auto& lamp : lamps_) {
+            Vector2 bulb{lamp.pos.x, lamp.pos.y - 38.0f};
+            float flicker = 0.90f + 0.10f * std::sin(time * 5.0f + lamp.pos.x * 0.1f);
+            DrawCircleGradient(static_cast<int>(bulb.x), static_cast<int>(bulb.y), 62.0f * flicker,
+                               ColorAlpha({255, 212, 108, 255}, 0.24f * golden),
+                               ColorAlpha({255, 172, 68, 255}, 0.0f));
+        }
     }
 }
 

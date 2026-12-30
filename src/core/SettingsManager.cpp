@@ -56,6 +56,12 @@ void Load() {
         } else if (key == "animQuality") {
             int q = 1;
             if (in >> q) gSettings.animQuality = (q == 0) ? AnimationQuality::Medium : AnimationQuality::High;
+        } else if (key == "p2AiEnabled") {
+            int b = 0;
+            if (in >> b) gSettings.p2AiEnabled = (b != 0);
+        } else if (key == "aiDifficulty") {
+            int d = 1;
+            if (in >> d) gSettings.aiDifficulty = static_cast<AiDifficulty>(std::clamp(d, 0, 2));
         }
     }
 }
@@ -72,6 +78,8 @@ void Save() {
     out << "sfxEnabled " << (gSettings.sfxEnabled ? 1 : 0) << "\n";
     out << "fullscreen " << (gSettings.fullscreen ? 1 : 0) << "\n";
     out << "animQuality " << static_cast<int>(gSettings.animQuality) << "\n";
+    out << "p2AiEnabled " << (gSettings.p2AiEnabled ? 1 : 0) << "\n";
+    out << "aiDifficulty " << static_cast<int>(gSettings.aiDifficulty) << "\n";
 }
 
 bool ConsumeFullscreenToggleRequest() {

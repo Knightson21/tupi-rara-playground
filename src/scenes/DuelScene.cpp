@@ -1425,6 +1425,182 @@ void DuelScene::Draw3DSelectStage() const {
     EndMode3D();
 }
 
+void DuelScene::DrawWardrobeTurntable3D(float tupiYawRad, float raraYawRad,
+                                        float tupiHop, float raraHop,
+                                        float tupiEmote, float raraEmote,
+                                        float visualTime,
+                                        bool tupiReady, bool raraReady) const {
+    if (!resourcesReady_) return;
+
+    // Warm sunlit storybook dressing room backdrop
+    ClearBackground({234, 212, 178, 255});
+
+    Camera3D cam{};
+    cam.position = {0.0f, 1.50f, 6.78f};
+    cam.target   = {0.0f, 0.28f, 0.0f};
+    cam.up       = {0.0f, 1.0f, 0.0f};
+    cam.fovy     = 35.0f;
+    cam.projection = CAMERA_PERSPECTIVE;
+
+    // Warm golden sunlit cozy bedroom lighting rig (rich storybook shading without overexposure!)
+    StageLightingRig cozyRig{};
+    cozyRig.keyDir      = {0.42f, 0.78f, 0.46f};
+    cozyRig.keyColor    = {1.92f, 1.78f, 1.56f};
+    cozyRig.rimDir      = {-0.48f, 0.50f, -0.72f};
+    cozyRig.rimColor    = {0.95f, 1.18f, 1.58f};
+    cozyRig.skyColor    = {0.66f, 0.74f, 0.88f};
+    cozyRig.groundColor = {0.44f, 0.34f, 0.24f};
+
+    pbr_.BeginStage(cam, cozyRig);
+    pbr_.SetTime(visualTime);
+    pbr_.SetImpactLight({0.0f, 2.3f, 1.2f}, {255, 224, 166, 255}, 1.35f);
+
+    BeginMode3D(cam);
+
+    // 1. Cozy Honey-Oak Hardwood Studio Floor + Soft Woven Cream Rug
+    pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.46f));
+    DrawLitCylinder({0.0f, -0.22f, 0.0f}, 14.0f, 0.22f, {158, 108, 62, 255});
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.88f, 0.25f));
+    DrawLitCylinder({0.0f, 0.005f, 0.15f}, 3.85f, 0.018f, {236, 218, 188, 255});
+    DrawLitCylinder({0.0f, 0.002f, 0.15f}, 4.08f, 0.014f, {196, 148, 88, 255});
+
+    // 2. Cozy Storybook Wallpaper Back Wall + Center Arched Sunlit Window + Wooden Wainscoting!
+    pbr_.SetMaterial(DuelPBRRenderer::PresetFabric(0.88f, 0.08f));
+    DrawLitBox({0.0f, 2.4f, -3.4f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+               0.18f, 8.2f, 3.0f, {232, 208, 174, 255});
+    // Lower wooden wainscoting trim along the back wall
+    pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.54f));
+    DrawLitBox({0.0f, 0.56f, -3.18f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+               0.16f, 8.2f, 0.58f, {132, 84, 46, 255});
+    DrawLitBox({0.0f, 1.16f, -3.12f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+               0.18f, 8.2f, 0.07f, {182, 126, 72, 255});
+
+    // Center Storybook Round Window overlooking sunny blue playground sky!
+    Vector3 winPos{0.0f, 1.66f, -3.14f};
+    pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.42f));
+    DrawSlimRing3D(winPos, {0.0f, 0.0f, 1.0f}, 0.76f, 0.095f, {136, 82, 42, 255}, 28);
+    pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.25f));
+    DrawLitEllipsoid({winPos.x, winPos.y, winPos.z - 0.04f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+                     0.02f, 0.70f, 0.70f, {126, 204, 255, 255});
+    // Cross window panes
+    pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.45f));
+    DrawLitBox({winPos.x, winPos.y, winPos.z + 0.02f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+               0.04f, 0.72f, 0.036f, {136, 82, 42, 255});
+    DrawLitBox({winPos.x, winPos.y, winPos.z + 0.02f}, {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f},
+               0.04f, 0.036f, 0.72f, {136, 82, 42, 255});
+
+    // Warm Hanging Paper Studio Lanterns flanking the dressing mirrors
+    const float lampX[2] = {-3.65f, +3.65f};
+    for (int i = 0; i < 2; ++i) {
+        Vector3 lp{lampX[i], 2.28f + std::sin(visualTime * 1.6f + i * 2.1f) * 0.03f, -2.1f};
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.24f, 0.88f));
+        DrawLitCylinder({lp.x, lp.y + 0.22f, lp.z}, 0.03f, 0.85f, {86, 68, 52, 255});
+        DrawLitCylinder({lp.x, lp.y + 0.20f, lp.z}, 0.14f, 0.05f, {218, 174, 76, 255});
+        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.85f));
+        DrawLitSphere(lp, 0.20f, {255, 220, 146, 255});
+    }
+
+    // 3. Sculpted Rotating Wooden 360-Degree Turntable Pedestals!
+    auto drawTurntablePedestal = [&](Vector3 base, float yawRad, Color accent, bool ready) {
+        Color ringCol = ready ? Palette::UI_GREEN : accent;
+        // Outer carved hardwood base
+        pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.42f));
+        DrawLitCylinder({base.x, base.y, base.z}, 1.02f, 0.11f, {108, 64, 34, 255});
+        // Glowing turntable LED rim ring
+        pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(ready ? 2.1f : 1.55f));
+        DrawLitCylinder({base.x, base.y + 0.11f, base.z}, 0.94f, 0.040f, ringCol);
+        // Rotating top honey-wood turntable platter
+        pbr_.SetMaterial(DuelPBRRenderer::PresetWood(0.36f));
+        DrawLitCylinder({base.x, base.y + 0.15f, base.z}, 0.90f, 0.055f, {204, 148, 86, 255});
+        // 8 Brass Studs around platter perimeter rotating LIVE with character yaw!
+        pbr_.SetMaterial(DuelPBRRenderer::PresetMetal(0.18f, 0.94f));
+        for (int s = 0; s < 8; ++s) {
+            float a = yawRad + static_cast<float>(s) * (PI * 0.25f);
+            Vector3 studPos{base.x + std::cos(a) * 0.80f, base.y + 0.21f, base.z + std::sin(a) * 0.80f};
+            DrawLitSphere(studPos, (s == 0) ? 0.040f : 0.025f, (s == 0) ? Palette::UI_GOLD : Color{186, 142, 62, 255});
+        }
+        // Soft contact shadow directly under character feet
+        DrawCylinder({base.x, base.y + 0.208f, base.z}, 0.44f, 0.44f, 0.005f, 20, ColorAlpha(BLACK, 0.28f));
+    };
+
+    const Vector3 tupiBase{-1.86f, 0.0f, 0.35f};
+    const Vector3 raraBase{+1.86f, 0.0f, 0.35f};
+    drawTurntablePedestal(tupiBase, tupiYawRad, Palette::TUPI_PRIMARY, tupiReady);
+    drawTurntablePedestal(raraBase, raraYawRad, Palette::RARA_PRIMARY, raraReady);
+
+    // 4. Live 3D SDF Tupi (Squirrel) & Rara (Bunny) with Full Wardrobe Costume Sync!
+    auto drawWardrobeChar = [&](PlayerId pid, Vector3 pedBase, float yawRad, float hopPx, float emote, bool ready) {
+        FighterState f{};
+        f.player = pid;
+        f.fighter = FighterId::Ryuji;
+        f.pos = {pedBase.x, pedBase.y + 0.21f + hopPx * 0.0045f, pedBase.z};
+        f.facingYaw = yawRad;
+        f.animTime = visualTime + (pid == PlayerId::Rara ? 0.8f : 0.0f);
+        f.state = (ready || emote > 0.01f) ? FighterActionState::Victory : FighterActionState::Idle;
+
+        // Adorable upright relaxed standing pose (straight natural legs, gentle relaxed arms!)
+        FighterPoseParams pose{};
+        float breath = std::sin(visualTime * 2.5f + (pid == PlayerId::Rara ? 1.2f : 0.0f));
+        pose.hipY = 1.02f + breath * 0.010f;
+        pose.torsoTwist = std::sin(visualTime * 1.0f) * 0.04f;
+        pose.headYawBias = 0.35f;
+        pose.lFootOff = {0.02f, -0.145f, 0.08f};
+        pose.rFootOff = {0.02f,  0.145f, 0.08f};
+
+        if (ready || emote > 0.01f) {
+            float wave = std::sin(visualTime * 11.0f);
+            pose.lHandOff = {0.14f, -0.34f, 1.02f + wave * 0.10f};
+            pose.rHandOff = {0.14f,  0.34f, 1.02f - wave * 0.10f};
+            pose.bodyPitch = -0.03f;
+        } else {
+            pose.lHandOff = {0.06f, -0.28f, 0.72f + breath * 0.02f};
+            pose.rHandOff = {0.06f,  0.28f, 0.72f - breath * 0.02f};
+        }
+        pose.clothSway = {std::sin(visualTime * 2.4f) * 0.06f, 0.0f, std::cos(visualTime * 1.9f) * 0.05f};
+        pose.ribbonSway = {std::sin(visualTime * 3.1f) * 0.08f, 0.0f, std::cos(visualTime * 2.6f) * 0.06f};
+
+        DrawChibiFighter3D(f, false, &pose, true);
+
+        // Live 3D Trail Aura Sparkles orbiting the turntable feet matching equipped TrailType!
+        const auto& lo = CustomizationStore::Get(pid);
+        if (lo.trail != TrailType::None) {
+            pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(2.2f));
+            for (int k = 0; k < 6; ++k) {
+                float ang = visualTime * 2.4f + static_cast<float>(k) * (PI / 3.0f);
+                float h = 0.28f + 0.22f * std::sin(visualTime * 3.2f + k * 1.1f);
+                Vector3 sp{pedBase.x + std::cos(ang) * 0.62f, pedBase.y + h, pedBase.z + std::sin(ang) * 0.62f};
+                Color tc = Palette::UI_GOLD;
+                if (lo.trail == TrailType::PinkHearts) tc = Palette::RARA_PRIMARY;
+                else if (lo.trail == TrailType::Rainbow) {
+                    static const Color rb[6] = {
+                        {255, 86, 86, 255}, {255, 178, 56, 255}, {255, 236, 72, 255},
+                        {88, 226, 118, 255}, {76, 188, 255, 255}, {216, 118, 255, 255}
+                    };
+                    tc = rb[k % 6];
+                } else if (lo.trail == TrailType::Elemental) {
+                    tc = (pid == PlayerId::Tupi) ? Color{255, 128, 36, 255} : Color{86, 242, 198, 255};
+                }
+                DrawLitSphere(sp, 0.034f, tc);
+            }
+        }
+    };
+
+    drawWardrobeChar(PlayerId::Tupi, tupiBase, tupiYawRad, tupiHop, tupiEmote, tupiReady);
+    drawWardrobeChar(PlayerId::Rara, raraBase, raraYawRad, raraHop, raraEmote, raraReady);
+
+    // 5. Gentle Floating Warm Sunbeam Dust Motes
+    pbr_.SetMaterial(DuelPBRRenderer::PresetEmissive(1.5f));
+    for (int m = 0; m < 10; ++m) {
+        float fm = static_cast<float>(m);
+        float mx = std::sin(fm * 2.1f + visualTime * 0.30f) * 3.4f;
+        float my = 0.45f + std::fmod(fm * 0.41f + visualTime * 0.18f, 2.0f);
+        float mz = -1.2f + std::cos(fm * 1.5f) * 1.4f;
+        DrawSphere({mx, my, mz}, 0.018f, ColorAlpha({255, 234, 166, 255}, 0.65f));
+    }
+
+    EndMode3D();
+}
+
 void DuelScene::Draw3DFightStage() const {
     Camera3D cam{};
     cam.position = camPos_;
@@ -1600,13 +1776,14 @@ void DuelScene::DrawFighterPreview3D(PlayerId player, FighterId style, Vector3 p
 // CHIBI 3D TUPI & RARA RENDERER WITH 14 MOKUJIN FIGHTING STYLE COSTUMES/GEAR!
 // ============================================================================
 void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChainsaws,
-                                   const FighterPoseParams* poseOverride) const {
+                                   const FighterPoseParams* poseOverride,
+                                   bool forceWardrobeMode) const {
     const bool isTupi = (f.player == PlayerId::Tupi);
     const auto& prof = DuelSimulation::GetProfile(f.fighter);
     const auto& loadout = CustomizationStore::Get(f.player);
 
-    // Core Tupi (warm caramel squirrel) & Rara (marshmallow pastel blush-pink bunny) palettes matching 2D art & SDF polypaint!
-    Color furMain  = isTupi ? Color{218, 123, 48, 255}  : Color{253, 219, 232, 255};
+    // Core Tupi (warm sunny squirrel) & Rara (sakura pastel-pink bunny) palettes matching 2D art & SDF polypaint!
+    Color furMain  = isTupi ? Color{236, 138, 54, 255}  : Color{254, 204, 224, 255};
     Color bowCol   = {72, 220, 178, 255}; // Rara's iconic mint-green bow!
     Color styleSec = prof.outfitSecondary;
     Color accent   = prof.accentColor;
@@ -1621,7 +1798,7 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
     }
 
     // Pulsing 3D Crimson-Gold Rage Aura when HP <= 30%!
-    if (f.IsInRage()) {
+    if (!forceWardrobeMode && f.IsInRage()) {
         float pulse = 0.88f + 0.16f * std::sin(visualTime_ * 14.0f);
         DrawCylinder({f.pos.x, 0.05f, f.pos.z}, 0.74f * pulse, 0.74f * pulse, 0.025f, 24,
                      ColorAlpha(Palette::UI_RED, 0.52f));
@@ -1641,10 +1818,10 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
     }
 
     const float t = f.animTime;
-    const bool chainsawsActive = pose.chainsawsActive || showPreviewChainsaws;
-    const bool wingsFlared = pose.wingsFlared || (f.fighter == FighterId::Alina);
-    const bool electricFist = pose.electricFist;
-    const bool fireFist = pose.fireFist;
+    const bool chainsawsActive = !forceWardrobeMode && (pose.chainsawsActive || showPreviewChainsaws);
+    const bool wingsFlared = !forceWardrobeMode && (pose.wingsFlared || (f.fighter == FighterId::Alina));
+    const bool electricFist = !forceWardrobeMode && pose.electricFist;
+    const bool fireFist = !forceWardrobeMode && pose.fireFist;
 
     // Build rotated local 3D frame (right-handed: Cross(up, rgt) = +fwd, Cross(fwd, up) = +rgt)
     float yaw = f.facingYaw + pose.extraYaw;
@@ -1693,11 +1870,12 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
         return target;
     };
 
-    // Action-Chibi 1:1.6 2-Bone IK Legs (hips rotate with pelvisFwd/Rgt, zero rubber stretch on knockdown!)
-    float thighLen = 0.268f;
-    float shinLen  = 0.268f;
-    Vector3 lHip = LocalBasisToWorld(pelvis, pelvisFwd, pelvisRgt, torsoUp, 0.0f, -0.132f, -0.04f);
-    Vector3 rHip = LocalBasisToWorld(pelvis, pelvisFwd, pelvisRgt, torsoUp, 0.0f,  0.132f, -0.04f);
+    // Cute Anime Chibi 2-Bone IK Legs (neat hip spacing + straight knees in relaxed standing!)
+    float thighLen = 0.258f;
+    float shinLen  = 0.258f;
+    float hipHalfW = forceWardrobeMode ? 0.114f : 0.124f;
+    Vector3 lHip = LocalBasisToWorld(pelvis, pelvisFwd, pelvisRgt, torsoUp, 0.0f, -hipHalfW, -0.04f);
+    Vector3 rHip = LocalBasisToWorld(pelvis, pelvisFwd, pelvisRgt, torsoUp, 0.0f,  hipHalfW, -0.04f);
     Vector3 lFootTgt = LocalToWorld(origin, fwdFlat, rgtFlat,
                                     pose.lFootOff.x * 0.76f, pose.lFootOff.y * 0.84f,
                                     std::max(0.08f, pose.lFootOff.z * 0.76f));
@@ -1718,21 +1896,23 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
     lFootTgt.y = std::max(0.085f, lFootTgt.y);
     rFootTgt.y = std::max(0.085f, rFootTgt.y);
 
-    Vector3 lFoot = clampReach(lHip, lFootTgt, (thighLen + shinLen) * 0.94f);
-    Vector3 rFoot = clampReach(rHip, rFootTgt, (thighLen + shinLen) * 0.94f);
+    Vector3 lFoot = clampReach(lHip, lFootTgt, (thighLen + shinLen) * 0.96f);
+    Vector3 rFoot = clampReach(rHip, rFootTgt, (thighLen + shinLen) * 0.96f);
 
-    // Knee poles follow rotated pelvis & open outward on roundhouse hip turn-over!
+    // Knee poles follow rotated pelvis cleanly without bow-legged splay!
     float roundhouseOpen = std::clamp(-pose.hipYaw * 0.75f, 0.0f, 0.65f);
     Vector3 baseKneeFwd = Norm3(Add3(Scale3(pelvisFwd, 0.72f), Scale3(fwdFlat, 0.28f)), fwdFlat);
     Vector3 kneePoleFwd = Norm3(Add3(Scale3(baseKneeFwd, 1.0f - supineBlend), Scale3(torsoFwd, supineBlend)), fwdFlat);
-    Vector3 lKneePole = Add3(kneePoleFwd, Scale3(pelvisRgt, -0.24f));
-    Vector3 rKneePole = Add3(kneePoleFwd, Scale3(pelvisRgt,  0.24f + roundhouseOpen * 0.55f));
+    float kneeOut = forceWardrobeMode ? 0.04f : 0.18f;
+    Vector3 lKneePole = Add3(kneePoleFwd, Scale3(pelvisRgt, -kneeOut));
+    Vector3 rKneePole = Add3(kneePoleFwd, Scale3(pelvisRgt,  kneeOut + roundhouseOpen * 0.55f));
     Vector3 lKnee = SolveTwoBoneIK(lHip, lFoot, lKneePole, thighLen, shinLen);
     Vector3 rKnee = SolveTwoBoneIK(rHip, rFoot, rKneePole, thighLen, shinLen);
 
-    // Action-Chibi 1:1.6 2-Bone IK Arms (elbow-down martial poles eliminate T-pose completely!)
-    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, -0.245f, 0.065f);
-    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f,  0.245f, 0.065f);
+    // Cute Anime Chibi 2-Bone IK Arms (rounder, slimmer shoulders!)
+    float shHalfW = forceWardrobeMode ? 0.212f : 0.228f;
+    Vector3 lSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f, -shHalfW, 0.062f);
+    Vector3 rSh = LocalBasisToWorld(chest, chestFwd, chestRgt, torsoUp, 0.02f,  shHalfW, 0.062f);
     float uArmLen = 0.258f;
     float fArmLen = 0.258f;
     float maxArmReach = (uArmLen + fArmLen) * 0.94f;
@@ -1838,7 +2018,7 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
 
         // Resolve active 3D Outfit: 14 Bespoke Fighting Style Uniforms (default) OR Rumah Tupi & Rara Wardrobe (R/U toggle)!
         const int playerIdx = isTupi ? 0 : 1;
-        const bool useStyleUniform = !useWardrobeCostume_[playerIdx];
+        const bool useStyleUniform = !forceWardrobeMode && !useWardrobeCostume_[playerIdx];
         OutfitType activeOutfit = loadout.outfit;
 
         // 1. Soft Plush Chibi Torso + 14 Bespoke Fighting Style Uniforms / 10 Rumah Wardrobe Outfits!
@@ -2402,7 +2582,7 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
             drawShorts({36, 44, 62, 255}, false);
         } else if (activeOutfit == OutfitType::MartialGi) {
             // Tailored Martial Arts Dojo Gi (PleatedFolds Cotton + Contrast V-Lapel + Hakama Skirt/Pants!)
-            const bool styleMode = !useWardrobeCostume_[playerIdx];
+            const bool styleMode = !forceWardrobeMode && !useWardrobeCostume_[playerIdx];
             Color giCol = styleMode ? prof.outfitPrimary : Color{246, 244, 236, 255};
             Color lapelCol = styleMode ? prof.outfitSecondary : (isTupi ? Color{216, 74, 34, 255} : Color{226, 76, 144, 255});
             setMat(pleatedCloth);
@@ -2499,7 +2679,8 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
             (f.fighter == FighterId::Alina || f.fighter == FighterId::Bara ||
              f.fighter == FighterId::Leon  || f.fighter == FighterId::Kael ||
              f.fighter == FighterId::Titan || f.fighter == FighterId::Claire);
-        if (!hasCustomStyleBelt && activeOutfit != OutfitType::WinterCoat && activeOutfit != OutfitType::GardenerOveralls) {
+        if ((!forceWardrobeMode || activeOutfit == OutfitType::MartialGi) &&
+            !hasCustomStyleBelt && activeOutfit != OutfitType::WinterCoat && activeOutfit != OutfitType::GardenerOveralls) {
             setMat(DuelPBRRenderer::PresetLeather(0.42f));
             Vector3 beltPos = LocalBasisToWorld(pelvis, pelvisFwd, pelvisRgt, torsoUp, 0.0f, 0.0f, 0.075f);
             DrawLitEllipsoid(beltPos, pelvisFwd, pelvisRgt, torsoUp, 0.244f, 0.266f, 0.044f, styleSec);
@@ -2656,6 +2837,18 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
             Vector3 gDir = Norm3(Sub3(hand, elb), chestFwd);
             Vector3 gFwd, gRgt, gUp;
             makeAlignedBasis(gDir, torsoUp, gFwd, gRgt, gUp);
+            if (forceWardrobeMode) {
+                // Cute bare plush squirrel / bunny paws in Rumah Wardrobe (zero fighting gloves!)
+                setMat(plushFur);
+                DrawLitEllipsoid(hand, gFwd, gRgt, gUp, gloveR * 0.88f, gloveR * 0.94f, gloveR * 0.98f, furMain);
+                for (int fi = -1; fi <= 1; ++fi) {
+                    Vector3 fPos = Add3(hand, Add3(Scale3(gUp, gloveR * 0.68f), Scale3(gRgt, static_cast<float>(fi) * gloveR * 0.38f)));
+                    DrawLitSphere(fPos, gloveR * 0.32f, furMain);
+                }
+                Vector3 thumbPos = Add3(hand, Add3(Scale3(chestRgt, -sideSign * gloveR * 0.58f), Scale3(torsoUp, gloveR * 0.28f)));
+                DrawLitEllipsoid(thumbPos, gFwd, gRgt, gUp, gloveR * 0.38f, gloveR * 0.42f, gloveR * 0.50f, furMain);
+                return;
+            }
             if (fingerlessMartial) {
                 // Fingerless Martial Arts Knuckle Guard: exposed cute furry paw tips + cushioned leather dorsal guard + taped wrist!
                 setMat(plushFur);
@@ -2778,62 +2971,62 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
             float blinkPhase = std::fmod(t + (isTupi ? 0.4f : 2.1f), 3.6f);
             bool blinking = (mood == FaceMood::Neutral && blinkPhase > 3.48f);
 
-            // Glossy nose seated cleanly on the sculpted SDF snout bridge!
+            // Cute tiny Anime Chibi button nose seated cleanly on the smooth rounded muzzle (accounting for kHeadScale=1.08!)
             setMat(DuelPBRRenderer::PresetEye());
-            float noseFwd = isTupi ? 0.378f : 0.348f;
-            float noseUp  = isTupi ? -0.054f : -0.068f;
+            float noseFwd = isTupi ? 0.354f : 0.340f;
+            float noseUp  = isTupi ? -0.056f : -0.060f;
             Vector3 nosePos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, noseFwd, 0.0f, noseUp);
-            Color noseCol = isTupi ? Color{56, 30, 18, 255} : Color{234, 108, 148, 255};
+            Color noseCol = isTupi ? Color{64, 30, 16, 255} : Color{242, 104, 152, 255};
             DrawLitEllipsoid(nosePos, headFwd, headRgt, torsoUp,
-                             isTupi ? 0.028f : 0.024f, isTupi ? 0.042f : 0.036f, isTupi ? 0.025f : 0.022f, noseCol);
-            setMat(DuelPBRRenderer::PresetEmissive(1.5f));
-            DrawLitSphere(LocalBasisToWorld(nosePos, headFwd, headRgt, torsoUp, 0.022f, 0.010f, 0.010f), 0.007f, WHITE);
+                             0.020f, isTupi ? 0.032f : 0.027f, 0.020f, noseCol);
+            setMat(DuelPBRRenderer::PresetEmissive(1.4f));
+            DrawLitSphere(LocalBasisToWorld(nosePos, headFwd, headRgt, torsoUp, 0.016f, 0.009f, 0.008f), 0.006f, WHITE);
 
-            // Dynamic 2D-Faithful 3D Mouth seated cleanly inside the sculpted smile dimple!
-            float mouthFwd = isTupi ? 0.372f : 0.345f;
-            float mouthUp  = isTupi ? -0.118f : -0.122f;
+            // Adorable Closed ':3' Anime Chibi Smile (ZERO creepy gaping mouth hole or bucktooth!)
+            float mouthFwd = isTupi ? 0.348f : 0.334f;
+            float mouthUp  = isTupi ? -0.102f : -0.104f;
+            Color mouthInk = isTupi ? Color{72, 32, 18, 255} : Color{112, 42, 72, 255};
             if (fierce) {
-                setMat(plushFur);
-                Vector3 mPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd, 0.0f, mouthUp);
-                float shoutW = heavyMove ? 0.064f : 0.050f;
-                float shoutH = heavyMove ? 0.048f : 0.036f;
-                DrawLitEllipsoid(mPos, headFwd, headRgt, torsoUp, 0.020f, shoutW, shoutH, {82, 24, 34, 255});
-                DrawLitEllipsoid(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.013f, 0.0f, shoutH * 0.44f),
-                                 headFwd, headRgt, torsoUp, 0.014f, shoutW * 0.78f, 0.013f, WHITE);
-                DrawLitEllipsoid(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.013f, 0.0f, -shoutH * 0.42f),
-                                 headFwd, headRgt, torsoUp, 0.014f, shoutW * 0.62f, 0.016f, {246, 118, 138, 255});
-            } else if (shock || koFace) {
-                // Surprised wide 'O' shock mouth (or dizzy wobbly KO mouth)
+                // Focused small anime shout mouth during Duel attacks only
                 setMat(plushFur);
                 Vector3 mPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd, 0.0f, mouthUp - 0.004f);
-                DrawLitEllipsoid(mPos, headFwd, headRgt, torsoUp, 0.022f, shock ? 0.040f : 0.046f, shock ? 0.046f : 0.030f, {82, 24, 34, 255});
-                DrawLitEllipsoid(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.012f, 0.0f, -0.018f),
-                                 headFwd, headRgt, torsoUp, 0.013f, 0.024f, 0.015f, {246, 122, 140, 255});
-            } else {
-                // Storybook joyful open smile with cute tiny front tooth & rosy tongue (just like 2D cover art!)
+                float shoutW = heavyMove ? 0.044f : 0.034f;
+                float shoutH = heavyMove ? 0.030f : 0.022f;
+                DrawLitEllipsoid(mPos, headFwd, headRgt, torsoUp, 0.016f, shoutW, shoutH, {118, 40, 56, 255});
+                DrawLitEllipsoid(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.011f, 0.0f, -shoutH * 0.35f),
+                                 headFwd, headRgt, torsoUp, 0.010f, shoutW * 0.65f, shoutH * 0.45f, {248, 132, 152, 255});
+            } else if (shock || koFace) {
+                // Cute small surprised 'o' mouth when hit/KO
                 setMat(plushFur);
-                Vector3 mPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd - 0.002f, 0.0f, mouthUp);
-                DrawLitEllipsoid(mPos, headFwd, headRgt, torsoUp, 0.018f, happy ? 0.062f : 0.048f, happy ? 0.044f : 0.032f, {92, 26, 36, 255});
-                // Cute rosy tongue inside lower smile
-                DrawLitEllipsoid(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.012f, 0.0f, -0.013f),
-                                 headFwd, headRgt, torsoUp, 0.014f, 0.032f, 0.017f, {246, 122, 140, 255});
-                // Adorable tiny front buck tooth at upper center of smile!
-                DrawLitBox(LocalBasisToWorld(mPos, headFwd, headRgt, torsoUp, 0.014f, 0.0f, 0.017f),
-                           headFwd, headRgt, torsoUp, 0.010f, isTupi ? 0.018f : 0.020f, 0.015f, WHITE);
-                // Crisp smile upper lip arch
-                float smileW = happy ? 0.072f : 0.056f;
-                Vector3 mMid = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd + 0.010f, 0.0f, mouthUp + 0.028f);
+                Vector3 mPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd, 0.0f, mouthUp - 0.004f);
+                DrawLitEllipsoid(mPos, headFwd, headRgt, torsoUp, 0.016f, 0.026f, 0.030f, {118, 40, 56, 255});
+            } else {
+                // Sweet closed ':3' anime squirrel/bunny smile (2 crisp curved arcs hugging the rounded muzzle!)
+                setMat(DuelPBRRenderer::PresetEye());
+                Vector3 mCenter  = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd + 0.008f, 0.0f, mouthUp + 0.012f);
+                Vector3 mStemTop = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, noseFwd + 0.004f,  0.0f, noseUp - 0.012f);
+                DrawOrganicBone(mStemTop, mCenter, 0.0052f, mouthInk);
                 for (int side = -1; side <= 1; side += 2) {
                     float s = static_cast<float>(side);
-                    Vector3 mOut = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd - 0.010f, s * smileW, mouthUp + 0.020f);
-                    DrawOrganicBone(mMid, mOut, 0.009f, {74, 36, 24, 255});
+                    Vector3 mDip = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd + 0.004f, s * 0.026f, mouthUp - 0.006f);
+                    Vector3 mTip = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd - 0.008f, s * (happy ? 0.056f : 0.048f), mouthUp + (happy ? 0.014f : 0.007f));
+                    DrawOrganicBone(mCenter, mDip, 0.0068f, mouthInk);
+                    DrawOrganicBone(mDip, mTip, 0.0064f, mouthInk);
+                }
+                // Tiny rosy happy crescent tucked gently beneath ':3' ONLY when celebrating Victory!
+                if (happy) {
+                    setMat(plushFur);
+                    Vector3 hPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, mouthFwd + 0.002f, 0.0f, mouthUp - 0.014f);
+                    DrawLitEllipsoid(hPos, headFwd, headRgt, torsoUp, 0.012f, 0.026f, 0.018f, {246, 128, 150, 255});
                 }
             }
 
-            // Glossy Espresso-Chocolate Eyes with Opponent-Tracking Gaze & Sculpted 3D Upper Eyelids!
-            Color irisCol = isTupi ? Color{108, 52, 22, 255} : Color{118, 44, 72, 255};
-            Color rageCol = isTupi ? Color{255, 196, 54, 255} : Color{88, 236, 255, 255};
-            Color lashInk = isTupi ? Color{62, 32, 18, 255}  : Color{64, 30, 44, 255};
+            // Big Sparkling Anime Chibi Oval Eyes (ZERO creepy wide white sclera! Flush curvature-hugging!)
+            Color eyeDark  = isTupi ? Color{44, 20, 12, 255}  : Color{52, 18, 38, 255};
+            Color irisGlow = isTupi ? Color{212, 118, 38, 255} : Color{236, 76, 146, 255};
+            Color rageCol  = isTupi ? Color{255, 196, 54, 255} : Color{88, 236, 255, 255};
+            Color lashInk  = isTupi ? Color{54, 24, 14, 255}  : Color{64, 22, 44, 255};
+            Color browCol  = isTupi ? Color{128, 62, 24, 255} : Color{188, 86, 126, 255};
             float lookRgt = 0.0f;
             float lookUp  = 0.0f;
             if (phase_ == DuelPhase::Fighting) {
@@ -2841,80 +3034,97 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
                 Vector3 toOpp = Norm3(Sub3({opp.pos.x, opp.pos.y + 0.95f, opp.pos.z}, head), headFwd);
                 float dotR = toOpp.x * headRgt.x + toOpp.y * headRgt.y + toOpp.z * headRgt.z;
                 float dotU = toOpp.x * torsoUp.x + toOpp.y * torsoUp.y + toOpp.z * torsoUp.z;
-                lookRgt = std::clamp(dotR * 0.020f, -0.018f, 0.018f);
-                lookUp  = std::clamp(dotU * 0.016f, -0.014f, 0.014f);
+                lookRgt = std::clamp(dotR * 0.016f, -0.014f, 0.014f);
+                lookUp  = std::clamp(dotU * 0.012f, -0.010f, 0.010f);
             }
-            float eyeFwd = isTupi ? 0.254f : 0.246f;
-            float eyeRgt = isTupi ? 0.125f : 0.128f;
-            float eyeUp  = isTupi ? 0.022f : 0.018f;
+            // Exact 1.08x-scaled mochi face surface coordinates for flush sparkling anime eyes!
+            float eyeFwd = isTupi ? 0.308f : 0.298f;
+            float eyeRgt = isTupi ? 0.118f : 0.116f;
+            float eyeUp  = isTupi ? 0.008f : 0.006f;
             for (int side = -1; side <= 1; side += 2) {
                 float s = static_cast<float>(side);
                 Vector3 eyePos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, eyeFwd, s * eyeRgt, eyeUp);
+                // Tilt each eye slightly outward (~17 deg) to hug the rounded chibi cheek curvature seamlessly!
+                float eyYaw = s * 0.30f;
+                float ce = std::cos(eyYaw), se = std::sin(eyYaw);
+                Vector3 eFwd = Norm3(Add3(Scale3(headFwd, ce), Scale3(headRgt, se)), headFwd);
+                Vector3 eRgt = Norm3(Add3(Scale3(headRgt, ce), Scale3(headFwd, -se)), headRgt);
+
                 setMat(DuelPBRRenderer::PresetEye());
                 if (happy) {
-                    // Cheerful arched happy eyes (^_^) on Victory!
-                    Vector3 eIn  = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.026f, -s * 0.044f, -0.012f);
-                    Vector3 eTop = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.032f,  0.000f,     0.026f);
-                    Vector3 eOut = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.022f,  s * 0.048f, -0.012f);
-                    DrawOrganicBone(eIn, eTop, 0.013f, lashInk);
-                    DrawOrganicBone(eTop, eOut, 0.013f, lashInk);
+                    // Sweet joyful anime (^_^) smiling eyes!
+                    Vector3 eIn  = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f, -s * 0.044f, -0.012f);
+                    Vector3 eTop = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.024f,  0.000f,     0.024f);
+                    Vector3 eOut = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f,  s * 0.044f, -0.012f);
+                    DrawOrganicBone(eIn, eTop, 0.011f, lashInk);
+                    DrawOrganicBone(eTop, eOut, 0.011f, lashInk);
                 } else if (blinking) {
-                    DrawLitEllipsoid(LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.018f, 0.0f, 0.0f),
-                                     headFwd, headRgt, torsoUp, 0.026f, 0.056f, 0.014f, lashInk);
+                    Vector3 eIn  = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f, -s * 0.044f,  0.002f);
+                    Vector3 eMid = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.022f,  0.000f,    -0.008f);
+                    Vector3 eOut = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f,  s * 0.044f,  0.002f);
+                    DrawOrganicBone(eIn, eMid, 0.010f, lashInk);
+                    DrawOrganicBone(eMid, eOut, 0.010f, lashInk);
                 } else if (koFace) {
-                    // Squeezed dizzy >_< eyes on Knockdown / KO!
-                    Vector3 eIn  = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.032f, -s * 0.038f,  0.000f);
-                    Vector3 eTop = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.024f,  s * 0.044f,  0.036f);
-                    Vector3 eBot = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.024f,  s * 0.044f, -0.036f);
-                    DrawOrganicBone(eIn, eTop, 0.013f, lashInk);
-                    DrawOrganicBone(eIn, eBot, 0.013f, lashInk);
+                    // Squeezed cute >_< dizzy eyes on Knockdown / KO!
+                    Vector3 eIn  = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.024f, -s * 0.036f,  0.000f);
+                    Vector3 eTop = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f,  s * 0.042f,  0.032f);
+                    Vector3 eBot = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.018f,  s * 0.042f, -0.032f);
+                    DrawOrganicBone(eIn, eTop, 0.011f, lashInk);
+                    DrawOrganicBone(eIn, eBot, 0.011f, lashInk);
                 } else if (shock) {
-                    // Wide surprised O_O eyes with tiny pinpoint pupils when hit or launched airborne!
-                    DrawLitEllipsoid(eyePos, headFwd, headRgt, torsoUp, 0.050f, 0.066f, 0.078f, WHITE);
-                    Vector3 pinPos = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.036f, -s * 0.004f + lookRgt, 0.004f + lookUp);
-                    DrawLitEllipsoid(pinPos, headFwd, headRgt, torsoUp, 0.022f, 0.022f, 0.026f, lashInk);
+                    // Cute anime surprised O_O eyes
+                    DrawLitEllipsoid(eyePos, eFwd, eRgt, torsoUp, 0.022f, 0.056f, 0.068f, WHITE);
+                    Vector3 pinPos = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.016f, lookRgt, lookUp);
+                    DrawLitEllipsoid(pinPos, eFwd, eRgt, torsoUp, 0.014f, 0.024f, 0.030f, eyeDark);
                     setMat(DuelPBRRenderer::PresetEmissive(1.8f));
-                    DrawLitSphere(LocalBasisToWorld(pinPos, headFwd, headRgt, torsoUp, 0.016f, s * 0.008f, 0.010f), 0.010f, WHITE);
+                    DrawLitSphere(LocalBasisToWorld(pinPos, eFwd, eRgt, torsoUp, 0.014f, s * 0.008f, 0.010f), 0.010f, WHITE);
                 } else {
-                    // Warm 2D-faithful espresso-chocolate eyes with active opponent tracking & luminous Rage glow!
-                    float pupilScale = fierce ? 0.84f : 1.0f;
-                    DrawLitEllipsoid(eyePos, headFwd, headRgt, torsoUp, 0.048f, 0.060f, 0.072f, WHITE);
-                    Vector3 irisPos = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.020f, -s * 0.006f + lookRgt, -0.003f + lookUp);
-                    if (rageEyes) setMat(DuelPBRRenderer::PresetEmissive(2.2f));
-                    DrawLitEllipsoid(irisPos, headFwd, headRgt, torsoUp,
-                                     0.038f, 0.050f * pupilScale, 0.062f * pupilScale, rageEyes ? rageCol : irisCol);
-                    setMat(DuelPBRRenderer::PresetEye());
-                    Vector3 pupilPos = LocalBasisToWorld(irisPos, headFwd, headRgt, torsoUp, 0.012f, 0.0f, 0.003f);
-                    DrawLitEllipsoid(pupilPos, headFwd, headRgt, torsoUp,
-                                     0.028f, 0.040f * pupilScale, 0.050f * pupilScale, lashInk);
-                    setMat(DuelPBRRenderer::PresetEmissive(1.8f));
-                    DrawLitSphere(LocalBasisToWorld(pupilPos, headFwd, headRgt, torsoUp, 0.020f, s * 0.015f, 0.020f), 0.017f, WHITE);
-                    DrawLitSphere(LocalBasisToWorld(pupilPos, headFwd, headRgt, torsoUp, 0.022f, -s * 0.014f, -0.016f), 0.009f, WHITE);
+                    // Rich Dark Velvet Oval Anime Chibi Eye (NO wide white sclera!) + Luminous Lower Iris Crescent + Twin Sparkles!
+                    float eyeH = fierce ? 0.064f : 0.074f;
+                    Vector3 baseEye = LocalBasisToWorld(eyePos, eFwd, eRgt, torsoUp, 0.006f, lookRgt * 0.4f, lookUp * 0.4f);
+                    // Main deep espresso/berry oval eye hugging the smooth cheek
+                    DrawLitEllipsoid(baseEye, eFwd, eRgt, torsoUp, 0.022f, 0.054f, eyeH, eyeDark);
 
-                    // Sculpted 3D Plush Upper Eyelid Dome (focused fierce squint on AttackFocus!)
+                    // Warm glowing lower iris crescent (gives unmistakable anime chibi warmth & soul!)
+                    Vector3 glowPos = LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.009f, lookRgt * 0.3f, -0.022f + lookUp * 0.3f);
+                    if (rageEyes) setMat(DuelPBRRenderer::PresetEmissive(2.2f));
+                    DrawLitEllipsoid(glowPos, eFwd, eRgt, torsoUp, 0.015f, 0.038f, 0.034f, rageEyes ? rageCol : irisGlow);
+
+                    // Soft dark upper pupil depth center
+                    setMat(DuelPBRRenderer::PresetEye());
+                    Vector3 pupPos = LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.013f, lookRgt * 0.4f, 0.006f + lookUp * 0.4f);
+                    DrawLitEllipsoid(pupPos, eFwd, eRgt, torsoUp, 0.013f, 0.032f, 0.036f, eyeDark);
+
+                    // Twin crisp white anime star catchlights (big upper highlight + tiny lower sparkle dot!)
+                    setMat(DuelPBRRenderer::PresetEmissive(1.9f));
+                    DrawLitEllipsoid(LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.020f, -0.016f + lookRgt * 0.25f, 0.026f + lookUp * 0.25f),
+                                     eFwd, eRgt, torsoUp, 0.008f, 0.019f, 0.023f, WHITE);
+                    DrawLitSphere(LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.021f, 0.017f + lookRgt * 0.25f, -0.020f + lookUp * 0.25f),
+                                  0.0095f, WHITE);
+
+                    // Focused upper eyelid slant ONLY during Duel fierce attacks
                     if (fierce) {
                         setMat(plushFur);
-                        Color lidCol = isTupi ? Color{246, 224, 192, 255} : furMain;
-                        Vector3 lidPos = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.016f, -s * 0.006f, 0.050f);
-                        DrawLitEllipsoid(lidPos, headFwd, headRgt, torsoUp, 0.044f, 0.062f, 0.028f, lidCol);
+                        Color lidCol = isTupi ? Color{252, 238, 214, 255} : furMain;
+                        Vector3 lidPos = LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.010f, -s * 0.004f, 0.050f);
+                        DrawLitEllipsoid(lidPos, eFwd, eRgt, torsoUp, 0.024f, 0.056f, 0.022f, lidCol);
                     }
 
+                    // Delicate single curved anime eyelash flick hugging Rara's outer eye corner
                     if (!isTupi) {
-                        setMat(plushFur);
-                        Vector3 lashA = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.018f, s * 0.048f, 0.046f);
-                        Vector3 lashB = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.006f, s * 0.094f, 0.068f);
-                        Vector3 lashC = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.018f, s * 0.055f, 0.018f);
-                        Vector3 lashD = LocalBasisToWorld(eyePos, headFwd, headRgt, torsoUp, 0.005f, s * 0.092f, 0.032f);
-                        DrawOrganicBone(lashA, lashB, 0.010f, lashInk);
-                        DrawOrganicBone(lashC, lashD, 0.009f, lashInk);
+                        setMat(DuelPBRRenderer::PresetEye());
+                        Vector3 lashBase = LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.012f, s * 0.042f, 0.032f);
+                        Vector3 lashTip  = LocalBasisToWorld(baseEye, eFwd, eRgt, torsoUp, 0.004f, s * 0.068f, 0.050f);
+                        DrawOrganicBone(lashBase, lashTip, 0.0072f, lashInk);
                     }
                 }
+                // Soft, thin, warm fur-matched anime chibi eyebrows hugging the brow contour!
                 setMat(plushFur);
-                float browInUp  = fierce ? 0.098f : (shock ? 0.148f : (happy ? 0.142f : 0.128f));
-                float browOutUp = fierce ? 0.140f : (shock ? 0.136f : (happy ? 0.132f : 0.118f));
-                Vector3 browIn  = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, eyeFwd + 0.026f, s * 0.072f, browInUp);
-                Vector3 browOut = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, eyeFwd + 0.004f, s * 0.178f, browOutUp);
-                DrawOrganicBone(browIn, browOut, isTupi ? 0.013f : 0.010f, lashInk);
+                float browInUp  = fierce ? 0.090f : (shock ? 0.132f : (happy ? 0.124f : 0.114f));
+                float browOutUp = fierce ? 0.122f : (shock ? 0.124f : (happy ? 0.116f : 0.106f));
+                Vector3 browIn  = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, eyeFwd + 0.004f, s * 0.078f, browInUp);
+                Vector3 browOut = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, eyeFwd - 0.016f, s * 0.150f, browOutUp);
+                DrawOrganicBone(browIn, browOut, 0.0068f, browCol);
             }
 
             // 7. Premium Rumah Tupi & Rara 3D Accessories (Metallic Rim Frames, Strapped Backpack, 3D Scarf & Goggles!)
@@ -2924,19 +3134,19 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
                 Color lensCol  = isStar ? Color{255, 86, 152, 220} : Color{176, 232, 255, 145};
                 for (int side = -1; side <= 1; side += 2) {
                     float s = static_cast<float>(side);
-                    Vector3 lensPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.302f, s * 0.125f, 0.026f);
+                    Vector3 lensPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.342f, s * 0.124f, 0.020f);
                     // Metallic rim ring + glossy lens + temple arm wrapping to ear!
                     setMat(DuelPBRRenderer::PresetMetal(0.18f, 0.94f));
                     DrawSlimRing3D(lensPos, headFwd, isStar ? 0.080f : 0.074f, 0.014f, frameCol, isStar ? 10 : 20);
-                    Vector3 templeEnd = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.04f, s * 0.275f, 0.048f);
+                    Vector3 templeEnd = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.04f, s * 0.285f, 0.044f);
                     DrawOrganicBone(Add3(lensPos, Scale3(headRgt, s * 0.072f)), templeEnd, 0.008f, frameCol);
                     setMat(DuelPBRRenderer::PresetEye());
                     DrawLitEllipsoid(Sub3(lensPos, Scale3(headFwd, 0.004f)), headFwd, headRgt, torsoUp,
                                      0.008f, 0.066f, 0.064f, lensCol);
                 }
                 setMat(DuelPBRRenderer::PresetMetal(0.18f, 0.94f));
-                DrawOrganicBone(LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.306f, -0.052f, 0.032f),
-                                LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.306f,  0.052f, 0.032f),
+                DrawOrganicBone(LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.346f, -0.052f, 0.026f),
+                                LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.346f,  0.052f, 0.026f),
                                 0.010f, frameCol);
             } else if (loadout.accessory == AccessoryType::Scarf) {
                 setMat(softCotton);
@@ -3006,7 +3216,7 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
         }
 
         // 8. Premium 3D Rumah Headwear OR Bespoke Fighting Style Headgear, Armor & Belts!
-        bool hasCustomHat = useWardrobeCostume_[playerIdx] && (loadout.headwear != HeadwearType::Default);
+        bool hasCustomHat = (forceWardrobeMode || useWardrobeCostume_[playerIdx]) && (loadout.headwear != HeadwearType::Default);
         if (hasCustomHat) {
             Vector3 hatBase = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.0f, 0.0f, 0.238f);
             if (loadout.headwear == HeadwearType::Hat || loadout.headwear == HeadwearType::IndyFedora) {
@@ -3109,6 +3319,8 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
                     DrawOrganicBone(hbBack, tip, 0.028f, WHITE);
                 }
             }
+        } else if (forceWardrobeMode) {
+            // Pure Rumah Tupi & Rara mode: keep clean ears / Rara's mint bow when HeadwearType::Default!
         } else if (f.fighter == FighterId::Ryuji || f.fighter == FighterId::Taiga ||
                    f.fighter == FighterId::Leon  || f.fighter == FighterId::Drago ||
                    f.fighter == FighterId::Bara) {
@@ -3169,7 +3381,7 @@ void DuelScene::DrawChibiFighter3D(const FighterState& f, bool showPreviewChains
             }
         } else if (f.fighter == FighterId::Alina) {
             // Sayap Jet (Alina): Sleek Cyber-Valkyrie Holographic Cyan Brow Visor & Temple Sensors!
-            Vector3 visPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.265f, 0.0f, 0.125f);
+            Vector3 visPos = LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.296f, 0.0f, 0.132f);
             setMat(DuelPBRRenderer::PresetMetal(0.18f, 0.92f));
             for (int side = -1; side <= 1; side += 2) {
                 DrawLitSphere(LocalBasisToWorld(head, headFwd, headRgt, torsoUp, 0.145f, side * 0.265f, 0.130f),

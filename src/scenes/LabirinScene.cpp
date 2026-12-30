@@ -276,27 +276,30 @@ void LabirinScene::ProcessEvents() {
                 break;
 
             case LabirinEventType::KeyCollected:
-                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 22, 60.0f, 210.0f, 4.0f, 8.0f, 0.65f, ParticleShape::Star);
-                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 10.0f, 64.0f, 0.45f);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 28, 65.0f, 230.0f, 4.0f, 9.0f, 0.75f, ParticleShape::Star);
+                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 12.0f, 82.0f, 0.50f);
+                particles_.EmitRing(ev.pos, WHITE, 8.0f, 52.0f, 0.35f);
                 AudioManager::PlaySfx(SfxType::KeyChime);
                 bannerText_ = "KUNCI DIDAPAT! Masuk Pintu Keluar berdua!";
                 bannerTimer_ = 2.0f;
                 break;
 
             case LabirinEventType::StarCollected: {
-                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 28, 70.0f, 240.0f, 4.5f, 9.0f, 0.75f, ParticleShape::Star);
-                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 10.0f, 74.0f, 0.5f);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 32, 70.0f, 250.0f, 4.5f, 9.5f, 0.80f, ParticleShape::Star);
+                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 10.0f, 84.0f, 0.55f);
                 AudioManager::PlaySfx(SfxType::LevelUp);
                 SaveManager::GetMutable().labirinStarsMask |= (1u << std::clamp(ev.value, 0, LEVEL_COUNT - 1));
+                SaveManager::AddPlaygroundStars(5);
                 SaveManager::Save();
-                bannerText_ = "BINTANG RAHASIA DIDAPAT! (Tersimpan)";
-                bannerTimer_ = 2.0f;
+                bannerText_ = "BINTANG RAHASIA! (+5 Bintang Taman)";
+                bannerTimer_ = 2.1f;
                 break;
             }
 
             case LabirinEventType::ButtonToggled:
                 if (ev.value == 1) {
-                    particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 6, 30.0f, 90.0f, 2.5f, 5.0f, 0.3f, ParticleShape::Star);
+                    particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 10, 35.0f, 115.0f, 2.8f, 5.5f, 0.35f, ParticleShape::Star);
+                    particles_.EmitRing(ev.pos, Palette::UI_GOLD, 6.0f, 38.0f, 0.28f);
                     AudioManager::PlaySfx(SfxType::SwitchClick);
                 }
                 break;
@@ -308,23 +311,27 @@ void LabirinScene::ProcessEvents() {
                 break;
 
             case LabirinEventType::LevelCleared: {
-                particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 26, 70.0f, 230.0f, 4.0f, 8.5f, 0.65f, ParticleShape::Star);
+                particles_.EmitBurst(ev.pos, Palette::UI_GREEN, 32, 70.0f, 250.0f, 4.5f, 9.0f, 0.75f, ParticleShape::Star);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 22, 60.0f, 210.0f, 4.0f, 8.0f, 0.70f, ParticleShape::Square);
+                particles_.EmitRing(ev.pos, Palette::UI_GREEN, 12.0f, 92.0f, 0.50f);
                 AudioManager::PlaySfx(SfxType::LevelClear);
                 int clearedIdx = std::clamp(ev.value - 1, 0, LEVEL_COUNT - 1);
                 SaveManager::GetMutable().labirinClearedMask |= (1u << clearedIdx);
+                SaveManager::AddPlaygroundStars(5);
                 int nextUnlock = std::min(LEVEL_COUNT, ev.value + 1);
                 if (nextUnlock > SaveManager::Get().labirinMaxUnlockedLevel) {
                     SaveManager::GetMutable().labirinMaxUnlockedLevel = nextUnlock;
                 }
                 SaveManager::Save();
                 selectedLevel_ = sim_.GetCurrentLevelIndex();
-                bannerText_ = sim_.GetLevelName();
-                bannerTimer_ = 2.1f;
+                bannerText_ = "STAGE SELESAI! (+5 Bintang)  ->  " + sim_.GetLevelName();
+                bannerTimer_ = 2.3f;
                 break;
             }
 
             case LabirinEventType::AllLevelsCleared:
-                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 32, 80.0f, 260.0f, 4.5f, 9.5f, 0.8f, ParticleShape::Star);
+                particles_.EmitBurst(ev.pos, Palette::UI_GOLD, 42, 85.0f, 290.0f, 5.0f, 10.0f, 0.90f, ParticleShape::Star);
+                particles_.EmitRing(ev.pos, Palette::UI_GOLD, 16.0f, 130.0f, 0.65f);
                 SaveManager::GetMutable().labirinClearedMask |= (1u << (LEVEL_COUNT - 1));
                 SaveManager::Save();
                 break;
@@ -570,8 +577,12 @@ void LabirinScene::DrawLevelSelect(const InputManager& input) const {
 }
 
 void LabirinScene::DrawDungeonBackground() const {
-    ClearBackground({24, 34, 42, 255});
+    // Rich warm garden-temple atmospheric backdrop gradient
+    DrawRectangleGradientV(0, static_cast<int>(ROOM_TOP), SCREEN_WIDTH,
+                           static_cast<int>(ROOM_BOTTOM - ROOM_TOP),
+                           {26, 40, 48, 255}, {20, 30, 38, 255});
 
+    // 1. Hand-painted carved temple masonry bricks with subtle mossy blocks
     constexpr int bw = 80;
     constexpr int bh = 48;
     for (int row = 0; row < 14; ++row) {
@@ -580,20 +591,64 @@ void LabirinScene::DrawDungeonBackground() const {
         for (int x = -bw; x < SCREEN_WIDTH + bw; x += bw) {
             Rectangle brick{static_cast<float>(x + offset + 2), static_cast<float>(y + 2),
                             static_cast<float>(bw - 4), static_cast<float>(bh - 4)};
-            Color col = ((row + x / bw) % 3 == 0) ? Color{32, 46, 56, 255} : Color{28, 40, 50, 255};
-            DrawRectangleRec(brick, col);
+            int hash = std::abs(row * 17 + (x / bw) * 31);
+            Color col = (hash % 7 == 0) ? Color{36, 56, 56, 255}
+                      : ((hash % 3 == 0) ? Color{34, 48, 58, 255} : Color{28, 41, 51, 255});
+            DrawRectangleRounded(brick, 0.14f, 4, col);
+            DrawRectangle(static_cast<int>(brick.x + 4), static_cast<int>(brick.y + 3),
+                          static_cast<int>(brick.width - 8), 3, ColorAlpha(WHITE, 0.045f));
+            if (hash % 11 == 0) {
+                DrawEllipse(static_cast<int>(brick.x + brick.width * 0.5f), static_cast<int>(brick.y + 7.0f),
+                            18.0f, 5.0f, ColorAlpha({84, 178, 108, 255}, 0.22f));
+            }
         }
     }
 
+    // 2. Arched Temple Skylight Windows + Diagonal Warm Golden Sunbeams!
+    const float archXs[3] = {290.0f, 640.0f, 990.0f};
+    for (int i = 0; i < 3; ++i) {
+        float ax = archXs[i];
+        float ay = ROOM_TOP + 22.0f;
+        Rectangle archBox{ax - 38.0f, ay, 76.0f, 92.0f};
+        DrawRectangleRounded(archBox, 0.55f, 8, {46, 76, 86, 175});
+        DrawRectangleRounded({archBox.x + 7.0f, archBox.y + 8.0f, archBox.width - 14.0f, archBox.height - 14.0f},
+                             0.50f, 8, {128, 206, 214, 92});
+        DrawRectangleRoundedLinesEx(archBox, 0.55f, 8, 3.0f, ColorAlpha(Palette::INK, 0.45f));
+        // Diagonal warm sunbeam shaft streaming down from each skylight arch
+        float sway = std::sin(visualTime_ * 0.65f + i * 1.3f) * 10.0f;
+        DrawTriangle({ax - 32.0f, ay + 12.0f}, {ax - 120.0f + sway, ROOM_BOTTOM},
+                     {ax + 32.0f, ay + 12.0f}, ColorAlpha({255, 242, 186, 255}, 0.055f));
+        DrawTriangle({ax + 32.0f, ay + 12.0f}, {ax - 120.0f + sway, ROOM_BOTTOM},
+                     {ax + 24.0f + sway, ROOM_BOTTOM}, ColorAlpha({255, 242, 186, 255}, 0.045f));
+    }
+
+    // 3. Soft Swaying Hanging Garden Vines Draped from Top Temple Ceiling
+    for (int v = 0; v < 7; ++v) {
+        float vx = 95.0f + v * 182.0f;
+        float len = 46.0f + (v % 3) * 24.0f;
+        float swing = std::sin(visualTime_ * 1.6f + v * 1.1f) * 6.0f;
+        DrawLineEx({vx, ROOM_TOP}, {vx + swing, ROOM_TOP + len}, 2.5f, ColorAlpha({56, 138, 82, 255}, 0.72f));
+        for (int lf = 1; lf <= 4; ++lf) {
+            float u = static_cast<float>(lf) / 4.0f;
+            Vector2 lp{vx + swing * u, ROOM_TOP + len * u};
+            float dir = (lf % 2 == 0) ? 1.0f : -1.0f;
+            DrawEllipse(static_cast<int>(lp.x + dir * 6.0f), static_cast<int>(lp.y),
+                        6.0f, 3.4f, ColorAlpha({92, 202, 118, 255}, 0.72f));
+        }
+    }
+
+    // 4. Four Warm Flickering Temple Wall Torches with Radial Light Pools
     const float torchXs[4] = {180.0f, 500.0f, 780.0f, 1100.0f};
     for (int i = 0; i < 4; ++i) {
         Vector2 t{torchXs[i], 210.0f};
-        float flicker = 1.0f + 0.08f * std::sin(visualTime_ * 12.0f + i * 1.7f);
-        DrawCircleV(t, 76.0f * flicker, ColorAlpha({255, 168, 62, 255}, 0.08f));
-        DrawCircleV(t, 34.0f * flicker, ColorAlpha({255, 196, 84, 255}, 0.14f));
-        DrawRectangle(static_cast<int>(t.x - 4), static_cast<int>(t.y + 4), 8, 22, Palette::WOOD_DARK);
-        DrawCircleV({t.x, t.y}, 7.0f * flicker, Palette::TUPI_PRIMARY);
-        DrawCircleV({t.x, t.y - 2.0f}, 4.0f * flicker, Palette::UI_GOLD);
+        float flicker = 1.0f + 0.09f * std::sin(visualTime_ * 12.0f + i * 1.7f);
+        DrawCircleGradient(static_cast<int>(t.x), static_cast<int>(t.y), 96.0f * flicker,
+                           ColorAlpha({255, 182, 74, 255}, 0.16f), ColorAlpha({255, 146, 48, 255}, 0.0f));
+        DrawRectangleRounded({t.x - 5.0f, t.y + 4.0f, 10.0f, 24.0f}, 0.35f, 4, Palette::WOOD_DARK);
+        DrawRectangleRoundedLinesEx({t.x - 5.0f, t.y + 4.0f, 10.0f, 24.0f}, 0.35f, 4, 1.8f, Palette::INK);
+        DrawCircleV({t.x, t.y}, 8.0f * flicker, Palette::TUPI_PRIMARY);
+        DrawCircleV({t.x, t.y - 2.0f}, 4.8f * flicker, Palette::UI_GOLD);
+        DrawCircleV({t.x, t.y - 3.0f}, 2.2f, WHITE);
     }
 
     DrawRectangleGradientV(0, static_cast<int>(ROOM_BOTTOM - 36), SCREEN_WIDTH, 36,
@@ -603,12 +658,26 @@ void LabirinScene::DrawDungeonBackground() const {
 void LabirinScene::DrawConduitWires() const {
     auto drawWire = [&](Vector2 a, Vector2 b, int channel, bool active) {
         Color col = LabirinSimulation::GetChannelColor(channel);
-        Color lineCol = ColorAlpha(col, active ? 0.78f : 0.24f);
-        float thick = active ? 3.5f : 2.0f;
+        Color lineCol = ColorAlpha(col, active ? 0.85f : 0.26f);
+        float thick = active ? 3.8f : 2.0f;
         Vector2 mid{b.x, a.y};
+        if (active) {
+            DrawLineEx(a, mid, 8.5f, ColorAlpha(col, 0.22f));
+            DrawLineEx(mid, b, 8.5f, ColorAlpha(col, 0.22f));
+        }
         DrawLineEx(a, mid, thick, lineCol);
         DrawLineEx(mid, b, thick, lineCol);
-        DrawCircleV(mid, active ? 5.0f : 3.5f, lineCol);
+        DrawCircleV(mid, active ? 5.5f : 3.5f, lineCol);
+
+        // Animated glowing energy orb traveling along active conduit wires!
+        if (active) {
+            float u = std::fmod(visualTime_ * 1.45f + static_cast<float>(channel) * 0.27f, 1.0f);
+            Vector2 orb = (u < 0.5f)
+                ? Vector2{a.x + (mid.x - a.x) * (u * 2.0f), a.y + (mid.y - a.y) * (u * 2.0f)}
+                : Vector2{mid.x + (b.x - mid.x) * ((u - 0.5f) * 2.0f), mid.y + (b.y - mid.y) * ((u - 0.5f) * 2.0f)};
+            DrawCircleV(orb, 8.0f, ColorAlpha(col, 0.35f));
+            DrawCircleV(orb, 4.2f, WHITE);
+        }
     };
 
     for (const auto& btn : sim_.GetButtons()) {
@@ -638,26 +707,44 @@ void LabirinScene::DrawConduitWires() const {
 
 void LabirinScene::DrawSolids() const {
     for (const auto& s : sim_.GetSolids()) {
-        DrawRectangleRounded(s, 0.08f, 4, {84, 106, 126, 255});
+        // 2.5D Soft drop shadow under each stone block & ledge
+        DrawRectangleRounded({s.x + 3.0f, s.y + 5.0f, s.width, s.height}, 0.08f, 4, ColorAlpha(Palette::INK, 0.34f));
+
+        // Beveled 2.5D temple stone base with darker underside lip
+        DrawRectangleRounded(s, 0.08f, 4, {82, 106, 126, 255});
+        if (s.height >= 16.0f) {
+            DrawRectangle(static_cast<int>(s.x + 2), static_cast<int>(s.y + s.height - 6),
+                          static_cast<int>(s.width - 4), 5, ColorAlpha(Palette::INK, 0.24f));
+        }
         if (s.width >= 40.0f && s.height >= 20.0f) {
             DrawRectangle(static_cast<int>(s.x + 3), static_cast<int>(s.y + 3),
-                          static_cast<int>(s.width - 6), 5, ColorAlpha(WHITE, 0.12f));
+                          static_cast<int>(s.width - 6), 5, ColorAlpha(WHITE, 0.16f));
+            // Subtle hand-drawn masonry block seams
+            for (float bx = s.x + 42.0f; bx < s.x + s.width - 14.0f; bx += 42.0f) {
+                DrawLineEx({bx, s.y + 8.0f}, {bx, s.y + s.height - 4.0f}, 1.6f, ColorAlpha(Palette::INK, 0.22f));
+            }
         }
         DrawRectangleRoundedLinesEx(s, 0.08f, 4, 2.8f, Palette::INK);
 
+        // Lush 2.5D storybook moss/hedge cap + tiny garden blossoms on walkable ledges!
         if (s.width >= 80.0f && s.height <= 60.0f) {
-            Rectangle mossCap{s.x, s.y, s.width, 9.0f};
-            DrawRectangleRounded(mossCap, 0.45f, 4, {92, 206, 126, 255});
+            Rectangle mossCap{s.x, s.y, s.width, 10.0f};
             for (float mx = s.x + 12.0f; mx < s.x + s.width - 10.0f; mx += 22.0f) {
-                DrawCircleV({mx, s.y + 9.0f}, 6.5f, Palette::INK);
+                DrawCircleV({mx, s.y + 10.0f}, 6.8f, Palette::INK);
             }
             for (float mx = s.x + 12.0f; mx < s.x + s.width - 10.0f; mx += 22.0f) {
-                DrawCircleV({mx, s.y + 8.5f}, 4.8f, {74, 186, 110, 255});
+                DrawCircleV({mx, s.y + 9.2f}, 5.0f, {74, 188, 110, 255});
             }
-            DrawRectangleRounded(mossCap, 0.45f, 4, {92, 206, 126, 255});
+            DrawRectangleRounded(mossCap, 0.45f, 4, {96, 212, 128, 255});
             DrawRectangle(static_cast<int>(s.x + 5), static_cast<int>(s.y + 2),
-                          static_cast<int>(s.width - 10), 3, ColorAlpha(WHITE, 0.35f));
+                          static_cast<int>(s.width - 10), 3, ColorAlpha(WHITE, 0.38f));
             DrawRectangleRoundedLinesEx(mossCap, 0.45f, 4, 2.2f, Palette::INK);
+            // Tiny storybook flowers tucked along wide mossy ledges
+            for (float fx = s.x + 34.0f; fx < s.x + s.width - 28.0f; fx += 96.0f) {
+                Color flCol = (static_cast<int>(fx) % 2 == 0) ? Color{255, 198, 224, 255} : Palette::UI_GOLD;
+                DrawCircleV({fx, s.y + 4.5f}, 3.2f, flCol);
+                DrawCircleV({fx, s.y + 4.5f}, 1.4f, WHITE);
+            }
         }
     }
 }
@@ -736,7 +823,11 @@ void LabirinScene::DrawMechanismsAndButtons() const {
         DrawRectangleRounded(cap, 0.50f, 6, btn.pressed ? WHITE : col);
         DrawRectangleRoundedLinesEx(cap, 0.50f, 6, 2.4f, Palette::INK);
         if (btn.pressed) {
-            DrawCircleV({btn.rect.x + btn.rect.width * 0.5f, btn.rect.y + 2.0f}, 22.0f, ColorAlpha(col, 0.30f));
+            float bPulse = 0.85f + 0.15f * std::sin(visualTime_ * 10.0f);
+            Vector2 bc{btn.rect.x + btn.rect.width * 0.5f, btn.rect.y + 2.0f};
+            DrawCircleGradient(static_cast<int>(bc.x), static_cast<int>(bc.y), 36.0f * bPulse,
+                               ColorAlpha(col, 0.42f), ColorAlpha(col, 0.0f));
+            DrawRing(bc, 16.0f * bPulse, 19.0f * bPulse, 0.0f, 360.0f, 24, ColorAlpha(WHITE, 0.45f));
         }
 
         // 2-Player Sync Weight Button badge (Pico Park style "2P: 0/2" -> "2P: 2/2!")
@@ -927,10 +1018,12 @@ void LabirinScene::DrawKeyStarAndExit() const {
 
     if (unlocked) {
         float pulse = 0.65f + 0.35f * std::sin(visualTime_ * 6.5f);
-        DrawRectangleRounded(door, 0.36f, 8, Palette::UI_GREEN);
         Vector2 portalCenter{door.x + door.width * 0.5f, door.y + door.height * 0.54f};
-        UIHelper::DrawComicStarburst(portalCenter, 12.0f * pulse, 24.0f * pulse, 8, visualTime_ * 60.0f,
-                                     ColorAlpha(Palette::UI_GOLD, 0.65f), ColorAlpha(WHITE, 0.5f));
+        DrawCircleGradient(static_cast<int>(portalCenter.x), static_cast<int>(portalCenter.y),
+                           72.0f + pulse * 14.0f, ColorAlpha(Palette::UI_GREEN, 0.32f), ColorAlpha(Palette::UI_GOLD, 0.0f));
+        DrawRectangleRounded(door, 0.36f, 8, Palette::UI_GREEN);
+        UIHelper::DrawComicStarburst(portalCenter, 12.0f * pulse, 26.0f * pulse, 8, visualTime_ * 60.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.72f), ColorAlpha(WHITE, 0.55f));
         DrawRectangleRoundedLinesEx(door, 0.36f, 8, 3.0f, Palette::INK);
         DrawRectangleRoundedLinesEx({door.x + 2.0f, door.y + 2.0f, door.width - 4.0f, door.height - 4.0f},
                                     0.34f, 8, 2.0f, Palette::UI_GOLD);
@@ -959,12 +1052,18 @@ void LabirinScene::DrawKeyStarAndExit() const {
         DrawCircleV({door.x + door.width - 18.0f, door.y + 16.0f}, 6.0f, p2In ? Palette::RARA_PRIMARY : Color{56, 70, 62, 255});
     }
 
-    // 2. Golden Key
+    // 2. Golden Key with warm radial beacon & orbiting magic sparkles!
     if (!unlocked) {
         float bob = std::sin(visualTime_ * 5.0f) * 5.5f;
         Vector2 k{sim_.GetKeyPos().x, sim_.GetKeyPos().y + bob};
-        UIHelper::DrawComicStarburst(k, 14.0f, 24.0f, 8, visualTime_ * 45.0f,
-                                     ColorAlpha(Palette::UI_GOLD, 0.28f), ColorAlpha(Palette::UI_GOLD, 0.12f));
+        DrawCircleGradient(static_cast<int>(k.x), static_cast<int>(k.y), 40.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.36f), ColorAlpha(Palette::UI_GOLD, 0.0f));
+        UIHelper::DrawComicStarburst(k, 14.0f, 26.0f, 8, visualTime_ * 45.0f,
+                                     ColorAlpha(Palette::UI_GOLD, 0.34f), ColorAlpha(WHITE, 0.16f));
+        for (int sp = 0; sp < 3; ++sp) {
+            float a = visualTime_ * 3.2f + sp * (2.0f * PI / 3.0f);
+            DrawCircleV({k.x + std::cos(a) * 24.0f, k.y + std::sin(a) * 16.0f}, 2.8f, ColorAlpha(WHITE, 0.85f));
+        }
         DrawCircleV({k.x - 9.0f, k.y}, 11.5f, Palette::INK);
         DrawLineEx({k.x - 1.0f, k.y}, {k.x + 19.0f, k.y}, 9.0f, Palette::INK);
         DrawLineEx({k.x + 10.0f, k.y}, {k.x + 10.0f, k.y + 10.0f}, 7.5f, Palette::INK);
@@ -977,11 +1076,12 @@ void LabirinScene::DrawKeyStarAndExit() const {
         DrawCircleV({k.x - 11.5f, k.y - 3.0f}, 2.2f, WHITE);
     }
 
-    // 3. Optional Secret Gold Star
+    // 3. Optional Secret Gold Star with radiant sparkle halo
     if (sim_.HasStar() && !sim_.IsStarCollected()) {
         float bob = std::sin(visualTime_ * 4.2f + 1.2f) * 5.0f;
         Vector2 s{sim_.GetStarPos().x, sim_.GetStarPos().y + bob};
-        DrawCircleV(s, 24.0f, ColorAlpha(Palette::UI_GOLD, 0.22f));
+        DrawCircleGradient(static_cast<int>(s.x), static_cast<int>(s.y), 38.0f,
+                           ColorAlpha(Palette::UI_GOLD, 0.36f), ColorAlpha(Palette::UI_GOLD, 0.0f));
         UIHelper::DrawComicStarburst(s, 9.0f, 20.0f, 5, visualTime_ * 48.0f, Palette::UI_GOLD, Palette::INK);
         DrawCircleV({s.x - 3.0f, s.y - 3.0f}, 3.2f, WHITE);
     }
@@ -1080,7 +1180,12 @@ void LabirinScene::DrawVictoryOverlay() const {
     UIHelper::DrawTrophyIcon({modal.x + modal.width - 56.0f, 132.0f}, 1.25f, Palette::UI_GOLD);
 
     UIHelper::DrawCenteredTextShadow("BERHASIL KABUR DARI LABIRIN!", SCREEN_WIDTH / 2, 114, 29, Palette::UI_GREEN);
-    UIHelper::DrawCenteredText("Kerja sama luar biasa! Semua 15 stage Pico Park selesai!", SCREEN_WIDTH / 2, 156, 18, Palette::UI_GOLD);
+    UIHelper::DrawCenteredText("Kerja sama luar biasa! Semua 15 stage Pico Park selesai!", SCREEN_WIDTH / 2, 152, 17, Palette::UI_GOLD);
+
+    // Bintang Taman bonus pill!
+    Rectangle bonusPill{SCREEN_WIDTH * 0.5f - 108.0f, 180.0f, 216.0f, 30.0f};
+    UIHelper::DrawGlossyRect(bonusPill, {248, 198, 56, 255}, {204, 134, 24, 255}, WHITE, 0.45f, 2.0f);
+    UIHelper::DrawCenteredOutlinedText("+20 BINTANG TAMAN!", SCREEN_WIDTH / 2, 187, 14, WHITE, Palette::INK, 1);
 
     CharacterVisualState tVS;
     tVS.pos = {SCREEN_WIDTH * 0.5f - 82.0f, 272.0f};

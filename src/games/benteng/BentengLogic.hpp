@@ -28,8 +28,12 @@ constexpr int MAX_WEAPON_SLOTS = 4;
 constexpr int MAX_WEAPON_TIER = 4;
 constexpr int SHOP_OFFER_COUNT = 4;
 
-constexpr float REVIVE_RADIUS = 76.0f;
-constexpr float REVIVE_DURATION = 2.4f;
+constexpr float REVIVE_RADIUS = 86.0f;
+constexpr float REVIVE_DURATION = 1.9f;
+constexpr float BUDDY_LINK_RADIUS = 240.0f;
+constexpr float BUDDY_COMBO_MAX = 100.0f;
+constexpr float BUDDY_NOVA_RADIUS = 330.0f;
+constexpr float BUDDY_NOVA_DAMAGE = 115.0f;
 
 constexpr float PLAYER_RADIUS = 17.0f;
 constexpr float PLAYER_BASE_MAX_HP = 100.0f;
@@ -255,7 +259,8 @@ enum class SimEventType {
     WaveCleared,
     BossSpawned,
     ItemPurchased,
-    WeaponMerged
+    WeaponMerged,
+    BuddyComboTriggered
 };
 
 struct SimEvent {
@@ -269,7 +274,8 @@ struct SimEvent {
 struct HeroCommand {
     Vector2 move{0.0f, 0.0f};
     bool dashPressed = false;    // Action 1 in combat
-    bool repairHeld = false;     // Action 2 held in combat
+    bool repairHeld = false;     // Action 2 held in combat (also boosts Revive speed!)
+    bool comboPressed = false;   // Action 2 pressed when Buddy Combo meter == 100% -> Kombo Berdua!
     bool leftPressed = false;
     bool rightPressed = false;
     bool upPressed = false;
@@ -328,6 +334,13 @@ public:
     int GetExpToNextLevel() const { return expToNextLevel_; }
     int GetTotalKills() const { return totalKills_; }
 
+    float GetBuddyComboMeter() const { return buddyComboMeter_; }
+    bool IsBuddyLinkActive() const { return buddyLinkActive_; }
+    bool IsBuddyComboReady() const { return buddyComboMeter_ >= BUDDY_COMBO_MAX && !heroes_[0].downed && !heroes_[1].downed; }
+    float GetBuddyNovaFlash() const { return buddyNovaFlash_; }
+    Vector2 GetBuddyNovaPos() const { return buddyNovaPos_; }
+    void SetBuddyComboMeter(float value);
+
     const HeroState& GetHero(PlayerId id) const;
     HeroState& GetHeroMutable(PlayerId id);
     const std::vector<EnemyEntity>& GetEnemies() const { return enemies_; }
@@ -356,7 +369,8 @@ private:
     void UpdateHero(HeroState& hero, const HeroCommand& cmd, float dt);
     void UpdateHeroWeapons(HeroState& hero, float dt);
     void FireWeaponSlot(HeroState& hero, WeaponSlot& slot, const EnemyEntity& target);
-    void UpdateRevives(float dt);
+    void UpdateRevives(float dt, const std::array<HeroCommand, PLAYER_COUNT>& cmds);
+    void TriggerBuddyCombo(PlayerId actor);
     void UpdateWaveSpawner(float dt);
     void UpdateEnemies(float dt);
     void UpdateProjectiles(float dt);
@@ -382,6 +396,11 @@ private:
     float fortressMaxHp_ = FORTRESS_MAX_HP;
     float fortressHurtFlash_ = 0.0f;
     float repairEventTimer_ = 0.0f;
+
+    float buddyComboMeter_ = 0.0f;
+    bool buddyLinkActive_ = false;
+    float buddyNovaFlash_ = 0.0f;
+    Vector2 buddyNovaPos_ = FORTRESS_POS;
 
     int teamLevel_ = 1;
     int teamExp_ = 0;

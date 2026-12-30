@@ -147,6 +147,12 @@ bool Load(const char* filePath) {
             if ((in >> idx >> v) && idx >= 0 && idx < 11) {
                 gSave.zombieSurvivalBestFlags[static_cast<size_t>(idx)] = std::max(0, v);
             }
+        } else if (key == "playgroundStars") {
+            int v = 0;
+            if (in >> v) gSave.playgroundStars = std::max(0, v);
+        } else if (key == "shopUnlockedMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.shopUnlockedMask = v;
         }
     }
 
@@ -203,6 +209,8 @@ bool Save(const char* filePath) {
             out << "zombieSurvivalBestFlag " << i << " " << gSave.zombieSurvivalBestFlags[static_cast<size_t>(i)] << "\n";
         }
     }
+    out << "playgroundStars " << gSave.playgroundStars << "\n";
+    out << "shopUnlockedMask " << gSave.shopUnlockedMask << "\n";
     return out.good();
 }
 
@@ -215,17 +223,17 @@ void ResetAll(const char* filePath) {
 void ApplyToCustomizationStore() {
     CustomizationStore::GetMutable(PlayerId::Tupi) = gSave.loadouts[0];
     CustomizationStore::GetMutable(PlayerId::Rara) = gSave.loadouts[1];
-    CustomizationStore::SanitizeLockedItems(PlayerId::Tupi, gSave.trophyMask);
-    CustomizationStore::SanitizeLockedItems(PlayerId::Rara, gSave.trophyMask);
+    CustomizationStore::SanitizeLockedItems(PlayerId::Tupi, gSave.trophyMask, gSave.shopUnlockedMask);
+    CustomizationStore::SanitizeLockedItems(PlayerId::Rara, gSave.trophyMask, gSave.shopUnlockedMask);
 }
 
 void SyncCustomizationAndSave(const char* filePath) {
     gSave.loadouts[0] = CustomizationStore::Get(PlayerId::Tupi);
     gSave.loadouts[1] = CustomizationStore::Get(PlayerId::Rara);
-    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[0].headwear, gSave.trophyMask)) gSave.loadouts[0].headwear = HeadwearType::Default;
-    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[0].outfit, gSave.trophyMask))     gSave.loadouts[0].outfit = OutfitType::Default;
-    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[1].headwear, gSave.trophyMask)) gSave.loadouts[1].headwear = HeadwearType::Default;
-    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[1].outfit, gSave.trophyMask))     gSave.loadouts[1].outfit = OutfitType::Default;
+    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[0].headwear, gSave.trophyMask, gSave.shopUnlockedMask)) gSave.loadouts[0].headwear = HeadwearType::Default;
+    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[0].outfit, gSave.trophyMask, gSave.shopUnlockedMask))     gSave.loadouts[0].outfit = OutfitType::Default;
+    if (!CustomizationStore::IsHeadwearUnlocked(gSave.loadouts[1].headwear, gSave.trophyMask, gSave.shopUnlockedMask)) gSave.loadouts[1].headwear = HeadwearType::Default;
+    if (!CustomizationStore::IsOutfitUnlocked(gSave.loadouts[1].outfit, gSave.trophyMask, gSave.shopUnlockedMask))     gSave.loadouts[1].outfit = OutfitType::Default;
     Save(filePath);
 }
 
@@ -233,6 +241,25 @@ void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath) {
     gSave.stats = stats;
     EvaluateTrophies();
     Save(filePath);
+}
+
+void AddPlaygroundStars(int amount, const char* filePath) {
+    if (amount <= 0) return;
+    gSave.playgroundStars += amount;
+    Save(filePath);
+}
+
+bool SpendPlaygroundStars(int cost, uint32_t shopBit, const char* filePath) {
+    if (shopBit == 0u || (gSave.shopUnlockedMask & shopBit) != 0u) return false;
+    if (cost < 0 || gSave.playgroundStars < cost) return false;
+    gSave.playgroundStars -= cost;
+    gSave.shopUnlockedMask |= shopBit;
+    Save(filePath);
+    return true;
+}
+
+bool IsShopItemUnlocked(uint32_t shopBit) {
+    return (gSave.shopUnlockedMask & shopBit) != 0u;
 }
 
 bool IsZombieAdventureCleared(int level1To50) {

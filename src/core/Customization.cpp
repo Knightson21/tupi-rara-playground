@@ -60,7 +60,47 @@ void CycleTrail(PlayerId id, int delta) {
     lo.trail = static_cast<TrailType>(next);
 }
 
-bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask) {
+uint32_t GetHeadwearShopBit(HeadwearType type) {
+    switch (type) {
+        case HeadwearType::CowHorns:     return 1u << 0;
+        case HeadwearType::KnightHelm:   return 1u << 1;
+        case HeadwearType::DetectiveHat: return 1u << 2;
+        case HeadwearType::DojoHeadband: return 1u << 3;
+        case HeadwearType::IndyFedora:   return 1u << 4;
+        default:                         return 0u;
+    }
+}
+
+uint32_t GetOutfitShopBit(OutfitType type) {
+    switch (type) {
+        case OutfitType::CaptainJersey:    return 1u << 8;
+        case OutfitType::GardenerOveralls: return 1u << 9;
+        default:                           return 0u;
+    }
+}
+
+int GetHeadwearStarCost(HeadwearType type) {
+    switch (type) {
+        case HeadwearType::CowHorns:     return 30;
+        case HeadwearType::KnightHelm:   return 40;
+        case HeadwearType::DetectiveHat: return 40;
+        case HeadwearType::DojoHeadband: return 35;
+        case HeadwearType::IndyFedora:   return 50;
+        default:                         return 0;
+    }
+}
+
+int GetOutfitStarCost(OutfitType type) {
+    switch (type) {
+        case OutfitType::CaptainJersey:    return 40;
+        case OutfitType::GardenerOveralls: return 45;
+        default:                           return 0;
+    }
+}
+
+bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask, uint32_t shopMask) {
+    uint32_t sBit = GetHeadwearShopBit(type);
+    if (sBit != 0u && (shopMask & sBit) != 0u) return true;
     switch (type) {
         case HeadwearType::CowHorns:     return (trophyMask & TrophyBit(TrophyId::AduSapiChamp)) != 0u;
         case HeadwearType::KnightHelm:   return (trophyMask & TrophyBit(TrophyId::BentengHero)) != 0u;
@@ -71,7 +111,9 @@ bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask) {
     }
 }
 
-bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask) {
+bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask, uint32_t shopMask) {
+    uint32_t sBit = GetOutfitShopBit(type);
+    if (sBit != 0u && (shopMask & sBit) != 0u) return true;
     switch (type) {
         case OutfitType::CaptainJersey:    return (trophyMask & TrophyBit(TrophyId::BolaCaptain)) != 0u;
         case OutfitType::GardenerOveralls: return (trophyMask & TrophyBit(TrophyId::ZombieGardener)) != 0u;
@@ -81,40 +123,40 @@ bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask) {
 
 const char* GetHeadwearUnlockHint(HeadwearType type) {
     switch (type) {
-        case HeadwearType::CowHorns:     return "Buka: Menang 3x Adu Sapi";
-        case HeadwearType::KnightHelm:   return "Buka: Menang Pertahankan Benteng";
-        case HeadwearType::DetectiveHat: return "Buka: Tamat 8 Level Labirin";
-        case HeadwearType::DojoHeadband: return "Buka: Menang 3x Duel Taman 3D";
-        case HeadwearType::IndyFedora:   return "Buka: Tamat Ekspedisi Gerbang LEGO";
+        case HeadwearType::CowHorns:     return "Trofi: 3x Adu Sapi";
+        case HeadwearType::KnightHelm:   return "Trofi: Menang Benteng";
+        case HeadwearType::DetectiveHat: return "Trofi: 8 Lv Labirin";
+        case HeadwearType::DojoHeadband: return "Trofi: 3x Duel 3D";
+        case HeadwearType::IndyFedora:   return "Trofi: Tamat LEGO";
         default:                         return "";
     }
 }
 
 const char* GetOutfitUnlockHint(OutfitType type) {
     switch (type) {
-        case OutfitType::CaptainJersey:    return "Buka: Menang 3x Bola Taman";
-        case OutfitType::GardenerOveralls: return "Buka: Menang Kebun Zombie / Flag 5";
+        case OutfitType::CaptainJersey:    return "Trofi: 3x Bola Taman";
+        case OutfitType::GardenerOveralls: return "Trofi: Kebun Zombie";
         default:                           return "";
     }
 }
 
-void SanitizeLockedItems(PlayerId id, uint32_t trophyMask) {
+void SanitizeLockedItems(PlayerId id, uint32_t trophyMask, uint32_t shopMask) {
     auto& lo = GetMutable(id);
-    if (!IsHeadwearUnlocked(lo.headwear, trophyMask)) {
+    if (!IsHeadwearUnlocked(lo.headwear, trophyMask, shopMask)) {
         lo.headwear = HeadwearType::Default;
     }
-    if (!IsOutfitUnlocked(lo.outfit, trophyMask)) {
+    if (!IsOutfitUnlocked(lo.outfit, trophyMask, shopMask)) {
         lo.outfit = OutfitType::Default;
     }
 }
 
-void Randomize(PlayerId id, uint32_t trophyMask) {
+void Randomize(PlayerId id, uint32_t trophyMask, uint32_t shopMask) {
     auto& lo = GetMutable(id);
 
     std::vector<HeadwearType> availHw;
     for (int i = 0; i < static_cast<int>(HeadwearType::Count); ++i) {
         auto hw = static_cast<HeadwearType>(i);
-        if (IsHeadwearUnlocked(hw, trophyMask)) availHw.push_back(hw);
+        if (IsHeadwearUnlocked(hw, trophyMask, shopMask)) availHw.push_back(hw);
     }
     if (!availHw.empty()) {
         lo.headwear = availHw[static_cast<size_t>(RandomIndex(static_cast<int>(availHw.size())))];
@@ -123,7 +165,7 @@ void Randomize(PlayerId id, uint32_t trophyMask) {
     std::vector<OutfitType> availOut;
     for (int i = 0; i < static_cast<int>(OutfitType::Count); ++i) {
         auto out = static_cast<OutfitType>(i);
-        if (IsOutfitUnlocked(out, trophyMask)) availOut.push_back(out);
+        if (IsOutfitUnlocked(out, trophyMask, shopMask)) availOut.push_back(out);
     }
     if (!availOut.empty()) {
         lo.outfit = availOut[static_cast<size_t>(RandomIndex(static_cast<int>(availOut.size())))];

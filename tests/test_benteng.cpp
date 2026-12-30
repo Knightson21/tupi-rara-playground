@@ -283,6 +283,61 @@ void TestDashRepairReviveAndDefeat() {
            "Both players downed simultaneously triggers Defeat (BothPlayersDowned)");
 }
 
+void TestBuddyComboAndEnhancedRevive() {
+    BentengSimulation sim(91);
+    sim.Reset(91, WeaponType::Slingshot, WeaponType::StarSMG);
+    sim.SetAutoSpawnEnabled(false);
+
+    // 1. Buddy Link activates when Tupi & Rara fight close together and charges Kombo Berdua
+    sim.GetHeroMutable(PlayerId::Tupi).pos = {360.0f, 360.0f};
+    sim.GetHeroMutable(PlayerId::Rara).pos = {460.0f, 360.0f};
+    float meterBefore = sim.GetBuddyComboMeter();
+    StepSeconds(sim, 1.0f);
+    Expect(sim.IsBuddyLinkActive(), "Buddy Link activates when both heroes stand within 240px");
+    Expect(sim.GetBuddyComboMeter() > meterBefore + 2.5f, "Buddy Link passively charges shared Kombo Berdua meter");
+
+    // 2. Triggering Kombo Berdua (Nova Sahabat) at 100% damages & knocks back enemies, heals heroes & Fortress!
+    sim.SetBuddyComboMeter(BUDDY_COMBO_MAX);
+    sim.GetHeroMutable(PlayerId::Tupi).hp = 60.0f;
+    sim.GetHeroMutable(PlayerId::Rara).hp = 60.0f;
+    sim.SetFortressHp(150.0f);
+    sim.SpawnEnemyDirect(EnemyType::Brute, {410.0f, 300.0f});
+    float bruteHpBefore = sim.GetEnemies()[0].hp;
+
+    HeroCommand comboCmd;
+    comboCmd.comboPressed = true;
+    sim.Update(1.0f / 60.0f, comboCmd, {});
+    bool sawComboEvent = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == SimEventType::BuddyComboTriggered) sawComboEvent = true;
+    }
+    Expect(sawComboEvent, "Pressing Action 2 at 100% meter triggers BuddyComboTriggered (Nova Sahabat)");
+    Expect(sim.GetBuddyComboMeter() < 1.0f && sim.GetBuddyNovaFlash() > 0.5f,
+           "Nova Sahabat resets meter and activates shockwave flash");
+    Expect(sim.GetHero(PlayerId::Tupi).hp > 80.0f && sim.GetHero(PlayerId::Rara).hp > 80.0f,
+           "Nova Sahabat heals both Tupi and Rara");
+    Expect(sim.GetFortressHp() > 175.0f, "Nova Sahabat also repairs the Fortress");
+    Expect(sim.GetEnemies().empty() || sim.GetEnemies()[0].hp < bruteHpBefore - 90.0f,
+           "Nova Sahabat deals heavy AoE damage to nearby enemies");
+
+    // 3. Holding Action 2 speeds up Co-op Revive & grants +35 Kombo Berdua + pushes nearby threats away!
+    BentengSimulation simRev(92);
+    simRev.Reset(92, WeaponType::WoodSword, WeaponType::WoodSword);
+    simRev.SetAutoSpawnEnabled(false);
+    auto& p1 = simRev.GetHeroMutable(PlayerId::Tupi);
+    auto& p2 = simRev.GetHeroMutable(PlayerId::Rara);
+    p1.pos = {340.0f, 360.0f};
+    p1.hp = 0.0f;
+    p1.downed = true;
+    p2.pos = {370.0f, 360.0f};
+    simRev.SpawnEnemyDirect(EnemyType::Brute, {340.0f, 310.0f});
+    HeroCommand fastRescue;
+    fastRescue.repairHeld = true;
+    StepSeconds(simRev, 1.35f, {}, fastRescue);
+    Expect(!p1.downed && p1.hp > 60.0f, "Holding Action 2 accelerates Co-op Revive (<1.35s!)");
+    Expect(simRev.GetBuddyComboMeter() >= 30.0f, "Successful Co-op Revive awards +35 Kombo Berdua bonus");
+}
+
 } // namespace
 
 int main() {
@@ -292,6 +347,7 @@ int main() {
     TestWaveClearShopBuyRerollAndNextWave();
     TestSpitterBossVictoryAndEndlessMode();
     TestDashRepairReviveAndDefeat();
+    TestBuddyComboAndEnhancedRevive();
 
     std::cout << "\nSummary: " << testsPassed << " passed, " << testsFailed << " failed.\n";
     return (testsFailed == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -90,13 +90,17 @@ void CycleHeadwear(PlayerId id, int delta);
 void CycleOutfit(PlayerId id, int delta);
 void CycleAccessory(PlayerId id, int delta);
 void CycleTrail(PlayerId id, int delta);
-void Randomize(PlayerId id, uint32_t trophyMask = 0xFFFFFFFFu);
+void Randomize(PlayerId id, uint32_t trophyMask = 0xFFFFFFFFu, uint32_t shopMask = 0u);
 
-bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask);
-bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask);
+bool IsHeadwearUnlocked(HeadwearType type, uint32_t trophyMask, uint32_t shopMask = 0u);
+bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask, uint32_t shopMask = 0u);
+uint32_t GetHeadwearShopBit(HeadwearType type);
+uint32_t GetOutfitShopBit(OutfitType type);
+int GetHeadwearStarCost(HeadwearType type);
+int GetOutfitStarCost(OutfitType type);
 const char* GetHeadwearUnlockHint(HeadwearType type);
 const char* GetOutfitUnlockHint(OutfitType type);
-void SanitizeLockedItems(PlayerId id, uint32_t trophyMask);
+void SanitizeLockedItems(PlayerId id, uint32_t trophyMask, uint32_t shopMask = 0u);
 
 const char* GetHeadwearName(PlayerId id, HeadwearType type);
 const char* GetOutfitName(PlayerId id, OutfitType type);

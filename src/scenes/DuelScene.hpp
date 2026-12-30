@@ -34,6 +34,13 @@ public:
                          duel::MoveId p2DemoMove = duel::MoveId::ForwardPunch);
     void QuickStartInspect(duel::FighterId fighter);
 
+    // Live 3D PBR Cozy Dressing Room Turntable shared with Rumah Tupi & Rara!
+    void DrawWardrobeTurntable3D(float tupiYawRad, float raraYawRad,
+                                 float tupiHop, float raraHop,
+                                 float tupiEmote, float raraEmote,
+                                 float visualTime,
+                                 bool tupiReady, bool raraReady) const;
+
 private:
     enum class DuelPhase {
         CharacterSelect,
@@ -134,7 +141,8 @@ private:
     void Draw3DArenaEnvironment() const;
     void DrawCombatVFX3D() const;
     void DrawChibiFighter3D(const duel::FighterState& f, bool showPreviewChainsaws = false,
-                            const duel::FighterPoseParams* poseOverride = nullptr) const;
+                            const duel::FighterPoseParams* poseOverride = nullptr,
+                            bool forceWardrobeMode = false) const;
     void DrawFighterPreview3D(PlayerId player, duel::FighterId style, Vector3 pos,
                               float yaw, float time, bool locked) const;
 

@@ -39,6 +39,7 @@ public:
     void RecordZombieWin();
     void RecordZombieEndlessBest(int flagsSurvived);
     void RecordSportWin(PlayerId winner);
+    int GetLastStarsEarned() const { return lastStarsEarned_; }
 
 private:
     enum class TransitionState {
@@ -67,6 +68,7 @@ private:
     float pauseAnimTime_ = 0.0f;
 
     PlaygroundStats stats_{};
+    int lastStarsEarned_ = 0;
 };
 
 } // namespace trp
