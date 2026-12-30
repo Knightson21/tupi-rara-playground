@@ -194,6 +194,37 @@ static void TestFormatMoney() {
           "FormatMoney formats dollars with commas and millions cleanly");
 }
 
+static void TestLevelUpDraftClearEventsNoFreeze() {
+    MostWantedSimulation sim;
+    sim.Reset(99u, CowboyWeapon::TwinRevolver, CowboyWeapon::CowboyShotgun, std::array<int, META_UPGRADE_COUNT>{});
+    sim.SetAutoSpawnEnabled(false);
+
+    // Collect enough EXP to trigger LevelUp -> LevelUpDraft
+    const Vector2 p1Pos = sim.GetHero(PlayerId::Tupi).pos;
+    sim.SpawnPickupDirect(BountyPickup::Kind::ExpStar, p1Pos, 15);
+    OutlawCommand idle{};
+    sim.Update(1.0f / 60.0f, idle, idle);
+
+    bool sawLevelUp = false;
+    for (const auto& ev : sim.GetFrameEvents()) {
+        if (ev.type == SimEventType::LevelUp) sawLevelUp = true;
+    }
+    Check(sim.GetPhase() == MatchPhase::LevelUpDraft && sawLevelUp,
+          "Leveling up transitions to LevelUpDraft and emits LevelUp event");
+
+    // ClearFrameEvents prevents stale LevelUp replay across paused draft frames!
+    sim.ClearFrameEvents();
+    Check(sim.GetFrameEvents().empty(),
+          "ClearFrameEvents empties consumed events so menuInputGuard never loops");
+
+    // Both players confirm via UpdateDraft commands -> resumes Playing cleanly
+    OutlawCommand confirm{};
+    confirm.confirmPressed = true;
+    sim.Update(1.0f / 60.0f, confirm, confirm);
+    Check(sim.GetPhase() == MatchPhase::Playing,
+          "P1 & P2 confirming relics exits LevelUpDraft cleanly back to Playing");
+}
+
 int main() {
     TestSaloonLobbyAndWeaponSelection();
     TestHybridFocusRapidFire();
@@ -202,6 +233,7 @@ int main() {
     TestHighNoonUltiAndRevive();
     TestBossVictoryAndEndlessMode();
     TestFormatMoney();
+    TestLevelUpDraftClearEventsNoFreeze();
     std::cout << "\nSummary: " << gPassed << " passed, " << gFailed << " failed.\n";
     return (gFailed == 0) ? 0 : 1;
 }

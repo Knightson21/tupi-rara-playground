@@ -312,6 +312,8 @@ void MostWantedScene::UpdateSaloonLobby(const InputManager& input, SceneManager&
 void MostWantedScene::UpdateRelicDraft(const InputManager& input) {
     if (menuInputGuard_ > 0.0f) return;
 
+    const bool enterConfirm = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER);
+
     for (int p = 0; p < PLAYER_COUNT; ++p) {
         const PlayerId pid = static_cast<PlayerId>(p);
         auto& hero = sim_.GetHeroMutable(pid);
@@ -327,7 +329,15 @@ void MostWantedScene::UpdateRelicDraft(const InputManager& input) {
                 if (sim_.PickDraftChoice(pid, c)) {
                     AudioManager::PlaySfx(SfxType::LevelUp);
                 }
+                return;
             }
+        }
+
+        if (enterConfirm) {
+            if (sim_.PickDraftChoice(pid, hero.draftCursor)) {
+                AudioManager::PlaySfx(SfxType::LevelUp);
+            }
+            if (sim_.GetPhase() != MatchPhase::LevelUpDraft) return;
         }
     }
 }
@@ -544,7 +554,6 @@ void MostWantedScene::ProcessSimEvents() {
 
             case SimEventType::LevelUp:
                 AudioManager::PlaySfx(SfxType::LevelUp);
-                menuInputGuard_ = 0.25f;
                 break;
 
             case SimEventType::WaveCleared:
@@ -584,6 +593,7 @@ void MostWantedScene::ProcessSimEvents() {
                 break;
         }
     }
+    sim_.ClearFrameEvents();
 }
 
 void MostWantedScene::Update(float dt, const InputManager& input, SceneManager& manager) {
@@ -648,13 +658,15 @@ void MostWantedScene::Update(float dt, const InputManager& input, SceneManager& 
 
     ProcessSimEvents();
 
-    // Phase transition hook (e.g. Lobby -> Playing)
+    // Phase transition hook (e.g. Lobby -> Playing, Playing -> LevelUpDraft)
     if (prevPhase_ != sim_.GetPhase()) {
         if (prevPhase_ == MatchPhase::SaloonLobby && sim_.GetPhase() == MatchPhase::Playing) {
             waveBannerTitle_ = "WAVE 1 - PERBURUAN DIMULAI!";
             waveBannerSub_ = "Gerak untuk hindar, BERDIRI DIAM untuk FOCUS RAPID-FIRE 2.2x!";
             waveBannerColor_ = Palette::UI_GOLD;
             waveBannerTimer_ = 2.8f;
+        } else if (sim_.GetPhase() == MatchPhase::LevelUpDraft) {
+            menuInputGuard_ = 0.20f;
         } else if (sim_.GetPhase() == MatchPhase::Victory) {
             RecordRunResults(manager, true);
         } else if (sim_.GetPhase() == MatchPhase::Defeat) {

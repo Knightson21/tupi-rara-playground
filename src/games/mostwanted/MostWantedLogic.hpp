@@ -377,6 +377,7 @@ public:
     const std::vector<BountyPickup>& GetPickups() const { return pickups_; }
     const std::vector<LightningArc>& GetLightningArcs() const { return lightningArcs_; }
     const std::vector<SimEvent>& GetFrameEvents() const { return frameEvents_; }
+    void ClearFrameEvents() { frameEvents_.clear(); }
     const EnemyEntity* GetActiveBoss() const;
 
 private:
