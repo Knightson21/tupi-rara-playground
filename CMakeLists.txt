@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(TupiRaraPlayground VERSION 2.28.0 LANGUAGES CXX)
+project(TupiRaraPlayground VERSION 2.31.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,8 +32,10 @@ set(SOURCES
     src/core/SettingsManager.cpp
     src/core/PlayerBot.cpp
     src/core/ParticleSystem.cpp
+    src/core/WorldEnvironment.cpp
     src/graphics/CharacterRenderer.cpp
     src/graphics/CowRenderer.cpp
+    src/graphics/HomeInteriorRenderer.cpp
     src/graphics/PlaygroundMapRenderer.cpp
     src/graphics/UIHelper.cpp
     src/graphics/ZombieEnvArt.cpp
@@ -41,7 +43,7 @@ set(SOURCES
     src/graphics/ZombieEnemyArt.cpp
     src/graphics/ZombieUiArt.cpp
     src/games/adusapi/AduSapiLogic.cpp
-    src/games/benteng/BentengLogic.cpp
+    src/games/mostwanted/MostWantedLogic.cpp
     src/games/labirin/LabirinLogic.cpp
     src/games/duel/DuelLogic.cpp
     src/games/duel/DuelPBR.cpp
@@ -50,13 +52,14 @@ set(SOURCES
     src/games/duel/DuelSDFSculpt.cpp
     src/games/duel/DuelGearMesh.cpp
     src/games/bola/BolaLogic.cpp
+    src/games/rumah/HomeDecorLogic.cpp
     src/games/zombie/ZombieLogic.cpp
     src/games/sport/SportLogic.cpp
     src/games/adventure/AdventureLogic.cpp
     src/scenes/MainMenuScene.cpp
     src/scenes/HubScene.cpp
     src/scenes/AduSapiScene.cpp
-    src/scenes/BentengScene.cpp
+    src/scenes/MostWantedScene.cpp
     src/scenes/LabirinScene.cpp
     src/scenes/DuelScene.cpp
     src/scenes/BolaScene.cpp
@@ -117,18 +120,18 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     add_test(NAME AduSapiPhysicsTests COMMAND test_adu_sapi)
 
-    add_executable(test_benteng
-        tests/test_benteng.cpp
-        src/games/benteng/BentengLogic.cpp
+    add_executable(test_mostwanted
+        tests/test_mostwanted.cpp
+        src/games/mostwanted/MostWantedLogic.cpp
     )
-    target_include_directories(test_benteng PRIVATE
+    target_include_directories(test_mostwanted PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
         ${raylib_SOURCE_DIR}/src
     )
     if(NOT WIN32)
-        target_compile_options(test_benteng PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(test_mostwanted PRIVATE -Wall -Wextra -Wpedantic)
     endif()
-    add_test(NAME BentengCoopTests COMMAND test_benteng)
+    add_test(NAME MostWantedSurvivorTests COMMAND test_mostwanted)
 
     add_executable(test_labirin
         tests/test_labirin.cpp
@@ -200,6 +203,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         tests/test_save.cpp
         src/core/SaveManager.cpp
         src/core/Customization.cpp
+        src/games/rumah/HomeDecorLogic.cpp
     )
     target_include_directories(test_save PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -265,4 +269,31 @@ if(NOT CMAKE_CROSSCOMPILING)
         target_compile_options(test_player_bot PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME PlayerBotTests COMMAND test_player_bot)
+
+    add_executable(test_world_env
+        tests/test_world_env.cpp
+        src/core/WorldEnvironment.cpp
+    )
+    target_include_directories(test_world_env PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_world_env PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME WorldEnvironmentTests COMMAND test_world_env)
+
+    add_executable(test_home_decor
+        tests/test_home_decor.cpp
+        src/games/rumah/HomeDecorLogic.cpp
+        src/core/SaveManager.cpp
+        src/core/Customization.cpp
+    )
+    target_include_directories(test_home_decor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${raylib_SOURCE_DIR}/src
+    )
+    if(NOT WIN32)
+        target_compile_options(test_home_decor PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME HomeDecorTests COMMAND test_home_decor)
 endif()

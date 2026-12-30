@@ -2,6 +2,7 @@
 
 #include "core/Constants.hpp"
 #include "core/Scene.hpp"
+#include "core/WorldEnvironment.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "raylib.h"
 #include <array>
@@ -39,33 +40,33 @@ public:
 
     void BuildLayout(Rectangle playBounds);
 
-    // Pond & central fountain collision helpers so players glide smoothly around water features
+    // Central Alun-Alun is completely open & freely walkable (no obstructive center pond/fountain collider!)
     Vector2 GetPondCenter() const { return pondCenter_; }
-    float GetPondCollisionRadiusX() const { return 44.0f; }
-    float GetPondCollisionRadiusY() const { return 28.0f; }
+    float GetPondCollisionRadiusX() const { return 0.0f; }
+    float GetPondCollisionRadiusY() const { return 0.0f; }
 
     Vector2 GetFountainCenter() const { return plazaCenter_; }
-    float GetFountainCollisionRadiusX() const { return 30.0f; }
-    float GetFountainCollisionRadiusY() const { return 22.0f; }
+    float GetFountainCollisionRadiusX() const { return 0.0f; }
+    float GetFountainCollisionRadiusY() const { return 0.0f; }
 
-    // Compute smooth golden-hour factor (0 = bright morning/noon, 1 = peak golden sunset) from daylightPhase [0..1)
+    // Legacy helpers retained for compatibility
     static float ComputeGoldenHourFactor(float daylightPhase);
     static const char* GetTimeOfDayLabel(float daylightPhase);
 
-    // Layer 0 + Layer 1 + Layer 2: Meadow terrain, pond, merged curved paths, central plaza, attraction ground aprons, ground props
+    // Layer 0 + Layer 1 + Layer 2: Seasonal meadow terrain, Alun-Alun promenade ring, open lawn, ground aprons
     void DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
-                            float time, float daylightPhase = 0.25f) const;
+                            float time, const EnvironmentSnapshot& env) const;
 
-    // Layer 3: Depth-sorted (Y-sorted) attractions, fountain, trees, benches, lamps, bushes, AND Tupi & Rara
+    // Layer 3: Depth-sorted (Y-sorted) attractions, seasonal trees/bushes, benches, lamps, AND Tupi & Rara
     void DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                           const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
-                          float time, float daylightPhase = 0.25f) const;
+                          float time, const EnvironmentSnapshot& env) const;
 
-    // Layer 4: Subtle fluttering butterflies, sakura petals & golden fireflies (drawn above canopies)
-    void DrawAmbientLife(float time, float daylightPhase = 0.25f) const;
+    // Layer 4: Butterflies, fireflies & silky crossfaded seasonal weather particles (rain, snow, petals, autumn leaves)
+    void DrawAmbientLife(float time, const EnvironmentSnapshot& env) const;
 
-    // Layer 4.5: Gentle daylight / golden-hour sunbeams & warm lantern light blooms
-    void DrawAtmosphericOverlay(float time, float daylightPhase = 0.25f) const;
+    // Layer 4.5: Smooth Pagi/Siang/Sore/Malam lighting, twilight lantern halos, overcast mist, frost & storm flashes
+    void DrawAtmosphericOverlay(float time, const EnvironmentSnapshot& env) const;
 
     // Layer 5: Grounded wooden attraction plaques & smooth proximity interaction prompts
     void DrawAttractionSignboards(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions, float time) const;
@@ -214,31 +215,32 @@ private:
     void BuildPerimeterFence();
 
     // Ground & path render helpers
-    void DrawMeadowBase(float time, float daylightPhase) const;
+    void DrawMeadowBase(float time, const EnvironmentSnapshot& env) const;
     void DrawLilyPond(float time) const;
     void DrawMergedPathNetwork() const;
-    void DrawCentralPlaza(float time) const;
+    void DrawCentralPlaza(float time, const EnvironmentSnapshot& env) const;
     void DrawCentralFountain(float time, float golden) const;
     void DrawPicnicGlade() const;
     void DrawPerimeterFenceRails() const;
     void DrawAttractionGroundApron(const AttractionRenderInfo& attr, float time) const;
 
     // Reusable environmental object renderers
-    void DrawTree(const TreeProp& tree, float time) const;
-    void DrawBush(const BushProp& bush, float time) const;
+    void DrawTree(const TreeProp& tree, float time, const EnvironmentSnapshot& env) const;
+    void DrawBush(const BushProp& bush, float time, const EnvironmentSnapshot& env) const;
     void DrawFlowerPatch(const FlowerPatch& patch, float time) const;
     void DrawRock(const RockProp& rock) const;
     void DrawBench(const BenchProp& bench) const;
-    void DrawStreetLamp(const LampProp& lamp, float time, float golden) const;
+    void DrawStreetLamp(const LampProp& lamp, float time, float lampGlow) const;
     void DrawWoodenSignpost(const SignpostProp& post) const;
     void DrawPinwheel(const PinwheelProp& pw, float time) const;
     void DrawCattailCluster(Vector2 pos, float time) const;
     void DrawFencePostItem(const FencePost& fp) const;
+    void DrawWeatherParticles(float time, WeatherType weather, float intensity, float nightFactor) const;
 
     // 9 Redesigned physical attraction structure renderers (Y-sorted midground)
     void DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const;
     void DrawRodeoArenaStructure(Vector2 c, float react, float time) const;
-    void DrawCastlePlaygroundStructure(Vector2 c, float react, float time) const;
+    void DrawWantedSaloonStructure(Vector2 c, float react, float time) const;
     void DrawHedgeMazeStructure(Vector2 c, float react, float time) const;
     void DrawDuelArenaStructure(Vector2 c, float react, float time) const;
     void DrawCottageHomeStructure(Vector2 c, float react, float time) const;

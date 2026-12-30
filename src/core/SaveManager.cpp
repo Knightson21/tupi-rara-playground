@@ -153,6 +153,45 @@ bool Load(const char* filePath) {
         } else if (key == "shopUnlockedMask") {
             uint32_t v = 0;
             if (in >> v) gSave.shopUnlockedMask = v;
+        } else if (key == "mostWantedGold") {
+            long long v = 0;
+            if (in >> v) gSave.mostWantedGold = std::max(0LL, v);
+        } else if (key == "mostWantedBestBounty") {
+            long long v = 0;
+            if (in >> v) gSave.mostWantedBestBounty = std::max(0LL, v);
+        } else if (key == "mostWantedUpgrade") {
+            int idx = -1, lv = 0;
+            if ((in >> idx >> lv) && idx >= 0 && idx < 8) {
+                gSave.mostWantedUpgrades[static_cast<size_t>(idx)] = std::clamp(lv, 0, 10);
+            }
+        } else if (key == "homeCustom") {
+            int v = 0;
+            if (in >> v) {
+                gSave.homeDecor.hasCustomLayout = (v != 0);
+                if (gSave.homeDecor.hasCustomLayout) {
+                    for (auto& rm : gSave.homeDecor.rooms) rm.items.clear();
+                }
+            }
+        } else if (key == "homeFurnMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.homeDecor.furnitureUnlockedMask = v;
+        } else if (key == "homeThemeMask") {
+            uint32_t v = 0;
+            if (in >> v) gSave.homeDecor.themeUnlockedMask = v;
+        } else if (key == "homeRoomTheme") {
+            int r = -1, w = 0, f = 0;
+            if ((in >> r >> w >> f) && r >= 0 && r < home::ROOM_COUNT) {
+                auto& rm = gSave.homeDecor.rooms[static_cast<size_t>(r)];
+                rm.wallpaper = ClampEnum(w, home::WallpaperId::Count);
+                rm.flooring  = ClampEnum(f, home::FlooringId::Count);
+            }
+        } else if (key == "homeItem") {
+            int r = -1, fid = 0, gx = 0, gy = 0, rot = 0, on = 1;
+            if ((in >> r >> fid >> gx >> gy >> rot >> on) && r >= 0 && r < home::ROOM_COUNT) {
+                auto& rm = gSave.homeDecor.rooms[static_cast<size_t>(r)];
+                home::FurnitureId id = ClampEnum(fid, home::FurnitureId::Count);
+                home::PlaceFurniture(rm, static_cast<home::RoomId>(r), id, gx, gy, rot, on != 0);
+            }
         }
     }
 
@@ -211,6 +250,32 @@ bool Save(const char* filePath) {
     }
     out << "playgroundStars " << gSave.playgroundStars << "\n";
     out << "shopUnlockedMask " << gSave.shopUnlockedMask << "\n";
+    out << "mostWantedGold " << gSave.mostWantedGold << "\n";
+    out << "mostWantedBestBounty " << gSave.mostWantedBestBounty << "\n";
+    for (int i = 0; i < 8; ++i) {
+        if (gSave.mostWantedUpgrades[static_cast<size_t>(i)] > 0) {
+            out << "mostWantedUpgrade " << i << " " << gSave.mostWantedUpgrades[static_cast<size_t>(i)] << "\n";
+        }
+    }
+    out << "homeFurnMask " << gSave.homeDecor.furnitureUnlockedMask << "\n";
+    out << "homeThemeMask " << gSave.homeDecor.themeUnlockedMask << "\n";
+    out << "homeCustom " << (gSave.homeDecor.hasCustomLayout ? 1 : 0) << "\n";
+    for (int r = 0; r < home::ROOM_COUNT; ++r) {
+        const auto& rm = gSave.homeDecor.rooms[static_cast<size_t>(r)];
+        out << "homeRoomTheme " << r << " "
+            << static_cast<int>(rm.wallpaper) << " "
+            << static_cast<int>(rm.flooring) << "\n";
+        if (gSave.homeDecor.hasCustomLayout) {
+            for (const auto& item : rm.items) {
+                out << "homeItem " << r << " "
+                    << static_cast<int>(item.id) << " "
+                    << item.gridX << " "
+                    << item.gridY << " "
+                    << item.rotation << " "
+                    << (item.isOn ? 1 : 0) << "\n";
+            }
+        }
+    }
     return out.good();
 }
 
@@ -260,6 +325,60 @@ bool SpendPlaygroundStars(int cost, uint32_t shopBit, const char* filePath) {
 
 bool IsShopItemUnlocked(uint32_t shopBit) {
     return (gSave.shopUnlockedMask & shopBit) != 0u;
+}
+
+bool BuyHomeFurniture(home::FurnitureId id, const char* filePath) {
+    const auto& def = home::GetFurnitureDef(id);
+    if (def.starCost <= 0) return true;
+    uint32_t bit = home::GetFurnitureUnlockBit(id);
+    if (bit == 0u || (gSave.homeDecor.furnitureUnlockedMask & bit) != 0u) return false;
+    if (gSave.playgroundStars < def.starCost) return false;
+    gSave.playgroundStars -= def.starCost;
+    gSave.homeDecor.furnitureUnlockedMask |= bit;
+    Save(filePath);
+    return true;
+}
+
+bool BuyHomeWallpaper(home::WallpaperId id, const char* filePath) {
+    const auto& def = home::GetWallpaperDef(id);
+    if (def.starCost <= 0 || def.unlockBit == 0u) return true;
+    if ((gSave.homeDecor.themeUnlockedMask & def.unlockBit) != 0u) return false;
+    if (gSave.playgroundStars < def.starCost) return false;
+    gSave.playgroundStars -= def.starCost;
+    gSave.homeDecor.themeUnlockedMask |= def.unlockBit;
+    Save(filePath);
+    return true;
+}
+
+bool BuyHomeFlooring(home::FlooringId id, const char* filePath) {
+    const auto& def = home::GetFlooringDef(id);
+    if (def.starCost <= 0 || def.unlockBit == 0u) return true;
+    if ((gSave.homeDecor.themeUnlockedMask & def.unlockBit) != 0u) return false;
+    if (gSave.playgroundStars < def.starCost) return false;
+    gSave.playgroundStars -= def.starCost;
+    gSave.homeDecor.themeUnlockedMask |= def.unlockBit;
+    Save(filePath);
+    return true;
+}
+
+void AddMostWantedProgress(long long goldEarned, long long runBounty, const char* filePath) {
+    if (goldEarned > 0) {
+        gSave.mostWantedGold += goldEarned;
+    }
+    if (runBounty > gSave.mostWantedBestBounty) {
+        gSave.mostWantedBestBounty = runBounty;
+    }
+    Save(filePath);
+}
+
+bool BuyMostWantedUpgrade(int upgradeIndex, long long cost, int maxLevel, const char* filePath) {
+    if (upgradeIndex < 0 || upgradeIndex >= 8) return false;
+    int& curLv = gSave.mostWantedUpgrades[static_cast<size_t>(upgradeIndex)];
+    if (curLv >= maxLevel || cost < 0 || gSave.mostWantedGold < cost) return false;
+    gSave.mostWantedGold -= cost;
+    curLv++;
+    Save(filePath);
+    return true;
 }
 
 bool IsZombieAdventureCleared(int level1To50) {

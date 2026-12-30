@@ -160,6 +160,29 @@ int main() {
     Check(CustomizationStore::Get(PlayerId::Tupi).headwear == HeadwearType::CowHorns,
           "Shop-bought CowHorns stays equipped across Save/Load with 0 trophies");
 
+    // 7. Most Wanted persistent Koin Buronan, Best Bounty, and 8-Node Saloon Upgrades
+    SaveManager::GetMutable() = SaveData{};
+    SaveManager::AddMostWantedProgress(260, 12500, tmpPath);
+    Check(SaveManager::Get().mostWantedGold == 260 && SaveManager::Get().mostWantedBestBounty == 12500,
+          "AddMostWantedProgress accumulates gold and tracks best bounty");
+    Check(!SaveManager::BuyMostWantedUpgrade(0, 500, 10, tmpPath),
+          "BuyMostWantedUpgrade rejects purchase when gold is insufficient");
+    Check(SaveManager::BuyMostWantedUpgrade(0, 40, 10, tmpPath),
+          "BuyMostWantedUpgrade deducts gold and upgrades Lv 0 -> Lv 1");
+    Check(SaveManager::BuyMostWantedUpgrade(6, 60, 10, tmpPath),
+          "BuyMostWantedUpgrade works independently for WantedPoster upgrade");
+    Check(SaveManager::Get().mostWantedGold == 160 &&
+          SaveManager::Get().mostWantedUpgrades[0] == 1 &&
+          SaveManager::Get().mostWantedUpgrades[6] == 1,
+          "Most Wanted gold and upgrade levels updated accurately");
+    SaveManager::GetMutable() = SaveData{};
+    Check(SaveManager::Load(tmpPath), "Reload save file with Most Wanted incremental progress");
+    Check(SaveManager::Get().mostWantedGold == 160 &&
+          SaveManager::Get().mostWantedBestBounty == 12500 &&
+          SaveManager::Get().mostWantedUpgrades[0] == 1 &&
+          SaveManager::Get().mostWantedUpgrades[6] == 1,
+          "Most Wanted gold, best bounty, and Saloon upgrade levels persist across Save/Load");
+
     std::remove(tmpPath);
     std::cout << "\nSummary: " << gPassed << " passed, " << gFailed << " failed.\n";
     return (gFailed == 0) ? 0 : 1;

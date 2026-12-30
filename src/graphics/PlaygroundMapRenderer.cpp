@@ -14,6 +14,20 @@ inline float Cross2D(Vector2 a, Vector2 b, Vector2 c) {
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+Color BlendSeasonColor(Color springC, Color summerC, Color autumnC, Color winterC,
+                       const std::array<float, 4>& w) {
+    float r = springC.r * w[0] + summerC.r * w[1] + autumnC.r * w[2] + winterC.r * w[3];
+    float g = springC.g * w[0] + summerC.g * w[1] + autumnC.g * w[2] + winterC.g * w[3];
+    float b = springC.b * w[0] + summerC.b * w[1] + autumnC.b * w[2] + winterC.b * w[3];
+    float a = springC.a * w[0] + summerC.a * w[1] + autumnC.a * w[2] + winterC.a * w[3];
+    return Color{
+        static_cast<unsigned char>(std::clamp(r, 0.0f, 255.0f)),
+        static_cast<unsigned char>(std::clamp(g, 0.0f, 255.0f)),
+        static_cast<unsigned char>(std::clamp(b, 0.0f, 255.0f)),
+        static_cast<unsigned char>(std::clamp(a, 0.0f, 255.0f))
+    };
+}
+
 // Guarantees counter-clockwise screen-space winding so Raylib never backface-culls a triangle
 void DrawSafeTriangle(Vector2 a, Vector2 b, Vector2 c, Color color) {
     if (Cross2D(a, b, c) < 0.0f) {
@@ -163,10 +177,10 @@ std::vector<Vector2> PlaygroundMapRenderer::SampleCubic(Vector2 p0, Vector2 p1, 
 
 void PlaygroundMapRenderer::BuildLayout(Rectangle playBounds) {
     playBounds_ = playBounds;
-    // Asymmetric, natural storybook composition (zero mirrored left-right symmetry!)
-    plazaCenter_ = {628.0f, 376.0f};
-    pondCenter_  = {962.0f, 344.0f};  // Scenic East-Center lily cove nestled between Kebun Zombie, Labirin & Bola
-    picnicCenter_ = {318.0f, 246.0f}; // Sunny NW hillside blossom picnic meadow between Adu Sapi, Benteng & Gedung Olahraga
+    // Grand Town Square (Alun-Alun) centered cleanly at (640, 356)!
+    plazaCenter_ = {640.0f, 356.0f};
+    pondCenter_  = {-500.0f, -500.0f}; // Offscreen: central Alun-Alun stays open and spacious
+    picnicCenter_ = {-500.0f, -500.0f};
 
     BuildPaths();
     BuildTerrainDetails();
@@ -179,129 +193,62 @@ void PlaygroundMapRenderer::BuildPaths() {
     steppingStones_.clear();
     pebbles_.clear();
 
-    // ORGANIC MEANDERING PARK TRAILS — completely non-symmetrical winding paths weaving through 8 staggered attractions!
-    // Attractions:
-    //   0 Adu Sapi:          (178, 198)  NW ranch hillside
-    //   1 Benteng:           (464, 168)  N-NW stone bluff
-    //   2 Kebun Zombie:      (764, 224)  N-NE sunlit garden
-    //   3 Kabur Labirin:     (1074, 178) Far NE hedge nook
-    //   4 Gedung Olahraga:   (352, 366)  Mid-West Olympic Sports Dome (4 Sports incl. Bola Taman!)
-    //   5 Duel Taman:        (194, 526)  Far SW fighting glade
-    //   6 Rumah Tupi & Rara: (556, 534)  South-Center cozy cottage
-    //   7 Ekspedisi LEGO:    (936, 512)  Southeast brick temple archway
+    // ALUN-ALUN PROMENADE RING & 8 NEAT BUILDING SPURS
+    //   North Row: Adu Sapi (284,152), Most Wanted (640,154), Labirin (996,152)
+    //   Side Wings: Gedung Olahraga (154,356), Kebun Zombie (1122,356)
+    //   South Row: Duel Taman (284,524), Rumah Tupi & Rara (640,528), Ekspedisi LEGO (996,524)
+    //
+    // Promenade rectangle ring framing the open central Alun-Alun lawn (x=284..996, y=246..466):
+    paths_.push_back({{{284.0f, 246.0f}, {996.0f, 246.0f}}, 34.0f, false}); // North promenade
+    paths_.push_back({{{284.0f, 466.0f}, {996.0f, 466.0f}}, 34.0f, false}); // South promenade
+    paths_.push_back({{{284.0f, 246.0f}, {284.0f, 466.0f}}, 34.0f, false}); // West promenade
+    paths_.push_back({{{996.0f, 246.0f}, {996.0f, 466.0f}}, 34.0f, false}); // East promenade
 
-    // 1. Central Plaza West Promenade -> gentle S-curve to Gedung Olahraga entrance (352, 366)
-    paths_.push_back({
-        SampleCubic({556.0f, 374.0f}, {502.0f, 352.0f}, {448.0f, 392.0f}, {396.0f, 376.0f}, 20),
-        34.0f, false
-    });
+    // 8 crisp straight entrance walkways connecting the Alun-Alun promenade to every building!
+    // North 3 entrances
+    paths_.push_back({{{284.0f, 246.0f}, {284.0f, 192.0f}}, 30.0f, false}); // -> Adu Sapi
+    paths_.push_back({{{640.0f, 246.0f}, {640.0f, 192.0f}}, 34.0f, false}); // -> Most Wanted Saloon
+    paths_.push_back({{{996.0f, 246.0f}, {996.0f, 192.0f}}, 30.0f, false}); // -> Kabur dari Labirin
+    // West & East side entrances
+    paths_.push_back({{{284.0f, 356.0f}, {204.0f, 356.0f}}, 32.0f, false}); // -> Gedung Olahraga
+    paths_.push_back({{{996.0f, 356.0f}, {1072.0f, 356.0f}}, 32.0f, false}); // -> Kebun Zombie
+    // South 3 entrances
+    paths_.push_back({{{284.0f, 466.0f}, {284.0f, 512.0f}}, 30.0f, false}); // -> Duel Taman
+    paths_.push_back({{{640.0f, 466.0f}, {640.0f, 512.0f}}, 34.0f, false}); // -> Rumah Tupi & Rara
+    paths_.push_back({{{996.0f, 466.0f}, {996.0f, 512.0f}}, 30.0f, false}); // -> Ekspedisi LEGO
 
-    // 2. Northwest Winding Ranch Trail: Gedung Olahraga north-west -> curving past Picnic Glade up to Adu Sapi corral (178, 198)
-    paths_.push_back({
-        SampleCubic({318.0f, 342.0f}, {268.0f, 326.0f}, {238.0f, 266.0f}, {204.0f, 232.0f}, 22),
-        30.0f, false
-    });
-
-    // 3. North-West Stone Bluff Walk: Plaza NW -> lazy meander up to Pertahankan Benteng (464, 168)
-    paths_.push_back({
-        SampleCubic({588.0f, 326.0f}, {546.0f, 294.0f}, {506.0f, 248.0f}, {472.0f, 206.0f}, 20),
-        32.0f, false
-    });
-
-    // 4. Southwest Arena Trail: Gedung Olahraga south-west -> winding down to Duel Taman (194, 526)
-    paths_.push_back({
-        SampleCubic({326.0f, 404.0f}, {288.0f, 444.0f}, {254.0f, 466.0f}, {226.0f, 504.0f}, 22),
-        30.0f, false
-    });
-
-    // 5. South Cottage Lane: Plaza south -> curving past wildflowers to Rumah Tupi & Rara (556, 534)
-    paths_.push_back({
-        SampleCubic({604.0f, 424.0f}, {594.0f, 458.0f}, {566.0f, 480.0f}, {556.0f, 506.0f}, 18),
-        32.0f, false
-    });
-
-    // 6. North-East Garden Lane: Plaza NE -> gentle arc up to Kebun Zombie (764, 224)
-    paths_.push_back({
-        SampleCubic({668.0f, 330.0f}, {712.0f, 306.0f}, {738.0f, 276.0f}, {760.0f, 252.0f}, 20),
-        30.0f, false
-    });
-
-    // 7. South-East Expedition Trail: Plaza SE -> arching south of East Lily Pond -> Ekspedisi LEGO (936, 512)
-    paths_.push_back({
-        SampleCubic({684.0f, 402.0f}, {762.0f, 424.0f}, {838.0f, 464.0f}, {902.0f, 498.0f}, 24),
-        32.0f, false
-    });
-
-    // 8. Far Northeast Maze Trail: Kebun Zombie east -> curving around pond north rim -> Kabur Labirin (1074, 178)
-    paths_.push_back({
-        SampleCubic({822.0f, 242.0f}, {896.0f, 266.0f}, {978.0f, 248.0f}, {1048.0f, 212.0f}, 22),
-        28.0f, false
-    });
-
-    // 9. Narrow Scenic Secondary Footpaths (organic park shortcuts!)
-    // Far-West woodland trail linking Adu Sapi south -> Duel Taman north
-    paths_.push_back({
-        SampleCubic({152.0f, 244.0f}, {116.0f, 326.0f}, {132.0f, 412.0f}, {168.0f, 482.0f}, 22),
-        19.0f, true
-    });
-    // Scenic East pond-edge loop linking Kabur Labirin south -> east of Lily Pond -> Ekspedisi LEGO north
-    paths_.push_back({
-        SampleCubic({1092.0f, 232.0f}, {1140.0f, 318.0f}, {1096.0f, 412.0f}, {988.0f, 488.0f}, 24),
-        19.0f, true
-    });
-    // Cozy south footpath: Rumah Tupi & Rara east -> Ekspedisi LEGO west
-    paths_.push_back({
-        SampleCubic({628.0f, 548.0f}, {716.0f, 566.0f}, {802.0f, 558.0f}, {878.0f, 532.0f}, 20),
-        19.0f, true
-    });
-
-    // Organic irregular garden stepping-stones (staggered sizes & winding shortcuts!)
+    // Subtle stepping-stones connecting the 4 cardinal midpoints of the promenade smoothly onto the open central Alun-Alun lawn!
     struct StoneDef { Vector2 p; float rx; float ry; Color col; };
-    const StoneDef naturalStones[] = {
-        // NW hillside stones: Adu Sapi -> Pertahankan Benteng
-        {{268.0f, 172.0f}, 11.2f, 6.8f, {220, 208, 186, 255}},
-        {{304.0f, 158.0f}, 9.4f,  6.0f, {206, 194, 170, 255}},
-        {{342.0f, 162.0f}, 11.8f, 7.2f, {218, 206, 182, 255}},
-        {{378.0f, 174.0f}, 9.8f,  6.4f, {202, 190, 168, 255}},
-
-        // North meadow stones: Benteng -> Kebun Zombie
-        {{568.0f, 166.0f}, 10.6f, 6.4f, {216, 204, 182, 255}},
-        {{608.0f, 178.0f}, 9.4f,  6.0f, {204, 192, 170, 255}},
-        {{648.0f, 192.0f}, 11.4f, 6.8f, {218, 206, 182, 255}},
-        {{684.0f, 204.0f}, 9.8f,  6.2f, {204, 192, 168, 255}},
-
-        // SW cottage shortcut stones: Duel Taman -> Rumah Tupi & Rara
-        {{288.0f, 554.0f}, 10.4f, 6.6f, {218, 206, 184, 255}},
-        {{328.0f, 564.0f}, 9.2f,  5.8f, {204, 192, 170, 255}},
-        {{368.0f, 560.0f}, 11.4f, 7.0f, {218, 206, 186, 255}},
-        {{408.0f, 548.0f}, 9.6f,  6.2f, {206, 194, 172, 255}},
-        {{448.0f, 542.0f}, 10.8f, 6.6f, {216, 204, 182, 255}},
-
-        // Pond cove stepping-stones curving gracefully from Plaza NE toward the Lily Pond bank
-        {{794.0f, 346.0f}, 9.8f,  6.0f, {216, 204, 182, 255}},
-        {{832.0f, 336.0f}, 11.0f, 6.6f, {204, 192, 170, 255}},
-        {{868.0f, 338.0f}, 9.6f,  6.0f, {218, 206, 184, 255}}
+    const StoneDef alunStones[] = {
+        // North entry into open Alun-Alun lawn
+        {{640.0f, 272.0f}, 11.0f, 6.2f, {226, 212, 186, 255}},
+        {{640.0f, 294.0f}, 10.0f, 5.8f, {218, 204, 178, 255}},
+        // South entry into open Alun-Alun lawn
+        {{640.0f, 440.0f}, 11.0f, 6.2f, {226, 212, 186, 255}},
+        {{640.0f, 418.0f}, 10.0f, 5.8f, {218, 204, 178, 255}},
+        // West entry into open Alun-Alun lawn
+        {{326.0f, 356.0f}, 9.5f, 6.2f, {226, 212, 186, 255}},
+        {{354.0f, 356.0f}, 9.0f, 5.8f, {218, 204, 178, 255}},
+        // East entry into open Alun-Alun lawn
+        {{954.0f, 356.0f}, 9.5f, 6.2f, {226, 212, 186, 255}},
+        {{926.0f, 356.0f}, 9.0f, 5.8f, {218, 204, 178, 255}}
     };
-    for (const auto& s : naturalStones) {
+    for (const auto& s : alunStones) {
         steppingStones_.push_back({s.p, s.rx, s.ry, s.col});
     }
 
-    // Natural pebbles scattered deterministically along path surfaces & borders
+    // Subtle warm paving flecks along the Alun-Alun promenade
     unsigned int seed = 314159u;
     auto nextRand = [&]() -> float {
         seed = seed * 1664525u + 1013904223u;
         return static_cast<float>((seed >> 8) & 0xFFFF) / 65535.0f;
     };
-
-    for (const auto& ribbon : paths_) {
-        for (size_t i = 2; i + 2 < ribbon.points.size(); i += 3) {
-            Vector2 p = ribbon.points[i];
-            float ox = (nextRand() - 0.5f) * ribbon.width * 0.72f;
-            float oy = (nextRand() - 0.5f) * ribbon.width * 0.64f;
-            float rad = 1.8f + nextRand() * 2.2f;
-            Color col = (nextRand() > 0.48f) ? Color{190, 156, 110, 255} : Color{246, 226, 188, 255};
-            pebbles_.push_back({{p.x + ox, p.y + oy}, rad, col});
-        }
+    for (int i = 0; i < 42; ++i) {
+        float x = 290.0f + nextRand() * 700.0f;
+        float y = (i % 2 == 0) ? (236.0f + nextRand() * 20.0f) : (456.0f + nextRand() * 20.0f);
+        float rad = 1.6f + nextRand() * 1.8f;
+        Color col = (nextRand() > 0.5f) ? Color{194, 160, 114, 210} : Color{248, 232, 198, 210};
+        pebbles_.push_back({{x, y}, rad, col});
     }
 }
 
@@ -311,80 +258,50 @@ void PlaygroundMapRenderer::BuildTerrainDetails() {
     flowerPatches_.clear();
     rocks_.clear();
 
-    // Organic, asymmetrical sunlit & shaded meadow pockets (zero mirrored symmetry!)
+    // Soft shaded green framing pockets around outer corners (leaving central Alun-Alun crisp & clean!)
     grassPatches_ = {
-        {{356.0f, 366.0f}, 122.0f, 74.0f, ColorAlpha({148, 226, 98, 255}, 0.44f)},
-        {{632.0f, 376.0f}, 146.0f, 94.0f, ColorAlpha({156, 232, 106, 255}, 0.38f)},
-        {{784.0f, 514.0f}, 126.0f, 68.0f, ColorAlpha({152, 228, 102, 255}, 0.48f)},
-        {{632.0f, 206.0f}, 118.0f, 58.0f, ColorAlpha({146, 222, 94, 255}, 0.40f)},
-        {{284.0f, 476.0f}, 96.0f,  52.0f, ColorAlpha({142, 218, 92, 255}, 0.38f)},
-        {{928.0f, 242.0f}, 98.0f,  54.0f, ColorAlpha({148, 224, 96, 255}, 0.42f)},
-
-        // Deeper lush clover shade near woodland groves & East Lily Pond bank
-        {{104.0f, 138.0f}, 114.0f, 68.0f, ColorAlpha({74, 164, 62, 255}, 0.42f)},
-        {{98.0f,  372.0f}, 94.0f,  76.0f, ColorAlpha({76, 166, 64, 255}, 0.34f)},
-        {{124.0f, 578.0f}, 116.0f, 60.0f, ColorAlpha({72, 160, 58, 255}, 0.38f)},
-        {{968.0f, 348.0f}, 104.0f, 74.0f, ColorAlpha({70, 166, 74, 255}, 0.36f)},
-        {{1172.0f, 142.0f}, 96.0f, 58.0f, ColorAlpha({76, 166, 62, 255}, 0.36f)},
-        {{1148.0f, 566.0f}, 108.0f, 56.0f, ColorAlpha({74, 162, 60, 255}, 0.34f)}
+        {{118.0f, 134.0f}, 96.0f, 58.0f, ColorAlpha({78, 168, 64, 255}, 0.36f)},
+        {{1162.0f, 134.0f}, 96.0f, 58.0f, ColorAlpha({78, 168, 64, 255}, 0.36f)},
+        {{118.0f, 574.0f}, 96.0f, 54.0f, ColorAlpha({78, 168, 64, 255}, 0.36f)},
+        {{1162.0f, 574.0f}, 96.0f, 54.0f, ColorAlpha({78, 168, 64, 255}, 0.36f)},
+        {{462.0f, 152.0f}, 68.0f, 44.0f, ColorAlpha({146, 224, 96, 255}, 0.34f)},
+        {{818.0f, 152.0f}, 68.0f, 44.0f, ColorAlpha({146, 224, 96, 255}, 0.34f)},
+        {{462.0f, 540.0f}, 68.0f, 44.0f, ColorAlpha({146, 224, 96, 255}, 0.34f)},
+        {{818.0f, 540.0f}, 68.0f, 44.0f, ColorAlpha({146, 224, 96, 255}, 0.34f)}
     };
 
-    // Irregular organic grass tufts scattered naturally around clearings & path edges
+    // Subtle neat grass tufts around perimeter gardens
     const Vector2 tuftCoords[] = {
-        {118, 286}, {148, 422}, {252, 288}, {296, 444}, {314, 136}, {384, 248},
-        {474, 304}, {524, 426}, {584, 144}, {656, 266}, {692, 464}, {736, 134},
-        {826, 306}, {844, 446}, {888, 174}, {912, 422}, {934, 576}, {1018, 282},
-        {1138, 284}, {1164, 392}, {1152, 476}, {336, 584}, {438, 496}, {664, 586},
-        {864, 568}, {234, 126}, {546, 242}, {1046, 396}
+        {106, 246}, {106, 466}, {1174, 246}, {1174, 466},
+        {458, 194}, {822, 194}, {458, 520}, {822, 520},
+        {162, 134}, {1118, 134}, {162, 574}, {1118, 574}
     };
     int idx = 0;
     for (const auto& pt : tuftCoords) {
-        grassTufts_.push_back({pt, 0.80f + ((idx * 5) % 4) * 0.14f, idx * 0.73f});
+        grassTufts_.push_back({pt, 0.82f + (idx % 3) * 0.12f, idx * 0.85f});
         ++idx;
     }
 
-    // Asymmetric multi-blossom wildflower pockets (clustered near Picnic Glade, Pond & Cottage!)
+    // Symmetrical manicured flowerbeds framing the 4 corners of the Alun-Alun & gardens between buildings!
     flowerPatches_ = {
-        // Cozy NW Hillside Picnic Glade wildflower meadow (around 318, 246)
-        {{276.0f, 224.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 5, 1.1f},
-        {{368.0f, 232.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 2.4f},
-        {{356.0f, 276.0f}, {255, 224, 84, 255},  {255, 148, 186, 255}, 4, 3.6f},
-        {{656.0f, 574.0f}, {214, 168, 255, 255}, {255, 248, 236, 255}, 3, 4.9f},
+        // 4 neat flower corners just inside the Alun-Alun lawn curb
+        {{356.0f, 294.0f}, {255, 134, 176, 255}, {255, 232, 102, 255}, 4, 1.0f},
+        {{924.0f, 294.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 2.0f},
+        {{356.0f, 418.0f}, {255, 224, 84, 255},  {255, 148, 186, 255}, 4, 3.0f},
+        {{924.0f, 418.0f}, {214, 168, 255, 255}, {255, 232, 102, 255}, 4, 4.0f},
 
-        // East Lily Pond wildflower bank
-        {{892.0f, 386.0f}, {136, 214, 255, 255}, {255, 248, 236, 255}, 4, 5.2f},
-        {{1026.0f, 382.0f}, {255, 142, 184, 255}, {255, 234, 108, 255}, 4, 6.1f},
-        {{918.0f, 290.0f}, {255, 230, 88, 255},  {255, 178, 92, 255},  3, 7.0f},
-
-        // Asymmetric plaza & trail accents
-        {{548.0f, 326.0f}, {255, 224, 84, 255},  {255, 132, 168, 255}, 4, 8.2f},
-        {{698.0f, 434.0f}, {255, 164, 96, 255},  {255, 234, 108, 255}, 4, 9.4f},
-        {{458.0f, 444.0f}, {148, 218, 255, 255}, {255, 248, 236, 255}, 4, 10.2f},
-        {{264.0f, 344.0f}, {255, 230, 88, 255},  {255, 250, 240, 255}, 3, 11.5f},
-        {{914.0f, 566.0f}, {255, 146, 182, 255}, {255, 230, 88, 255},  4, 12.1f},
-
-        // North & West organic pockets
-        {{624.0f, 152.0f}, {255, 248, 236, 255}, {148, 216, 255, 255}, 4, 13.3f},
-        {{876.0f, 146.0f}, {255, 226, 92, 255},  {255, 152, 184, 255}, 4, 14.2f},
-        {{108.0f, 384.0f}, {255, 226, 92, 255},  {255, 146, 178, 255}, 4, 15.1f},
-        {{402.0f, 586.0f}, {255, 138, 178, 255}, {255, 232, 102, 255}, 4, 16.0f}
+        // Neat garden flower pockets between the North & South buildings
+        {{462.0f, 178.0f}, {255, 226, 92, 255},  {255, 148, 184, 255}, 4, 5.2f},
+        {{462.0f, 548.0f}, {255, 146, 182, 255}, {255, 232, 102, 255}, 4, 7.6f},
+        {{818.0f, 548.0f}, {255, 224, 84, 255},  {148, 218, 255, 255}, 4, 8.8f}
     };
 
-    // Smooth rounded river stones & natural meadow rocks (asymmetric scatter!)
+    // Decorative corner garden stones (cleanly outside pathways)
     rocks_ = {
-        // East Lily Pond shoreline rocks (around pondCenter_ 962, 344)
-        {{918.0f, 326.0f}, 11.0f, 7.2f, {164, 172, 182, 255}},
-        {{934.0f, 314.0f}, 7.6f,  5.4f, {186, 192, 198, 255}},
-        {{1008.0f, 330.0f}, 9.8f, 6.4f, {158, 168, 178, 255}},
-        {{998.0f, 374.0f}, 10.6f, 6.8f, {172, 178, 186, 255}},
-        {{924.0f, 372.0f}, 8.2f,  5.5f, {156, 164, 174, 255}},
-
-        // North bluff & woodland boulders
-        {{368.0f, 136.0f}, 10.5f, 6.6f, {162, 172, 184, 255}},
-        {{584.0f, 132.0f}, 8.8f,  5.8f, {172, 180, 190, 255}},
-        {{106.0f, 308.0f}, 9.5f,  6.2f, {166, 174, 182, 255}},
-        {{338.0f, 526.0f}, 8.6f,  5.6f, {174, 178, 184, 255}},
-        {{1158.0f, 362.0f}, 9.2f, 6.0f, {168, 176, 184, 255}}
+        {{136.0f, 224.0f}, 9.5f, 6.0f, {172, 178, 186, 255}},
+        {{1144.0f, 224.0f}, 9.5f, 6.0f, {172, 178, 186, 255}},
+        {{136.0f, 488.0f}, 9.5f, 6.0f, {172, 178, 186, 255}},
+        {{1144.0f, 488.0f}, 9.5f, 6.0f, {172, 178, 186, 255}}
     };
 }
 
@@ -398,102 +315,71 @@ void PlaygroundMapRenderer::BuildPropsAndVegetation() {
     cattails_.clear();
     butterflies_.clear();
 
-    // TRULY ASYMMETRIC, ORGANIC WOODLAND CLUSTERS:
-    // Dense pine/oak forest in NW & far-west, breezy cherry-blossom accents, irregular natural gaps!
+    // TIDY PARK PERIMETER TREES: Framing the outer park edges & spaces between buildings (ZERO clutter in the Alun-Alun!)
     trees_ = {
-        // Dense NW pine & oak hillside cluster
-        {{24.0f, 114.0f},  1.14f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 0.2f},
-        {{66.0f, 102.0f},  0.88f, TreeArchetype::Oak,     {74, 172, 74, 255}, {122, 212, 86, 255}, 1.0f},
-        {{36.0f, 206.0f},  0.96f, TreeArchetype::Pine,    {52, 146, 76, 255}, {80, 178, 96, 255}, 1.7f},
-        {{298.0f, 108.0f}, 0.86f, TreeArchetype::Pine,    {54, 148, 78, 255}, {82, 180, 96, 255}, 2.4f},
-        {{342.0f, 118.0f}, 0.72f, TreeArchetype::Oak,     {70, 168, 76, 255}, {118, 210, 88, 255}, 3.1f},
+        // Outer Northwest & Southwest groves
+        {{34.0f, 114.0f},  1.06f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 0.2f},
+        {{92.0f, 128.0f},  0.86f, TreeArchetype::Blossom, {248, 152, 188, 255}, {255, 212, 228, 255}, 1.0f},
+        {{32.0f, 232.0f},  0.92f, TreeArchetype::Oak,     {70, 168, 74, 255}, {118, 210, 88, 255}, 1.8f},
+        {{32.0f, 482.0f},  0.92f, TreeArchetype::Oak,     {70, 168, 74, 255}, {118, 210, 88, 255}, 2.6f},
+        {{36.0f, 594.0f},  1.02f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 3.4f},
+        {{96.0f, 596.0f},  0.84f, TreeArchetype::Blossom, {248, 152, 188, 255}, {255, 212, 228, 255}, 4.1f},
 
-        // Winding far-west woodland edge (varied spacing, NOT mirrored on east!)
-        {{26.0f, 336.0f},  1.10f, TreeArchetype::Oak,     {64, 162, 72, 255}, {110, 202, 84, 255}, 2.1f},
-        {{52.0f, 412.0f},  0.80f, TreeArchetype::Blossom, {246, 146, 182, 255}, {255, 206, 224, 255}, 2.9f},
-        {{22.0f, 504.0f},  1.02f, TreeArchetype::Pine,    {48, 138, 74, 255}, {76, 168, 92, 255}, 3.6f},
-        {{42.0f, 608.0f},  0.90f, TreeArchetype::Oak,     {76, 174, 78, 255}, {126, 214, 92, 255}, 4.5f},
+        // Outer Northeast & Southeast groves (balanced mirror framing!)
+        {{1246.0f, 114.0f}, 1.06f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 0.6f},
+        {{1188.0f, 128.0f}, 0.86f, TreeArchetype::Blossom, {248, 152, 188, 255}, {255, 212, 228, 255}, 1.4f},
+        {{1248.0f, 232.0f}, 0.92f, TreeArchetype::Oak,     {70, 168, 74, 255}, {118, 210, 88, 255}, 2.2f},
+        {{1248.0f, 482.0f}, 0.92f, TreeArchetype::Oak,     {70, 168, 74, 255}, {118, 210, 88, 255}, 3.0f},
+        {{1244.0f, 594.0f}, 1.02f, TreeArchetype::Pine,    {48, 140, 74, 255}, {76, 172, 94, 255}, 3.8f},
+        {{1184.0f, 596.0f}, 0.84f, TreeArchetype::Blossom, {248, 152, 188, 255}, {255, 212, 228, 255}, 4.5f},
 
-        // Irregular North & NE forest pockets
-        {{634.0f, 106.0f}, 0.84f, TreeArchetype::Blossom, {250, 156, 190, 255}, {255, 214, 230, 255}, 0.6f},
-        {{896.0f, 112.0f}, 0.90f, TreeArchetype::Oak,     {72, 170, 76, 255}, {120, 212, 90, 255}, 3.3f},
-        {{942.0f, 102.0f}, 0.74f, TreeArchetype::Pine,    {50, 142, 74, 255}, {78, 174, 94, 255}, 4.0f},
-        {{1238.0f, 126.0f}, 1.08f, TreeArchetype::Oak,    {68, 166, 74, 255}, {118, 208, 88, 255}, 0.8f},
-        {{1256.0f, 248.0f}, 0.92f, TreeArchetype::Blossom,{248, 152, 188, 255}, {255, 212, 228, 255}, 1.6f},
-
-        // East lakeside & south edge framing trees (kept clear of Ekspedisi LEGO at 782, 524!)
-        {{1242.0f, 382.0f}, 1.04f, TreeArchetype::Pine,   {50, 142, 76, 255}, {80, 174, 96, 255}, 2.6f},
-        {{1254.0f, 518.0f}, 0.98f, TreeArchetype::Oak,    {64, 160, 72, 255}, {112, 202, 86, 255}, 4.2f},
-        {{1218.0f, 608.0f}, 0.82f, TreeArchetype::Blossom,{246, 148, 184, 255}, {255, 210, 226, 255}, 4.8f},
-        {{914.0f, 614.0f},  0.76f, TreeArchetype::Blossom,{248, 154, 190, 255}, {255, 216, 232, 255}, 1.4f},
-        {{654.0f, 616.0f},  0.74f, TreeArchetype::Oak,    {68, 166, 72, 255}, {116, 206, 86, 255}, 2.8f},
-        {{356.0f, 618.0f},  0.78f, TreeArchetype::Oak,    {72, 168, 74, 255}, {120, 210, 88, 255}, 3.9f}
+        // Neat accent trees tucked cleanly in the wide gaps between North & South buildings
+        {{462.0f, 116.0f}, 0.82f, TreeArchetype::Blossom, {250, 156, 190, 255}, {255, 214, 230, 255}, 0.9f},
+        {{818.0f, 116.0f}, 0.82f, TreeArchetype::Blossom, {250, 156, 190, 255}, {255, 214, 230, 255}, 2.1f},
+        {{462.0f, 608.0f}, 0.78f, TreeArchetype::Oak,     {72, 170, 76, 255}, {122, 212, 90, 255}, 3.2f},
+        {{818.0f, 608.0f}, 0.78f, TreeArchetype::Oak,     {72, 170, 76, 255}, {122, 212, 90, 255}, 4.0f}
     };
 
-    // Asymmetric, organic bush clusters hugging fences, rocks, pond edge, and cottage yard
+    // Tidy ornamental bushes flanking the outer park corners & building dividers
     bushes_ = {
-        {{266.0f, 118.0f}, 0.90f, BushVariant::Leafy,     {62, 162, 74, 255}, {112, 204, 86, 255}, 0.4f},
-        {{588.0f, 124.0f}, 0.88f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 82, 96, 255}, 1.1f},
-        {{862.0f, 122.0f}, 0.82f, BushVariant::Flowering, {64, 164, 76, 255}, {255, 224, 92, 255}, 2.0f},
-
-        // West meadow & woodland edge bushes
-        {{86.0f, 294.0f},  0.88f, BushVariant::Leafy,     {64, 166, 76, 255}, {114, 208, 88, 255}, 0.8f},
-        {{92.0f, 444.0f},  0.84f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 146, 184, 255}, 1.7f},
-        {{248.0f, 386.0f}, 0.72f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 86, 98, 255}, 2.5f},
-
-        // East Lily Pond shoreline bushes
-        {{908.0f, 306.0f}, 0.80f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 226, 94, 255}, 0.7f},
-        {{1022.0f, 314.0f}, 0.74f, BushVariant::Leafy,    {58, 156, 72, 255}, {110, 202, 86, 255}, 1.6f},
-        {{1184.0f, 336.0f}, 0.90f, BushVariant::Berry,    {56, 152, 72, 255}, {248, 92, 108, 255}, 2.4f},
-
-        // South cottage & LEGO archway edge bushes
-        {{396.0f, 594.0f}, 0.86f, BushVariant::Flowering, {64, 166, 78, 255}, {255, 148, 186, 255}, 0.5f},
-        {{642.0f, 592.0f}, 0.78f, BushVariant::Berry,     {58, 156, 74, 255}, {255, 212, 78, 255}, 1.5f},
-        {{892.0f, 592.0f}, 0.86f, BushVariant::Flowering, {62, 162, 74, 255}, {148, 218, 255, 255}, 2.9f},
-        {{1172.0f, 588.0f}, 0.86f, BushVariant::Leafy,    {60, 158, 72, 255}, {110, 202, 86, 255}, 3.4f}
+        {{154.0f, 126.0f}, 0.84f, BushVariant::Flowering, {64, 164, 76, 255}, {255, 224, 92, 255}, 0.4f},
+        {{1126.0f, 126.0f}, 0.84f, BushVariant::Flowering, {64, 164, 76, 255}, {255, 148, 186, 255}, 1.2f},
+        {{462.0f, 146.0f}, 0.78f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 82, 96, 255}, 2.0f},
+        {{818.0f, 146.0f}, 0.78f, BushVariant::Berry,     {58, 154, 72, 255}, {246, 82, 96, 255}, 2.8f},
+        {{154.0f, 594.0f}, 0.84f, BushVariant::Leafy,     {62, 162, 74, 255}, {112, 204, 86, 255}, 0.8f},
+        {{1126.0f, 594.0f}, 0.84f, BushVariant::Leafy,     {62, 162, 74, 255}, {112, 204, 86, 255}, 1.6f},
+        {{462.0f, 582.0f}, 0.78f, BushVariant::Flowering, {62, 162, 76, 255}, {255, 148, 186, 255}, 2.4f},
+        {{818.0f, 582.0f}, 0.78f, BushVariant::Flowering, {62, 162, 76, 255}, {148, 218, 255, 255}, 3.2f}
     };
 
-    // Scenic wooden benches placed naturally overlooking Plaza, Pond & NW Picnic Glade
+    // 4 Symmetrical wooden park benches along the Alun-Alun promenade edges facing the open lawn!
     benches_ = {
-        {{526.0f, 334.0f}, 42.0f, true},   // Plaza NW seating nook
-        {{882.0f, 396.0f}, 42.0f, false},  // Lakeside pond bench!
-        {{324.0f, 204.0f}, 38.0f, true}    // NW hillside picnic bench
+        {{462.0f, 266.0f}, 44.0f, true},   // NW Alun-Alun bench
+        {{818.0f, 266.0f}, 44.0f, false},  // NE Alun-Alun bench
+        {{462.0f, 450.0f}, 44.0f, true},   // SW Alun-Alun bench
+        {{818.0f, 450.0f}, 44.0f, false}   // SE Alun-Alun bench
     };
 
-    // Warm cartoon park street lamps tucked along asymmetric curve bends
+    // 4 Symmetrical Warm Lantern Street Lamps at the 4 corners of the Alun-Alun lawn!
     lamps_ = {
-        {{552.0f, 312.0f}},   // Plaza NW lantern
-        {{696.0f, 318.0f}},   // Plaza NE lantern
-        {{434.0f, 412.0f}},   // Gedung Olahraga promenade lantern
-        {{854.0f, 362.0f}},   // Lakeside trail lantern
-        {{646.0f, 524.0f}}    // Cottage & LEGO Expedition lane lantern
+        {{330.0f, 268.0f}},   // NW Alun-Alun corner lamp
+        {{950.0f, 268.0f}},   // NE Alun-Alun corner lamp
+        {{330.0f, 444.0f}},   // SW Alun-Alun corner lamp
+        {{950.0f, 444.0f}}    // SE Alun-Alun corner lamp
     };
 
-    // Cute wooden directional park signposts standing at asymmetric trail forks
-    signposts_ = {
-        {{468.0f, 358.0f}, true, true},   // Central-West trail signpost (Gedung Olahraga / Benteng / Plaza)
-        {{842.0f, 286.0f}, true, true}    // Northeast trail signpost (Kebun Zombie / Labirin / Kolam)
-    };
-
-    // Playful spinning cartoon pinwheels!
+    // Playful spinning pinwheels at the west & south building garden dividers (clear of Trophy Board!)
     pinwheels_ = {
-        {{654.0f, 256.0f}, Palette::TUPI_PRIMARY, Palette::UI_GOLD, 3.6f},
-        {{664.0f, 558.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f},
-        {{264.0f, 434.0f}, {72, 208, 252, 255}, Palette::UI_GOLD, 2.8f}
+        {{462.0f, 208.0f}, Palette::TUPI_PRIMARY, Palette::UI_GOLD, 3.2f},
+        {{462.0f, 520.0f}, Palette::RARA_PRIMARY, Palette::TUPI_ACCENT, -3.2f},
+        {{818.0f, 520.0f}, {72, 208, 252, 255}, Palette::UI_GOLD, 2.8f}
     };
 
-    // East Lily Pond cattails & reeds (hugging pondCenter_ 962, 344)
-    cattails_ = {
-        {918.0f, 340.0f},
-        {1004.0f, 332.0f},
-        {988.0f, 368.0f}
-    };
-
-    // Gentle fluttering park butterflies over the Picnic Glade, Pond & Central Meadow
+    // Gentle fluttering park butterflies over the wide open Alun-Alun lawn!
     butterflies_ = {
-        {{322.0f, 246.0f}, 40.0f, 20.0f, 0.92f, 0.0f, {255, 224, 92, 255}},
-        {{962.0f, 338.0f}, 44.0f, 22.0f, 0.84f, 2.1f, {255, 148, 198, 255}},
-        {{532.0f, 286.0f}, 46.0f, 18.0f, 0.78f, 4.2f, {136, 222, 255, 255}}
+        {{460.0f, 356.0f}, 48.0f, 24.0f, 0.85f, 0.0f, {255, 224, 92, 255}},
+        {{820.0f, 356.0f}, 48.0f, 24.0f, 0.80f, 2.2f, {255, 148, 198, 255}},
+        {{640.0f, 324.0f}, 54.0f, 20.0f, 0.72f, 4.1f, {136, 222, 255, 255}}
     };
 }
 
@@ -504,14 +390,14 @@ void PlaygroundMapRenderer::BuildPerimeterFence() {
     float top = playBounds_.y - 12.0f;
     float bottom = playBounds_.y + playBounds_.height + 8.0f;
 
-    // Top fence posts with decorative golden-capped gate pillars framing the asymmetric NW Castle Bluff entrance
+    // Top fence posts with clean central gap framing Most Wanted Saloon at x=640
     for (float x = left; x <= right + 1.0f; x += 72.0f) {
-        if (x > 376.0f && x < 554.0f) continue;
+        if (x > 556.0f && x < 724.0f) continue;
         bool corner = (x <= left + 1.0f || x >= right - 10.0f);
         fencePosts_.push_back({{std::min(x, right), top}, corner});
     }
-    fencePosts_.push_back({{384.0f, top}, true});
-    fencePosts_.push_back({{548.0f, top}, true});
+    fencePosts_.push_back({{564.0f, top}, true});
+    fencePosts_.push_back({{716.0f, top}, true});
     fencePosts_.push_back({{right, top}, true});
 
     // Bottom fence posts
@@ -550,35 +436,68 @@ const char* PlaygroundMapRenderer::GetTimeOfDayLabel(float daylightPhase) {
     return "Sore Emas";
 }
 
-void PlaygroundMapRenderer::DrawMeadowBase(float time, float daylightPhase) const {
-    float golden = ComputeGoldenHourFactor(daylightPhase);
-    float morning = (daylightPhase < 0.32f) ? (1.0f - daylightPhase / 0.32f) : 0.0f;
+void PlaygroundMapRenderer::DrawMeadowBase(float time, const EnvironmentSnapshot& env) const {
+    const float golden = env.goldenFactor;
+    const float morning = env.morningFactor;
+    const float night = env.nightFactor;
+    const float winterW = env.seasonWeights[3];
 
-    // Rich storybook meadow gradient shifting gently from fresh Pagi -> lush Siang -> warm Sore Emas
-    Color topDay = ColorLerp({118, 208, 84, 255}, {126, 214, 108, 255}, morning * 0.45f);
-    Color botDay = ColorLerp({92, 182, 68, 255},  {96, 190, 86, 255},  morning * 0.45f);
-    Color topCol = ColorLerp(topDay, {146, 174, 72, 255}, golden * 0.62f);
-    Color botCol = ColorLerp(botDay, {112, 146, 58, 255}, golden * 0.62f);
+    // Smooth 4-season storybook meadow palette (Spring -> Summer -> Autumn -> Winter snow!)
+    Color seasonTop = BlendSeasonColor(
+        {124, 214, 92, 255},  // Spring: fresh bright green
+        {104, 198, 76, 255},  // Summer: lush sunny emerald
+        {178, 174, 78, 255},  // Autumn: warm golden-olive meadow
+        {214, 230, 240, 255}, // Winter: soft frosted snow meadow
+        env.seasonWeights);
+    Color seasonBot = BlendSeasonColor(
+        {96, 186, 72, 255},   // Spring
+        {80, 172, 62, 255},   // Summer
+        {146, 138, 60, 255},  // Autumn
+        {186, 206, 222, 255}, // Winter
+        env.seasonWeights);
+
+    // Apply smooth Pagi / Sore Emas / Malam lighting tint
+    Color topCol = ColorLerp(seasonTop, ColorBrightness(seasonTop, 0.08f), morning * 0.45f);
+    Color botCol = ColorLerp(seasonBot, ColorBrightness(seasonBot, 0.06f), morning * 0.45f);
+    topCol = ColorLerp(topCol, {184, 168, 86, 255}, golden * (0.48f - winterW * 0.20f));
+    botCol = ColorLerp(botCol, {140, 128, 68, 255}, golden * (0.48f - winterW * 0.20f));
+    topCol = ColorLerp(topCol, {58, 86, 114, 255}, night * (0.58f - winterW * 0.14f));
+    botCol = ColorLerp(botCol, {44, 68, 96, 255},  night * (0.58f - winterW * 0.14f));
     DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, topCol, botCol);
 
     // Soft painterly rolling park background hills
-    Color hillCol = ColorLerp({88, 178, 68, 255}, {118, 142, 56, 255}, golden * 0.55f);
-    DrawEllipse(300, 40, 400.0f, 88.0f, ColorAlpha(hillCol, 0.55f));
-    DrawEllipse(980, 38, 410.0f, 92.0f, ColorAlpha(hillCol, 0.55f));
-    DrawEllipse(640, 710, 680.0f, 95.0f, ColorAlpha(ColorBrightness(hillCol, -0.14f), 0.48f));
+    Color hillCol = ColorBrightness(topCol, -0.08f);
+    DrawEllipse(300, 40, 400.0f, 88.0f, ColorAlpha(hillCol, 0.50f));
+    DrawEllipse(980, 38, 410.0f, 92.0f, ColorAlpha(hillCol, 0.50f));
+    DrawEllipse(640, 710, 680.0f, 95.0f, ColorAlpha(ColorBrightness(hillCol, -0.14f), 0.45f));
 
-    // Organic grass variation patches
+    // Seasonal ground shade patches
     for (const auto& gp : grassPatches_) {
-        DrawEllipse(static_cast<int>(gp.pos.x), static_cast<int>(gp.pos.y), gp.rx, gp.ry, gp.color);
+        Color patchCol = BlendSeasonColor(
+            gp.color,
+            gp.color,
+            ColorAlpha({198, 162, 68, 255}, 0.34f),
+            ColorAlpha({236, 246, 255, 255}, 0.45f),
+            env.seasonWeights);
+        if (night > 0.05f) {
+            patchCol = ColorLerp(patchCol, ColorAlpha({46, 72, 102, 255}, 0.32f), night * 0.55f);
+        }
+        DrawEllipse(static_cast<int>(gp.pos.x), static_cast<int>(gp.pos.y), gp.rx, gp.ry, patchCol);
     }
 
-    // Swaying grass blade tufts
+    // Swaying seasonal grass blade tufts
     for (size_t i = 0; i < grassTufts_.size(); ++i) {
         const auto& gt = grassTufts_[i];
-        float sway = std::sin(time * 2.2f + gt.phase) * 2.0f * gt.scale;
+        float windMult = 1.0f + ((env.weather == WeatherType::AutumnWind || env.weather == WeatherType::RainStorm ||
+                                  env.weather == WeatherType::SnowBlizzard) ? 1.1f * env.weatherIntensity : 0.0f);
+        float sway = std::sin(time * (2.2f * windMult) + gt.phase) * 2.2f * gt.scale * windMult;
         float h = 10.0f * gt.scale;
-        Color bladeDark = ColorLerp({66, 154, 58, 255}, {84, 126, 46, 255}, golden * 0.5f);
-        Color bladeLight = ColorLerp({138, 222, 92, 255}, {198, 206, 94, 255}, golden * 0.55f);
+        Color bladeDark = BlendSeasonColor(
+            {66, 154, 58, 255}, {56, 142, 50, 255}, {148, 114, 48, 255}, {144, 174, 196, 255}, env.seasonWeights);
+        Color bladeLight = BlendSeasonColor(
+            {138, 222, 92, 255}, {122, 206, 82, 255}, {214, 178, 76, 255}, {226, 240, 252, 255}, env.seasonWeights);
+        bladeDark  = ColorLerp(bladeDark,  {44, 68, 92, 255}, night * 0.50f);
+        bladeLight = ColorLerp(bladeLight, {82, 116, 142, 255}, night * 0.45f);
         DrawLineEx(gt.pos, {gt.pos.x - 5.2f * gt.scale + sway, gt.pos.y - h * 0.82f}, 2.4f, bladeDark);
         DrawLineEx(gt.pos, {gt.pos.x + sway * 1.15f, gt.pos.y - h * 1.12f}, 2.4f, bladeDark);
         DrawLineEx(gt.pos, {gt.pos.x + 5.2f * gt.scale + sway, gt.pos.y - h * 0.78f}, 2.2f, bladeLight);
@@ -619,87 +538,120 @@ void PlaygroundMapRenderer::DrawLilyPond(float time) const {
 }
 
 void PlaygroundMapRenderer::DrawMergedPathNetwork() const {
-    // 4-Pass Seamless Organic Path Merging so all Y-junctions & curves blend without harsh crossing borders!
-    Color grassEdgeShadow = ColorAlpha({56, 122, 48, 255}, 0.34f);
+    // 4-Pass Seamless Promenade Merging for the Alun-Alun ring road & 8 building entrance spurs
+    Color grassEdgeShadow = ColorAlpha({56, 122, 48, 255}, 0.32f);
     Color borderCol = {180, 144, 96, 255};
     Color fillCol = {234, 204, 152, 255};
     Color secondaryFill = {226, 196, 146, 255};
     Color highlightCol = ColorAlpha({249, 232, 192, 255}, 0.58f);
 
-    // Subtle rounded junction hubs at West Fork & East Fork
-    Vector2 westFork{346.0f, 358.0f};
-    Vector2 eastFork{896.0f, 362.0f};
+    // 4 rounded promenade corner plazas at the corners of the Alun-Alun ring!
+    const Vector2 corners[4] = {
+        {284.0f, 246.0f}, {996.0f, 246.0f},
+        {284.0f, 466.0f}, {996.0f, 466.0f}
+    };
 
     for (const auto& r : paths_) DrawRibbonPass(r.points, r.width + 13.0f, grassEdgeShadow);
-    DrawCircleV(westFork, 28.0f, grassEdgeShadow);
-    DrawCircleV(eastFork, 28.0f, grassEdgeShadow);
+    for (const auto& pt : corners) DrawCircleV(pt, 24.0f, grassEdgeShadow);
 
     for (const auto& r : paths_) DrawRibbonPass(r.points, r.width + 6.5f, borderCol);
-    DrawCircleV(westFork, 24.5f, borderCol);
-    DrawCircleV(eastFork, 24.5f, borderCol);
+    for (const auto& pt : corners) DrawCircleV(pt, 20.5f, borderCol);
 
     for (const auto& r : paths_) DrawRibbonPass(r.points, r.width, r.isSecondary ? secondaryFill : fillCol);
-    DrawCircleV(westFork, 21.0f, fillCol);
-    DrawCircleV(eastFork, 21.0f, fillCol);
+    for (const auto& pt : corners) DrawCircleV(pt, 17.0f, fillCol);
 
     for (const auto& r : paths_) DrawRibbonPass(r.points, r.width * 0.50f, highlightCol);
-    DrawCircleV(westFork, 12.0f, highlightCol);
-    DrawCircleV(eastFork, 12.0f, highlightCol);
+    for (const auto& pt : corners) DrawCircleV(pt, 9.0f, highlightCol);
 
-    // Scattered warm pebbles on sandy walkways
+    // Subtle warm paving flecks on the Alun-Alun promenade
     for (const auto& pb : pebbles_) {
         DrawCircleV(pb.pos, pb.radius, pb.tint);
     }
 
-    // Organic garden stepping stones
+    // Crisp stone entry steps from promenade into the open Alun-Alun lawn
     for (const auto& st : steppingStones_) {
-        DrawSoftShadow(st.pos.x + 1.5f, st.pos.y + 2.5f, st.rx + 1.0f, st.ry + 1.0f, 0.22f);
+        DrawSoftShadow(st.pos.x + 1.5f, st.pos.y + 2.5f, st.rx + 1.0f, st.ry + 1.0f, 0.20f);
         DrawOutlinedEllipse(st.pos.x, st.pos.y, st.rx, st.ry, st.tint, 1.8f);
         DrawEllipse(static_cast<int>(st.pos.x - 2.0f), static_cast<int>(st.pos.y - 1.5f),
                     st.rx * 0.55f, st.ry * 0.45f, ColorAlpha(WHITE, 0.36f));
     }
 }
 
-void PlaygroundMapRenderer::DrawCentralPlaza(float time) const {
-    Vector2 c = plazaCenter_;
-    constexpr float rx = 86.0f;
-    constexpr float ry = 60.0f;
+void PlaygroundMapRenderer::DrawCentralPlaza(float time, const EnvironmentSnapshot& env) const {
+    const float winterW = env.seasonWeights[3];
+    const float night = env.nightFactor;
 
-    DrawSoftShadow(c.x, c.y + 4.0f, rx + 7.0f, ry + 6.0f, 0.20f);
-    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx + 4.0f, ry + 3.5f, {176, 140, 94, 255});
-    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx, ry, {238, 212, 164, 255});
+    // WIDE OPEN ALUN-ALUN LAWN COURTYARD (100% open & walkable for Tupi & Rara!)
+    Rectangle outerCurb{324.0f, 272.0f, 632.0f, 168.0f};
+    DrawRectangleRounded({outerCurb.x + 3.0f, outerCurb.y + 5.0f, outerCurb.width, outerCurb.height},
+                         0.18f, 10, ColorAlpha(Palette::INK, 0.16f));
 
-    // Alternating warm sandstone curbstones around plaza rim
-    constexpr int curbCount = 22;
-    for (int i = 0; i < curbCount; ++i) {
-        float ang = (static_cast<float>(i) / static_cast<float>(curbCount)) * 2.0f * PI;
-        Vector2 p{c.x + std::cos(ang) * (rx - 7.5f), c.y + std::sin(ang) * (ry - 5.5f)};
-        Color stoneCol = (i % 2 == 0) ? Color{226, 190, 136, 255} : Color{212, 174, 120, 255};
-        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), 9.0f, 6.4f, ColorAlpha({150, 114, 72, 255}, 0.55f));
-        DrawEllipse(static_cast<int>(p.x), static_cast<int>(p.y), 7.8f, 5.2f, stoneCol);
+    // Sandstone curb rim (softly frosted pale stone in Winter!)
+    Color curbFill = ColorLerp({226, 204, 162, 255}, {232, 240, 248, 255}, winterW * 0.65f);
+    Color curbLine = ColorLerp({158, 126, 84, 255},  {148, 172, 194, 255}, winterW * 0.65f);
+    DrawRectangleRounded(outerCurb, 0.18f, 10, curbFill);
+    DrawRectangleRoundedLinesEx(outerCurb, 0.18f, 10, 2.4f, curbLine);
+
+    // Manicured open Alun-Alun field smoothly tinted per season & time-of-day
+    Rectangle lawn{outerCurb.x + 9.0f, outerCurb.y + 8.0f, outerCurb.width - 18.0f, outerCurb.height - 16.0f};
+    Color lawnBase = BlendSeasonColor(
+        {132, 218, 88, 255},  // Spring
+        {112, 204, 78, 255},  // Summer
+        {188, 178, 82, 255},  // Autumn
+        {222, 236, 246, 255}, // Winter snow-blanketed lawn
+        env.seasonWeights);
+    Color lawnStripe = BlendSeasonColor(
+        {152, 232, 102, 255}, // Spring
+        {132, 218, 92, 255},  // Summer
+        {206, 194, 94, 255},  // Autumn
+        {242, 248, 255, 255}, // Winter snow shimmer stripes
+        env.seasonWeights);
+    Color lawnBorder = BlendSeasonColor(
+        {76, 158, 62, 255}, {64, 146, 54, 255}, {148, 126, 52, 255}, {162, 188, 212, 255}, env.seasonWeights);
+
+    lawnBase   = ColorLerp(lawnBase,   {56, 86, 114, 255}, night * (0.50f - winterW * 0.15f));
+    lawnStripe = ColorLerp(lawnStripe, {70, 102, 132, 255}, night * (0.48f - winterW * 0.15f));
+    DrawRectangleRounded(lawn, 0.15f, 10, lawnBase);
+
+    // Gentle manicured lawn stripes (classic open Alun-Alun turf feel!)
+    const int stripeCount = 12;
+    float stripeW = lawn.width / static_cast<float>(stripeCount);
+    for (int i = 0; i < stripeCount; ++i) {
+        if (i % 2 == 0) continue;
+        float sx = lawn.x + i * stripeW;
+        float padY = (i == 0 || i == stripeCount - 1) ? 10.0f : 3.0f;
+        DrawRectangleRounded({sx, lawn.y + padY, stripeW, lawn.height - padY * 2.0f},
+                             0.1f, 4, ColorAlpha(lawnStripe, 0.45f));
     }
+    DrawRectangleRoundedLinesEx(lawn, 0.15f, 10, 1.8f, ColorAlpha(lawnBorder, 0.72f));
 
-    // Inner cream sunlit courtyard circle
-    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx - 16.0f, ry - 12.0f, {248, 232, 194, 255});
-    DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y), rx - 16.0f, ry - 12.0f, {194, 158, 108, 255});
+    // Flush, 100% walkable central sandstone Compass Medallion at the heart of the Alun-Alun!
+    Vector2 c = plazaCenter_;
+    constexpr float rx = 56.0f;
+    constexpr float ry = 38.0f;
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 2.0f), rx + 3.0f, ry + 2.5f, ColorAlpha(lawnBorder, 0.30f));
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx + 2.5f, ry + 2.0f, curbLine);
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx, ry, ColorLerp({242, 222, 180, 255}, {228, 236, 246, 255}, winterW * 0.55f));
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), rx - 10.0f, ry - 7.0f, ColorLerp({250, 236, 202, 255}, {242, 248, 255, 255}, winterW * 0.55f));
+    DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y), rx - 10.0f, ry - 7.0f, ColorAlpha(curbLine, 0.72f));
 
-    // Subtle sunny compass mosaic medallion in the heart of the plaza
-    float gentleSpin = std::sin(time * 0.4f) * 3.0f;
-    UIHelper::DrawComicStarburst(c, 18.0f, 32.0f, 8, gentleSpin,
-                                 ColorAlpha({224, 180, 114, 255}, 0.62f),
-                                 ColorAlpha({176, 134, 82, 255}, 0.40f));
-    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), 19.0f, 13.5f, {244, 224, 180, 255});
-    DrawEllipseLines(static_cast<int>(c.x), static_cast<int>(c.y), 19.0f, 13.5f, ColorAlpha({176, 134, 82, 255}, 0.65f));
-    DrawCircleV(c, 4.8f, ColorAlpha({228, 174, 96, 255}, 0.85f));
+    float gentleSpin = std::sin(time * 0.4f) * 2.5f;
+    Color starCol = ColorLerp({228, 184, 118, 255}, {152, 198, 234, 255}, winterW * 0.65f);
+    UIHelper::DrawComicStarburst(c, 13.0f, 24.0f, 8, gentleSpin,
+                                 ColorAlpha(starCol, 0.68f),
+                                 ColorAlpha(curbLine, 0.42f));
+    DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y), 13.0f, 9.0f, {246, 228, 186, 255});
+    DrawCircleV(c, 3.8f, ColorAlpha(starCol, 0.85f));
 
-    // Cute playground chalk hopscotch drawn neatly on the sunny west promenade apron!
-    float hx = c.x - 126.0f;
-    float hy = c.y - 2.0f;
-    Color chalk = ColorAlpha({255, 250, 238, 255}, 0.78f);
-    DrawRectangleLinesEx({hx, hy, 10.0f, 8.5f}, 1.5f, chalk);
-    DrawRectangleLinesEx({hx + 10.0f, hy - 4.0f, 10.0f, 8.5f}, 1.5f, chalk);
-    DrawRectangleLinesEx({hx + 10.0f, hy + 4.5f, 10.0f, 8.5f}, 1.5f, chalk);
-    DrawRectangleLinesEx({hx + 20.0f, hy, 10.0f, 8.5f}, 1.5f, chalk);
+    // 4 crisp sandstone entrance thresholds welcoming players from the promenade onto the open Alun-Alun lawn!
+    auto drawThreshold = [&](Rectangle r) {
+        DrawRectangleRounded(r, 0.35f, 4, curbFill);
+        DrawRectangleRoundedLinesEx(r, 0.35f, 4, 1.8f, curbLine);
+    };
+    drawThreshold({618.0f, 267.0f, 44.0f, 17.0f}); // North entry slab
+    drawThreshold({618.0f, 428.0f, 44.0f, 17.0f}); // South entry slab
+    drawThreshold({319.0f, 338.0f, 17.0f, 36.0f}); // West entry slab
+    drawThreshold({944.0f, 338.0f, 17.0f, 36.0f}); // East entry slab
 }
 
 void PlaygroundMapRenderer::DrawCentralFountain(float time, float golden) const {
@@ -812,11 +764,11 @@ void PlaygroundMapRenderer::DrawPerimeterFenceRails() const {
         DrawLineEx({a.x, a.y - 1.0f}, {b.x, b.y - 1.0f}, 1.6f, {210, 152, 96, 255});
     };
 
-    // Top rails parting cleanly behind asymmetric NW Castle bluff
-    drawRail({left, top - 6.0f}, {384.0f, top - 6.0f});
-    drawRail({left, top + 1.0f}, {384.0f, top + 1.0f});
-    drawRail({548.0f, top - 6.0f}, {right, top - 6.0f});
-    drawRail({548.0f, top + 1.0f}, {right, top + 1.0f});
+    // Top rails parting cleanly behind the North-Center Most Wanted Saloon (x=640)
+    drawRail({left, top - 6.0f}, {564.0f, top - 6.0f});
+    drawRail({left, top + 1.0f}, {564.0f, top + 1.0f});
+    drawRail({716.0f, top - 6.0f}, {right, top - 6.0f});
+    drawRail({716.0f, top + 1.0f}, {right, top + 1.0f});
 
     // Bottom rails
     drawRail({left, bottom - 6.0f}, {right, bottom - 6.0f});
@@ -848,12 +800,15 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
             break;
         }
         case SceneType::PertahankanBenteng: {
-            DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 22.0f), 104.0f, 48.0f, {84, 174, 68, 255});
+            // Warm Wild West desert sand clearing & wooden saloon hitching boardwalk
+            DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 22.0f), 104.0f, 48.0f, {168, 174, 78, 255});
             DrawSoftShadow(c.x, c.y + 20.0f, 94.0f, 40.0f, 0.18f);
-            DrawOutlinedEllipse(c.x, c.y + 16.0f, 88.0f, 36.0f, {184, 192, 206, 255}, 2.2f);
-            DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 16.0f), 80.0f, 31.0f, {214, 220, 230, 255});
-            DrawLineEx({c.x - 42.0f, c.y + 30.0f}, {c.x + 42.0f, c.y + 30.0f}, 1.5f, ColorAlpha({142, 152, 168, 255}, 0.65f));
-            DrawLineEx({c.x, c.y + 14.0f}, {c.x, c.y + 44.0f}, 1.5f, ColorAlpha({142, 152, 168, 255}, 0.65f));
+            DrawOutlinedEllipse(c.x, c.y + 16.0f, 88.0f, 36.0f, {222, 168, 102, 255}, 2.2f);
+            DrawEllipse(static_cast<int>(c.x), static_cast<int>(c.y + 16.0f), 78.0f, 30.0f, {236, 188, 124, 255});
+            // Subtle sunlit sand pebbles & dust streaks
+            DrawCircleV({c.x - 46.0f, c.y + 24.0f}, 3.5f, {192, 134, 74, 210});
+            DrawCircleV({c.x + 48.0f, c.y + 20.0f}, 4.0f, {192, 134, 74, 210});
+            DrawCircleV({c.x + 28.0f, c.y + 32.0f}, 2.8f, {178, 118, 62, 200});
             break;
         }
         case SceneType::KaburLabirin: {
@@ -1007,12 +962,10 @@ void PlaygroundMapRenderer::DrawAttractionGroundApron(const AttractionRenderInfo
 }
 
 void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
-                                               float time, float daylightPhase) const {
-    DrawMeadowBase(time, daylightPhase);
-    DrawLilyPond(time);
+                                               float time, const EnvironmentSnapshot& env) const {
+    DrawMeadowBase(time, env);
     DrawMergedPathNetwork();
-    DrawCentralPlaza(time);
-    DrawPicnicGlade();
+    DrawCentralPlaza(time, env);
     DrawPerimeterFenceRails();
 
     for (const auto& attr : attractions) {
@@ -1026,10 +979,13 @@ void PlaygroundMapRenderer::DrawGroundAndPaths(const std::array<AttractionRender
     }
 }
 
-void PlaygroundMapRenderer::DrawTree(const TreeProp& tree, float time) const {
+void PlaygroundMapRenderer::DrawTree(const TreeProp& tree, float time, const EnvironmentSnapshot& env) const {
     Vector2 p = tree.pos;
     float s = tree.scale;
-    float sway = std::sin(time * 1.9f + tree.swayPhase) * 1.8f * s;
+    float windMult = 1.0f + ((env.weather == WeatherType::AutumnWind || env.weather == WeatherType::RainStorm ||
+                              env.weather == WeatherType::SnowBlizzard) ? 0.9f * env.weatherIntensity : 0.0f);
+    float sway = std::sin(time * (1.9f * windMult) + tree.swayPhase) * 1.8f * s * windMult;
+    const float winterW = env.seasonWeights[3];
 
     DrawSoftShadow(p.x + 5.0f * s, p.y + 4.0f * s, 28.0f * s, 12.0f * s, 0.24f);
 
@@ -1040,7 +996,11 @@ void PlaygroundMapRenderer::DrawTree(const TreeProp& tree, float time) const {
     DrawRectangleRoundedLinesEx(trunk, 0.35f, 4, 2.2f, Palette::INK);
 
     if (tree.type == TreeArchetype::Pine) {
-        Color deep = ColorBrightness(tree.foliageColor, -0.22f);
+        Color pineCol = BlendSeasonColor(
+            tree.foliageColor, {42, 138, 68, 255}, {76, 126, 62, 255}, {62, 124, 118, 255}, env.seasonWeights);
+        Color pineAcc = BlendSeasonColor(
+            tree.accentColor, {72, 174, 88, 255}, {122, 162, 74, 255}, {108, 166, 168, 255}, env.seasonWeights);
+        Color deep = ColorBrightness(pineCol, -0.22f);
         auto drawTier = [&](float yOff, float halfW, float h, Color col) {
             Vector2 top{p.x + sway * (1.0f - yOff * 0.008f), p.y - yOff - h};
             Vector2 bl{p.x - halfW + sway * 0.4f, p.y - yOff};
@@ -1049,17 +1009,54 @@ void PlaygroundMapRenderer::DrawTree(const TreeProp& tree, float time) const {
             DrawLineEx(top, br, 5.2f, Palette::INK);
             DrawLineEx(bl, br, 5.2f, Palette::INK);
             DrawSafeTriangle(top, bl, br, col);
-            DrawSafeTriangle(top, {bl.x + 4.0f * s, bl.y - 2.0f * s}, {p.x + sway * 0.5f, bl.y - 2.0f * s}, tree.accentColor);
+            DrawSafeTriangle(top, {bl.x + 4.0f * s, bl.y - 2.0f * s}, {p.x + sway * 0.5f, bl.y - 2.0f * s}, pineAcc);
+            // Smooth cartoon snow cap on pine tips in Winter!
+            if (winterW > 0.05f) {
+                Vector2 sL{top.x + (bl.x - top.x) * 0.44f, top.y + (bl.y - top.y) * 0.44f};
+                Vector2 sR{top.x + (br.x - top.x) * 0.44f, top.y + (br.y - top.y) * 0.44f};
+                DrawSafeTriangle(top, sL, sR, ColorAlpha({244, 250, 255, 255}, winterW * 0.94f));
+            }
         };
         drawTier(14.0f * s, 26.0f * s, 28.0f * s, deep);
-        drawTier(30.0f * s, 22.0f * s, 26.0f * s, tree.foliageColor);
-        drawTier(45.0f * s, 16.0f * s, 22.0f * s, tree.foliageColor);
+        drawTier(30.0f * s, 22.0f * s, 26.0f * s, pineCol);
+        drawTier(45.0f * s, 16.0f * s, 22.0f * s, pineCol);
         return;
+    }
+
+    // Smooth 4-season foliage transition for Blossom & Oak trees!
+    Color folCol = tree.foliageColor;
+    Color accCol = tree.accentColor;
+    if (tree.type == TreeArchetype::Blossom) {
+        folCol = BlendSeasonColor(
+            {250, 152, 188, 255}, // Spring: Sakura pink!
+            {68, 174, 78, 255},   // Summer: Lush summer green
+            {226, 98, 54, 255},   // Autumn: Fiery maple crimson-orange!
+            {176, 206, 224, 255}, // Winter: Frosted icy-blue canopy
+            env.seasonWeights);
+        accCol = BlendSeasonColor(
+            {255, 214, 230, 255}, // Spring
+            {118, 214, 96, 255},  // Summer
+            {252, 178, 68, 255},  // Autumn
+            {238, 248, 255, 255}, // Winter
+            env.seasonWeights);
+    } else {
+        folCol = BlendSeasonColor(
+            {76, 176, 78, 255},   // Spring
+            {56, 156, 66, 255},   // Summer
+            {234, 154, 48, 255},  // Autumn: Golden-amber oak!
+            {148, 184, 204, 255}, // Winter: Frosted winter oak
+            env.seasonWeights);
+        accCol = BlendSeasonColor(
+            {126, 216, 92, 255},  // Spring
+            {102, 198, 86, 255},  // Summer
+            {255, 212, 86, 255},  // Autumn
+            {232, 244, 255, 255}, // Winter
+            env.seasonWeights);
     }
 
     Vector2 c{p.x + sway, p.y - 34.0f * s};
     float r = 24.0f * s;
-    Color shade = ColorBrightness(tree.foliageColor, -0.18f);
+    Color shade = ColorBrightness(folCol, -0.18f);
 
     DrawCircleV({c.x - r * 0.56f, c.y + r * 0.22f}, r * 0.72f + 2.6f, Palette::INK);
     DrawCircleV({c.x + r * 0.56f, c.y + r * 0.22f}, r * 0.72f + 2.6f, Palette::INK);
@@ -1069,48 +1066,64 @@ void PlaygroundMapRenderer::DrawTree(const TreeProp& tree, float time) const {
 
     DrawCircleV({c.x - r * 0.56f, c.y + r * 0.22f}, r * 0.72f, shade);
     DrawCircleV({c.x + r * 0.56f, c.y + r * 0.22f}, r * 0.72f, shade);
-    DrawCircleV(c, r * 0.88f, tree.foliageColor);
+    DrawCircleV(c, r * 0.88f, folCol);
 
-    DrawCircleV({c.x - r * 0.30f, c.y - r * 0.42f}, r * 0.68f, tree.foliageColor);
-    DrawCircleV({c.x + r * 0.34f, c.y - r * 0.36f}, r * 0.64f, tree.foliageColor);
-    DrawCircleV({c.x - r * 0.26f, c.y - r * 0.32f}, r * 0.52f, tree.accentColor);
-    DrawCircleV({c.x + r * 0.16f, c.y - r * 0.46f}, r * 0.36f, ColorAlpha(tree.accentColor, 0.85f));
+    DrawCircleV({c.x - r * 0.30f, c.y - r * 0.42f}, r * 0.68f, folCol);
+    DrawCircleV({c.x + r * 0.34f, c.y - r * 0.36f}, r * 0.64f, folCol);
+    DrawCircleV({c.x - r * 0.26f, c.y - r * 0.32f}, r * 0.52f, accCol);
+    DrawCircleV({c.x + r * 0.16f, c.y - r * 0.46f}, r * 0.36f, ColorAlpha(accCol, 0.85f));
 
-    if (tree.type == TreeArchetype::Blossom) {
-        DrawCircleV({c.x - 10.0f * s, c.y + 2.0f * s}, 3.2f * s, WHITE);
-        DrawCircleV({c.x + 11.0f * s, c.y - 4.0f * s}, 2.8f * s, WHITE);
-        DrawCircleV({c.x - 2.0f * s, c.y - 12.0f * s}, 3.0f * s, {255, 232, 240, 255});
+    // Soft white snow pillow draped on top of canopy during Winter!
+    if (winterW > 0.05f) {
+        Color snowCap = ColorAlpha({246, 252, 255, 255}, winterW * 0.92f);
+        DrawEllipse(static_cast<int>(c.x - r * 0.22f), static_cast<int>(c.y - r * 0.56f), r * 0.54f, r * 0.26f, snowCap);
+        DrawEllipse(static_cast<int>(c.x + r * 0.26f), static_cast<int>(c.y - r * 0.48f), r * 0.44f, r * 0.22f, snowCap);
+    } else if (tree.type == TreeArchetype::Blossom && env.seasonWeights[0] > 0.25f) {
+        float a = env.seasonWeights[0];
+        DrawCircleV({c.x - 10.0f * s, c.y + 2.0f * s}, 3.2f * s, ColorAlpha(WHITE, a));
+        DrawCircleV({c.x + 11.0f * s, c.y - 4.0f * s}, 2.8f * s, ColorAlpha(WHITE, a));
+        DrawCircleV({c.x - 2.0f * s, c.y - 12.0f * s}, 3.0f * s, ColorAlpha({255, 232, 240, 255}, a));
     } else {
-        DrawCircleV({c.x - 10.0f * s, c.y + 4.0f * s}, 2.6f * s, {255, 212, 84, 255});
-        DrawCircleV({c.x + 10.0f * s, c.y + 1.0f * s}, 2.4f * s, {255, 212, 84, 255});
+        DrawCircleV({c.x - 10.0f * s, c.y + 4.0f * s}, 2.6f * s, {255, 212, 84, 220});
+        DrawCircleV({c.x + 10.0f * s, c.y + 1.0f * s}, 2.4f * s, {255, 212, 84, 220});
     }
 }
 
-void PlaygroundMapRenderer::DrawBush(const BushProp& bush, float time) const {
+void PlaygroundMapRenderer::DrawBush(const BushProp& bush, float time, const EnvironmentSnapshot& env) const {
     Vector2 p = bush.pos;
     float s = bush.scale;
     float sway = std::sin(time * 2.4f + bush.swayPhase) * 1.1f * s;
     float r = 13.5f * s;
+    const float winterW = env.seasonWeights[3];
 
     DrawSoftShadow(p.x + 2.0f, p.y + 3.0f, 22.0f * s, 8.5f * s, 0.22f);
 
     Vector2 cL{p.x - 10.0f * s + sway * 0.6f, p.y - 3.5f * s};
-    Vector2 cR{p.x + 10.0f * s + sway * 0.6f, p.y - 3.0f * s};
+    Vector2 cR{p.x + 10.0f * s + sway * 0.6f, p.y - 3.5f * s};
     Vector2 cM{p.x + sway, p.y - 8.5f * s};
 
     DrawCircleV(cL, r * 0.78f + 2.2f, Palette::INK);
     DrawCircleV(cR, r * 0.74f + 2.2f, Palette::INK);
     DrawCircleV(cM, r * 0.92f + 2.2f, Palette::INK);
 
-    Color shade = ColorBrightness(bush.baseColor, -0.18f);
-    Color hi = ColorBrightness(bush.baseColor, 0.24f);
+    Color baseCol = BlendSeasonColor(
+        bush.baseColor,
+        ColorBrightness(bush.baseColor, -0.06f),
+        {178, 128, 52, 255},
+        {138, 174, 192, 255},
+        env.seasonWeights);
+    Color shade = ColorBrightness(baseCol, -0.18f);
+    Color hi = ColorBrightness(baseCol, 0.24f);
     DrawCircleV(cL, r * 0.78f, shade);
     DrawCircleV(cR, r * 0.74f, shade);
-    DrawCircleV(cM, r * 0.92f, bush.baseColor);
+    DrawCircleV(cM, r * 0.92f, baseCol);
     DrawCircleV({cM.x - 3.0f * s, cM.y - 3.5f * s}, r * 0.50f, hi);
     DrawCircleV({cL.x - 2.0f * s, cL.y - 2.5f * s}, r * 0.36f, hi);
 
-    if (bush.variant == BushVariant::Berry) {
+    if (winterW > 0.05f) {
+        DrawEllipse(static_cast<int>(cM.x), static_cast<int>(cM.y - r * 0.52f),
+                    r * 0.68f, r * 0.32f, ColorAlpha({246, 252, 255, 255}, winterW * 0.92f));
+    } else if (bush.variant == BushVariant::Berry) {
         DrawOutlinedCircle({cL.x + 2.0f * s, cL.y - 1.0f * s}, 2.4f * s, bush.accentColor, 1.0f);
         DrawOutlinedCircle({cM.x + 3.0f * s, cM.y - 2.0f * s}, 2.4f * s, bush.accentColor, 1.0f);
         DrawOutlinedCircle({cR.x - 1.0f * s, cR.y - 2.5f * s}, 2.2f * s, bush.accentColor, 1.0f);
@@ -1361,105 +1374,101 @@ void PlaygroundMapRenderer::DrawRodeoArenaStructure(Vector2 c, float react, floa
     }
 }
 
-void PlaygroundMapRenderer::DrawCastlePlaygroundStructure(Vector2 c, float react, float time) const {
-    Color stoneDark = {144, 162, 192, 255};
-    Color stoneMid = {174, 192, 218, 255};
-    Color stoneLight = {206, 220, 240, 255};
-    Color roofBlue = {58, 148, 238, 255};
-    Color roofHi = {104, 184, 252, 255};
+void PlaygroundMapRenderer::DrawWantedSaloonStructure(Vector2 c, float react, float time) const {
+    Color woodDark  = {124, 68, 34, 255};
+    Color woodMid   = {168, 102, 52, 255};
+    Color woodLight = {206, 142, 82, 255};
+    Color roofRed   = {192, 62, 48, 255};
+    Color goldBadge = {252, 202, 58, 255};
 
-    DrawSoftShadow(c.x, c.y + 24.0f, 80.0f, 18.0f, 0.25f);
+    DrawSoftShadow(c.x, c.y + 24.0f, 82.0f, 18.0f, 0.26f);
 
-    // 1. Tall central background keep turret
-    Rectangle centralTower{c.x - 24.0f, c.y - 54.0f, 48.0f, 52.0f};
-    DrawRectangleRounded(centralTower, 0.12f, 4, stoneMid);
-    DrawRectangleRounded({centralTower.x + 4.0f, centralTower.y + 4.0f, 12.0f, centralTower.height - 8.0f},
-                         0.12f, 4, stoneLight);
-    DrawRectangleRoundedLinesEx(centralTower, 0.12f, 4, 2.6f, Palette::INK);
+    // 1. Stepped Wild West Saloon False-Front Facade
+    Rectangle upperCrest{c.x - 42.0f, c.y - 66.0f, 84.0f, 36.0f};
+    DrawRectangleRounded(upperCrest, 0.14f, 6, woodMid);
+    DrawRectangleRounded({upperCrest.x + 5.0f, upperCrest.y + 5.0f, upperCrest.width - 10.0f, 18.0f},
+                         0.16f, 4, woodDark);
+    DrawRectangleRoundedLinesEx(upperCrest, 0.14f, 6, 2.6f, Palette::INK);
 
-    Vector2 kTop{c.x, c.y - 82.0f};
-    Vector2 kL{c.x - 30.0f, c.y - 50.0f};
-    Vector2 kR{c.x + 30.0f, c.y - 50.0f};
-    DrawLineEx(kTop, kL, 5.2f, Palette::INK);
-    DrawLineEx(kTop, kR, 5.2f, Palette::INK);
-    DrawLineEx(kL, kR, 5.2f, Palette::INK);
-    DrawSafeTriangle(kTop, kL, kR, {236, 98, 72, 255});
-    DrawSafeTriangle(kTop, {kL.x + 5.0f, kL.y - 2.0f}, {c.x - 3.0f, kL.y - 2.0f}, {252, 138, 102, 255});
-    float keepWave = std::sin(time * (5.2f + react * 6.0f)) * (2.5f + react * 3.0f);
-    DrawMiniPennantFlag(kTop, 16.0f, Palette::UI_GOLD, keepWave);
+    // Bold saloon sign crest & spinning gold sheriff badge!
+    UIHelper::DrawCenteredOutlinedText("SALOON", static_cast<int>(c.x), static_cast<int>(c.y - 59.0f),
+                                       13, goldBadge, Palette::INK, 1);
+    float starRot = time * (28.0f + react * 95.0f);
+    UIHelper::DrawComicStarburst({c.x, c.y - 74.0f}, 6.0f, 12.5f + react * 2.0f, 5, starRot, goldBadge, Palette::INK);
 
-    // 2. Main fortress wall with timber rampart cornice & stone brick details
-    Rectangle keep{c.x - 50.0f, c.y - 28.0f, 100.0f, 52.0f};
-    DrawRectangleRounded(keep, 0.10f, 4, stoneMid);
-    // Individual accent brick blocks for hand-crafted illustration texture
-    DrawRectangleRounded({keep.x + 12.0f, keep.y + 12.0f, 14.0f, 7.0f}, 0.25f, 4, stoneLight);
-    DrawRectangleRounded({keep.x + 74.0f, keep.y + 20.0f, 13.0f, 7.0f}, 0.25f, 4, stoneDark);
-    DrawLineEx({keep.x + 6, keep.y + 16}, {keep.x + keep.width - 6, keep.y + 16}, 1.4f, ColorAlpha(stoneDark, 0.65f));
-    DrawLineEx({keep.x + 6, keep.y + 32}, {keep.x + keep.width - 6, keep.y + 32}, 1.4f, ColorAlpha(stoneDark, 0.65f));
-
-    // Wooden rampart timber beam
-    Rectangle timberBand{keep.x - 2.0f, keep.y - 2.0f, keep.width + 4.0f, 9.0f};
-    DrawRectangleRounded(timberBand, 0.35f, 4, Palette::WOOD_LIGHT);
-    DrawRectangleRoundedLinesEx(timberBand, 0.35f, 4, 2.0f, Palette::INK);
-    DrawRectangleRoundedLinesEx(keep, 0.10f, 4, 2.8f, Palette::INK);
-
-    for (int i = -2; i <= 2; ++i) {
-        if (i == 0) continue;
-        Rectangle m{c.x + i * 19.0f - 6.5f, c.y - 38.0f, 13.0f, 11.0f};
-        DrawRectangleRounded(m, 0.22f, 4, stoneLight);
-        DrawRectangleRoundedLinesEx(m, 0.22f, 4, 2.0f, Palette::INK);
+    // 2. Main timber Saloon body with wooden planks
+    Rectangle body{c.x - 62.0f, c.y - 36.0f, 124.0f, 60.0f};
+    DrawRectangleRounded(body, 0.08f, 6, woodMid);
+    DrawRectangleRounded({body.x + 4.0f, body.y + 4.0f, 22.0f, body.height - 8.0f}, 0.08f, 4, woodLight);
+    for (int p = -2; p <= 2; ++p) {
+        float px = c.x + p * 22.0f;
+        DrawLineEx({px, body.y + 4.0f}, {px, body.y + body.height - 4.0f}, 1.4f, ColorAlpha(woodDark, 0.55f));
     }
+    DrawRectangleRoundedLinesEx(body, 0.08f, 6, 2.8f, Palette::INK);
 
-    // 3. Left & right cylindrical towers with wooden balcony trims & fluttering flags
-    auto drawFlankTower = [&](float tx, bool leftSide) {
-        Rectangle tw{tx - 19.0f, c.y - 44.0f, 38.0f, 70.0f};
-        DrawRectangleRounded(tw, 0.16f, 4, stoneMid);
-        DrawRectangleRounded({tw.x + 4.0f, tw.y + 4.0f, 10.0f, tw.height - 8.0f}, 0.16f, 4, stoneLight);
-        Rectangle collar{tw.x - 3.0f, tw.y + 2.0f, tw.width + 6.0f, 8.0f};
-        DrawRectangleRounded(collar, 0.35f, 4, Palette::WOOD_MID);
-        DrawRectangleRoundedLinesEx(collar, 0.35f, 4, 1.8f, Palette::INK);
-        Rectangle win{tx - 5.5f, c.y - 22.0f, 11.0f, 15.0f};
-        DrawRectangleRounded(win, 0.55f, 4, react > 0.15f ? Color{255, 228, 128, 255} : Color{52, 62, 86, 255});
-        DrawRectangleRoundedLinesEx(win, 0.55f, 4, 1.8f, Palette::INK);
-        // Cute wooden cross-beam under tower window
-        DrawLineEx({tw.x + 4.0f, c.y + 8.0f}, {tw.x + tw.width - 4.0f, c.y + 8.0f}, 2.4f, Palette::WOOD_MID);
-        DrawRectangleRoundedLinesEx(tw, 0.16f, 4, 2.6f, Palette::INK);
+    // Striped red-and-cream western porch awning!
+    Rectangle awning{c.x - 68.0f, c.y - 38.0f, 136.0f, 13.0f};
+    DrawRectangleRounded(awning, 0.30f, 6, roofRed);
+    for (int s = 0; s < 7; ++s) {
+        if (s % 2 == 1) {
+            DrawRectangle(static_cast<int>(awning.x + 8.0f + s * 17.5f), static_cast<int>(awning.y + 1.5f),
+                          14, 10, {250, 232, 192, 255});
+        }
+    }
+    DrawRectangleRoundedLinesEx(awning, 0.30f, 6, 2.2f, Palette::INK);
 
-        Vector2 top{tx, c.y - 72.0f};
-        Vector2 rL{tx - 25.0f, c.y - 41.0f};
-        Vector2 rR{tx + 25.0f, c.y - 41.0f};
-        DrawLineEx(top, rL, 5.0f, Palette::INK);
-        DrawLineEx(top, rR, 5.0f, Palette::INK);
-        DrawLineEx(rL, rR, 5.0f, Palette::INK);
-        DrawSafeTriangle(top, rL, rR, roofBlue);
-        DrawSafeTriangle(top, {rL.x + 5.0f, rL.y - 2.0f}, {tx - 2.0f, rL.y - 2.0f}, roofHi);
-
-        float wave = std::sin(time * (5.6f + react * 6.0f) + (leftSide ? 0.0f : 1.8f)) * (2.4f + react * 3.0f);
-        DrawMiniPennantFlag(top, 16.0f, leftSide ? Palette::TUPI_PRIMARY : Palette::RARA_PRIMARY, wave);
+    // 3. Glowing Saloon windows (left & right) + wooden shutters
+    auto drawSaloonWindow = [&](float wx) {
+        Rectangle win{wx - 13.0f, c.y - 18.0f, 26.0f, 22.0f};
+        Color glass = (react > 0.12f) ? Color{255, 224, 108, 255} : Color{242, 186, 86, 255};
+        DrawRectangleRounded(win, 0.16f, 4, glass);
+        DrawLineEx({wx, win.y + 2.0f}, {wx, win.y + win.height - 2.0f}, 2.0f, woodDark);
+        DrawLineEx({win.x + 2.0f, win.y + 11.0f}, {win.x + win.width - 2.0f, win.y + 11.0f}, 2.0f, woodDark);
+        DrawRectangleRoundedLinesEx(win, 0.16f, 4, 2.2f, Palette::INK);
     };
-    drawFlankTower(c.x - 54.0f, true);
-    drawFlankTower(c.x + 54.0f, false);
+    drawSaloonWindow(c.x - 41.0f);
+    drawSaloonWindow(c.x + 41.0f);
 
-    // 4. Arched wooden drawbridge gate (opens with warm golden courtyard light when approached!)
-    Rectangle gate{c.x - 18.0f, c.y - 4.0f, 36.0f, 28.0f};
-    DrawRectangleRounded(gate, 0.52f, 6, react > 0.08f ? Color{255, 226, 122, 255} : Color{48, 38, 52, 255});
-    float closedH = gate.height * (1.0f - react * 0.78f);
-    if (closedH > 3.0f) {
-        DrawRectangleRounded({gate.x + 1.0f, gate.y + 1.0f, gate.width - 2.0f, closedH - 1.0f},
-                             0.42f, 6, Palette::WOOD_LIGHT);
-        DrawLineEx({c.x, gate.y + 2.0f}, {c.x, gate.y + closedH - 2.0f}, 1.8f, Palette::WOOD_DARK);
-    }
-    DrawRectangleRoundedLinesEx(gate, 0.52f, 6, 2.5f, Palette::INK);
+    // 4. Center Swinging Saloon Double Doors (swing open with warm light on player proximity!)
+    Rectangle doorway{c.x - 18.0f, c.y - 12.0f, 36.0f, 36.0f};
+    DrawRectangleRounded(doorway, 0.18f, 6, react > 0.08f ? Color{255, 226, 122, 255} : Color{56, 32, 20, 255});
+    float swingW = std::max(4.0f, 15.0f * (1.0f - react * 0.65f));
+    Rectangle lDoor{doorway.x + 2.0f, doorway.y + 6.0f, swingW, 24.0f};
+    Rectangle rDoor{doorway.x + doorway.width - 2.0f - swingW, doorway.y + 6.0f, swingW, 24.0f};
+    DrawRectangleRounded(lDoor, 0.22f, 4, woodLight);
+    DrawRectangleRoundedLinesEx(lDoor, 0.22f, 4, 2.0f, Palette::INK);
+    DrawRectangleRounded(rDoor, 0.22f, 4, woodLight);
+    DrawRectangleRoundedLinesEx(rDoor, 0.22f, 4, 2.0f, Palette::INK);
+    DrawRectangleRoundedLinesEx(doorway, 0.18f, 6, 2.5f, Palette::INK);
 
-    // Wooden drawbridge planks leading onto courtyard
-    Rectangle bridge{c.x - 17.0f, c.y + 23.0f, 34.0f, 11.0f};
-    DrawRectangleRounded(bridge, 0.25f, 4, {194, 136, 78, 255});
-    DrawLineEx({bridge.x + 3, bridge.y + 5.5f}, {bridge.x + bridge.width - 3, bridge.y + 5.5f}, 1.4f, Palette::WOOD_DARK);
-    DrawRectangleRoundedLinesEx(bridge, 0.25f, 4, 1.8f, Palette::INK);
+    // 5. Mini parchment WANTED poster tacked on right timber post!
+    Rectangle poster{c.x + 19.0f, c.y - 6.0f, 15.0f, 19.0f};
+    DrawRectangleRounded(poster, 0.14f, 4, {244, 220, 170, 255});
+    DrawRectangleRoundedLinesEx(poster, 0.14f, 4, 1.5f, Palette::INK);
+    DrawCircleV({poster.x + 7.5f, poster.y + 9.5f}, 3.6f, {168, 92, 46, 255});
+    DrawLineEx({poster.x + 3.0f, poster.y + 15.5f}, {poster.x + 12.0f, poster.y + 15.5f}, 1.6f, {186, 46, 42, 255});
 
-    // Golden shield crest above gate
-    DrawOutlinedCircle({c.x, c.y - 16.0f}, 8.5f, Palette::UI_GOLD, 2.0f);
-    DrawCircleV({c.x, c.y - 16.0f}, 4.5f, {58, 148, 238, 255});
+    // 6. Wooden porch steps + flanking mini saguaro cactus & barrel!
+    Rectangle porch{c.x - 24.0f, c.y + 23.0f, 48.0f, 10.0f};
+    DrawRectangleRounded(porch, 0.25f, 4, woodLight);
+    DrawRectangleRoundedLinesEx(porch, 0.25f, 4, 1.9f, Palette::INK);
+
+    // Mini animated Saguaro Cactus on the left
+    float cSway = std::sin(time * (2.6f + react * 4.0f)) * 1.4f;
+    Vector2 cBase{c.x - 76.0f, c.y + 18.0f};
+    Vector2 cTop{cBase.x + cSway, cBase.y - 28.0f};
+    DrawLineEx(cBase, cTop, 10.0f, Palette::INK);
+    DrawLineEx(cBase, cTop, 6.8f, {82, 168, 92, 255});
+    DrawLineEx({cBase.x - 2.0f, cBase.y - 13.0f}, {cBase.x - 10.0f, cBase.y - 18.0f}, 7.5f, Palette::INK);
+    DrawLineEx({cBase.x - 2.0f, cBase.y - 13.0f}, {cBase.x - 10.0f, cBase.y - 18.0f}, 4.8f, {98, 186, 104, 255});
+    DrawCircleV({cTop.x + 1.0f, cTop.y - 3.0f}, 2.6f, {252, 122, 166, 255});
+
+    // Rustic wooden water barrel on the right
+    Rectangle barrel{c.x + 65.0f, c.y + 3.0f, 17.0f, 18.0f};
+    DrawRectangleRounded(barrel, 0.35f, 6, woodMid);
+    DrawLineEx({barrel.x + 1.0f, barrel.y + 5.0f}, {barrel.x + barrel.width - 1.0f, barrel.y + 5.0f}, 2.0f, {74, 78, 92, 255});
+    DrawLineEx({barrel.x + 1.0f, barrel.y + 13.0f}, {barrel.x + barrel.width - 1.0f, barrel.y + 13.0f}, 2.0f, {74, 78, 92, 255});
+    DrawRectangleRoundedLinesEx(barrel, 0.35f, 6, 2.0f, Palette::INK);
 }
 
 void PlaygroundMapRenderer::DrawHedgeMazeStructure(Vector2 c, float react, float time) const {
@@ -2069,7 +2078,7 @@ void PlaygroundMapRenderer::DrawLegoTempleStructure(Vector2 c, float react, floa
 void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& attr, float time) const {
     switch (attr.targetScene) {
         case SceneType::AduSapi:            DrawRodeoArenaStructure(attr.center, attr.reactAmount, time); break;
-        case SceneType::PertahankanBenteng: DrawCastlePlaygroundStructure(attr.center, attr.reactAmount, time); break;
+        case SceneType::PertahankanBenteng: DrawWantedSaloonStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::KaburLabirin:       DrawHedgeMazeStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::DuelTaman:          DrawDuelArenaStructure(attr.center, attr.reactAmount, time); break;
         case SceneType::RumahKostum:        DrawCottageHomeStructure(attr.center, attr.reactAmount, time); break;
@@ -2083,8 +2092,8 @@ void PlaygroundMapRenderer::DrawAttractionStructure(const AttractionRenderInfo& 
 
 void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderInfo, HUB_ATTRACTION_COUNT>& attractions,
                                              const std::array<HubPlayerRenderInfo, PLAYER_COUNT>& players,
-                                             float time, float daylightPhase) const {
-    const float golden = ComputeGoldenHourFactor(daylightPhase);
+                                             float time, const EnvironmentSnapshot& env) const {
+    const float lampGlow = std::clamp(env.goldenFactor * 0.85f + env.nightFactor * 1.15f + env.overcastFactor * 0.30f, 0.0f, 1.0f);
     sortBuffer_.clear();
 
     for (int i = 0; i < static_cast<int>(attractions.size()); ++i) {
@@ -2093,7 +2102,6 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
     for (int i = 0; i < PLAYER_COUNT; ++i) {
         sortBuffer_.push_back({players[i].visual.pos.y, SortKind::Player, i});
     }
-    sortBuffer_.push_back({plazaCenter_.y + 6.0f, SortKind::Fountain, 0});
     for (int i = 0; i < static_cast<int>(trees_.size()); ++i) {
         sortBuffer_.push_back({trees_[i].pos.y, SortKind::Tree, i});
     }
@@ -2126,11 +2134,11 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
         switch (item.kind) {
             case SortKind::Attraction: DrawAttractionStructure(attractions[item.index], time); break;
             case SortKind::Player:     CharacterRenderer::DrawCharacter(players[item.index].id, players[item.index].visual); break;
-            case SortKind::Fountain:   DrawCentralFountain(time, golden); break;
-            case SortKind::Tree:       DrawTree(trees_[item.index], time); break;
-            case SortKind::Bush:       DrawBush(bushes_[item.index], time); break;
+            case SortKind::Fountain:   DrawCentralFountain(time, env.goldenFactor); break;
+            case SortKind::Tree:       DrawTree(trees_[item.index], time, env); break;
+            case SortKind::Bush:       DrawBush(bushes_[item.index], time, env); break;
             case SortKind::Bench:      DrawBench(benches_[item.index]); break;
-            case SortKind::Lamp:       DrawStreetLamp(lamps_[item.index], time, golden); break;
+            case SortKind::Lamp:       DrawStreetLamp(lamps_[item.index], time, lampGlow); break;
             case SortKind::Signpost:   DrawWoodenSignpost(signposts_[item.index]); break;
             case SortKind::Pinwheel:   DrawPinwheel(pinwheels_[item.index], time); break;
             case SortKind::FencePost:  DrawFencePostItem(fencePosts_[item.index]); break;
@@ -2139,77 +2147,241 @@ void PlaygroundMapRenderer::DrawYSortedWorld(const std::array<AttractionRenderIn
     }
 }
 
-void PlaygroundMapRenderer::DrawAmbientLife(float time, float daylightPhase) const {
-    const float golden = ComputeGoldenHourFactor(daylightPhase);
+void PlaygroundMapRenderer::DrawWeatherParticles(float time, WeatherType weather, float intensity, float nightFactor) const {
+    if (intensity <= 0.01f) return;
 
-    // 1. Fluttering cartoon butterflies
-    for (const auto& bf : butterflies_) {
-        float t = time * bf.speed + bf.phase;
-        Vector2 pos{
-            bf.center.x + std::cos(t) * bf.rx,
-            bf.center.y + std::sin(t * 1.7f) * bf.ry
+    if (weather == WeatherType::LightRain || weather == WeatherType::RainStorm) {
+        const bool isStorm = (weather == WeatherType::RainStorm);
+        const int dropCount = isStorm ? 108 : 58;
+        const float fallSpeed = isStorm ? 690.0f : 510.0f;
+        const float slantX = isStorm ? -135.0f : -72.0f;
+        Color dropCol = ColorLerp({186, 224, 255, 255}, {154, 198, 244, 255}, nightFactor * 0.5f);
+
+        for (int i = 0; i < dropCount; ++i) {
+            float seed = static_cast<float>(i) * 53.7f;
+            float phase = std::fmod(time * (fallSpeed / 640.0f) + seed * 0.17f, 1.0f);
+            float baseX = std::fmod(seed * 97.3f, static_cast<float>(SCREEN_WIDTH + 180)) - 20.0f;
+            float x = baseX + phase * slantX;
+            float y = 58.0f + phase * 620.0f;
+            float len = isStorm ? 22.0f : 15.0f;
+            DrawLineEx({x, y}, {x + slantX * (len / 620.0f) * 2.2f, y + len},
+                       isStorm ? 2.0f : 1.5f, ColorAlpha(dropCol, (isStorm ? 0.62f : 0.48f) * intensity));
+        }
+
+        // Animated raindrop puddle splash ripples across the Alun-Alun courtyard!
+        const int rippleCount = isStorm ? 20 : 12;
+        for (int i = 0; i < rippleCount; ++i) {
+            float seed = static_cast<float>(i) * 71.3f;
+            float cycle = std::fmod(time * (isStorm ? 2.1f : 1.5f) + seed * 0.31f, 1.0f);
+            float rx = 250.0f + std::fmod(seed * 131.7f, 780.0f);
+            float ry = 235.0f + std::fmod(seed * 89.3f, 245.0f);
+            float rad = 3.0f + cycle * 11.5f;
+            DrawEllipseLines(static_cast<int>(rx), static_cast<int>(ry), rad, rad * 0.52f,
+                             ColorAlpha({222, 242, 255, 255}, (1.0f - cycle) * 0.52f * intensity));
+        }
+    } else if (weather == WeatherType::LightSnow || weather == WeatherType::SnowBlizzard) {
+        const bool isBlizzard = (weather == WeatherType::SnowBlizzard);
+        const int flakeCount = isBlizzard ? 116 : 64;
+        for (int i = 0; i < flakeCount; ++i) {
+            float seed = static_cast<float>(i) * 61.9f;
+            bool fg = (i % 3 == 0);
+            float speedY = (isBlizzard ? 128.0f : 66.0f) * (fg ? 1.25f : 0.85f);
+            float windX  = isBlizzard ? -92.0f : -18.0f;
+            float x = std::fmod(seed * 83.1f + time * windX + static_cast<float>(SCREEN_WIDTH * 4),
+                                static_cast<float>(SCREEN_WIDTH + 60)) - 30.0f;
+            float y = 52.0f + std::fmod(seed * 47.3f + time * speedY, 635.0f);
+            float sway = std::sin(time * (isBlizzard ? 4.2f : 2.1f) + seed) * (isBlizzard ? 14.0f : 10.0f);
+            float rad = fg ? (isBlizzard ? 4.2f : 3.6f) : 2.2f;
+            float alpha = (fg ? 0.90f : 0.62f) * intensity;
+            DrawCircleV({x + sway, y}, rad + 1.2f, ColorAlpha({186, 220, 248, 255}, alpha * 0.38f));
+            DrawCircleV({x + sway, y}, rad, ColorAlpha({252, 254, 255, 255}, alpha));
+        }
+    } else if (weather == WeatherType::PetalBreeze) {
+        for (int i = 0; i < 42; ++i) {
+            float seed = static_cast<float>(i) * 89.1f;
+            float x = std::fmod(seed * 37.3f + time * (42.0f + (i % 4) * 10.0f), static_cast<float>(SCREEN_WIDTH + 60)) - 30.0f;
+            float y = 64.0f + std::fmod(seed * 23.7f + time * (24.0f + (i % 3) * 7.0f), 600.0f);
+            float sway = std::sin(time * 3.1f + seed) * 16.0f;
+            Color col = (i % 3 == 0) ? Color{255, 230, 242, 255}
+                                     : ((i % 3 == 1) ? Color{255, 178, 212, 255} : Color{255, 206, 228, 255});
+            DrawEllipse(static_cast<int>(x + sway), static_cast<int>(y), 5.0f, 2.8f, ColorAlpha(col, 0.88f * intensity));
+        }
+    } else if (weather == WeatherType::AutumnWind) {
+        static const Color leafPal[4] = {
+            {236, 98, 46, 255}, {248, 168, 48, 255}, {214, 64, 52, 255}, {242, 204, 72, 255}
         };
-        float flap = 0.45f + 0.55f * std::fabs(std::sin(time * 13.0f + bf.phase));
-        float w = 4.6f * flap;
-        DrawEllipse(static_cast<int>(pos.x - w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, bf.wingColor);
-        DrawEllipse(static_cast<int>(pos.x + w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, bf.wingColor);
-        DrawLineEx({pos.x, pos.y - 2.5f}, {pos.x, pos.y + 2.5f}, 1.6f, Palette::INK);
+        for (int i = 0; i < 44; ++i) {
+            float seed = static_cast<float>(i) * 73.9f;
+            float x = std::fmod(seed * 41.3f + time * (68.0f + (i % 4) * 14.0f), static_cast<float>(SCREEN_WIDTH + 80)) - 40.0f;
+            float y = 64.0f + std::fmod(seed * 29.1f + time * (28.0f + (i % 3) * 8.0f), 600.0f);
+            float sway = std::sin(time * 3.6f + seed) * 18.0f;
+            float flutter = 0.55f + 0.45f * std::fabs(std::cos(time * 6.0f + seed));
+            Color col = leafPal[i % 4];
+            DrawEllipse(static_cast<int>(x + sway), static_cast<int>(y), 5.6f, 3.2f * flutter,
+                        ColorAlpha(col, 0.90f * intensity));
+        }
+    }
+}
+
+void PlaygroundMapRenderer::DrawAmbientLife(float time, const EnvironmentSnapshot& env) const {
+    const float springW = env.seasonWeights[0];
+    const float autumnW = env.seasonWeights[2];
+    const float winterW = env.seasonWeights[3];
+
+    // 1. Fluttering butterflies (fade smoothly out at night, winter, or rainy weather!)
+    float butterflyVis = (1.0f - env.nightFactor) * (1.0f - winterW) * (1.0f - env.overcastFactor * 0.9f);
+    if (butterflyVis > 0.05f) {
+        for (const auto& bf : butterflies_) {
+            float t = time * bf.speed + bf.phase;
+            Vector2 pos{
+                bf.center.x + std::cos(t) * bf.rx,
+                bf.center.y + std::sin(t * 1.7f) * bf.ry
+            };
+            float flap = 0.45f + 0.55f * std::fabs(std::sin(time * 13.0f + bf.phase));
+            float w = 4.6f * flap;
+            DrawEllipse(static_cast<int>(pos.x - w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, ColorAlpha(bf.wingColor, butterflyVis));
+            DrawEllipse(static_cast<int>(pos.x + w * 0.7f), static_cast<int>(pos.y - 1.0f), w, 3.4f, ColorAlpha(bf.wingColor, butterflyVis));
+            DrawLineEx({pos.x, pos.y - 2.5f}, {pos.x, pos.y + 2.5f}, 1.6f, ColorAlpha(Palette::INK, butterflyVis));
+        }
     }
 
-    // 2. Drifting cherry-blossom petals riding a gentle park breeze
-    for (int i = 0; i < 14; ++i) {
-        float seed = static_cast<float>(i) * 97.3f;
-        float px = std::fmod(seed * 13.7f + time * (16.0f + (i % 4) * 4.5f), static_cast<float>(SCREEN_WIDTH + 40)) - 20.0f;
-        float py = 86.0f + std::fmod(seed * 7.1f + time * (9.5f + (i % 3) * 3.0f), 540.0f);
-        float sway = std::sin(time * 2.4f + seed) * 10.0f;
-        Color petalCol = (i % 3 == 0) ? Color{255, 224, 238, 210} : Color{255, 182, 212, 195};
-        DrawEllipse(static_cast<int>(px + sway), static_cast<int>(py), 4.2f, 2.3f, petalCol);
+    // 2. Gentle seasonal ambient drifters (soft sakura petals in Spring, occasional leaves in Autumn even when Clear!)
+    if (springW > 0.08f) {
+        for (int i = 0; i < 12; ++i) {
+            float seed = static_cast<float>(i) * 97.3f;
+            float px = std::fmod(seed * 13.7f + time * (16.0f + (i % 4) * 4.5f), static_cast<float>(SCREEN_WIDTH + 40)) - 20.0f;
+            float py = 86.0f + std::fmod(seed * 7.1f + time * (9.5f + (i % 3) * 3.0f), 540.0f);
+            float sway = std::sin(time * 2.4f + seed) * 10.0f;
+            Color petalCol = (i % 3 == 0) ? Color{255, 224, 238, 210} : Color{255, 182, 212, 195};
+            DrawEllipse(static_cast<int>(px + sway), static_cast<int>(py), 4.2f, 2.3f, ColorAlpha(petalCol, springW * 0.78f));
+        }
+    }
+    if (autumnW > 0.08f) {
+        for (int i = 0; i < 12; ++i) {
+            float seed = static_cast<float>(i) * 83.3f;
+            float px = std::fmod(seed * 19.7f + time * (22.0f + (i % 4) * 5.0f), static_cast<float>(SCREEN_WIDTH + 40)) - 20.0f;
+            float py = 86.0f + std::fmod(seed * 11.1f + time * (12.0f + (i % 3) * 3.5f), 540.0f);
+            float sway = std::sin(time * 2.6f + seed) * 11.0f;
+            Color leafCol = (i % 2 == 0) ? Color{242, 146, 52, 220} : Color{226, 78, 54, 215};
+            DrawEllipse(static_cast<int>(px + sway), static_cast<int>(py), 4.6f, 2.6f, ColorAlpha(leafCol, autumnW * 0.78f));
+        }
     }
 
-    // 3. Magical warm golden fireflies emerging softly during Sore Emas!
-    if (golden > 0.15f) {
-        for (int i = 0; i < 18; ++i) {
+    // 3. Silky dual-crossfaded weather particles (outgoing previousWeather fades out as active weather fades in!)
+    if (env.previousWeatherIntensity > 0.01f && env.previousWeather != env.weather) {
+        DrawWeatherParticles(time, env.previousWeather, env.previousWeatherIntensity, env.nightFactor);
+    }
+    DrawWeatherParticles(time, env.weather, env.weatherIntensity, env.nightFactor);
+
+    // 4. Magical warm golden fireflies emerging during Sore Emas & Malam (except in freezing winter or heavy storm!)
+    float fireflyVis = std::clamp(env.goldenFactor * 0.85f + env.nightFactor * 0.95f, 0.0f, 1.0f)
+                     * (1.0f - winterW * 0.85f) * (1.0f - env.overcastFactor * 0.65f);
+    if (fireflyVis > 0.12f) {
+        for (int i = 0; i < 20; ++i) {
             float seed = static_cast<float>(i) * 41.7f;
             float fx = 90.0f + std::fmod(seed * 31.3f, static_cast<float>(SCREEN_WIDTH - 180));
             float fy = 120.0f + std::fmod(seed * 19.7f, 460.0f);
             fx += std::sin(time * 1.3f + seed) * 26.0f;
             fy += std::cos(time * 1.7f + seed * 0.7f) * 18.0f;
             float blink = 0.35f + 0.65f * std::fabs(std::sin(time * 3.1f + seed));
-            float alpha = golden * blink;
-            DrawCircleGradient(static_cast<int>(fx), static_cast<int>(fy), 11.0f,
-                               ColorAlpha({255, 232, 122, 255}, 0.42f * alpha), ColorAlpha(Palette::UI_GOLD, 0.0f));
+            float alpha = fireflyVis * blink;
+            DrawCircleGradient(static_cast<int>(fx), static_cast<int>(fy), 11.5f,
+                               ColorAlpha({255, 232, 122, 255}, 0.45f * alpha), ColorAlpha(Palette::UI_GOLD, 0.0f));
             DrawCircleV({fx, fy}, 2.4f, ColorAlpha({255, 250, 210, 255}, alpha));
         }
     }
 }
 
-void PlaygroundMapRenderer::DrawAtmosphericOverlay(float time, float daylightPhase) const {
-    const float golden = ComputeGoldenHourFactor(daylightPhase);
+void PlaygroundMapRenderer::DrawAtmosphericOverlay(float time, const EnvironmentSnapshot& env) const {
+    const float golden = env.goldenFactor;
+    const float night = env.nightFactor;
+    const float overcast = env.overcastFactor;
+    const float winterW = env.seasonWeights[3];
 
-    // Subtle sunlit diagonal sunbeams streaming across the park canopy
-    float beamAlpha = 0.045f + golden * 0.055f;
-    Color beamCol = ColorLerp({255, 250, 215, 255}, {255, 198, 108, 255}, golden);
-    for (int i = 0; i < 4; ++i) {
-        float drift = std::sin(time * 0.35f + i * 1.4f) * 18.0f;
-        float x0 = 150.0f + i * 305.0f + drift;
-        DrawTriangle({x0, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
-                     {x0 + 85.0f, 0.0f}, ColorAlpha(beamCol, beamAlpha));
-        DrawTriangle({x0 + 85.0f, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
-                     {x0 - 25.0f, static_cast<float>(SCREEN_HEIGHT)}, ColorAlpha(beamCol, beamAlpha));
+    // 1. Sunlit diagonal sunbeams (fade out smoothly when overcast or transitioning into night!)
+    float sunVis = (1.0f - night) * (1.0f - overcast * 0.88f);
+    if (sunVis > 0.02f) {
+        float beamAlpha = (0.042f + golden * 0.055f) * sunVis;
+        Color beamCol = ColorLerp({255, 250, 215, 255}, {255, 198, 108, 255}, golden);
+        for (int i = 0; i < 4; ++i) {
+            float drift = std::sin(time * 0.35f + i * 1.4f) * 18.0f;
+            float x0 = 150.0f + i * 305.0f + drift;
+            DrawTriangle({x0, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
+                         {x0 + 85.0f, 0.0f}, ColorAlpha(beamCol, beamAlpha));
+            DrawTriangle({x0 + 85.0f, 0.0f}, {x0 - 110.0f, static_cast<float>(SCREEN_HEIGHT)},
+                         {x0 - 25.0f, static_cast<float>(SCREEN_HEIGHT)}, ColorAlpha(beamCol, beamAlpha));
+        }
     }
 
-    // Gentle golden-hour atmospheric warmth glaze & glowing park lantern halo pass!
+    // 2. Smooth Overcast / Rainy Mist Glaze
+    if (overcast > 0.02f) {
+        DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
+                               ColorAlpha({76, 98, 128, 255}, 0.22f * overcast),
+                               ColorAlpha({54, 72, 98, 255}, 0.14f * overcast));
+    }
+
+    // 3. Gentle Golden-Hour Sunset Warmth Glaze (Sore Emas)
     if (golden > 0.02f) {
         DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
-                               ColorAlpha({255, 154, 72, 255}, 0.14f * golden),
+                               ColorAlpha({255, 154, 72, 255}, 0.15f * golden),
                                ColorAlpha({124, 62, 102, 255}, 0.12f * golden));
+    }
+
+    // 4. Cozy Storybook Twilight-Navy Night Atmosphere (keeps Tupi, Rara & 8 buildings super readable!)
+    if (night > 0.02f) {
+        DrawRectangleGradientV(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
+                               ColorAlpha({16, 26, 62, 255}, 0.42f * night),
+                               ColorAlpha({24, 34, 74, 255}, 0.30f * night));
+
+        // Gentle twinkling night sky stars peeking along the upper garden canopy
+        if (overcast < 0.7f) {
+            float starAlpha = night * (1.0f - overcast * 0.85f);
+            for (int i = 0; i < 16; ++i) {
+                float sx = 82.0f + static_cast<float>(i) * 74.0f + std::sin(static_cast<float>(i) * 2.3f) * 18.0f;
+                float sy = 76.0f + static_cast<float>((i * 19) % 34);
+                float tw = 0.35f + 0.65f * std::fabs(std::sin(time * 2.2f + static_cast<float>(i) * 1.3f));
+                DrawCircleV({sx, sy}, 2.0f, ColorAlpha({255, 248, 210, 255}, starAlpha * tw * 0.85f));
+            }
+        }
+    }
+
+    // 5. Warm Glowing Lantern Light Halos at all 4 Alun-Alun corner lamps + warm building window glows at dusk/night!
+    float lampGlow = std::clamp(golden * 0.85f + night * 1.15f + overcast * 0.25f, 0.0f, 1.0f);
+    if (lampGlow > 0.05f) {
         for (const auto& lamp : lamps_) {
             Vector2 bulb{lamp.pos.x, lamp.pos.y - 38.0f};
-            float flicker = 0.90f + 0.10f * std::sin(time * 5.0f + lamp.pos.x * 0.1f);
-            DrawCircleGradient(static_cast<int>(bulb.x), static_cast<int>(bulb.y), 62.0f * flicker,
-                               ColorAlpha({255, 212, 108, 255}, 0.24f * golden),
+            float flicker = 0.92f + 0.08f * std::sin(time * 5.0f + lamp.pos.x * 0.1f);
+            float haloR = (64.0f + night * 32.0f) * flicker;
+            DrawCircleGradient(static_cast<int>(bulb.x), static_cast<int>(bulb.y), haloR,
+                               ColorAlpha({255, 214, 112, 255}, (0.24f + night * 0.16f) * lampGlow),
                                ColorAlpha({255, 172, 68, 255}, 0.0f));
         }
+
+        // Cozy warm amber window blooms at Most Wanted Saloon (N), Gedung Olahraga (W), Rumah Tupi & Rara (S)
+        if (night > 0.10f) {
+            const Vector2 warmWindows[3] = {
+                {640.0f, 152.0f}, // Most Wanted Saloon warm porch glow
+                {154.0f, 356.0f}, // Gedung Olahraga warm lobby glow
+                {640.0f, 526.0f}  // Rumah Tupi & Rara cozy cottage window glow
+            };
+            for (const auto& wp : warmWindows) {
+                DrawCircleGradient(static_cast<int>(wp.x), static_cast<int>(wp.y), 74.0f,
+                                   ColorAlpha({255, 208, 116, 255}, 0.20f * night),
+                                   ColorAlpha({255, 176, 72, 255}, 0.0f));
+            }
+        }
+    }
+
+    // 6. Subtle crystalline frost shimmer around edges during Winter snow
+    if (winterW > 0.15f && (env.weather == WeatherType::LightSnow || env.weather == WeatherType::SnowBlizzard)) {
+        float frostA = winterW * env.weatherIntensity * (env.weather == WeatherType::SnowBlizzard ? 0.14f : 0.07f);
+        DrawRectangleGradientV(0, 0, SCREEN_WIDTH, 96, ColorAlpha({216, 238, 255, 255}, frostA), ColorAlpha(WHITE, 0.0f));
+    }
+
+    // 7. Soft distant lightning shimmer during RainStorm (never harsh!)
+    if (env.lightningFlash > 0.01f) {
+        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT,
+                      ColorAlpha({226, 240, 255, 255}, 0.22f * env.lightningFlash));
     }
 }
 

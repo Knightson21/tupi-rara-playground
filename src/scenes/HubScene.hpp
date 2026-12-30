@@ -5,6 +5,7 @@
 #include "core/ParticleSystem.hpp"
 #include "core/Scene.hpp"
 #include "core/SceneManager.hpp"
+#include "core/WorldEnvironment.hpp"
 #include "graphics/CharacterRenderer.hpp"
 #include "graphics/PlaygroundMapRenderer.hpp"
 #include "raylib.h"
@@ -26,6 +27,7 @@ public:
 
     // Visual QA helpers
     void QuickSetGoldenHour();
+    void QuickSetEnvironment(SeasonType season, DayPeriod period, WeatherType weather);
     void QuickOpenTrophyModal();
 
 private:
@@ -73,17 +75,17 @@ private:
 
     Rectangle playBounds_{68.0f, 96.0f, 1144.0f, 518.0f};
     PlaygroundMapRenderer mapRenderer_{};
+    WorldEnvironment worldEnv_{};
     std::array<HubPlayer, PLAYER_COUNT> players_{};
     std::array<PhysicalAttraction, HUB_ATTRACTION_COUNT> attractions_{};
     ParticleSystem particles_;
 
-    Vector2 trophyMonumentPos_{746.0f, 398.0f};
+    Vector2 trophyMonumentPos_{818.0f, 216.0f};
     bool nearTrophyMonument_ = false;
     bool trophyModalOpen_ = false;
     float trophyReact_ = 0.0f;
 
     float elapsedTime_ = 0.0f;
-    float daylightPhase_ = 0.22f; // Gentle looping 90s cycle: Pagi -> Siang -> Sore Emas
     float ambientTimer_ = 0.0f;
     float inputGuard_ = 0.0f;
     bool zoneTriggered_ = false;

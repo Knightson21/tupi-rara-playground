@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/Customization.hpp"
+#include "games/rumah/HomeDecorLogic.hpp"
 #include <array>
 #include <cstdint>
 
@@ -47,6 +48,14 @@ struct SaveData {
     // Shared 2P Bintang Taman (Playground Stars) progression & Rumah shop unlocks
     int playgroundStars = 0;
     uint32_t shopUnlockedMask = 0;
+
+    // Most Wanted (Bounty of One-inspired 2P Survivor Incremental) persistent progression
+    long long mostWantedGold = 0;
+    long long mostWantedBestBounty = 0;
+    std::array<int, 8> mostWantedUpgrades{};
+
+    // Rumah Tupi & Rara — Animal Crossing 3-Room Interior & Furniture Catalog
+    home::HomeState homeDecor = home::CreateDefaultHomeState();
 };
 
 namespace SaveManager {
@@ -69,6 +78,15 @@ void SyncStatsAndSave(const PlaygroundStats& stats, const char* filePath = DEFAU
 void AddPlaygroundStars(int amount, const char* filePath = DEFAULT_SAVE_FILE);
 bool SpendPlaygroundStars(int cost, uint32_t shopBit, const char* filePath = DEFAULT_SAVE_FILE);
 bool IsShopItemUnlocked(uint32_t shopBit);
+
+// Rumah Interior Decorator catalog unlock & layout persistence
+bool BuyHomeFurniture(home::FurnitureId id, const char* filePath = DEFAULT_SAVE_FILE);
+bool BuyHomeWallpaper(home::WallpaperId id, const char* filePath = DEFAULT_SAVE_FILE);
+bool BuyHomeFlooring(home::FlooringId id, const char* filePath = DEFAULT_SAVE_FILE);
+
+// Most Wanted incremental gold & permanent Saloon upgrade helpers
+void AddMostWantedProgress(long long goldEarned, long long runBounty, const char* filePath = DEFAULT_SAVE_FILE);
+bool BuyMostWantedUpgrade(int upgradeIndex, long long cost, int maxLevel = 10, const char* filePath = DEFAULT_SAVE_FILE);
 
 // Kebun Zombie 50-Adventure & 11-Survival progress helpers
 bool IsZombieAdventureCleared(int level1To50);

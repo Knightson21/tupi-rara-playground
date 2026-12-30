@@ -7,7 +7,7 @@
 #include "graphics/UIHelper.hpp"
 #include "scenes/AdventureScene.hpp"
 #include "scenes/AduSapiScene.hpp"
-#include "scenes/BentengScene.hpp"
+#include "scenes/MostWantedScene.hpp"
 #include "scenes/BolaScene.hpp"
 #include "scenes/DuelScene.hpp"
 #include "scenes/HubScene.hpp"
@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
     bool aduSapiDemo = false;
     bool bolaDemo = false;
     bool rumahDemo = false;
+    int rumahInteriorDemo = -1; // 0=Living, 1=Decorate, 2=BedroomNight, 3=Kitchen
     bool zombieDemo = false;
     bool zombieEndlessDemo = false;
     bool zombieAdvMenuDemo = false;
@@ -71,10 +72,16 @@ int main(int argc, char** argv) {
     bool zombieEnemiesDemo = false;
     bool zombieVfxDemo = false;
     int labirinQuickLevel = -1;
-    int bentengQuickWave = -1;
-    bool bentengQuickShop = false;
+    int mwQuickWave = -1;
+    bool mwQuickLobby = false;
+    bool mwQuickDraft = false;
+    bool mwQuickHighNoon = false;
     bool hubGolden = false;
     bool hubTrophy = false;
+    bool hubEnvCustom = false;
+    trp::SeasonType hubEnvSeason = trp::SeasonType::Spring;
+    trp::DayPeriod hubEnvPeriod = trp::DayPeriod::Pagi;
+    trp::WeatherType hubEnvWeather = trp::WeatherType::Clear;
     int sportQuickDemo = -1;
     int legoQuickStage = -1; // -1 none, 0..4 stage, 99 map
     bool legoBossShowcase = false;
@@ -86,6 +93,30 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--hubgolden") == 0) {
             startScene = trp::SceneType::Hub;
             hubGolden = true;
+        } else if (std::strcmp(argv[i], "--hubenv") == 0 && i + 3 < argc) {
+            startScene = trp::SceneType::Hub;
+            hubEnvCustom = true;
+            const char* sArg = argv[++i];
+            const char* pArg = argv[++i];
+            const char* wArg = argv[++i];
+            if (std::strcmp(sArg, "summer") == 0) hubEnvSeason = trp::SeasonType::Summer;
+            else if (std::strcmp(sArg, "autumn") == 0) hubEnvSeason = trp::SeasonType::Autumn;
+            else if (std::strcmp(sArg, "winter") == 0) hubEnvSeason = trp::SeasonType::Winter;
+            else hubEnvSeason = trp::SeasonType::Spring;
+
+            if (std::strcmp(pArg, "siang") == 0) hubEnvPeriod = trp::DayPeriod::Siang;
+            else if (std::strcmp(pArg, "sore") == 0) hubEnvPeriod = trp::DayPeriod::Sore;
+            else if (std::strcmp(pArg, "malam") == 0) hubEnvPeriod = trp::DayPeriod::Malam;
+            else hubEnvPeriod = trp::DayPeriod::Pagi;
+
+            if (std::strcmp(wArg, "cloudy") == 0) hubEnvWeather = trp::WeatherType::Cloudy;
+            else if (std::strcmp(wArg, "rain") == 0) hubEnvWeather = trp::WeatherType::LightRain;
+            else if (std::strcmp(wArg, "storm") == 0) hubEnvWeather = trp::WeatherType::RainStorm;
+            else if (std::strcmp(wArg, "petals") == 0) hubEnvWeather = trp::WeatherType::PetalBreeze;
+            else if (std::strcmp(wArg, "leaves") == 0) hubEnvWeather = trp::WeatherType::AutumnWind;
+            else if (std::strcmp(wArg, "snow") == 0) hubEnvWeather = trp::WeatherType::LightSnow;
+            else if (std::strcmp(wArg, "blizzard") == 0) hubEnvWeather = trp::WeatherType::SnowBlizzard;
+            else hubEnvWeather = trp::WeatherType::Clear;
         } else if (std::strcmp(argv[i], "--hubtrophy") == 0) {
             startScene = trp::SceneType::Hub;
             hubTrophy = true;
@@ -166,14 +197,31 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--rumahdemo") == 0) {
             startScene = trp::SceneType::RumahKostum;
             rumahDemo = true;
-        } else if (std::strcmp(argv[i], "--benteng") == 0) {
+        } else if (std::strcmp(argv[i], "--rumahinterior") == 0) {
+            startScene = trp::SceneType::RumahKostum;
+            rumahInteriorDemo = 0;
+        } else if (std::strcmp(argv[i], "--rumahdecorate") == 0) {
+            startScene = trp::SceneType::RumahKostum;
+            rumahInteriorDemo = 1;
+        } else if (std::strcmp(argv[i], "--rumahbedroom") == 0) {
+            startScene = trp::SceneType::RumahKostum;
+            rumahInteriorDemo = 2;
+        } else if (std::strcmp(argv[i], "--rumahkitchen") == 0) {
+            startScene = trp::SceneType::RumahKostum;
+            rumahInteriorDemo = 3;
+        } else if (std::strcmp(argv[i], "--mostwanted") == 0 || std::strcmp(argv[i], "--benteng") == 0) {
             startScene = trp::SceneType::PertahankanBenteng;
-        } else if (std::strcmp(argv[i], "--bentengwave") == 0 && i + 1 < argc) {
+            mwQuickLobby = true;
+        } else if ((std::strcmp(argv[i], "--mostwantedwave") == 0 || std::strcmp(argv[i], "--bentengwave") == 0) && i + 1 < argc) {
             startScene = trp::SceneType::PertahankanBenteng;
-            bentengQuickWave = std::atoi(argv[++i]);
-        } else if (std::strcmp(argv[i], "--bentengshop") == 0) {
+            mwQuickWave = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--mostwantedhighnoon") == 0) {
             startScene = trp::SceneType::PertahankanBenteng;
-            bentengQuickShop = true;
+            mwQuickWave = 7;
+            mwQuickHighNoon = true;
+        } else if (std::strcmp(argv[i], "--mostwanteddraft") == 0 || std::strcmp(argv[i], "--bentengshop") == 0) {
+            startScene = trp::SceneType::PertahankanBenteng;
+            mwQuickDraft = true;
         } else if (std::strcmp(argv[i], "--labirin") == 0) {
             startScene = trp::SceneType::KaburLabirin;
         } else if (std::strcmp(argv[i], "--labirinlevel") == 0 && i + 1 < argc) {
@@ -247,8 +295,8 @@ int main(int argc, char** argv) {
         trp::DuelScene* duelRaw = duelScenePtr.get();
         auto labirinScenePtr = std::make_unique<trp::LabirinScene>();
         trp::LabirinScene* labirinRaw = labirinScenePtr.get();
-        auto bentengScenePtr = std::make_unique<trp::BentengScene>();
-        trp::BentengScene* bentengRaw = bentengScenePtr.get();
+        auto mostWantedScenePtr = std::make_unique<trp::MostWantedScene>();
+        trp::MostWantedScene* mostWantedRaw = mostWantedScenePtr.get();
         auto bolaScenePtr = std::make_unique<trp::BolaScene>();
         trp::BolaScene* bolaRaw = bolaScenePtr.get();
         auto zombieScenePtr = std::make_unique<trp::ZombieScene>();
@@ -267,7 +315,7 @@ int main(int argc, char** argv) {
         sceneManager.RegisterScene(trp::SceneType::MainMenu, std::make_unique<trp::MainMenuScene>());
         sceneManager.RegisterScene(trp::SceneType::Hub, std::move(hubScenePtr));
         sceneManager.RegisterScene(trp::SceneType::AduSapi, std::move(aduSapiScenePtr));
-        sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::move(bentengScenePtr));
+        sceneManager.RegisterScene(trp::SceneType::PertahankanBenteng, std::move(mostWantedScenePtr));
         sceneManager.RegisterScene(trp::SceneType::KaburLabirin, std::move(labirinScenePtr));
         sceneManager.RegisterScene(trp::SceneType::DuelTaman, std::move(duelScenePtr));
         sceneManager.RegisterScene(trp::SceneType::BolaTaman, std::move(bolaScenePtr));
@@ -277,7 +325,9 @@ int main(int argc, char** argv) {
         sceneManager.RegisterScene(trp::SceneType::GerbangPetualangan, std::move(advScenePtr));
 
         sceneManager.SetInitialScene(startScene);
-        if (hubGolden) {
+        if (hubEnvCustom) {
+            hubRaw->QuickSetEnvironment(hubEnvSeason, hubEnvPeriod, hubEnvWeather);
+        } else if (hubGolden) {
             hubRaw->QuickSetGoldenHour();
         }
         if (hubTrophy) {
@@ -288,6 +338,14 @@ int main(int argc, char** argv) {
         }
         if (rumahDemo) {
             rumahRaw->QuickShowcaseDemo();
+        } else if (rumahInteriorDemo == 0) {
+            rumahRaw->QuickShowcaseInterior(trp::home::RoomId::RuangTamu, false, false);
+        } else if (rumahInteriorDemo == 1) {
+            rumahRaw->QuickShowcaseInterior(trp::home::RoomId::RuangTamu, true, false);
+        } else if (rumahInteriorDemo == 2) {
+            rumahRaw->QuickShowcaseInterior(trp::home::RoomId::KamarTidur, false, true);
+        } else if (rumahInteriorDemo == 3) {
+            rumahRaw->QuickShowcaseInterior(trp::home::RoomId::DapurHobi, false, false);
         }
         if (duelInspectFighter >= 0) {
             duelRaw->QuickStartInspect(static_cast<trp::duel::FighterId>(duelInspectFighter));
@@ -346,10 +404,12 @@ int main(int argc, char** argv) {
         if (labirinQuickLevel >= 0) {
             labirinRaw->QuickStartLevel(labirinQuickLevel);
         }
-        if (bentengQuickWave > 0) {
-            bentengRaw->QuickStartWave(bentengQuickWave);
-        } else if (bentengQuickShop) {
-            bentengRaw->QuickOpenShop();
+        if (mwQuickWave > 0) {
+            mostWantedRaw->QuickStartWave(mwQuickWave, mwQuickHighNoon);
+        } else if (mwQuickDraft) {
+            mostWantedRaw->QuickOpenDraft();
+        } else if (mwQuickLobby) {
+            mostWantedRaw->QuickShowLobbyWithGold(450);
         }
         if (sportQuickDemo >= 0) {
             sportRaw->QuickStartSport(static_cast<trp::sport::SportEventType>(sportQuickDemo), true);

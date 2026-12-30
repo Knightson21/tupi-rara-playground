@@ -21,37 +21,39 @@ HubScene::HubScene() {
 void HubScene::InitEnvironment() {
     mapRenderer_.BuildLayout(playBounds_);
 
-    // 8 Physical Playground Park Attractions arranged organically & asymmetrically around the park
-    // (Bola Taman is now inside Gedung Olahraga alongside Tenis, Boling & Panahan!)
+    // 8 Physical Playground Park Attractions arranged neatly around a wide open Alun-Alun courtyard!
+    //   North Row (3): Adu Sapi (NW), Most Wanted Saloon (N), Kabur dari Labirin (NE)
+    //   Side Wings (2): Gedung Olahraga (W), Kebun Zombie (E)
+    //   South Row (3): Duel Taman (SW), Rumah Tupi & Rara (S), Ekspedisi LEGO (SE)
     attractions_[0] = PhysicalAttraction{
         SceneType::AduSapi,
         "ADU SAPI",
         "Versus - 5 Jalur Rodeo",
-        {178.0f, 198.0f},
-        {178.0f, 266.0f},
-        216.0f,
-        98.0f,
+        {284.0f, 152.0f},
+        {284.0f, 214.0f},
+        176.0f,
+        96.0f,
         {246, 152, 48, 255}
     };
 
     attractions_[1] = PhysicalAttraction{
         SceneType::PertahankanBenteng,
-        "PERTAHANKAN BENTENG",
-        "Co-op Survivor",
-        {464.0f, 168.0f},
-        {464.0f, 234.0f},
-        194.0f,
-        100.0f,
-        {66, 162, 242, 255}
+        "MOST WANTED",
+        "Co-op Survivor Incremental",
+        {640.0f, 154.0f},
+        {640.0f, 214.0f},
+        176.0f,
+        96.0f,
+        {246, 176, 52, 255}
     };
 
     attractions_[2] = PhysicalAttraction{
         SceneType::KebunZombie,
         "KEBUN ZOMBIE",
         "PvZ Klasik: 50 Level + 11 Survival",
-        {764.0f, 224.0f},
-        {764.0f, 288.0f},
-        244.0f,
+        {1122.0f, 356.0f},
+        {1122.0f, 422.0f},
+        382.0f,
         96.0f,
         {116, 218, 76, 255}
     };
@@ -60,10 +62,10 @@ void HubScene::InitEnvironment() {
         SceneType::KaburLabirin,
         "KABUR DARI LABIRIN",
         "Co-op Puzzle 15 Stage",
-        {1074.0f, 178.0f},
-        {1074.0f, 256.0f},
-        220.0f,
-        100.0f,
+        {996.0f, 152.0f},
+        {996.0f, 216.0f},
+        186.0f,
+        96.0f,
         {62, 204, 136, 255}
     };
 
@@ -71,10 +73,10 @@ void HubScene::InitEnvironment() {
         SceneType::GedungOlahraga,
         "GEDUNG OLAHRAGA",
         "4 Cabang: Tenis, Boling, Panahan & Bola",
-        {352.0f, 366.0f},
-        {352.0f, 442.0f},
-        388.0f,
-        104.0f,
+        {154.0f, 356.0f},
+        {154.0f, 422.0f},
+        382.0f,
+        96.0f,
         {58, 178, 248, 255}
     };
 
@@ -82,20 +84,20 @@ void HubScene::InitEnvironment() {
         SceneType::DuelTaman,
         "DUEL TAMAN",
         "Versus - Duel Chibi 3D",
-        {194.0f, 526.0f},
-        {194.0f, 594.0f},
-        520.0f,
-        98.0f,
+        {284.0f, 524.0f},
+        {284.0f, 590.0f},
+        548.0f,
+        96.0f,
         {244, 82, 96, 255}
     };
 
     attractions_[6] = PhysicalAttraction{
         SceneType::RumahKostum,
         "RUMAH TUPI & RARA",
-        "Kostum, Aksesoris & Trail",
-        {556.0f, 534.0f},
-        {556.0f, 606.0f},
-        556.0f,
+        "Dekorasi 3 Ruang & Lemari 3D",
+        {640.0f, 528.0f},
+        {640.0f, 594.0f},
+        554.0f,
         96.0f,
         {248, 108, 166, 255}
     };
@@ -104,10 +106,10 @@ void HubScene::InitEnvironment() {
         SceneType::GerbangPetualangan,
         "EKSPEDISI LEGO",
         "Co-op 3D - 5 Stage & Boss",
-        {936.0f, 512.0f},
-        {936.0f, 584.0f},
-        520.0f,
-        100.0f,
+        {996.0f, 524.0f},
+        {996.0f, 590.0f},
+        548.0f,
+        96.0f,
         {246, 192, 46, 255}
     };
 }
@@ -119,7 +121,11 @@ void HubScene::OnEnter(SceneManager& manager) {
 }
 
 void HubScene::QuickSetGoldenHour() {
-    daylightPhase_ = 0.78f;
+    worldEnv_.SetOverride(SeasonType::Spring, DayPeriod::Sore, WeatherType::Clear, true);
+}
+
+void HubScene::QuickSetEnvironment(SeasonType season, DayPeriod period, WeatherType weather) {
+    worldEnv_.SetOverride(season, period, weather, true);
 }
 
 void HubScene::QuickOpenTrophyModal() {
@@ -130,12 +136,12 @@ void HubScene::QuickOpenTrophyModal() {
 void HubScene::Reset() {
     players_[0] = HubPlayer{};
     players_[0].id = PlayerId::Tupi;
-    players_[0].pos = {578.0f, 404.0f};
+    players_[0].pos = {594.0f, 356.0f};
     players_[0].facing = {0.0f, 1.0f};
 
     players_[1] = HubPlayer{};
     players_[1].id = PlayerId::Rara;
-    players_[1].pos = {678.0f, 402.0f};
+    players_[1].pos = {686.0f, 356.0f};
     players_[1].facing = {0.0f, 1.0f};
 
     for (auto& a : attractions_) {
@@ -159,8 +165,8 @@ void HubScene::Reset() {
 
 void HubScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     elapsedTime_ += dt;
-    // Smooth 96-second park daylight cycle (Pagi Cerah -> Siang Hangat -> Sore Emas)
-    daylightPhase_ = std::fmod(daylightPhase_ + dt / 96.0f, 1.0f);
+    // Real-time local OS clock + Northern Hemisphere 4-season & probabilistic weather engine!
+    worldEnv_.Update(dt);
     particles_.Update(dt);
 
     if (inputGuard_ > 0.0f) {
@@ -182,14 +188,19 @@ void HubScene::Update(float dt, const InputManager& input, SceneManager& manager
         return;
     }
 
-    // Clickable top HUD pills
-    Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
-    Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};
+    // Clickable top HUD pills (Menu, Real-Time Clock/Season/Weather preview cycle, Fullscreen)
+    Rectangle menuBtn{14.0f, 12.0f, 146.0f, 36.0f};
+    Rectangle todPill{912.0f, 8.0f, 218.0f, 44.0f};
+    Rectangle f11Badge{1138.0f, 12.0f, 128.0f, 36.0f};
     if (inputGuard_ <= 0.0f) {
         if (input.IsAnyPausePressed() || input.IsAnyCancelPressed() || input.IsMouseClicked(menuBtn)) {
             AudioManager::PlaySfx(SfxType::UiBack);
             manager.RequestSceneChange(SceneType::MainMenu);
             return;
+        }
+        if (input.IsMouseClicked(todPill)) {
+            AudioManager::PlaySfx(SfxType::UiMove);
+            worldEnv_.CyclePreviewPreset();
         }
         if (input.IsMouseClicked(f11Badge)) {
             AudioManager::PlaySfx(SfxType::UiConfirm);
@@ -308,6 +319,7 @@ void HubScene::UpdatePlayer(HubPlayer& player, const PlayerInputState& input, fl
 
     // Smoothly glide around the west lily pond & central plaza fountain so players stay on dry land
     auto glideAroundEllipse = [&](Vector2 center, float rx, float ry) {
+        if (rx <= 1.0f || ry <= 1.0f) return;
         float dx = (player.pos.x - center.x) / rx;
         float dy = (player.pos.y - center.y) / ry;
         float d2 = dx * dx + dy * dy;
@@ -437,12 +449,22 @@ std::string HubScene::FormatAttractionStatBadge(SceneType scene) const {
                 return buf;
             }
             break;
-        case SceneType::PertahankanBenteng:
+        case SceneType::PertahankanBenteng: {
+            const auto& save = SaveManager::Get();
+            if (save.mostWantedBestBounty > 0) {
+                if (save.mostWantedBestBounty >= 1000) {
+                    std::snprintf(buf, sizeof(buf), "$%.1fk", static_cast<double>(save.mostWantedBestBounty) / 1000.0);
+                } else {
+                    std::snprintf(buf, sizeof(buf), "$%lld", save.mostWantedBestBounty);
+                }
+                return buf;
+            }
             if (sessionStats_.bentengWins > 0) {
                 std::snprintf(buf, sizeof(buf), "Menang %d", sessionStats_.bentengWins);
                 return buf;
             }
             break;
+        }
         case SceneType::KaburLabirin:
             if (sessionStats_.labirinClears > 0) {
                 std::snprintf(buf, sizeof(buf), "Clear %d", sessionStats_.labirinClears);
@@ -536,21 +558,23 @@ void HubScene::Draw(const InputManager& input) const {
         playerInfos[i] = HubPlayerRenderInfo{p.id, vs};
     }
 
-    // Layer 0-2: Sunlit meadow, pond, seamlessly merged organic walking paths, plaza & attraction aprons
-    mapRenderer_.DrawGroundAndPaths(attrInfos, elapsedTime_, daylightPhase_);
+    const EnvironmentSnapshot& env = worldEnv_.GetSnapshot();
 
-    // Layer 3: Depth-sorted (Y-sorted) attractions, fountain, trees, bushes, benches, lamps, signposts, AND Tupi & Rara
-    mapRenderer_.DrawYSortedWorld(attrInfos, playerInfos, elapsedTime_, daylightPhase_);
+    // Layer 0-2: Seasonal meadow, Alun-Alun promenade ring, open lawn & attraction aprons
+    mapRenderer_.DrawGroundAndPaths(attrInfos, elapsedTime_, env);
 
-    // Layer 3.5: Physical wooden Trophy & 2P Rivalry Board Monument at Central Plaza East Edge
+    // Layer 3: Depth-sorted (Y-sorted) attractions, seasonal trees/bushes, benches, lamps, AND Tupi & Rara
+    mapRenderer_.DrawYSortedWorld(attrInfos, playerInfos, elapsedTime_, env);
+
+    // Layer 3.5: Physical wooden Trophy & 2P Rivalry Board Monument at NE Garden Pocket
     DrawTrophyMonument(input);
 
-    // Layer 4: Particles, fluttering butterflies, sakura petals & golden fireflies
+    // Layer 4: Particles, butterflies, fireflies & silky crossfaded seasonal weather effects
     particles_.Draw();
-    mapRenderer_.DrawAmbientLife(elapsedTime_, daylightPhase_);
+    mapRenderer_.DrawAmbientLife(elapsedTime_, env);
 
-    // Layer 4.5: Gentle sunbeams & warm golden-hour lantern glow overlay
-    mapRenderer_.DrawAtmosphericOverlay(elapsedTime_, daylightPhase_);
+    // Layer 4.5: Smooth Pagi/Siang/Sore/Malam lighting, twilight lantern halos, mist, frost & storm shimmer
+    mapRenderer_.DrawAtmosphericOverlay(elapsedTime_, env);
 
     // Layer 5: Grounded physical wooden attraction signboards & expanded interaction cards
     mapRenderer_.DrawAttractionSignboards(attrInfos, elapsedTime_);
@@ -662,7 +686,7 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
                                        18, Palette::UI_GOLD, Palette::INK, 2);
     char rivBreakdown[160];
     std::snprintf(rivBreakdown, sizeof(rivBreakdown),
-                  "Sapi %d-%d  |  Duel %d-%d  |  Bola %d-%d  |  Sport %d-%d   ||   Co-op: Benteng %d, Labirin %d, Kebun %d",
+                  "Sapi %d-%d  |  Duel %d-%d  |  Bola %d-%d  |  Sport %d-%d   ||   Co-op: Wanted %d, Labirin %d, Kebun %d",
                   st.aduSapiTupiWins, st.aduSapiRaraWins, st.duelTupiWins, st.duelRaraWins,
                   st.bolaTupiWins, st.bolaRaraWins, st.sportTupiWins, st.sportRaraWins,
                   st.bentengWins, st.labirinClears, st.zombieWins);
@@ -681,8 +705,8 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
     const TrophyRowInfo rows[kTrophyTotal] = {
         {TrophyId::AduSapiChamp,   "Juara Rodeo Sapi",   "Menang 3x Adu Sapi",                "Hadiah: Topi Tanduk Sapi",
          st.aduSapiTupiWins + st.aduSapiRaraWins, 3, {246, 152, 48, 255}},
-        {TrophyId::BentengHero,    "Ksatria Benteng",    "Menang Pertahankan Benteng",        "Hadiah: Helm Ksatria Benteng",
-         st.bentengWins, 1, {66, 162, 242, 255}},
+        {TrophyId::BentengHero,    "Buronan Legendaris", "Menang Most Wanted (Wave 7 Boss)",  "Hadiah: Helm Ksatria",
+         st.bentengWins, 1, {246, 176, 52, 255}},
         {TrophyId::LabirinMaster,  "Detektif Labirin",   "Tamat Stage Labirin",               "Hadiah: Topi Detektif Labirin",
          st.labirinClears, 1, {62, 204, 136, 255}},
         {TrophyId::DuelSensei,     "Master Dojo Chibi",  "Menang 3x Duel Taman 3D",           "Hadiah: Ikat Kepala Dojo",
@@ -731,7 +755,7 @@ void HubScene::DrawTrophyModal(const InputManager& input) const {
 
 void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     // Compact carved wooden park entrance signboard at top-center
-    Rectangle topBar{364.0f, 6.0f, 552.0f, 58.0f};
+    Rectangle topBar{368.0f, 6.0f, 536.0f, 58.0f};
     UIHelper::DrawWoodBanner(topBar, 0.28f);
 
     // Decorative little park leaf sprigs tucked at top-banner corners
@@ -744,43 +768,75 @@ void HubScene::DrawHeaderAndHUD(const InputManager& input) const {
     drawLeafAccent(topBar.x + 12.0f, topBar.y + 10.0f, -1.0f);
     drawLeafAccent(topBar.x + topBar.width - 12.0f, topBar.y + 10.0f, 1.0f);
 
-    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", SCREEN_WIDTH / 2, 13, 25,
+    UIHelper::DrawCenteredOutlinedText("TUPI & RARA PLAYGROUND", static_cast<int>(topBar.x + topBar.width * 0.5f), 13, 25,
                                        Palette::UI_GOLD, {62, 32, 16, 255}, 2);
     UIHelper::DrawCenteredOutlinedText("Dekati wahana di taman & tekan Aksi 1 (F/K/A) atau berdiri berdua!",
-                                       SCREEN_WIDTH / 2, 42, 12, {255, 242, 208, 255}, Palette::INK, 1);
+                                       static_cast<int>(topBar.x + topBar.width * 0.5f), 42, 12, {255, 242, 208, 255}, Palette::INK, 1);
 
     // Top-left Back to Main Menu wooden pill
-    Rectangle menuBtn{18.0f, 12.0f, 158.0f, 36.0f};
+    Rectangle menuBtn{14.0f, 12.0f, 146.0f, 36.0f};
     UIHelper::DrawGlossyRect(menuBtn, {168, 112, 64, 255}, {114, 70, 36, 255}, {238, 196, 136, 220}, 0.48f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText("Esc: Menu Utama", static_cast<int>(menuBtn.x + menuBtn.width * 0.5f),
+    UIHelper::DrawCenteredOutlinedText("Esc: Menu", static_cast<int>(menuBtn.x + menuBtn.width * 0.5f),
                                        static_cast<int>(menuBtn.y + 10.0f), 14, WHITE, Palette::INK, 1);
 
-    // Top-left secondary Bintang Taman gold badge (tucked neatly beside Menu pill)
-    Rectangle starPill{186.0f, 12.0f, 166.0f, 36.0f};
+    // Top-left secondary Bintang Taman gold badge
+    Rectangle starPill{168.0f, 12.0f, 154.0f, 36.0f};
     UIHelper::DrawPanel(starPill, ColorAlpha(Palette::UI_PANEL, 0.92f), Palette::UI_GOLD, 0.48f, 2.0f);
-    UIHelper::DrawComicStarburst({starPill.x + 22.0f, starPill.y + 18.0f}, 4.5f, 9.5f, 5,
+    UIHelper::DrawComicStarburst({starPill.x + 21.0f, starPill.y + 18.0f}, 4.5f, 9.5f, 5,
                                  elapsedTime_ * 30.0f, Palette::UI_GOLD, Palette::INK);
     char starBuf[32];
     std::snprintf(starBuf, sizeof(starBuf), "Bintang: %d", SaveManager::Get().playgroundStars);
-    UIHelper::DrawOutlinedText(starBuf, static_cast<int>(starPill.x + 38.0f), static_cast<int>(starPill.y + 10.0f),
+    UIHelper::DrawOutlinedText(starBuf, static_cast<int>(starPill.x + 36.0f), static_cast<int>(starPill.y + 10.0f),
                                14, Palette::UI_GOLD, Palette::INK, 1);
 
-    // Top-right Time-of-Day atmosphere badge (tucked neatly beside Fullscreen pill)
-    float golden = PlaygroundMapRenderer::ComputeGoldenHourFactor(daylightPhase_);
-    Rectangle todPill{SCREEN_WIDTH - 344.0f, 12.0f, 158.0f, 36.0f};
-    Color todBorder = ColorLerp({116, 214, 248, 255}, {255, 192, 86, 255}, golden);
-    UIHelper::DrawPanel(todPill, ColorAlpha(Palette::UI_PANEL, 0.90f), todBorder, 0.48f, 2.0f);
-    Vector2 sunPos{todPill.x + 22.0f, todPill.y + 18.0f};
-    DrawCircleV(sunPos, 8.5f, ColorAlpha(todBorder, 0.35f));
-    DrawCircleV(sunPos, 5.5f, ColorLerp({255, 242, 134, 255}, {255, 166, 64, 255}, golden));
-    UIHelper::DrawOutlinedText(PlaygroundMapRenderer::GetTimeOfDayLabel(daylightPhase_),
-                               static_cast<int>(todPill.x + 36.0f), static_cast<int>(todPill.y + 10.0f),
-                               13, ColorLerp(WHITE, {255, 232, 168, 255}, golden), Palette::INK, 1);
+    // Top-right Live Local Clock + Northern Hemisphere 4-Season + Weather Pill (clickable to preview!)
+    const EnvironmentSnapshot& env = worldEnv_.GetSnapshot();
+    Rectangle todPill{912.0f, 8.0f, 218.0f, 44.0f};
+    bool todHovered = input.IsMouseHovered(todPill);
+    Color seasonBorder = {116, 214, 248, 255};
+    if (env.season == SeasonType::Spring)      seasonBorder = {255, 162, 204, 255};
+    else if (env.season == SeasonType::Summer) seasonBorder = {255, 208, 76, 255};
+    else if (env.season == SeasonType::Autumn) seasonBorder = {246, 148, 66, 255};
+    else                                       seasonBorder = {168, 224, 255, 255};
+    if (env.nightFactor > 0.5f) {
+        seasonBorder = ColorLerp(seasonBorder, {146, 178, 255, 255}, 0.45f);
+    }
+    UIHelper::DrawPanel(todPill, ColorAlpha(Palette::UI_PANEL, todHovered ? 0.98f : 0.91f), seasonBorder, 0.36f, todHovered ? 2.4f : 2.0f);
+
+    // Procedural sun / crescent moon / snow / rain icon on left side of badge
+    Vector2 ic{todPill.x + 22.0f, todPill.y + 22.0f};
+    if (env.period == DayPeriod::Malam) {
+        DrawCircleV(ic, 9.5f, ColorAlpha({148, 188, 255, 255}, 0.30f));
+        DrawCircleV(ic, 6.8f, {252, 238, 152, 255});
+        DrawCircleV({ic.x + 3.2f, ic.y - 2.2f}, 5.5f, Palette::UI_PANEL);
+    } else {
+        Color sunCol = (env.period == DayPeriod::Sore) ? Color{255, 156, 62, 255} : Color{255, 232, 96, 255};
+        DrawCircleV(ic, 9.5f, ColorAlpha(sunCol, 0.32f));
+        DrawCircleV(ic, 6.0f, sunCol);
+    }
+    if (env.weather == WeatherType::LightSnow || env.weather == WeatherType::SnowBlizzard) {
+        DrawCircleV({ic.x + 6.0f, ic.y + 6.0f}, 3.0f, WHITE);
+    } else if (env.weather == WeatherType::LightRain || env.weather == WeatherType::RainStorm) {
+        DrawLineEx({ic.x + 5.0f, ic.y + 3.0f}, {ic.x + 3.0f, ic.y + 8.5f}, 2.0f, {136, 214, 255, 255});
+    }
+
+    char timeLine[48];
+    std::snprintf(timeLine, sizeof(timeLine), "%02d:%02d | %s%s",
+                  env.hour, env.minute, WorldEnvironment::GetPeriodLabel(env.period),
+                  env.usingLiveClock ? "" : " *");
+    char weatherLine[48];
+    std::snprintf(weatherLine, sizeof(weatherLine), "%s - %s",
+                  WorldEnvironment::GetSeasonLabel(env.season),
+                  WorldEnvironment::GetWeatherLabel(env.weather));
+    UIHelper::DrawOutlinedText(timeLine, static_cast<int>(todPill.x + 38.0f), static_cast<int>(todPill.y + 6.0f),
+                               13, WHITE, Palette::INK, 1);
+    UIHelper::DrawTextSmooth(weatherLine, static_cast<int>(todPill.x + 38.0f), static_cast<int>(todPill.y + 24.0f),
+                             12, seasonBorder);
 
     // Top-right Fullscreen glossy pill
-    Rectangle f11Badge{SCREEN_WIDTH - 176.0f, 12.0f, 158.0f, 36.0f};
+    Rectangle f11Badge{1138.0f, 12.0f, 128.0f, 36.0f};
     UIHelper::DrawGlossyRect(f11Badge, {78, 130, 192, 255}, {44, 80, 128, 255}, {148, 208, 255, 220}, 0.48f, 2.0f);
-    UIHelper::DrawCenteredOutlinedText("F11: Layar Penuh", static_cast<int>(f11Badge.x + f11Badge.width * 0.5f),
+    UIHelper::DrawCenteredOutlinedText("F11: Penuh", static_cast<int>(f11Badge.x + f11Badge.width * 0.5f),
                                        static_cast<int>(f11Badge.y + 10.0f), 14, WHITE, Palette::INK, 1);
 
     // Compact P1 & P2 controller status cards tucked neatly in bottom corners

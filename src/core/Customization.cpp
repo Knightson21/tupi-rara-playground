@@ -124,7 +124,7 @@ bool IsOutfitUnlocked(OutfitType type, uint32_t trophyMask, uint32_t shopMask) {
 const char* GetHeadwearUnlockHint(HeadwearType type) {
     switch (type) {
         case HeadwearType::CowHorns:     return "Trofi: 3x Adu Sapi";
-        case HeadwearType::KnightHelm:   return "Trofi: Menang Benteng";
+        case HeadwearType::KnightHelm:   return "Trofi: Menang Most Wanted";
         case HeadwearType::DetectiveHat: return "Trofi: 8 Lv Labirin";
         case HeadwearType::DojoHeadband: return "Trofi: 3x Duel 3D";
         case HeadwearType::IndyFedora:   return "Trofi: Tamat LEGO";

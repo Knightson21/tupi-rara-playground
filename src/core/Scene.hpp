@@ -24,7 +24,7 @@ inline const char* GetSceneDisplayName(SceneType type) {
         case SceneType::MainMenu:           return "Menu Utama";
         case SceneType::Hub:                return "Hub Taman Bermain";
         case SceneType::AduSapi:            return "Adu Sapi";
-        case SceneType::PertahankanBenteng: return "Pertahankan Benteng";
+        case SceneType::PertahankanBenteng: return "Most Wanted";
         case SceneType::KaburLabirin:       return "Kabur dari Labirin";
         case SceneType::DuelTaman:          return "Duel Taman";
         case SceneType::BolaTaman:          return "Bola Taman";
