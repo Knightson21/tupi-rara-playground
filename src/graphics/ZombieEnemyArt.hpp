@@ -20,6 +20,7 @@ struct ZombieRenderParams {
     bool isBiting = false;
     bool inPool = false;
     bool chilled = false;
+    bool frozen = false;
     bool enraged = false;
     bool showHpBar = false;
     bool isPreview = false;

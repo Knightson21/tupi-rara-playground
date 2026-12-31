@@ -19,6 +19,7 @@ struct PlantRenderParams {
     float sunGlow = 0.0f;     // 0..1 warm golden charge glow before Sun spawn
     float hurtFlash = 0.0f;   // 0..1 bite hit tint
     float blinkSeed = 0.0f;   // async eye blinking seed
+    bool isChewing = false;   // true when Chomper family is chewing a devoured zombie
     bool isPreview = false;   // true for HUD cards / Almanac / carried preview
 };
 

@@ -174,7 +174,8 @@ void DrawSunBankPanel(Rectangle r, int sunAmount, float popScale, float time) {
 }
 
 void DrawSeedPacketCard(Rectangle card, zombie::PlantType type, int sunCost, const char* shortName,
-                        bool affordable, bool p1Sel, bool p2Sel, float cooldownPct, float time, int idx) {
+                        bool affordable, bool p1Sel, bool p2Sel, float cooldownPct, float time, int idx,
+                        bool fusionCompatible) {
     bool ready = affordable && cooldownPct <= 0.01f;
     bool selected = p1Sel || p2Sel;
 
@@ -200,9 +201,12 @@ void DrawSeedPacketCard(Rectangle card, zombie::PlantType type, int sunCost, con
     Rectangle artWin{r.x + 5.0f, r.y + 18.0f, r.width - 10.0f, r.height - 41.0f};
     Color winTop = {128, 204, 252, 255};
     Color winBot = {196, 238, 186, 255};
-    if (type == PlantType::SnowPea) {
-        winTop = {84, 158, 224, 255};
+    if (type == PlantType::IceShroom || type == PlantType::SnowPea) {
+        winTop = {76, 148, 224, 255};
         winBot = {184, 236, 252, 255};
+    } else if (type == PlantType::Chomper) {
+        winTop = {126, 86, 178, 255};
+        winBot = {212, 168, 236, 255};
     } else if (type == PlantType::CherryBomb || type == PlantType::Jalapeno) {
         winTop = {184, 96, 78, 255};
         winBot = {246, 186, 118, 255};
@@ -279,6 +283,16 @@ void DrawSeedPacketCard(Rectangle card, zombie::PlantType type, int sunCost, con
         DrawCircleV({r.x + r.width - 11.0f, r.y + 27.0f}, 8.2f, INK);
         DrawCircleV({r.x + r.width - 11.0f, r.y + 27.0f}, 6.5f, Palette::RARA_PRIMARY);
         UIHelper::DrawCenteredText("2", static_cast<int>(r.x + r.width - 11.0f), static_cast<int>(r.y + 22.0f), 10, WHITE);
+    }
+
+    // Sparkling golden +F Fusion-Compatible Badge when Tupi or Rara stands on a fusible plant!
+    if (fusionCompatible) {
+        float pulse = 0.55f + 0.45f * std::sin(time * 9.0f + idx * 0.7f);
+        Rectangle fBadge{r.x + r.width - 23.0f, r.y + r.height - 37.0f, 21.0f, 14.0f};
+        DrawRectangleRounded(fBadge, 0.45f, 4, ColorLerp({232, 162, 22, 255}, {255, 232, 92, 255}, pulse));
+        DrawRectangleRoundedLinesEx(fBadge, 0.45f, 4, 1.4f, INK);
+        UIHelper::DrawCenteredText("+F", static_cast<int>(fBadge.x + fBadge.width * 0.5f),
+                                   static_cast<int>(fBadge.y + 2.0f), 9, INK);
     }
 }
 

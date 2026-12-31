@@ -18,7 +18,8 @@ void DrawParchmentPanel(Rectangle r, Color borderCol, float borderThick = 2.4f, 
 void DrawHudOakHeaderBg(float barHeight);
 void DrawSunBankPanel(Rectangle r, int sunAmount, float popScale, float time);
 void DrawSeedPacketCard(Rectangle card, zombie::PlantType type, int sunCost, const char* shortName,
-                        bool affordable, bool p1Sel, bool p2Sel, float cooldownPct, float time, int idx);
+                        bool affordable, bool p1Sel, bool p2Sel, float cooldownPct, float time, int idx,
+                        bool fusionCompatible = false);
 void DrawShovelToolSlot(Rectangle r, bool active, bool hovered, float time);
 void DrawWaveProgressPanel(Rectangle r, const char* headerTitle, int kills, float progress,
                            int totalFlags, bool isEndless, bool isBreather, const char* subLabel,

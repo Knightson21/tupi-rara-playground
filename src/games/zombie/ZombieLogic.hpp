@@ -21,8 +21,8 @@ constexpr float CELL_H      = 102.0f;
 constexpr float LAWN_RIGHT  = LAWN_LEFT + COLS * CELL_W;  // 1140.0f
 constexpr float LAWN_BOTTOM = LAWN_TOP + ROWS * CELL_H;   // 642.0f
 
-constexpr int PLANT_COUNT = 8;        // 8 Base Seed Bank packets
-constexpr int TOTAL_PLANT_TYPES = 28; // 8 Base + 20 Authentic PvZ Fusion Hybrids (Common + Upgraded + Super)!
+constexpr int PLANT_COUNT = 8;        // 8 Pure Base Seed Bank packets
+constexpr int TOTAL_PLANT_TYPES = 37; // 8 Pure Base + 29 Authentic PvZ Fusion Hybrids (Common + Upgraded + Super)!
 constexpr int ZOMBIE_TYPE_COUNT = 7;
 constexpr int ADVENTURE_LEVEL_COUNT = 50; // 5 Worlds x 10 Levels (1-1 .. 5-10)
 constexpr int SURVIVAL_MODE_COUNT = 11;   // 5 Normal + 5 Hard + 1 Pool Endless
@@ -50,46 +50,53 @@ enum class LawnBiome : int {
 const char* GetBiomeName(LawnBiome biome);
 
 enum class FusionTier : int {
-    Base     = 0, // 8 Classic Base Plants
+    Base     = 0, // 8 Pure Base Plants
     Common   = 1, // Tier 1 Common Fusion (2 base plants)
     Upgraded = 2, // Tier 2 Upgraded Chain Fusion (fuse a fusion again!)
     Super    = 3  // Tier 3 Super Fusion (ultimate high-power fusion!)
 };
 
 enum class PlantType : int {
-    // 8 Classic Base Seeds (0..7)
+    // 8 Pure Base Seeds (0..7) - Authentic PvZ Fusion Seed Bank!
     Sunflower  = 0, // 50 Sun  - Produces +25 Sun periodically
-    Peashooter = 1, // 100 Sun - Fires green peas (22 dmg); Pea+Pea -> Repeater!
-    SnowPea    = 2, // 175 Sun - Fires frost peas (22 dmg + 50% chill slow)
+    Peashooter = 1, // 100 Sun - Fires green peas (22 dmg); Pea+Pea -> Repeater, Pea+Ice -> SnowPea!
+    IceShroom  = 2, // 75 Sun  - Global freeze blast (3.5s freeze + 8s chill + 40 dmg) & Ice Fusion material!
     WallNut    = 3, // 50 Sun  - Heavy barrier (380 HP; First-Aid if hurt, Giant Wall-nut if healthy!)
     CherryBomb = 4, // 150 Sun - 3x3 instant explosion (520 dmg)
-    Repeater   = 5, // 200 Sun - Fires 2 peas per volley (44 dmg)
+    Chomper    = 5, // 150 Sun - Devours 1 zombie whole (or 180 dmg bite vs Gargantuar/Boss), 11s chew!
     PotatoMine = 6, // 25 Sun  - Arms in 5s, explodes on contact (560 dmg!)
     Jalapeno   = 7, // 125 Sun - Burns entire row (540 dmg) & melts Fog!
 
-    // Tier 1 Common Fusions (8..22) - Authentic PvZ: Fusion Wiki Recipes!
-    TwinSunflower    = 8,  // Sunflower + Sunflower   -> 2x Sun (+50 Sun)!
-    PeaSunflower     = 9,  // Peashooter + Sunflower  -> Sunshooter: Fires Sun-Peas + makes Sun!
-    PeaNut           = 10, // Peashooter + WallNut    -> Piercing Peas + 440 HP wall!
-    GatlingPea       = 11, // Repeater + Pea/Repeater -> Upgraded: 4-pea machine gun volley!
-    SnowRepeater     = 12, // SnowPea + Pea/Repeater  -> 2x rapid frost peas!
-    CherryPeashooter = 13, // Peashooter + CherryBomb -> Cherry-shooter: Explosive Cherry bullets!
-    FlamePeashooter  = 14, // Peashooter + Jalapeno   -> Blaze Pea: Fire surge on fuse + Fireballs!
-    SunNut           = 15, // WallNut + Sunflower     -> Sun-nut: 440 HP wall makes Sun & drops Sun on bite!
-    FrostNut         = 16, // WallNut + SnowPea       -> Frost-nut: 460 HP ice wall chills biters + fires ice!
-    CherryNut        = 17, // WallNut + CherryBomb    -> Cherry-nut: Blast on fuse + 460 HP + 3x3 KABOOM on break!
-    JalapenoNut      = 18, // WallNut + Jalapeno      -> Flame-nut: 460 HP burns full row on break!
-    PotatoNut        = 19, // WallNut + PotatoMine    -> Mine-nut: 440 HP periodic SPUDOW knockback!
-    PotatoShooter    = 20, // Peashooter + PotatoMine -> Refunds +50 Sun, shoots faster when zombie is near, SPUDOW!
-    SunMine          = 21, // Sunflower + PotatoMine  -> Fast golden mine, explodes & rains +75 Sun!
-    GiantWallNut     = 22, // WallNut + WallNut       -> Bowling Giant Wall-nut rolls down lane crushing ALL zombies!
-
-    // Tier 2/3 Upgraded & Super Chain Fusions (23..27) - Authentic PvZ: Fusion Chains!
-    CherryBomber     = 23, // Cherry-shooter + CherryBomb  -> SUPER: 3x3 blast on fuse + lobs 145 dmg Mega-Cherries!
-    GatlingCherry    = 24, // GatlingPea + CherryBomb      -> UPGRADED: Fires 4 explosive Cherry bullets per volley!
-    GatlingSnowPea   = 25, // GatlingPea + SnowPea         -> UPGRADED: Fires 4 freezing Frost Peas per volley!
-    GatlingBlaze     = 26, // GatlingPea + Jalapeno        -> UPGRADED: Fires 4 blazing Fire Peas per volley!
-    DoubleSunshooter = 27  // Sunshooter + Sunflower       -> UPGRADED: Fires 2x Sun-Peas + generates +50 Sun!
+    // Authentic PvZ Fusion Hybrids (8..36) - 29 Fusions!
+    Repeater         = 8,  // Peashooter + Peashooter -> 2x rapid peas!
+    SnowPea          = 9,  // Peashooter + IceShroom  -> Fires frost peas (22 dmg + 50% chill slow)!
+    TwinSunflower    = 10, // Sunflower + Sunflower   -> 2x Sun (+50 Sun)!
+    PeaSunflower     = 11, // Peashooter + Sunflower  -> Sunshooter: Fires Sun-Peas + makes Sun!
+    PeaNut           = 12, // Peashooter + WallNut    -> Piercing Peas + 440 HP wall!
+    GatlingPea       = 13, // Repeater + Pea/Repeater -> Upgraded: 4-pea machine gun volley!
+    SnowRepeater     = 14, // SnowPea + Pea / Repeater + IceShroom -> Upgraded: 2x rapid frost peas!
+    CherryPeashooter = 15, // Peashooter + CherryBomb -> Cherry-shooter: Explosive Cherry bullets!
+    FlamePeashooter  = 16, // Peashooter + Jalapeno   -> Blaze Pea: Fire surge on fuse + Fireballs!
+    SunNut           = 17, // WallNut + Sunflower     -> Sun-nut: 440 HP wall makes Sun & drops Sun on bite!
+    FrostNut         = 18, // WallNut + IceShroom/SnowPea -> Frost-nut: 460 HP ice wall chills biters + fires ice!
+    CherryNut        = 19, // WallNut + CherryBomb    -> Cherry-nut: Blast on fuse + 460 HP + 3x3 KABOOM on break!
+    JalapenoNut      = 20, // WallNut + Jalapeno      -> Flame-nut: 460 HP burns full row on break!
+    PotatoNut        = 21, // WallNut + PotatoMine    -> Mine-nut: 440 HP periodic SPUDOW knockback!
+    PotatoShooter    = 22, // Peashooter + PotatoMine -> Refunds +50 Sun, shoots faster when zombie is near, SPUDOW!
+    SunMine          = 23, // Sunflower + PotatoMine  -> Fast golden mine, explodes & rains +75 Sun!
+    GiantWallNut     = 24, // WallNut + WallNut       -> Bowling Giant Wall-nut rolls down lane crushing ALL zombies!
+    CherryBomber     = 25, // Cherry-shooter + CherryBomb -> SUPER: 3x3 blast on fuse + lobs 145 dmg Mega-Cherries!
+    GatlingCherry    = 26, // GatlingPea + CherryBomb     -> UPGRADED: Fires 4 explosive Cherry bullets per volley!
+    GatlingSnowPea   = 27, // GatlingPea + IceShroom/SnowPea -> UPGRADED: Fires 4 freezing Frost Peas per volley!
+    GatlingBlaze     = 28, // GatlingPea + Jalapeno       -> UPGRADED: Fires 4 blazing Fire Peas per volley!
+    DoubleSunshooter = 29, // Sunshooter + Sunflower      -> UPGRADED: Fires 2x Sun-Peas + generates +50 Sun!
+    FrostFirePea     = 30, // BlazePea + IceShroom / SnowPea + Jalapeno -> SUPER: Thermal Shock ice/fire splash + chill!
+    FrostSunflower   = 31, // Sunflower + IceShroom       -> Common: +25 Sun + periodic chill aura!
+    PeaChomper       = 32, // Chomper + Peashooter        -> Common: Devours zombie & shoots peas while chewing!
+    NutChomper       = 33, // Chomper + WallNut           -> Common: 520 HP tank chomper heals +100 HP per chew!
+    SunChomper       = 34, // Chomper + Sunflower         -> Common: Devours zombie & harvests +75 Sun!
+    FrostChomper     = 35, // Chomper + IceShroom         -> Common: Devours zombie + icy frost breath!
+    CherryChomper    = 36  // Chomper + CherryBomb        -> SUPER: Devours zombie then spits 110 dmg Cherry bomb!
 };
 
 struct PlantSpec {
@@ -189,6 +196,8 @@ struct PlantEntity {
     bool onLilyPad = false;   // Auto-placed Lily Pad on left 4-col swimming pool
     bool onFlowerPot = false; // Auto-placed Flower Pot on Roof biome
     float rollingX = 0.0f;    // Non-zero when GiantWallNut is bowling down its lane!
+    float chewTimer = 0.0f;   // Non-zero when Chomper family is chewing a devoured zombie!
+    int altShotToggle = 0;    // FrostFirePea alternating Ice/Fire shot counter
 
     // Cosmetic HD animation state (zero gameplay impact)
     float shootRecoilTimer = 0.0f; // Squash/stretch cheek puff & kickback on shot/sun emit
@@ -221,6 +230,7 @@ struct ZombieEntity {
     float biteDps = 22.0f;
     float radius = 20.0f;
     float chillTimer = 0.0f;
+    float freezeTimer = 0.0f; // Solid ice block freeze from IceShroom / FrostChomper!
     float knockbackVelX = 0.0f;
     float hitFlash = 0.0f;
     float animPhase = 0.0f;
@@ -242,14 +252,15 @@ int GetZombieArmorStage(ZombieType type, float hpRatio);
 enum class ProjKind {
     Pea,
     FrostPea,
-    CherryPea,   // Fusion: Explosive Cherry Bullet (AOE splash!)
-    FirePea,     // Fusion: Blazing Jalapeno Fireball (high dmg + melts fog!)
-    SunPea,      // Fusion: Radiant Golden Sun-Pea (Sunshooter / DoubleSunshooter!)
-    PiercingPea, // Fusion: Armored Pea-nut piercing bolt!
-    PotatoPuff,  // Fusion: Rapid Potato-shooter puff!
-    MegaCherry,  // Super Fusion: Giant 145-dmg Cherry-bomber explosive mortar!
-    Acorn,       // Tupi active ranged bonus
-    Carrot       // Rara active ranged shot (slight chill!)
+    CherryPea,    // Fusion: Explosive Cherry Bullet (AOE splash!)
+    FirePea,      // Fusion: Blazing Jalapeno Fireball (high dmg + melts fog!)
+    SunPea,       // Fusion: Radiant Golden Sun-Pea (Sunshooter / DoubleSunshooter!)
+    PiercingPea,  // Fusion: Armored Pea-nut piercing bolt!
+    PotatoPuff,   // Fusion: Rapid Potato-shooter puff!
+    MegaCherry,   // Super Fusion: Giant 145-dmg Cherry-bomber explosive mortar!
+    FrostFirePea, // Super Fusion: Thermal Shock ice/fire orb (85 dmg splash + chill!)
+    Acorn,        // Tupi active ranged bonus
+    Carrot        // Rara active ranged shot (slight chill!)
 };
 
 struct LawnProjectile {
@@ -364,6 +375,8 @@ enum class ZombieEventType {
     CherryExploded,
     PotatoExploded,
     JalapenoBurned,
+    IceShroomFrozen,
+    ChomperDevoured,
     PeaFired,
     HeroAttacked,
     ZombieHit,
@@ -481,6 +494,7 @@ private:
     void DetonateCherryBomb(const PlantEntity& bomb);
     void DetonatePotatoMine(const PlantEntity& mine);
     void DetonateJalapeno(const PlantEntity& pepper);
+    void DetonateIceShroom(const PlantEntity& shroom);
     void UpdateZombies(float dt);
     void UpdateProjectiles(float dt);
     void UpdateSuns(float dt);

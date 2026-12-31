@@ -195,13 +195,13 @@ void ZombieScene::QuickOpenSurvivalSelect() {
 void ZombieScene::QuickOpenAlmanac(int tab) {
     uiState_ = UiState::Almanac;
     almanacTab_ = std::clamp(tab, 0, 2);
-    almanacSel_ = (almanacTab_ == 1) ? 15 : 0; // Highlight SUPER FUSION Cherry-bomber (index 15 -> PlantType 23) on Fusion tab!
+    almanacSel_ = (almanacTab_ == 1) ? 22 : 0; // Highlight SUPER FUSION Frost-Fire Pea (index 22 -> PlantType 30) on Fusion tab!
     menuGuard_ = 0.0f;
 }
 
 void ZombieScene::QuickShowcaseAllPlants(bool fusionShowcase) {
     if (!fusionShowcase) {
-        // Showcase 0: All 8 Classic Base Plants + Wall-Nut 3 Damage Stages + Armed/Unarmed Potato Mine + Flower Pot/Lily Pad!
+        // Showcase 0: All 8 Pure Base Plants (with Ice-shroom & Chomper!) + Wall-Nut 3 Damage Stages + Chomper Chewing!
         StartAdventure(1);
         sim_.SetAutoSpawnEnabled(false);
         sim_.SetSun(2500);
@@ -209,11 +209,12 @@ void ZombieScene::QuickShowcaseAllPlants(bool fusionShowcase) {
             sim_.GetHeroMutable(PlayerId::Tupi).seedCooldowns.fill(0.0f);
             sim_.TryPlantAt(PlayerId::Tupi, pt, r, c);
         };
-        // Row 0: Sunflower (charging Sun), Peashooter, SnowPea, Repeater
+        // Row 0: Sunflower (charging Sun), Peashooter, IceShroom, Chomper (ready) & Chomper (chewing!)
         placeBase(0, 1, PlantType::Sunflower);
         placeBase(0, 2, PlantType::Peashooter);
-        placeBase(0, 3, PlantType::SnowPea);
-        placeBase(0, 4, PlantType::Repeater);
+        placeBase(0, 3, PlantType::IceShroom);
+        placeBase(0, 4, PlantType::Chomper);
+        placeBase(0, 5, PlantType::Chomper);
         // Row 1: Wall-Nut 3 Damage Stages side-by-side (100%, 52%, 22% HP)!
         placeBase(1, 2, PlantType::WallNut);
         placeBase(1, 3, PlantType::WallNut);
@@ -223,15 +224,17 @@ void ZombieScene::QuickShowcaseAllPlants(bool fusionShowcase) {
         placeBase(2, 2, PlantType::Jalapeno);
         placeBase(2, 3, PlantType::PotatoMine);
         placeBase(2, 4, PlantType::PotatoMine);
-        // Row 3: Sunflower on Flower Pot + SnowPea on Lily Pad preview!
+        // Row 3: Sunflower on Flower Pot + Peashooter on Lily Pad preview!
         placeBase(3, 2, PlantType::Sunflower);
-        placeBase(3, 3, PlantType::SnowPea);
+        placeBase(3, 3, PlantType::Peashooter);
         sim_.SetSun(500);
 
         for (auto& pl : sim_.GetPlantsMutable()) {
             pl.spawnPopTimer = 0.0f;
             if (pl.row == 0 && pl.col == 1) pl.sunChargeGlow = 0.85f;
             if (pl.row == 0 && pl.col == 2) pl.shootRecoilTimer = 0.14f;
+            if (pl.row == 0 && pl.col == 3) pl.actionTimer = 99.0f; // Pause Ice-shroom fuse for gallery!
+            if (pl.row == 0 && pl.col == 5) pl.chewTimer = 8.0f;    // Chewing animation preview!
             if (pl.row == 1 && pl.col == 3) pl.hp = pl.maxHp * 0.52f; // Stage 2 cracks + bandage!
             if (pl.row == 1 && pl.col == 4) pl.hp = pl.maxHp * 0.22f; // Stage 3 bite + tears!
             if (pl.row == 2 && (pl.col == 1 || pl.col == 2)) pl.actionTimer = 99.0f; // Pause fuse for gallery inspection!
@@ -240,11 +243,13 @@ void ZombieScene::QuickShowcaseAllPlants(bool fusionShowcase) {
             if (pl.row == 3 && pl.col == 2) { pl.onFlowerPot = true; }
             if (pl.row == 3 && pl.col == 3) { pl.onLilyPad = true; }
         }
-        sim_.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 1);
+        // Position Tupi over Peashooter with IceShroom selected to show Live Fusion Preview & +F badges!
+        sim_.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(0, 2);
+        sim_.GetHeroMutable(PlayerId::Tupi).selectedPlant = static_cast<int>(PlantType::IceShroom);
         sim_.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 2);
         waveBannerTimer_ = 0.0f;
     } else {
-        // Showcase 1: All 20 Authentic PvZ: Fusion Hybrids (Common + Upgraded + Super Chain Fusions)!
+        // Showcase 1: Authentic PvZ: Fusion Hybrids (including Repeater, SnowPea, FrostFirePea, FrostSunflower & 5 Chomper Fusions!)
         StartAdventure(21);
         sim_.SetAutoSpawnEnabled(false);
         sim_.SetSun(9999);
@@ -258,29 +263,34 @@ void ZombieScene::QuickShowcaseAllPlants(bool fusionShowcase) {
                 sim_.TryPlantAt(PlayerId::Tupi, c3, r, c);
             }
         };
-        // Row 0 (Sun & Peashooter Common + Upgraded): TwinSunflower, Sunshooter, DoubleSunshooter, GatlingPea
-        placeChain(0, 1, PlantType::Sunflower, PlantType::Sunflower);
-        placeChain(0, 2, PlantType::Peashooter, PlantType::Sunflower);
-        placeChain(0, 4, PlantType::Peashooter, PlantType::Sunflower, PlantType::Sunflower, true); // DoubleSunshooter!
-        placeChain(0, 5, PlantType::Repeater, PlantType::Repeater);                               // GatlingPea!
-        // Row 1 (Elemental Upgraded & Super Chain Fusions!): CherryBomber, GatlingCherry, GatlingSnowPea, GatlingBlaze
-        placeChain(1, 1, PlantType::Peashooter, PlantType::CherryBomb, PlantType::CherryBomb, true); // SUPER Cherry-bomber!
-        placeChain(1, 2, PlantType::Peashooter, PlantType::CherryBomb, PlantType::Repeater, true);   // Gatling Cherry!
-        placeChain(1, 4, PlantType::SnowPea, PlantType::Repeater, PlantType::Repeater, true);        // Gatling Snow Pea!
-        placeChain(1, 5, PlantType::Peashooter, PlantType::Jalapeno, PlantType::Repeater, true);     // Gatling Blaze!
-        // Row 2 (Common Shooters & Mines): CherryPeashooter, BlazePea, SnowRepeater, PotatoShooter, SunMine
-        placeChain(2, 1, PlantType::Peashooter, PlantType::CherryBomb);
-        placeChain(2, 2, PlantType::Peashooter, PlantType::Jalapeno);
-        placeChain(2, 4, PlantType::SnowPea, PlantType::Repeater);
-        placeChain(2, 5, PlantType::Peashooter, PlantType::PotatoMine); // Potato-shooter!
-        placeChain(2, 6, PlantType::Sunflower, PlantType::PotatoMine);  // Sun Mine!
-        // Row 3 (Wall-Nut Common Fusions): PeaNut, SunNut, FrostNut, CherryNut, FlameNut, MineNut
+        // Row 0: Repeater, SnowPea, GatlingPea, SnowRepeater, GatlingSnowPea, FrostFirePea!
+        placeChain(0, 1, PlantType::Peashooter, PlantType::Peashooter);                                // Repeater!
+        placeChain(0, 2, PlantType::Peashooter, PlantType::IceShroom);                                 // Snow Pea!
+        placeChain(0, 3, PlantType::Peashooter, PlantType::Peashooter, PlantType::Peashooter, true);   // Gatling Pea!
+        placeChain(0, 4, PlantType::Peashooter, PlantType::IceShroom, PlantType::Peashooter, true);    // Snow Repeater!
+        placeChain(0, 5, PlantType::Peashooter, PlantType::Jalapeno, PlantType::IceShroom, true);      // SUPER Frost-Fire Pea!
+        placeChain(0, 6, PlantType::Sunflower, PlantType::IceShroom);                                  // Frost Sunflower!
+        // Row 1: CherryBomber, GatlingCherry, GatlingBlaze, DoubleSunshooter, TwinSunflower
+        placeChain(1, 1, PlantType::Peashooter, PlantType::CherryBomb, PlantType::CherryBomb, true);   // SUPER Cherry-bomber!
+        placeChain(1, 2, PlantType::Peashooter, PlantType::CherryBomb);                                // Cherry-shooter!
+        placeChain(1, 3, PlantType::Peashooter, PlantType::Jalapeno);                                  // Blaze Pea!
+        placeChain(1, 4, PlantType::Peashooter, PlantType::Sunflower, PlantType::Sunflower, true);     // DoubleSunshooter!
+        placeChain(1, 5, PlantType::Sunflower, PlantType::Sunflower);                                  // TwinSunflower!
+        placeChain(1, 6, PlantType::Peashooter, PlantType::PotatoMine);                                // Potato-shooter!
+        // Row 2: All 5 Chomper Fusions side-by-side!
+        placeChain(2, 1, PlantType::Chomper, PlantType::Peashooter);                                   // Pea-Chomper!
+        placeChain(2, 2, PlantType::Chomper, PlantType::WallNut);                                      // Nut-Chomper!
+        placeChain(2, 3, PlantType::Chomper, PlantType::Sunflower);                                    // Sun-Chomper!
+        placeChain(2, 4, PlantType::Chomper, PlantType::IceShroom);                                    // Frost-Chomper!
+        placeChain(2, 5, PlantType::Chomper, PlantType::CherryBomb);                                   // SUPER Cherry-Chomper!
+        placeChain(2, 6, PlantType::Sunflower, PlantType::PotatoMine);                                 // Sun Mine!
+        // Row 3: Wall-Nut Common Fusions: PeaNut, SunNut, FrostNut, CherryNut, FlameNut, MineNut
         placeChain(3, 1, PlantType::WallNut, PlantType::Peashooter);
         placeChain(3, 2, PlantType::WallNut, PlantType::Sunflower);
-        placeChain(3, 4, PlantType::WallNut, PlantType::SnowPea);
-        placeChain(3, 5, PlantType::WallNut, PlantType::CherryBomb);
-        placeChain(3, 6, PlantType::WallNut, PlantType::Jalapeno);
-        placeChain(3, 7, PlantType::WallNut, PlantType::PotatoMine);
+        placeChain(3, 3, PlantType::WallNut, PlantType::IceShroom);
+        placeChain(3, 4, PlantType::WallNut, PlantType::CherryBomb);
+        placeChain(3, 5, PlantType::WallNut, PlantType::Jalapeno);
+        placeChain(3, 6, PlantType::WallNut, PlantType::PotatoMine);
         // Row 4: Rolling Bowling Giant Wall-nut in col 4!
         placeChain(4, 4, PlantType::WallNut, PlantType::WallNut);
         sim_.SetSun(950);
@@ -353,30 +363,43 @@ void ZombieScene::QuickShowcaseAllZombies() {
 }
 
 void ZombieScene::QuickShowcaseVfx() {
-    // World 1-1 Day Backyard: Showcase ALL Fase 5 VFX, Projectiles, Explosions & God Rays!
+    // World 1-1 Day Backyard: Showcase ALL Fase 5 VFX, Frost-Fire Pea, Ice-Shroom Freeze & Chomper!
     StartAdventure(1);
     sim_.SetAutoSpawnEnabled(false);
     sim_.SetSun(2400);
 
-    // Plant elemental shooters so live SunPea, FrostPea, FirePea & PiercingPea fire across the lawn!
-    auto place = [&](int r, int c, PlantType a, bool fuse = false, PlantType b = PlantType::Sunflower) {
+    // Plant elemental fusion shooters so live SunPea, FrostPea, FrostFirePea & PiercingPea fire across the lawn!
+    auto place = [&](int r, int c, PlantType a, bool fuse = false, PlantType b = PlantType::Sunflower,
+                     bool fuse3 = false, PlantType c3 = PlantType::Sunflower) {
         sim_.GetHeroMutable(PlayerId::Tupi).seedCooldowns.fill(0.0f);
         sim_.GetHeroMutable(PlayerId::Rara).seedCooldowns.fill(0.0f);
         sim_.TryPlantAt(PlayerId::Tupi, a, r, c);
         if (fuse) sim_.TryPlantAt(PlayerId::Rara, b, r, c);
+        if (fuse3) {
+            sim_.GetHeroMutable(PlayerId::Tupi).seedCooldowns.fill(0.0f);
+            sim_.TryPlantAt(PlayerId::Tupi, c3, r, c);
+        }
     };
-    place(0, 1, PlantType::Peashooter, true, PlantType::Sunflower);   // SunPea!
-    place(1, 1, PlantType::SnowPea);                                  // FrostPea!
-    place(2, 1, PlantType::Peashooter, true, PlantType::Jalapeno);    // FirePea!
-    place(3, 1, PlantType::Peashooter, true, PlantType::WallNut);     // PiercingPea!
+    place(0, 1, PlantType::Peashooter, true, PlantType::Sunflower);                       // SunPea!
+    place(1, 1, PlantType::Peashooter, true, PlantType::IceShroom);                       // SnowPea!
+    place(2, 1, PlantType::Peashooter, true, PlantType::Jalapeno, true, PlantType::IceShroom); // FrostFirePea!
+    place(3, 1, PlantType::Peashooter, true, PlantType::WallNut);                         // PiercingPea!
+    place(4, 2, PlantType::Chomper, true, PlantType::CherryBomb);                         // CherryChomper!
     sim_.SetSun(450);
 
-    // Spawn zombies on right columns so plants actively shoot!
+    // Spawn zombies on right columns so plants actively shoot + freeze one in an Ice Block!
     sim_.SpawnZombieDirect(ZombieType::Buckethead, 0, ZombieSimulation::GetCellCenter(0, 8).x);
-    sim_.SpawnZombieDirect(ZombieType::Conehead, 1, ZombieSimulation::GetCellCenter(1, 8).x);
+    sim_.SpawnZombieDirect(ZombieType::Conehead, 1, ZombieSimulation::GetCellCenter(1, 7).x);
     sim_.SpawnZombieDirect(ZombieType::Football, 2, ZombieSimulation::GetCellCenter(2, 8).x);
     sim_.SpawnZombieDirect(ZombieType::Gargantuar, 3, ZombieSimulation::GetCellCenter(3, 8).x);
     sim_.SpawnZombieDirect(ZombieType::Basic, 4, ZombieSimulation::GetCellCenter(4, 7).x);
+    // Freeze the Conehead & Gargantuar in crystal ice blocks for QA inspection!
+    for (auto& z : sim_.GetZombiesMutable()) {
+        if (z.row == 1 || z.row == 3) {
+            z.freezeTimer = 3.5f;
+            z.chillTimer = 8.0f;
+        }
+    }
 
     // Position Tupi & Rara ready to show steel shovel & leafy carrot wand!
     sim_.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(1, 4);
@@ -690,7 +713,7 @@ void ZombieScene::UpdateAlmanac(const InputManager& input) {
 
     int maxItems = (almanacTab_ == 0) ? PLANT_COUNT
                  : ((almanacTab_ == 1) ? (TOTAL_PLANT_TYPES - PLANT_COUNT) : ZOMBIE_TYPE_COUNT);
-    int cols = (almanacTab_ == 1) ? 4 : 2;
+    int cols = (almanacTab_ == 1) ? 5 : 2;
     int prev = almanacSel_;
     if (input.IsAnyLeftPressed())  almanacSel_ = (almanacSel_ + maxItems - 1) % maxItems;
     if (input.IsAnyRightPressed()) almanacSel_ = (almanacSel_ + 1) % maxItems;
@@ -701,7 +724,7 @@ void ZombieScene::UpdateAlmanac(const InputManager& input) {
         int col = i % cols;
         int row = i / cols;
         Rectangle card = (almanacTab_ == 1)
-            ? Rectangle{54.0f + col * 131.0f, 158.0f + row * 99.0f, 123.0f, 91.0f}
+            ? Rectangle{52.0f + col * 104.0f, 158.0f + row * 82.0f, 98.0f, 76.0f}
             : Rectangle{72.0f + col * 244.0f, 162.0f + row * 124.0f, 228.0f, 112.0f};
         if (input.IsMouseMoved() && input.IsMouseHovered(card)) almanacSel_ = i;
         if (input.IsMouseClicked(card)) almanacSel_ = i;
@@ -712,6 +735,7 @@ void ZombieScene::UpdateAlmanac(const InputManager& input) {
 void ZombieScene::Update(float dt, const InputManager& input, SceneManager& manager) {
     visualTime_ += dt;
     particles_.Update(dt);
+    iceFlashTimer_ = std::max(0.0f, iceFlashTimer_ - dt);
 
     if (uiState_ != UiState::Playing) {
         if (menuGuard_ > 0.0f) {
@@ -967,6 +991,38 @@ void ZombieScene::ProcessSimEvents(SceneManager& manager) {
                 break;
             }
 
+            case ZombieEventType::IceShroomFrozen: {
+                iceFlashTimer_ = 0.72f;
+                particles_.EmitBurst(ev.pos, {118, 224, 255, 255}, 34, 65.0f, 240.0f, 4.0f, 9.5f, 0.75f, ParticleShape::Star);
+                particles_.EmitBurst(ev.pos, {226, 250, 255, 255}, 24, 45.0f, 180.0f, 3.0f, 7.0f, 0.65f, ParticleShape::Circle);
+                particles_.EmitRing(ev.pos, {144, 236, 255, 255}, 22.0f, 260.0f, 0.60f);
+                for (const auto& z : sim_.GetZombies()) {
+                    particles_.EmitBurst({z.x, z.y - 12.0f}, {168, 238, 255, 255}, 8, 25.0f, 95.0f, 3.0f, 6.0f, 0.55f, ParticleShape::Square);
+                }
+                AudioManager::PlaySfx(SfxType::BarnImpact);
+                shakeTimer_ = 0.24f;
+                shakeIntensity_ = 6.0f;
+                FloatingText ft;
+                ft.pos = {LAWN_LEFT + COLS * CELL_W * 0.5f, LAWN_TOP + ROWS * CELL_H * 0.42f};
+                ft.text = "JAMUR ES! SEMUA ZOMBIE BEKU!!";
+                ft.color = {164, 242, 255, 255};
+                ft.fontSize = 24;
+                ft.maxLife = 1.25f;
+                ft.life = ft.maxLife;
+                floatingTexts_.push_back(ft);
+                break;
+            }
+
+            case ZombieEventType::ChomperDevoured: {
+                const auto& cSpec = GetPlantSpec(static_cast<PlantType>(ev.value));
+                particles_.EmitBurst(ev.pos, cSpec.accentColor, 16, 40.0f, 145.0f, 3.5f, 7.5f, 0.45f, ParticleShape::Circle);
+                particles_.EmitBurst(ev.pos, WHITE, 8, 30.0f, 110.0f, 2.5f, 5.0f, 0.35f, ParticleShape::Star);
+                floatingTexts_.push_back({{ev.pos.x, ev.pos.y - 26.0f}, {0.0f, -44.0f},
+                                          "CHOMP!!", cSpec.accentColor, 18, 0.85f, 0.85f});
+                AudioManager::PlaySfx(SfxType::EnemyPop);
+                break;
+            }
+
             case ZombieEventType::PeaFired:
                 AudioManager::PlaySfx(SfxType::LaserPew);
                 break;
@@ -1218,6 +1274,11 @@ void ZombieScene::Draw(const InputManager& input) const {
     particles_.Draw();
     DrawFloatingTexts();
     rlPopMatrix();
+
+    if (iceFlashTimer_ > 0.0f) {
+        float fa = std::clamp(iceFlashTimer_ / 0.72f, 0.0f, 1.0f);
+        DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ColorAlpha({148, 232, 255, 255}, fa * 0.28f));
+    }
 
     DrawHUD(input);
 
@@ -1618,7 +1679,7 @@ void ZombieScene::DrawAlmanac(const InputManager& input) const {
     Rectangle tab1{495.0f, 94.0f, 290.0f, 46.0f};
     Rectangle tab2{820.0f, 94.0f, 290.0f, 46.0f};
     UIHelper::DrawMenuButton(tab0, "TANAMAN DASAR (8)", almanacTab_ == 0, Palette::UI_GREEN, visualTime_);
-    UIHelper::DrawMenuButton(tab1, "PVZ FUSION (20)", almanacTab_ == 1, Palette::UI_GOLD, visualTime_);
+    UIHelper::DrawMenuButton(tab1, "PVZ FUSION (29)", almanacTab_ == 1, Palette::UI_GOLD, visualTime_);
     UIHelper::DrawMenuButton(tab2, "ZOMBIE & BOSS (7)", almanacTab_ == 2, Palette::UI_RED, visualTime_);
 
     // Open Leather-Bound Gardener's Field Journal with Cream Parchment Pages & Red Silk Ribbon!
@@ -1646,12 +1707,12 @@ void ZombieScene::DrawAlmanac(const InputManager& input) const {
     // Left Parchment Page: Cards Grid (exact hitboxes preserved!)
     int maxItems = (almanacTab_ == 0) ? PLANT_COUNT
                  : ((almanacTab_ == 1) ? (TOTAL_PLANT_TYPES - PLANT_COUNT) : ZOMBIE_TYPE_COUNT);
-    int cols = (almanacTab_ == 1) ? 4 : 2;
+    int cols = (almanacTab_ == 1) ? 5 : 2;
     for (int i = 0; i < maxItems; ++i) {
         int col = i % cols;
         int row = i / cols;
         Rectangle card = (almanacTab_ == 1)
-            ? Rectangle{54.0f + col * 131.0f, 158.0f + row * 99.0f, 123.0f, 91.0f}
+            ? Rectangle{52.0f + col * 104.0f, 158.0f + row * 82.0f, 98.0f, 76.0f}
             : Rectangle{72.0f + col * 244.0f, 162.0f + row * 124.0f, 228.0f, 112.0f};
         bool sel = (almanacSel_ == i);
         Color cardBorder = {152, 122, 84, 255};
@@ -1674,11 +1735,11 @@ void ZombieScene::DrawAlmanac(const InputManager& input) const {
             UIHelper::DrawTextSmooth(cBuf, static_cast<int>(card.x + 92.0f), static_cast<int>(card.y + 56.0f), 14, {178, 108, 16, 255});
         } else if (almanacTab_ == 1) {
             const auto& sp = GetPlantSpec(static_cast<PlantType>(PLANT_COUNT + i));
-            DrawPlantArt(sp.type, {card.x + card.width * 0.5f, card.y + 38.0f}, 0.66f, visualTime_ * 2.8f + i, 1.0f, true);
+            DrawPlantArt(sp.type, {card.x + card.width * 0.5f, card.y + 32.0f}, 0.56f, visualTime_ * 2.8f + i, 1.0f, true);
             UIHelper::DrawCenteredText(sp.shortName, static_cast<int>(card.x + card.width * 0.5f),
-                                       static_cast<int>(card.y + 68.0f), 11, sel ? Color{154, 72, 16, 255} : Color{52, 34, 18, 255});
+                                       static_cast<int>(card.y + 57.0f), 10, sel ? Color{154, 72, 16, 255} : Color{52, 34, 18, 255});
             if (sp.tier == FusionTier::Super || sp.tier == FusionTier::Upgraded) {
-                DrawCircleV({card.x + card.width - 10.0f, card.y + 10.0f}, 4.5f, getTierColor(sp.tier));
+                DrawCircleV({card.x + card.width - 8.5f, card.y + 8.5f}, 4.0f, getTierColor(sp.tier));
             }
         } else {
             const auto& zs = GetZombieInfoSpec(static_cast<ZombieType>(i));
@@ -1737,7 +1798,7 @@ void ZombieScene::DrawAlmanac(const InputManager& input) const {
                                        static_cast<int>(tbl.x + tbl.width * 0.5f), static_cast<int>(tbl.y + 96.0f),
                                        12, {78, 56, 36, 255});
         } else {
-            UIHelper::DrawCenteredText("Tipe: Tanaman Dasar Klasik (Bisa digabung ke 20 PvZ Fusion!)",
+            UIHelper::DrawCenteredText("Tipe: Tanaman Dasar Murni (Bisa digabung ke 29 PvZ Fusion!)",
                                        static_cast<int>(tbl.x + tbl.width * 0.5f), static_cast<int>(tbl.y + 55.0f),
                                        13, {86, 60, 34, 255});
             UIHelper::DrawCenteredText("Tekan Q/E atau L1/R1 saat bermain untuk memilih kartu bibit.",
@@ -1822,6 +1883,15 @@ void ZombieScene::DrawTileCursors() const {
             Vector2 c = ZombieSimulation::GetCellCenter(h.hoverRow, h.hoverCol);
             if (canFuse) {
                 DrawCircleV(c, 26.0f, ColorAlpha(Palette::UI_GOLD, 0.28f));
+                const auto& fSpec = GetPlantSpec(fusedResult);
+                char fuseLbl[64];
+                std::snprintf(fuseLbl, sizeof(fuseLbl), "[F] FUSION -> %s!", fSpec.shortName);
+                int tw = MeasureText(fuseLbl, 12);
+                float pillW = std::max(122.0f, static_cast<float>(tw) + 18.0f);
+                Rectangle pill{c.x - pillW * 0.5f, cell.y - 22.0f, pillW, 20.0f};
+                DrawRectangleRounded(pill, 0.45f, 6, ColorAlpha({32, 22, 12, 255}, 0.92f));
+                DrawRectangleRoundedLinesEx(pill, 0.45f, 6, 1.8f, Palette::UI_GOLD);
+                UIHelper::DrawCenteredText(fuseLbl, static_cast<int>(c.x), static_cast<int>(pill.y + 4.0f), 12, Palette::UI_GOLD);
             } else if (existing == nullptr) {
                 DrawCircleV(c, 22.0f, ColorAlpha(GetPlantSpec(incoming).accentColor, 0.20f));
                 DrawPlantArt(incoming, c, 0.65f, visualTime_ * 2.5f, 1.0f, true);
@@ -1888,10 +1958,12 @@ void ZombieScene::DrawPlants() const {
         pr.sunGlow = pl.sunChargeGlow;
         pr.hurtFlash = pl.hurtFlash;
         pr.blinkSeed = pl.blinkSeed;
+        pr.isChewing = (pl.chewTimer > 0.0f);
         pr.isPreview = false;
         ZombiePlantArt::DrawPlant(pr);
 
-        if (!isRolling && pl.hp < pl.maxHp && pl.type != PlantType::CherryBomb && pl.type != PlantType::Jalapeno) {
+        if (!isRolling && pl.hp < pl.maxHp && pl.type != PlantType::CherryBomb &&
+            pl.type != PlantType::Jalapeno && pl.type != PlantType::IceShroom) {
             Vector2 barBase = ZombieSimulation::GetCellCenter(pl.row, pl.col);
             Rectangle hpBg{barBase.x - 24.0f, barBase.y + 32.0f, 48.0f, 6.0f};
             DrawRectangleRounded(hpBg, 0.5f, 4, Palette::INK);
@@ -2235,6 +2307,24 @@ void ZombieScene::DrawProjectiles() const {
                 DrawCircleV({p.pos.x - 6.5f, p.pos.y - p.radius - 8.0f}, 4.4f, {255, 228, 74, 255});
                 break;
             }
+            case ProjKind::FrostFirePea: {
+                // SUPER FUSION: Thermal Shock dual-tone ice/fire orb!
+                DrawVfxTri({p.pos.x - p.radius - 26.0f, p.pos.y - 3.0f},
+                           {p.pos.x - 2.0f, p.pos.y - p.radius * 0.9f},
+                           {p.pos.x - 2.0f, p.pos.y},
+                           ColorAlpha({82, 224, 255, 255}, 0.65f));
+                DrawVfxTri({p.pos.x - p.radius - 26.0f, p.pos.y + 3.0f},
+                           {p.pos.x - 2.0f, p.pos.y},
+                           {p.pos.x - 2.0f, p.pos.y + p.radius * 0.9f},
+                           ColorAlpha({255, 114, 38, 255}, 0.65f));
+                DrawCircleGradient(static_cast<int>(p.pos.x), static_cast<int>(p.pos.y), p.radius + 14.0f,
+                                   ColorAlpha({182, 118, 255, 255}, 0.50f), ColorAlpha({182, 118, 255, 255}, 0.0f));
+                DrawCircleV(p.pos, p.radius + 2.4f, Palette::INK);
+                DrawCircleV(p.pos, p.radius, {158, 92, 246, 255});
+                DrawCircleV({p.pos.x - 2.2f, p.pos.y - 2.2f}, p.radius * 0.56f, {132, 236, 255, 255});
+                DrawCircleV({p.pos.x + 2.2f, p.pos.y + 2.2f}, p.radius * 0.52f, {255, 174, 56, 255});
+                break;
+            }
             case ProjKind::Acorn: {
                 // Tupi's spinning Acorn projectile with warm motion trail!
                 DrawVfxTri({p.pos.x - 18.0f, p.pos.y}, {p.pos.x, p.pos.y - 6.0f}, {p.pos.x, p.pos.y + 6.0f},
@@ -2444,8 +2534,11 @@ void ZombieScene::DrawHUD(const InputManager& input) const {
                             p2Sel ? p2.seedCooldowns[static_cast<size_t>(i)] : 0.0f);
         float cdPct = (cd > 0.05f) ? std::clamp(cd / std::max(0.1f, spec.cooldown), 0.0f, 1.0f) : 0.0f;
 
+        bool fusionCompat = (!p1.carryingPlant && p1.dizzyTimer <= 0.0f && sim_.CanFuseAt(pt, p1.hoverRow, p1.hoverCol)) ||
+                            (!p2.carryingPlant && p2.dizzyTimer <= 0.0f && sim_.CanFuseAt(pt, p2.hoverRow, p2.hoverCol));
+
         ZombieUiArt::DrawSeedPacketCard(card, pt, spec.sunCost, spec.shortName,
-                                        affordable, p1Sel, p2Sel, cdPct, visualTime_, i);
+                                        affordable, p1Sel, p2Sel, cdPct, visualTime_, i, fusionCompat);
     }
 
     // 2.5 Classic Carved Oak Shovel Tool Slot (x=846..902) - Dig up plants for +25 Sun!

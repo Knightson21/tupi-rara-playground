@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-v2.31.1-gold?style=for-the-badge" alt="Version v2.31.1" />
+  <img src="https://img.shields.io/badge/Version-v2.32.0-gold?style=for-the-badge" alt="Version v2.32.0" />
   <img src="https://img.shields.io/badge/Platform-Windows%20x64%20%7C%20Linux-0078D6?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Raylib%205.5%20%2B%20OpenGL%203.3-orange?style=for-the-badge" alt="Engine" />
   <img src="https://img.shields.io/badge/Tests-14%2F14%20CTest%20Passing-2ea44f?style=for-the-badge" alt="Tests" />
@@ -22,16 +22,16 @@
 
 | Platform | Unduhan | Keterangan |
 | :--- | :--- | :--- |
-| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.31.1-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.31.1-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
+| **Windows 10/11 (x64) — Paket ZIP (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.32.0-Windows-x64.zip](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.32.0-Windows-x64.zip)** | Berisi `.exe` standalone, `CARA_BERMAIN.txt`, `LICENSE.txt`, & `.itch.toml` |
 | **Windows 10/11 (x64) — Langsung `.exe`** | **[TupiRaraPlayground.exe](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground.exe)** | 1 file standalone, tanpa perlu install DLL tambahan |
-| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.31.1-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.31.1-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
+| **Linux (x64) — Paket Tarball (Siap Upload itch.io)** | **[TupiRaraPlayground-v2.32.0-Linux-x64.tar.gz](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/TupiRaraPlayground-v2.32.0-Linux-x64.tar.gz)** | Binary native Linux OpenGL 3.3 + `.itch.toml` + panduan |
 | **Verifikasi SHA256** | **[SHA256SUMS.txt](https://github.com/Knightson21/tupi-rara-playground/raw/main/dist/SHA256SUMS.txt)** | Checksum resmi paket Windows & Linux |
 
 > **Zero External Files:** 100% grafik 2D hand-drawn, model 3D Anime Chibi Cel-Shaded & PBR, shader GLSL, font, dan audio/musik disintesis langsung dari kode C++17 — tinggal klik dua kali dan langsung main di **1080p 60 FPS (4× MSAA High-DPI)**!
 
 ---
 
-## Galeri Tangkapan Layar (Native 1080p — v2.31.1)
+## Galeri Tangkapan Layar (Native 1080p — v2.32.0)
 
 | Alun-Alun 4 Musim & Cuaca Real-Time (Jam Lokal PC) | Rumah Tupi & Rara — Interior 3 Ruang ala Animal Crossing |
 | :---: | :---: |
@@ -45,9 +45,9 @@
 | :---: | :---: |
 | ![Rumah Kostum 3D Anime Chibi](docs/screenshots/08_rumah_kostum.png) | ![Adu Sapi Rodeo 2.5D](docs/screenshots/10_adu_sapi_rodeo.png) |
 
-| Duel Taman 3D (Anime Chibi Cel-Shaded) | Ekspedisi LEGO 3D & Kebun Zombie PvZ Fusion |
+| Duel Taman 3D (Anime Chibi Cel-Shaded) | Kebun Zombie — Sistem Autentik PvZ Fusion (37 Tanaman) |
 | :---: | :---: |
-| ![Duel Taman 3D Chibi](docs/screenshots/07_duel_taman_3d.png) | ![Boss Golem LEGO 3D](docs/screenshots/03_lego_boss_3d.png) |
+| ![Duel Taman 3D Chibi](docs/screenshots/07_duel_taman_3d.png) | ![Kebun Zombie PvZ Fusion 37 Tanaman](docs/screenshots/09_kebun_zombie.png) |
 
 ---
 
@@ -69,8 +69,8 @@ Dari **Menu Utama**, tekan **MULAI BERMAIN** untuk langsung masuk ke **Alun-Alun
    Jendela kubah kuil dengan sinar matahari diagonal, sulur tanaman bergoyang, platform batu berlumut & berbunga, pulsa energi bergerak sepanjang kabel tombol/tuas, halo bercahaya pada Kunci/Bintang/Portal, plus hadiah `+5 Bintang Taman` per stage!
 6. **Duel Taman 3D (Anime Chibi 3D Cel-Shaded + Biomekanika Tekken + 14 Gaya & Mode Mokujin):**
    Tupi & Rara 3D hasil *2D-to-3D SDF Sculpt* ber-shader **Anime Chibi Cel-Shaded + Toon Ink Outline**, lengkap dengan biomekanika rotasi pinggul-dada, 14 kostum bela diri & gear 3D khusus, serta 3 arena 3D (*Dojo Taman*, *Atap Kastil*, *Pantai Sunset*).
-7. **Kebun Zombie (Overhaul Visual Storybook PvZ HD + 20 PvZ Fusion + 50 Level Adventure + 11 Survival!):**
-   Menu Batu Nisan, Almanak, **28 Tanaman Hand-Painted HD** (8 Dasar + 20 PvZ Fusion + fitur Angkat & Sekop), **7 Tipe Zombie + Boss Dr. Zomboss**, **50 Level Petualangan** (5 bioma termasuk Kolam Malam 4 Kolom Kiri), & **11 Mode Survival Klasik**!
+7. **Kebun Zombie (Sistem Autentik PvZ Fusion — 37 Tanaman + 50 Level Adventure + 11 Survival!):**
+   Menu Batu Nisan, Almanak 5×6, **37 Tanaman Hand-Painted HD** (**8 Tanaman Dasar Murni** termasuk **Jamur Es** beku global & **Chomper**, serta **29 Tanaman PvZ Fusion** termasuk `Repeater`, `Snow Pea`, `Frost-Fire Pea`, `Frost Sunflower`, & 5 `Chomper` Fusion, lengkap dengan **Live Fusion Preview** `+F` + fitur Angkat & Sekop!), **7 Tipe Zombie + Boss Dr. Zomboss**, **50 Level Petualangan**, & **11 Mode Survival Klasik**!
 8. **Ekspedisi LEGO (Wahana Co-op 3D Bricks — 5 Stage Ala Indiana Jones + Boss Fight Rakit!):**
    Tupi ("Indy") & Rara ("Explorer") berubah menjadi **Minifigure 3D LEGO PBR** untuk menaklukkan 5 Stage kuil & Boss Golem sambil merakit bricks!
 

@@ -1146,6 +1146,26 @@ void DrawZombossMecha(const ZombieRenderParams& p) {
     }
 }
 
+void DrawFrozenIceBlock(Vector2 pos, float s, bool isGiant, bool isBoss) {
+    float halfW = isBoss ? (54.0f * s) : (isGiant ? (34.0f * s) : (22.0f * s));
+    float topY = isBoss ? (pos.y - 102.0f * s) : (isGiant ? (pos.y - 76.0f * s) : (pos.y - 54.0f * s));
+    float botY = pos.y + (isBoss ? 22.0f * s : 16.0f * s);
+    Rectangle box{pos.x - halfW, topY, halfW * 2.0f, botY - topY};
+
+    // Translucent glacier ice block
+    DrawRectangleRounded(box, 0.14f, 6, ColorAlpha({142, 232, 255, 255}, 0.36f));
+    // Faceted diagonal sheen stripes
+    DrawLineEx({box.x + 5.0f * s, box.y + box.height * 0.28f},
+               {box.x + box.width * 0.42f, box.y + 5.0f * s}, 4.0f * s, ColorAlpha(WHITE, 0.52f));
+    DrawLineEx({box.x + box.width * 0.22f, box.y + box.height * 0.85f},
+               {box.x + box.width * 0.86f, box.y + box.height * 0.22f}, 3.0f * s, ColorAlpha({216, 250, 255, 255}, 0.42f));
+    // Crisp frosty crystal rim
+    DrawRectangleRoundedLinesEx(box, 0.14f, 6, 2.4f * s, ColorAlpha({206, 248, 255, 255}, 0.88f));
+    // Base ice shards around feet
+    DrawIceCrystal({pos.x - halfW * 0.72f, botY - 2.0f * s}, s * 1.05f, -18.0f);
+    DrawIceCrystal({pos.x + halfW * 0.68f, botY - 2.0f * s}, s * 1.0f, 16.0f);
+}
+
 } // namespace
 
 void DrawZombieDetailed(const ZombieRenderParams& p) {
@@ -1155,6 +1175,9 @@ void DrawZombieDetailed(const ZombieRenderParams& p) {
         DrawGargantuar(p);
     } else {
         DrawStandardZombie(p);
+    }
+    if (p.frozen) {
+        DrawFrozenIceBlock(p.pos, p.scale, p.type == ZombieType::Gargantuar, p.type == ZombieType::Zomboss);
     }
 }
 
@@ -1171,7 +1194,8 @@ void DrawZombie(const zombie::ZombieEntity& z, float visualTime, bool showHpBar)
     p.visualTime = visualTime;
     p.isBiting = z.isBiting;
     p.inPool = z.inPool;
-    p.chilled = (z.chillTimer > 0.0f);
+    p.chilled = (z.chillTimer > 0.0f || z.freezeTimer > 0.0f);
+    p.frozen = (z.freezeTimer > 0.0f);
     p.enraged = z.enraged;
     p.showHpBar = showHpBar;
     p.isPreview = false;

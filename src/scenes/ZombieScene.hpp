@@ -131,6 +131,7 @@ private:
     bool shovelMouseMode_ = false;
     int lastSunAmount_ = 0;
     float sunPopTimer_ = 0.0f;
+    float iceFlashTimer_ = 0.0f;
 };
 
 } // namespace trp

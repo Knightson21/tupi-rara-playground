@@ -665,6 +665,190 @@ void DrawWallNutFamily(const PlantRenderParams& pr, const NutStyle& st, float bl
     }
 }
 
+// Hand-painted Ice-shroom: glacial crystalline mushroom cap, frosty studs, snowy stem & stern brow
+void DrawIceShroom(const PlantRenderParams& pr, float blinkAmt, float hurtTint) {
+    float s = pr.scale;
+    float pulse = 1.0f + 0.05f * std::sin(pr.animPhase * 4.5f);
+    float vib = pr.isPreview ? 0.0f : (std::sin(pr.animPhase * 15.0f) * 1.1f * s);
+    Vector2 c{pr.center.x + vib, pr.center.y + 4.0f * s};
+
+    // Glacial frost aura glow
+    DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y - 4.0f * s), 34.0f * s * pulse,
+                       ColorAlpha({120, 224, 255, 255}, 0.36f), ColorAlpha({120, 224, 255, 255}, 0.0f));
+
+    // Plump snowy mushroom stem
+    Color stemBase = Mix({214, 240, 252, 255}, WHITE, hurtTint * 0.4f);
+    Color stemDark = Mix({144, 198, 228, 255}, WHITE, hurtTint * 0.4f);
+    Rectangle stem{c.x - 10.5f * s, c.y + 1.0f * s, 21.0f * s, 17.0f * s};
+    DrawRectangleRounded(stem, 0.45f, 6, stemDark);
+    DrawRectangleRounded({stem.x + 1.5f * s, stem.y, stem.width - 4.5f * s, stem.height - 2.0f * s}, 0.45f, 6, stemBase);
+    DrawRectangleRoundedLinesEx(stem, 0.45f, 6, 2.2f * s, Palette::INK);
+
+    // Glacial blue faceted mushroom dome cap
+    Vector2 capC{c.x, c.y - 7.0f * s};
+    Color capDark = Mix({44, 126, 206, 255}, WHITE, hurtTint * 0.4f);
+    Color capMid  = Mix({84, 188, 248, 255}, WHITE, hurtTint * 0.4f);
+    Color capHi   = Mix({182, 240, 255, 255}, WHITE, hurtTint * 0.4f);
+
+    DrawEllipse(static_cast<int>(capC.x), static_cast<int>(capC.y), 25.5f * s * pulse, 18.5f * s * pulse, Palette::INK);
+    DrawEllipse(static_cast<int>(capC.x), static_cast<int>(capC.y), 23.0f * s * pulse, 16.2f * s * pulse, capDark);
+    DrawEllipse(static_cast<int>(capC.x - 1.5f * s), static_cast<int>(capC.y - 1.6f * s), 20.5f * s * pulse, 13.8f * s * pulse, capMid);
+    DrawEllipse(static_cast<int>(capC.x - 6.5f * s), static_cast<int>(capC.y - 6.5f * s), 8.2f * s * pulse, 4.6f * s * pulse, capHi);
+
+    // Crystalline ice-stud spots on cap
+    DrawCircleV({capC.x - 11.5f * s, capC.y - 2.0f * s}, 4.2f * s, ColorAlpha(capHi, 0.85f));
+    DrawCircleV({capC.x + 10.5f * s, capC.y - 4.5f * s}, 3.6f * s, ColorAlpha(capHi, 0.85f));
+    DrawCircleV({capC.x + 2.5f * s, capC.y - 10.0f * s}, 3.0f * s, ColorAlpha(WHITE, 0.82f));
+
+    // Tiny icy crystal spikes sprouting from top of cap
+    DrawTri({capC.x - 3.5f * s, capC.y - 15.0f * s}, {capC.x + 3.5f * s, capC.y - 15.0f * s},
+            {capC.x, capC.y - 25.0f * s}, Palette::INK);
+    DrawTri({capC.x - 2.2f * s, capC.y - 15.2f * s}, {capC.x + 2.2f * s, capC.y - 15.2f * s},
+            {capC.x, capC.y - 23.0f * s}, capHi);
+
+    // Stern determined eyes on stem/lower cap
+    float eyeY = c.y + 4.5f * s;
+    float eyeH = std::max(1.2f * s, 3.8f * s * (1.0f - blinkAmt));
+    DrawEllipse(static_cast<int>(c.x - 5.2f * s), static_cast<int>(eyeY), 3.2f * s, eyeH, Palette::INK);
+    DrawEllipse(static_cast<int>(c.x + 5.2f * s), static_cast<int>(eyeY), 3.2f * s, eyeH, Palette::INK);
+    if (blinkAmt < 0.6f) {
+        DrawCircleV({c.x - 4.6f * s, eyeY - 0.8f * s}, 1.3f * s, {218, 248, 255, 255});
+        DrawCircleV({c.x + 5.8f * s, eyeY - 0.8f * s}, 1.3f * s, {218, 248, 255, 255});
+    }
+    // Stern V-brows + grumpy cold frown
+    DrawLineEx({c.x - 9.2f * s, eyeY - 4.8f * s}, {c.x - 1.5f * s, eyeY - 2.2f * s}, 2.4f * s, Palette::INK);
+    DrawLineEx({c.x + 9.2f * s, eyeY - 4.8f * s}, {c.x + 1.5f * s, eyeY - 2.2f * s}, 2.4f * s, Palette::INK);
+    DrawLineEx({c.x - 4.2f * s, eyeY + 6.5f * s}, {c.x + 4.2f * s, eyeY + 6.5f * s}, 2.0f * s, Palette::INK);
+}
+
+struct ChomperStyle {
+    Color headBase = {152, 68, 206, 255};
+    Color headDark = {98, 36, 146, 255};
+    Color headLight = {206, 134, 248, 255};
+    Color lipCol = {228, 122, 184, 255};
+    Color mouthDark = {94, 18, 48, 255};
+    Color spikeCol = {112, 204, 72, 255};
+    bool hasPeaCannon = false;
+    bool hasNutArmor = false;
+    bool hasSunPetals = false;
+    bool hasFrostSpikes = false;
+    bool hasCherryFuse = false;
+};
+
+void DrawChomperFamily(const PlantRenderParams& pr, const ChomperStyle& st, float hurtTint) {
+    float s = pr.scale;
+    float sway = std::sin(pr.animPhase * 2.4f) * 2.4f * s;
+    Vector2 root{pr.center.x, pr.center.y + 18.0f * s};
+    float chewWobble = pr.isChewing ? (std::sin(pr.animPhase * 9.5f) * 3.2f * s) : 0.0f;
+    Vector2 headC{pr.center.x + 3.0f * s + sway * 0.45f, pr.center.y - 6.0f * s + chewWobble * 0.35f};
+
+    // Base leaves + curved leafy stem
+    DrawStemAndBaseLeaves(root, {headC.x - 5.0f * s, headC.y + 10.0f * s}, s,
+                          {86, 188, 62, 255}, {48, 128, 42, 255},
+                          {102, 206, 72, 255}, {56, 142, 46, 255}, sway * 0.35f);
+
+    // Optional Sun-Chomper golden petal collar behind head
+    if (st.hasSunPetals) {
+        for (int p = 0; p < 10; ++p) {
+            float ang = static_cast<float>(p) * (2.0f * PI / 10.0f) + pr.animPhase * 0.4f;
+            DrawPetal(headC, ang, 14.0f * s, 10.5f * s, 4.6f * s,
+                      {255, 214, 48, 255}, {218, 152, 24, 255}, {255, 246, 162, 255}, Palette::INK, 1.4f * s);
+        }
+    }
+
+    // Optional Frost-Chomper icy aura
+    if (st.hasFrostSpikes) {
+        DrawCircleGradient(static_cast<int>(headC.x), static_cast<int>(headC.y), 30.0f * s,
+                           ColorAlpha({104, 224, 255, 255}, 0.32f), ColorAlpha({104, 224, 255, 255}, 0.0f));
+    }
+
+    // Spiky crest along back of Chomper head
+    for (int k = 0; k < 4; ++k) {
+        float ang = PI * (0.72f + k * 0.22f);
+        Vector2 b1{headC.x + std::cos(ang - 0.16f) * 14.0f * s, headC.y + std::sin(ang - 0.16f) * 13.0f * s};
+        Vector2 b2{headC.x + std::cos(ang + 0.16f) * 14.0f * s, headC.y + std::sin(ang + 0.16f) * 13.0f * s};
+        Vector2 tip{headC.x + std::cos(ang) * 24.0f * s, headC.y + std::sin(ang) * 22.0f * s};
+        DrawTri(b1, b2, tip, Palette::INK);
+        DrawTri({b1.x * 0.82f + headC.x * 0.18f, b1.y * 0.82f + headC.y * 0.18f},
+                {b2.x * 0.82f + headC.x * 0.18f, b2.y * 0.82f + headC.y * 0.18f},
+                {tip.x * 0.90f + headC.x * 0.10f, tip.y * 0.90f + headC.y * 0.10f},
+                st.hasFrostSpikes ? Color{158, 240, 255, 255} : st.spikeCol);
+    }
+
+    Color hb = Mix(st.headBase, WHITE, hurtTint * 0.45f);
+    Color hd = Mix(st.headDark, WHITE, hurtTint * 0.45f);
+    Color hl = Mix(st.headLight, WHITE, hurtTint * 0.45f);
+
+    if (pr.isChewing) {
+        // Puffed-cheek chewing state! Mouth tightly closed & bulging rhythmically
+        float puff = 1.0f + 0.11f * std::sin(pr.animPhase * 11.0f);
+        DrawEllipse(static_cast<int>(headC.x + 2.0f * s), static_cast<int>(headC.y), 21.0f * s * puff, 17.5f * s / puff, Palette::INK);
+        DrawEllipse(static_cast<int>(headC.x + 2.0f * s), static_cast<int>(headC.y), 18.8f * s * puff, 15.2f * s / puff, hd);
+        DrawEllipse(static_cast<int>(headC.x + 0.5f * s), static_cast<int>(headC.y - 1.5f * s), 16.4f * s * puff, 13.0f * s / puff, hb);
+        DrawEllipse(static_cast<int>(headC.x - 4.0f * s), static_cast<int>(headC.y - 6.0f * s), 6.5f * s, 3.6f * s, hl);
+        // Tight chewing seam + tiny sticking-out teeth
+        DrawLineEx({headC.x + 1.0f * s, headC.y + 1.0f * s}, {headC.x + 18.5f * s * puff, headC.y + 2.0f * s}, 3.2f * s, Palette::INK);
+        DrawTri({headC.x + 8.0f * s, headC.y + 1.5f * s}, {headC.x + 12.0f * s, headC.y + 1.5f * s},
+                {headC.x + 10.0f * s, headC.y + 6.5f * s}, WHITE);
+    } else {
+        // Wide-open menacing venus-flytrap jaws!
+        float jawOpen = 1.0f + 0.08f * std::sin(pr.animPhase * 4.2f);
+        // Back bulb of head
+        DrawCircleV({headC.x - 2.0f * s, headC.y}, 16.8f * s, Palette::INK);
+        DrawCircleV({headC.x - 2.0f * s, headC.y}, 14.5f * s, hd);
+        DrawCircleV({headC.x - 3.5f * s, headC.y - 1.5f * s}, 12.8f * s, hb);
+        DrawCircleV({headC.x - 7.5f * s, headC.y - 6.5f * s}, 4.8f * s, hl);
+
+        // Dark crimson mouth cavity + pink tongue
+        Vector2 topTip{headC.x + 21.0f * s, headC.y - 12.5f * s * jawOpen};
+        Vector2 botTip{headC.x + 20.5f * s, headC.y + 11.5f * s * jawOpen};
+        DrawTri({headC.x + 1.0f * s, headC.y}, topTip, botTip, st.mouthDark);
+        DrawEllipse(static_cast<int>(headC.x + 9.5f * s), static_cast<int>(headC.y + 3.0f * s), 7.5f * s, 3.6f * s, {236, 92, 134, 255});
+
+        // Upper & lower curved jaw plates
+        DrawLineEx({headC.x - 1.0f * s, headC.y - 9.5f * s}, topTip, 8.2f * s, Palette::INK);
+        DrawLineEx({headC.x - 1.0f * s, headC.y - 9.5f * s}, topTip, 5.2f * s, hb);
+        DrawLineEx({headC.x - 1.0f * s, headC.y + 8.5f * s}, botTip, 8.2f * s, Palette::INK);
+        DrawLineEx({headC.x - 1.0f * s, headC.y + 8.5f * s}, botTip, 5.2f * s, hd);
+
+        // Lip highlight rim
+        DrawLineEx({headC.x + 3.0f * s, headC.y - 9.5f * s}, topTip, 2.2f * s, st.lipCol);
+        DrawLineEx({headC.x + 3.0f * s, headC.y + 8.5f * s}, botTip, 2.2f * s, st.lipCol);
+
+        // Sharp jagged white teeth!
+        for (int t = 0; t < 3; ++t) {
+            float f = 0.25f + t * 0.28f;
+            Vector2 ut{headC.x + 1.0f * s + f * 19.0f * s, headC.y - 8.5f * s - f * 3.0f * s * jawOpen};
+            DrawTri({ut.x - 2.6f * s, ut.y}, {ut.x + 2.6f * s, ut.y}, {ut.x + 0.5f * s, ut.y + 6.8f * s}, WHITE);
+            Vector2 bt{headC.x + 1.0f * s + f * 18.5f * s, headC.y + 7.5f * s + f * 3.0f * s * jawOpen};
+            DrawTri({bt.x - 2.5f * s, bt.y}, {bt.x + 2.5f * s, bt.y}, {bt.x + 0.5f * s, bt.y - 6.4f * s}, WHITE);
+        }
+    }
+
+    // Fusion-specific headgear / attachments!
+    if (st.hasPeaCannon) {
+        // Mini Peashooter barrel mounted on crown (shoots even while chewing!)
+        Rectangle barrel{headC.x + 2.0f * s, headC.y - 21.0f * s, 16.0f * s, 9.5f * s};
+        DrawRectangleRounded(barrel, 0.40f, 4, {88, 206, 72, 255});
+        DrawRectangleRoundedLinesEx(barrel, 0.40f, 4, 2.0f * s, Palette::INK);
+        DrawEllipse(static_cast<int>(barrel.x + barrel.width), static_cast<int>(barrel.y + barrel.height * 0.5f),
+                    3.2f * s, 5.4f * s, {42, 114, 34, 255});
+    }
+    if (st.hasNutArmor) {
+        // Heavy armored walnut-shell brow plate
+        DrawEllipse(static_cast<int>(headC.x - 4.0f * s), static_cast<int>(headC.y - 12.5f * s), 13.5f * s, 6.2f * s, Palette::INK);
+        DrawEllipse(static_cast<int>(headC.x - 4.0f * s), static_cast<int>(headC.y - 12.5f * s), 11.4f * s, 4.4f * s, {206, 146, 78, 255});
+    }
+    if (st.hasCherryFuse) {
+        // Sparkling Cherry Bomb fuse on top!
+        Vector2 fuseTop{headC.x - 2.0f * s, headC.y - 25.0f * s};
+        DrawLineEx({headC.x - 3.0f * s, headC.y - 14.0f * s}, fuseTop, 3.2f * s, Palette::INK);
+        DrawLineEx({headC.x - 3.0f * s, headC.y - 14.0f * s}, fuseTop, 1.8f * s, {226, 186, 118, 255});
+        DrawCircleV(fuseTop, 4.2f * s, {255, 224, 68, 255});
+        DrawCircleV(fuseTop, 2.2f * s, WHITE);
+    }
+}
+
 } // namespace
 
 void DrawPlantShadow(Vector2 center, float scale) {
@@ -1437,6 +1621,132 @@ void DrawPlant(const PlantRenderParams& rawParams) {
             pRight.animPhase += 1.2f;
             float blink2 = ComputeBlinkAmount(pRight.animPhase, pr.blinkSeed + 2.3f);
             DrawPeaFamily(pRight, st, blink2, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::IceShroom: {
+            DrawIceShroom(pr, blinkAmt, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::Chomper: {
+            ChomperStyle st{};
+            DrawChomperFamily(pr, st, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::FrostFirePea: {
+            // SUPER FUSION: Dual-elemental Frost-Fire Pea with flame crown + ice spikes + thermal aura!
+            PeaStyle st{};
+            st.headBase = {138, 114, 244, 255};
+            st.headDark = {78, 52, 184, 255};
+            st.headLight = {222, 206, 255, 255};
+            st.rimHighlight = {255, 244, 198, 255};
+            st.snoutInside = {255, 168, 58, 255};
+            st.leafTop = {76, 196, 178, 255};
+            st.leafDark = {42, 128, 134, 255};
+            st.eyeSclera = {255, 248, 206, 255};
+            st.eyePupil = {36, 18, 72, 255};
+            st.angryBrow = true;
+            st.iceSpikes = true;
+            st.flameCrown = true;
+            st.frostMist = true;
+
+            // Swirling twin-tone thermal aura (icy cyan + fiery orange)!
+            float ang = pr.animPhase * 2.2f;
+            DrawCircleGradient(static_cast<int>(pr.center.x + std::cos(ang) * 8.0f * s),
+                               static_cast<int>(pr.center.y - 6.0f * s + std::sin(ang) * 6.0f * s), 28.0f * s,
+                               ColorAlpha({82, 220, 255, 255}, 0.36f), ColorAlpha({82, 220, 255, 255}, 0.0f));
+            DrawCircleGradient(static_cast<int>(pr.center.x - std::cos(ang) * 8.0f * s),
+                               static_cast<int>(pr.center.y - 6.0f * s - std::sin(ang) * 6.0f * s), 28.0f * s,
+                               ColorAlpha({255, 112, 38, 255}, 0.36f), ColorAlpha({255, 112, 38, 255}, 0.0f));
+            DrawPeaFamily(pr, st, blinkAmt, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::FrostSunflower: {
+            // COMMON FUSION: Glacial Sunflower emitting chill aura & golden-frost petals!
+            float sway = std::sin(pr.animPhase * 2.1f) * 2.4f * s;
+            Vector2 root{pr.center.x, pr.center.y + 18.0f * s};
+            Vector2 headC{pr.center.x + sway * 0.45f, pr.center.y - 7.0f * s};
+            DrawCircleGradient(static_cast<int>(headC.x), static_cast<int>(headC.y), 32.0f * s,
+                               ColorAlpha({118, 226, 255, 255}, 0.34f), ColorAlpha({118, 226, 255, 255}, 0.0f));
+            DrawStemAndBaseLeaves(root, {headC.x, headC.y + 12.0f * s}, s,
+                                  {72, 184, 174, 255}, {38, 122, 128, 255},
+                                  {84, 202, 198, 255}, {44, 134, 144, 255}, sway * 0.35f);
+            for (int i = 0; i < 12; ++i) {
+                float a = static_cast<float>(i) * (2.0f * PI / 12.0f) + pr.animPhase * 0.35f;
+                bool icePetal = (i % 2 == 0);
+                DrawPetal(headC, a, 12.5f * s, 11.0f * s, 4.8f * s,
+                          icePetal ? Color{118, 224, 255, 255} : Color{255, 218, 66, 255},
+                          icePetal ? Color{56, 152, 218, 255} : Color{218, 154, 28, 255},
+                          WHITE, Palette::INK, 1.5f * s);
+            }
+            DrawCircleV(headC, 12.8f * s, Palette::INK);
+            DrawCircleV(headC, 10.6f * s, {146, 98, 56, 255});
+            DrawCircleV({headC.x - 1.5f * s, headC.y - 1.5f * s}, 8.8f * s, {178, 126, 74, 255});
+            DrawCircleV({headC.x - 4.0f * s, headC.y - 2.0f * s}, 2.4f * s, Palette::INK);
+            DrawCircleV({headC.x + 4.0f * s, headC.y - 2.0f * s}, 2.4f * s, Palette::INK);
+            DrawCircleV({headC.x - 4.6f * s, headC.y - 2.8f * s}, 0.9f * s, {216, 250, 255, 255});
+            DrawCircleV({headC.x + 3.4f * s, headC.y - 2.8f * s}, 0.9f * s, {216, 250, 255, 255});
+            DrawLineEx({headC.x - 3.8f * s, headC.y + 3.6f * s}, {headC.x + 3.8f * s, headC.y + 3.6f * s}, 2.0f * s, Palette::INK);
+            break;
+        }
+
+        case zombie::PlantType::PeaChomper: {
+            ChomperStyle st{};
+            st.headBase = {112, 198, 92, 255};
+            st.headDark = {64, 142, 54, 255};
+            st.headLight = {178, 244, 146, 255};
+            st.lipCol = {196, 122, 224, 255};
+            st.hasPeaCannon = true;
+            DrawChomperFamily(pr, st, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::NutChomper: {
+            ChomperStyle st{};
+            st.headBase = {176, 118, 96, 255};
+            st.headDark = {118, 72, 54, 255};
+            st.headLight = {232, 178, 134, 255};
+            st.lipCol = {228, 176, 122, 255};
+            st.hasNutArmor = true;
+            DrawChomperFamily(pr, st, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::SunChomper: {
+            ChomperStyle st{};
+            st.headBase = {234, 174, 52, 255};
+            st.headDark = {176, 112, 26, 255};
+            st.headLight = {255, 232, 134, 255};
+            st.lipCol = {255, 218, 96, 255};
+            st.hasSunPetals = true;
+            DrawChomperFamily(pr, st, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::FrostChomper: {
+            ChomperStyle st{};
+            st.headBase = {86, 194, 244, 255};
+            st.headDark = {42, 124, 192, 255};
+            st.headLight = {194, 244, 255, 255};
+            st.lipCol = {184, 236, 255, 255};
+            st.mouthDark = {24, 56, 108, 255};
+            st.hasFrostSpikes = true;
+            DrawChomperFamily(pr, st, hurtTint);
+            break;
+        }
+
+        case zombie::PlantType::CherryChomper: {
+            ChomperStyle st{};
+            st.headBase = {216, 44, 68, 255};
+            st.headDark = {144, 20, 40, 255};
+            st.headLight = {255, 132, 146, 255};
+            st.lipCol = {255, 178, 86, 255};
+            st.mouthDark = {92, 14, 22, 255};
+            st.hasCherryFuse = true;
+            DrawChomperFamily(pr, st, hurtTint);
             break;
         }
     }

@@ -78,12 +78,16 @@ void TestSunflowerAndPeashooterKill() {
 void TestSnowPeaChillAndRepeater() {
     ZombieSimulation sim(303);
     sim.SetAutoSpawnEnabled(false);
-    sim.SetSun(600);
+    sim.SetSun(800);
 
     sim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
     sim.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 1);
 
-    Check(sim.TryPlantAt(PlayerId::Tupi, PlantType::SnowPea, 1, 0), "SnowPea planted");
+    // Authentic PvZ Fusion: Peashooter + IceShroom -> SnowPea!
+    Check(sim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 1, 0), "Base Peashooter planted at (1,0)");
+    Check(sim.TryPlantAt(PlayerId::Rara, PlantType::IceShroom, 1, 0), "Fused IceShroom -> SnowPea at (1,0)");
+    Check(sim.GetPlantAt(1, 0) != nullptr && sim.GetPlantAt(1, 0)->type == PlantType::SnowPea,
+          "Tile (1,0) transformed into SnowPea via Peashooter + IceShroom");
     sim.SpawnZombieDirect(ZombieType::Buckethead, 1, LAWN_LEFT + 3.0f * CELL_W);
 
     bool chilled = false;
@@ -96,8 +100,13 @@ void TestSnowPeaChillAndRepeater() {
     }
     Check(chilled, "SnowPea applies chill debuff to zombie");
 
-    // Repeater fires 2 peas per volley
-    Check(sim.TryPlantAt(PlayerId::Rara, PlantType::Repeater, 2, 0), "Repeater planted");
+    // Authentic PvZ Fusion: Peashooter + Peashooter -> Repeater (fires 2 peas per volley!)
+    sim.GetHeroMutable(PlayerId::Tupi).seedCooldowns.fill(0.0f);
+    sim.GetHeroMutable(PlayerId::Rara).seedCooldowns.fill(0.0f);
+    Check(sim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 2, 0), "Base Peashooter planted at (2,0)");
+    Check(sim.TryPlantAt(PlayerId::Rara, PlantType::Peashooter, 2, 0), "Stacked Peashooter -> Repeater at (2,0)");
+    Check(sim.GetPlantAt(2, 0) != nullptr && sim.GetPlantAt(2, 0)->type == PlantType::Repeater,
+          "Tile (2,0) transformed into Repeater via Peashooter + Peashooter");
     sim.SpawnZombieDirect(ZombieType::Buckethead, 2, LAWN_LEFT + 7.0f * CELL_W);
     int repeaterShots = 0;
     for (int i = 0; i < 60 * 2; ++i) {
@@ -574,6 +583,103 @@ void TestZombieDamageStatesAndArmorStages() {
           "Crossing 50% HP emits ZombieArmDropped and further armor degradation emits ZombieArmorBroken");
 }
 
+void TestAuthenticPvzFusionOverhaul() {
+    Check(PLANT_COUNT == 8 && TOTAL_PLANT_TYPES == 37,
+          "Seed Bank has 8 Pure Base Plants and 37 total plants (8 Base + 29 PvZ Fusions)");
+    Check(static_cast<int>(PlantType::IceShroom) == 2 && static_cast<int>(PlantType::Chomper) == 5,
+          "IceShroom (Slot 2) and Chomper (Slot 5) occupy pure base Seed Bank slots");
+    Check(GetPlantSpec(PlantType::Repeater).isFusion && GetPlantSpec(PlantType::SnowPea).isFusion,
+          "Repeater and SnowPea are authentic Fusion hybrids (not base seeds)");
+
+    PlantType out = PlantType::Sunflower;
+    Check(TryGetFusionResult(PlantType::Peashooter, PlantType::IceShroom, out) && out == PlantType::SnowPea,
+          "Peashooter + IceShroom -> SnowPea");
+    Check(TryGetFusionResult(PlantType::Peashooter, PlantType::Peashooter, out) && out == PlantType::Repeater,
+          "Peashooter + Peashooter -> Repeater");
+    Check(TryGetFusionResult(PlantType::Repeater, PlantType::Peashooter, out) && out == PlantType::GatlingPea,
+          "Repeater + Peashooter -> GatlingPea");
+    Check(TryGetFusionResult(PlantType::FlamePeashooter, PlantType::IceShroom, out) && out == PlantType::FrostFirePea,
+          "BlazePea + IceShroom -> FrostFirePea (Super Fusion)");
+    Check(TryGetFusionResult(PlantType::SnowPea, PlantType::Jalapeno, out) && out == PlantType::FrostFirePea,
+          "SnowPea + Jalapeno -> FrostFirePea (Super Fusion)");
+    Check(TryGetFusionResult(PlantType::Sunflower, PlantType::IceShroom, out) && out == PlantType::FrostSunflower,
+          "Sunflower + IceShroom -> FrostSunflower");
+    Check(TryGetFusionResult(PlantType::Chomper, PlantType::Peashooter, out) && out == PlantType::PeaChomper,
+          "Chomper + Peashooter -> PeaChomper");
+    Check(TryGetFusionResult(PlantType::Chomper, PlantType::WallNut, out) && out == PlantType::NutChomper,
+          "Chomper + WallNut -> NutChomper");
+    Check(TryGetFusionResult(PlantType::Chomper, PlantType::Sunflower, out) && out == PlantType::SunChomper,
+          "Chomper + Sunflower -> SunChomper");
+    Check(TryGetFusionResult(PlantType::Chomper, PlantType::IceShroom, out) && out == PlantType::FrostChomper,
+          "Chomper + IceShroom -> FrostChomper");
+    Check(TryGetFusionResult(PlantType::Chomper, PlantType::CherryBomb, out) && out == PlantType::CherryChomper,
+          "Chomper + CherryBomb -> CherryChomper (Super Fusion)");
+
+    // 1. Ice-shroom Global Freeze freezes all zombies across all lanes and halts movement!
+    ZombieSimulation iceSim(971);
+    iceSim.SetAutoSpawnEnabled(false);
+    iceSim.SetSun(500);
+    iceSim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
+    iceSim.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 1);
+    iceSim.SpawnZombieDirect(ZombieType::Buckethead, 0, LAWN_LEFT + 6.0f * CELL_W);
+    iceSim.SpawnZombieDirect(ZombieType::Conehead, 3, LAWN_LEFT + 7.0f * CELL_W);
+    Check(iceSim.TryPlantAt(PlayerId::Tupi, PlantType::IceShroom, 2, 2), "IceShroom planted on empty tile");
+    bool sawIceFreeze = false;
+    for (int i = 0; i < 60; ++i) {
+        iceSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        for (const auto& ev : iceSim.GetFrameEvents()) {
+            if (ev.type == ZombieEventType::IceShroomFrozen) sawIceFreeze = true;
+        }
+    }
+    Check(sawIceFreeze, "IceShroom detonates and emits IceShroomFrozen event");
+    Check(iceSim.GetZombies().size() == 2 &&
+          iceSim.GetZombies()[0].freezeTimer > 2.5f && iceSim.GetZombies()[1].freezeTimer > 2.5f &&
+          iceSim.GetZombies()[0].chillTimer > 9.0f,
+          "IceShroom globally freezes all zombies across rows with 3.5s freeze + 8s chill");
+    float xFrozenStart = iceSim.GetZombies()[0].x;
+    for (int i = 0; i < 30; ++i) {
+        iceSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+    }
+    Check(std::fabs(iceSim.GetZombies()[0].x - xFrozenStart) < 0.01f,
+          "Frozen zombie does not move while encased in Ice-shroom ice block");
+
+    // 2. Chomper devours Basic zombie whole and enters chewing state!
+    ZombieSimulation chompSim(972);
+    chompSim.SetAutoSpawnEnabled(false);
+    chompSim.SetSun(800);
+    chompSim.GetHeroMutable(PlayerId::Tupi).pos = ZombieSimulation::GetCellCenter(4, 0);
+    chompSim.GetHeroMutable(PlayerId::Rara).pos = ZombieSimulation::GetCellCenter(4, 1);
+    Check(chompSim.TryPlantAt(PlayerId::Tupi, PlantType::Chomper, 1, 2), "Chomper planted at (1,2)");
+    chompSim.SpawnZombieDirect(ZombieType::Conehead, 1, ZombieSimulation::GetCellCenter(1, 3).x);
+    bool sawChomp = false;
+    for (int i = 0; i < 45; ++i) {
+        chompSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        for (const auto& ev : chompSim.GetFrameEvents()) {
+            if (ev.type == ZombieEventType::ChomperDevoured) sawChomp = true;
+        }
+    }
+    Check(sawChomp && chompSim.GetZombies().empty() &&
+          chompSim.GetPlantAt(1, 2) != nullptr && chompSim.GetPlantAt(1, 2)->chewTimer > 8.0f,
+          "Chomper devours Conehead whole and enters 11s chew state");
+
+    // 3. Pea-Chomper shoots peas even while chewing!
+    Check(chompSim.TryPlantAt(PlayerId::Rara, PlantType::Chomper, 2, 1), "Chomper planted at (2,1)");
+    Check(chompSim.TryPlantAt(PlayerId::Tupi, PlantType::Peashooter, 2, 1), "Fused Peashooter -> PeaChomper at (2,1)");
+    chompSim.SpawnZombieDirect(ZombieType::Basic, 2, ZombieSimulation::GetCellCenter(2, 2).x);
+    chompSim.SpawnZombieDirect(ZombieType::Buckethead, 2, ZombieSimulation::GetCellCenter(2, 7).x);
+    bool firedWhileChewing = false;
+    for (int i = 0; i < 120; ++i) {
+        chompSim.Update(1.0f / 60.0f, GardenerCommand{}, GardenerCommand{});
+        const PlantEntity* pc = chompSim.GetPlantAt(2, 1);
+        if (pc != nullptr && pc->chewTimer > 0.0f) {
+            for (const auto& ev : chompSim.GetFrameEvents()) {
+                if (ev.type == ZombieEventType::PeaFired) firedWhileChewing = true;
+            }
+        }
+    }
+    Check(firedWhileChewing, "Pea-Chomper continues firing peas while chewing a devoured zombie");
+}
+
 } // namespace
 
 int main() {
@@ -587,6 +693,7 @@ int main() {
     TestAdventure50AndSurvival11AndNewEntities();
     TestFullHeightNightPoolAndFusionAndShovel();
     TestZombieDamageStatesAndArmorStages();
+    TestAuthenticPvzFusionOverhaul();
 
     if (gFailures > 0) {
         std::fprintf(stderr, "ZombieCoopTests FAILED with %d failure(s).\n", gFailures);
